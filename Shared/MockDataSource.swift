@@ -36,6 +36,7 @@ struct MockDataSource: HealthDataSource {
         let activeKcalTable = [485.0, 640.0, 390.0, 560.0, 790.0, 320.0, 615.0]
         let basalKcalTable = [1680.0, 1715.0, 1690.0, 1705.0, 1730.0, 1675.0, 1710.0]
         let rhrTable = [54.0, 52.0, 57.0, 55.0, 51.0, 58.0, 53.0]
+        let sleepHRTable = [51.0, 49.0, 54.0, 52.0, 48.0, 55.0, 50.0]
         let hrvBaseTable = [64.0, 71.0, 53.0, 61.0, 76.0, 49.0, 67.0]
         let remTable = [96, 108, 82, 91, 114, 76, 102]
         let coreTable = [278, 294, 245, 268, 302, 238, 286]
@@ -45,6 +46,7 @@ struct MockDataSource: HealthDataSource {
         let tempTable = [36.42, 36.38, 36.61, 36.45, 36.34, 36.68, 36.40]
         let recoveryTable = [31.0, 36.0, 25.0, 29.0, 38.0, 22.0, 33.0]
 
+        let rhr = rhrTable[seed]
         let baseHRV = hrvBaseTable[seed]
         let hrvHours = [2, 5, 8, 13, 18]
         let hrvOffsets = [6.0, 11.0, -3.0, -7.0, -2.0]
@@ -82,19 +84,68 @@ struct MockDataSource: HealthDataSource {
             rawSampleCount: 24 + seed
         )
 
-        let hrSummary = HeartRateDaySummary(
-            minBpm: rhrTable[seed] - 4,
-            maxBpm: 162.0 + Double(seed * 2),
-            avgBpm: 72.0 + Double(seed),
-            latestBpm: 68.0 + Double(seed),
-            sampleCount: 148 + seed * 11
-        )
+        // Gerar amostras intra-dia de FC (blocos de 30 min):
+        // - Bloco 23 (11:30–12:00): lacuna isolada de 30 min -> .interpolated
+        // - Blocos 28, 29, 30 (14:00–15:30): lacuna de 90 min simulando relógio carregando -> .noData ("Sem dados")
+        var hrSamples: [TimedMetricSample] = []
+        let now = Date()
+        let isToday = calendar.isDateInToday(date)
+        for blockIdx in 0..<48 {
+            if blockIdx == 23 { continue }
+            if blockIdx >= 28 && blockIdx <= 30 { continue }
+
+            let blockStart = dayStart.addingTimeInterval(Double(blockIdx) * 1800.0)
+            if isToday && blockStart > now { break }
+
+            let baseBPM: Double
+            switch blockIdx {
+            case 0..<14: // Sono (00:00–07:00)
+                baseBPM = sleepHRTable[seed] + Double(blockIdx % 3)
+            case 15..<17: // Corrida matinal (07:30–08:30)
+                baseBPM = 152.0 + Double(seed)
+            case 17..<27: // Manhã de trabalho
+                baseBPM = rhr + 14.0 + Double((blockIdx + seed) % 10)
+            case 31..<36: // Tarde moderada/alta
+                baseBPM = rhr + 21.0 + Double((blockIdx + seed) % 12)
+            case 36..<38: // Musculação (18:00–19:00)
+                baseBPM = 122.0 + Double(seed)
+            default: // Noite calma
+                baseBPM = rhr + 7.0 + Double(blockIdx % 5)
+            }
+
+            for minuteOffset in [5.0, 15.0, 25.0] {
+                let sampleDate = blockStart.addingTimeInterval(minuteOffset * 60.0)
+                if isToday && sampleDate > now { break }
+                let jitter = (minuteOffset - 15.0) * 0.15
+                hrSamples.append(
+                    TimedMetricSample(
+                        value: (baseBPM + jitter).rounded(),
+                        date: sampleDate,
+                        sourceName: "Apple Watch (Mock)"
+                    )
+                )
+            }
+        }
+
+        let hrValues = hrSamples.map(\.value)
+        let hrSummary: HeartRateDaySummary
+        if hrValues.isEmpty {
+            hrSummary = .empty
+        } else {
+            hrSummary = HeartRateDaySummary(
+                minBpm: hrValues.min(),
+                maxBpm: hrValues.max(),
+                avgBpm: hrValues.reduce(0, +) / Double(hrValues.count),
+                latestBpm: hrSamples.last?.value,
+                sampleCount: hrValues.count
+            )
+        }
 
         let respAvg = respTable[seed]
         let respSummary = MetricRangeSummary(
             avg: respAvg,
-            min: (respAvg - 1.4),
-            max: (respAvg + 1.8),
+            min: respAvg - 1.4,
+            max: respAvg + 1.8,
             sampleCount: 38 + seed * 3
         )
 
@@ -112,7 +163,7 @@ struct MockDataSource: HealthDataSource {
         }
         let outdoorRun = RawWorkoutSummary(
             id: UUID(),
-            activityTypeCode: 37, // HKWorkoutActivityType.running
+            activityTypeCode: 37,
             activityName: "Corrida",
             startDate: runStart,
             endDate: runEnd,
@@ -132,7 +183,7 @@ struct MockDataSource: HealthDataSource {
         let strengthEnd = strengthStart.addingTimeInterval(strengthDuration)
         let indoorStrength = RawWorkoutSummary(
             id: UUID(),
-            activityTypeCode: 50, // HKWorkoutActivityType.traditionalStrengthTraining
+            activityTypeCode: 50,
             activityName: "Musculação",
             startDate: strengthStart,
             endDate: strengthEnd,
@@ -153,7 +204,7 @@ struct MockDataSource: HealthDataSource {
         let walkStart = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: twoDaysAgo) ?? twoDaysAgo
         let recentWalk = RawWorkoutSummary(
             id: UUID(),
-            activityTypeCode: 52, // HKWorkoutActivityType.walking
+            activityTypeCode: 52,
             activityName: "Caminhada",
             startDate: walkStart,
             endDate: walkStart.addingTimeInterval(35 * 60),
@@ -172,7 +223,7 @@ struct MockDataSource: HealthDataSource {
         let cycleStart = calendar.date(bySettingHour: 6, minute: 45, second: 0, of: fourDaysAgo) ?? fourDaysAgo
         let recentCycle = RawWorkoutSummary(
             id: UUID(),
-            activityTypeCode: 13, // HKWorkoutActivityType.cycling
+            activityTypeCode: 13,
             activityName: "Ciclismo",
             startDate: cycleStart,
             endDate: cycleStart.addingTimeInterval(55 * 60),
@@ -194,8 +245,10 @@ struct MockDataSource: HealthDataSource {
             steps: stepsTable[seed],
             activeEnergyKcal: activeKcalTable[seed],
             basalEnergyKcal: basalKcalTable[seed],
-            restingHeartRateBpm: rhrTable[seed],
+            restingHeartRateBpm: rhr,
             heartRateSummary: hrSummary,
+            heartRateSamples: hrSamples,
+            sleepHeartRateAvgBpm: sleepHRTable[seed],
             hrvSamples: hrvSamples,
             sleepSummary: sleepSummary,
             respiratoryRateSummary: respSummary,
@@ -208,5 +261,50 @@ struct MockDataSource: HealthDataSource {
             metricErrors: [:],
             fetchedAt: Date()
         )
+    }
+
+    func fetchBaselineHistory(endingAt date: Date, days: Int) async -> [DailyBaselineSample] {
+        guard days > 0 else { return [] }
+        let calendar = Calendar.current
+        let targetDayStart = calendar.startOfDay(for: date)
+
+        let sleepPattern = [452, 478, 412, 465, 494, 428, 460]
+        let remPattern = [94, 106, 80, 92, 110, 84, 98]
+        let deepPattern = [72, 82, 60, 70, 88, 62, 76]
+        let rhrPattern = [54.0, 53.0, 56.0, 55.0, 52.0, 57.0, 54.0]
+        let sleepHRPattern = [51.0, 50.0, 53.0, 52.0, 49.0, 54.0, 51.0]
+        let hrvPattern = [62.0, 68.0, 54.0, 60.0, 72.0, 52.0, 65.0]
+        let respPattern = [14.2, 13.9, 14.8, 14.3, 13.7, 15.0, 14.1]
+        let tempPattern = [36.42, 36.38, 36.52, 36.44, 36.36, 36.55, 36.41]
+        let kcalPattern = [490.0, 620.0, 360.0, 540.0, 730.0, 310.0, 580.0]
+        let loadPattern = [48.0, 64.0, 22.0, 52.0, 76.0, 18.0, 58.0]
+
+        var samples: [DailyBaselineSample] = []
+        samples.reserveCapacity(days)
+
+        for offset in stride(from: days, through: 1, by: -1) {
+            guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
+                continue
+            }
+            let dayStart = calendar.startOfDay(for: dayDate)
+            let idx = offset % 7
+            samples.append(
+                DailyBaselineSample(
+                    dayKey: DayKey.string(for: dayStart, calendar: calendar),
+                    date: dayStart,
+                    totalSleepMinutes: sleepPattern[idx],
+                    remMinutes: remPattern[idx],
+                    deepMinutes: deepPattern[idx],
+                    restingHeartRateBpm: rhrPattern[idx],
+                    sleepHeartRateAvgBpm: sleepHRPattern[idx],
+                    hrvSdnAvgMs: hrvPattern[idx],
+                    respiratoryRateAvg: respPattern[idx],
+                    wristTemperatureCelsius: tempPattern[idx],
+                    activeEnergyKcal: kcalPattern[idx],
+                    dailyTrainingLoad: loadPattern[idx]
+                )
+            )
+        }
+        return samples
     }
 }

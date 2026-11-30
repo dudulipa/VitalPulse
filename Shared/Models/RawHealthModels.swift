@@ -1,5 +1,15 @@
 import Foundation
 
+enum DayKey {
+    static func string(for date: Date, calendar: Calendar = .current) -> String {
+        let comps = calendar.dateComponents([.year, .month, .day], from: date)
+        let year = comps.year ?? 1970
+        let month = comps.month ?? 1
+        let day = comps.day ?? 1
+        return String(format: "%04d-%02d-%02d", year, month, day)
+    }
+}
+
 struct RoutePoint: Sendable, Codable, Equatable {
     let latitude: Double
     let longitude: Double
@@ -111,6 +121,32 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
     }
 }
 
+struct DailyBaselineSample: Sendable, Codable, Equatable {
+    let dayKey: String
+    let date: Date
+    let totalSleepMinutes: Int
+    let remMinutes: Int
+    let deepMinutes: Int
+    let restingHeartRateBpm: Double?
+    let sleepHeartRateAvgBpm: Double?
+    let hrvSdnAvgMs: Double?
+    let respiratoryRateAvg: Double?
+    let wristTemperatureCelsius: Double?
+    let activeEnergyKcal: Double?
+    let dailyTrainingLoad: Double
+
+    var hasAnyBiometricData: Bool {
+        totalSleepMinutes > 0
+            || restingHeartRateBpm != nil
+            || sleepHeartRateAvgBpm != nil
+            || hrvSdnAvgMs != nil
+            || respiratoryRateAvg != nil
+            || wristTemperatureCelsius != nil
+            || (activeEnergyKcal ?? 0) > 0
+            || dailyTrainingLoad > 0
+    }
+}
+
 struct RawDayMetrics: Sendable, Codable, Equatable {
     let date: Date
     let steps: Int?
@@ -118,6 +154,8 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
     let basalEnergyKcal: Double?
     let restingHeartRateBpm: Double?
     let heartRateSummary: HeartRateDaySummary
+    let heartRateSamples: [TimedMetricSample]
+    let sleepHeartRateAvgBpm: Double?
     let hrvSamples: [TimedMetricSample]
     let sleepSummary: RawSleepSummary
     let respiratoryRateSummary: MetricRangeSummary
@@ -148,6 +186,8 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
             basalEnergyKcal: nil,
             restingHeartRateBpm: nil,
             heartRateSummary: .empty,
+            heartRateSamples: [],
+            sleepHeartRateAvgBpm: nil,
             hrvSamples: [],
             sleepSummary: .empty,
             respiratoryRateSummary: .empty,

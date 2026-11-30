@@ -20,4 +20,5 @@ protocol HealthDataSource: Sendable {
     func requestAuthorization() async -> HealthAuthResult
     func fetchTodaySteps() async -> StepsReadResult
     func fetchRawMetrics(for date: Date) async -> RawDayMetrics
+    func fetchBaselineHistory(endingAt date: Date, days: Int) async -> [DailyBaselineSample]
 }

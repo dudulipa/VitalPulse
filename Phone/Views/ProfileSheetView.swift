@@ -10,6 +10,7 @@ struct ProfileSheetView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                     profileGoalsPlaceholderCard
                     modeSwitchCard
+                    cacheControlCard
                     DiagnosticView(appState: appState)
                 }
                 .padding(Theme.Spacing.md)
@@ -80,5 +81,65 @@ struct ProfileSheetView: View {
             }
         }
         .vitalCard()
+    }
+
+    private var cacheControlCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("Cache Local (30 Dias)")
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                        Text(cacheSubtitle)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: Theme.Spacing.xs)
+
+                    clearCacheButton
+                }
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("Cache Local (30 Dias)")
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                        Text(cacheSubtitle)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    clearCacheButton
+                }
+            }
+        }
+        .vitalCard()
+    }
+
+    private var cacheSubtitle: String {
+        if let cleared = appState.lastCacheClearDate {
+            let time = cleared.formatted(Date.FormatStyle(date: .omitted, time: .standard))
+            return "Cache limpo às \(time). Próxima leitura recalcula os 30 dias."
+        }
+        return "Apaga resumos e baselines salvos em disco para forçar recálculo completo."
+    }
+
+    private var clearCacheButton: some View {
+        Button {
+            appState.clearAllCache()
+        } label: {
+            Text("Limpar Cache de 30 Dias")
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(Theme.Colors.errorForeground)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, Theme.Spacing.xs)
+                .background(Theme.Colors.errorSoft)
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }

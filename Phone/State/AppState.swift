@@ -31,10 +31,25 @@ enum VitalTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum VitalsSubmode: String, CaseIterable, Identifiable, Sendable {
+    case calculations
+    case rawAudit
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .calculations: return "Cálculos (A3)"
+        case .rawAudit: return "Brutos (A2)"
+        }
+    }
+}
+
 @Observable
 @MainActor
 final class AppState {
     var selectedTab: VitalTab
+    var vitalsSubmode: VitalsSubmode = .calculations
     var selectedDate: Date
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
@@ -42,14 +57,17 @@ final class AppState {
     private(set) var authResult: HealthAuthResult?
     private(set) var stepsResult: StepsReadResult?
     private(set) var rawMetrics: RawDayMetrics?
+    private(set) var computedSummary: ComputedDaySummary?
     private(set) var persistenceSnapshot: PersistenceSnapshot
     private(set) var isBusy: Bool = false
     private(set) var isLoadingRawMetrics: Bool = false
     private(set) var manualReloadNonce: Int = 0
+    private(set) var lastCacheClearDate: Date?
 
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
     private let mockSource: MockDataSource
+    private let summaryCache: DailySummaryCache
     private let calendar: Calendar
 
     private static let ptBRDateFormatter: DateFormatter = {
@@ -59,16 +77,16 @@ final class AppState {
         return formatter
     }()
 
-    private static let mockBatterySchedule: [Int] = [78, 84, 62, 71, 90, 54, 81]
-
     init(
         persistence: AppPersistence,
+        summaryCache: DailySummaryCache = DailySummaryCache(),
         arguments: [String] = ProcessInfo.processInfo.arguments,
         calendar: Calendar = .current
     ) {
         self.persistence = persistence
         self.healthKitSource = HealthKitDataSource()
         self.mockSource = MockDataSource()
+        self.summaryCache = summaryCache
         self.calendar = calendar
         self.selectedDate = calendar.startOfDay(for: Date())
         self.isMockMode = arguments.contains("-useMockData")
@@ -110,11 +128,8 @@ final class AppState {
             .replacingOccurrences(of: ".", with: "")
     }
 
-    /// Valor coerente por dia em modo mock; `nil` em modo real antes do motor da Fase A3.
     var batteryPreviewValue: Int? {
-        guard isMockMode else { return nil }
-        let index = daysOffsetFromToday % Self.mockBatterySchedule.count
-        return Self.mockBatterySchedule[index]
+        computedSummary?.bodyBattery.left
     }
 
     var batteryProgress: Double {
@@ -151,25 +166,94 @@ final class AppState {
         let targetDate = selectedDate
         let targetMock = isMockMode
         let source = activeSource
+        let now = Date()
 
         isLoadingRawMetrics = true
         defer { isLoadingRawMetrics = false }
 
-        let fetched = await source.fetchRawMetrics(for: targetDate)
+        let fetchedRaw = await source.fetchRawMetrics(for: targetDate)
         guard !Task.isCancelled else { return }
         guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
-        rawMetrics = fetched
+        rawMetrics = fetchedRaw
 
-        if calendar.isDateInToday(targetDate), let steps = fetched.steps {
+        if calendar.isDateInToday(targetDate), let steps = fetchedRaw.steps {
             stepsResult = StepsReadResult(
                 steps: steps,
                 startDate: calendar.startOfDay(for: targetDate),
-                endDate: fetched.fetchedAt,
-                errorDescription: fetched.metricErrors["Passos"],
+                endDate: fetchedRaw.fetchedAt,
+                errorDescription: fetchedRaw.metricErrors["Passos"],
                 sourceLabel: targetMock ? "Mock (dados sintéticos)" : "HealthKit (.cumulativeSum)"
             )
         }
+
+        // Para dias passados fechados, reaproveita resumo em cache quando já disponível
+        if let cachedSummary = summaryCache.loadComputedSummary(
+            for: targetDate,
+            isMock: targetMock,
+            referenceNow: now,
+            calendar: calendar
+        ) {
+            computedSummary = cachedSummary
+            return
+        }
+
+        // Carregar histórico de 30 dias anteriores usando cache em disco para evitar reconsultas
+        let historyDays = 30
+        let targetDayStart = calendar.startOfDay(for: targetDate)
+        let expectedKeys: [String] = stride(from: historyDays, through: 1, by: -1).compactMap { offset in
+            guard let d = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
+                return nil
+            }
+            return DayKey.string(for: d, calendar: calendar)
+        }
+
+        let cachedBaselines = summaryCache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+        var mergedByKey = cachedBaselines
+        var fetchedCount = 0
+
+        if cachedBaselines.count < expectedKeys.count {
+            let fetchedHistory = await source.fetchBaselineHistory(endingAt: targetDayStart, days: historyDays)
+            guard !Task.isCancelled else { return }
+            guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
+            var newlyFetched: [DailyBaselineSample] = []
+            for sample in fetchedHistory {
+                if mergedByKey[sample.dayKey] == nil {
+                    mergedByKey[sample.dayKey] = sample
+                    newlyFetched.append(sample)
+                }
+            }
+            fetchedCount = newlyFetched.count
+            summaryCache.saveBaselineSamples(
+                newlyFetched,
+                isMock: targetMock,
+                referenceNow: now,
+                calendar: calendar
+            )
+        }
+
+        let orderedHistory = expectedKeys.compactMap { mergedByKey[$0] }
+        let previousBattery = summaryCache.loadPreviousDayEndingBattery(
+            before: targetDate,
+            isMock: targetMock,
+            referenceNow: now,
+            calendar: calendar
+        )
+
+        let summary = BiometricPipeline.compute(
+            rawMetrics: fetchedRaw,
+            history: orderedHistory,
+            previousDayEndingBattery: previousBattery,
+            isMock: targetMock,
+            cachedHistoryDaysCount: cachedBaselines.count,
+            fetchedHistoryDaysCount: fetchedCount,
+            now: now,
+            calendar: calendar
+        )
+
+        computedSummary = summary
+        summaryCache.saveComputedSummary(summary, referenceNow: now, calendar: calendar)
     }
 
     func requestAuthorization() async {
@@ -200,6 +284,14 @@ final class AppState {
         authResult = nil
         stepsResult = nil
         rawMetrics = nil
+        computedSummary = nil
+    }
+
+    func clearAllCache() {
+        summaryCache.clearAll()
+        lastCacheClearDate = Date()
+        computedSummary = nil
+        triggerManualReload()
     }
 
     func recordManualCheck() {

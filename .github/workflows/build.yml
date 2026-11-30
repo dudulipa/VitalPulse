@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A2)
+name: Build VitalPulse (Fase A3)
 
 on:
   push:
@@ -7,6 +7,81 @@ on:
   workflow_dispatch:
 
 jobs:
+  unit-tests:
+    name: Unit Tests (Shared Biometric Engines)
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Select available iPhone Simulator dynamically
+        run: |
+          mkdir -p build
+          python3 - <<'PY' | tee build/unit-tests.log
+          import json, os, subprocess, sys
+
+          raw = subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"],
+              text=True
+          )
+          data = json.loads(raw)
+          devices_by_runtime = data.get("devices", {})
+
+          ios_runtimes = sorted(
+              [k for k in devices_by_runtime.keys() if "iOS" in k],
+              reverse=True
+          )
+          selected = None
+          for rt in ios_runtimes:
+              for dev in devices_by_runtime.get(rt, []):
+                  if dev.get("isAvailable", False) and dev.get("name", "").startswith("iPhone"):
+                      selected = (rt, dev["name"], dev["udid"])
+                      break
+              if selected:
+                  break
+
+          if not selected:
+              print("ERROR: No available iPhone simulator found.", file=sys.stderr)
+              sys.exit(1)
+
+          rt, name, udid = selected
+          print(f"Selected Test Simulator: {name} | UDID: {udid} | Runtime: {rt}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"SIM_UDID={udid}\n")
+              env_file.write(f"SIM_NAME={name}\n")
+          PY
+
+      - name: Run XCTest suite
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project VitalPulse.xcodeproj \
+            -scheme VitalPulse \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/unit-tests.log
+
+      - name: Upload unit tests log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-tests-log-A3
+          path: build/unit-tests.log
+          if-no-files-found: warn
+
   build-ipa:
     name: Build Unsigned IPA (iOS 17.0+)
     runs-on: macos-26
@@ -44,7 +119,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A2
+          name: xcodebuild-log-A3
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -61,17 +136,18 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A2.ipa Payload
+        run: zip -qr VitalPulse-A3.ipa Payload
 
-      - name: Upload VitalPulse-A2 IPA artifact
+      - name: Upload VitalPulse-A3 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A2
-          path: VitalPulse-A2.ipa
+          name: VitalPulse-A3
+          path: VitalPulse-A3.ipa
           if-no-files-found: error
 
   simulator-screenshots:
     name: Simulator Screenshots (Light & Dark)
+    needs: unit-tests
     runs-on: macos-26
 
     steps:
@@ -188,10 +264,10 @@ jobs:
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-A2-Screenshots artifact
+      - name: Upload VitalPulse-A3-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A2-Screenshots
+          name: VitalPulse-A3-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -199,6 +275,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-A2
+          name: simulator-log-A3
           path: build/sim/simulator.log
           if-no-files-found: warn

@@ -41,6 +41,7 @@ enum Theme {
         static let errorSoft = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.14)
         static let errorForeground = dynamic(light: 0xBE123C, dark: 0xFDA4AF)
         static let warningSoft = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.14)
+        static let warningForeground = dynamic(light: 0xB45309, dark: 0xFCD34D)
         static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
         static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)
         static let skeletonFill = dynamic(light: 0xDCE4EE, dark: 0x26344B)
