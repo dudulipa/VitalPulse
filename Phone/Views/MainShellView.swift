@@ -21,6 +21,9 @@ struct MainShellView: View {
         .sheet(isPresented: $appState.isProfileSheetPresented) {
             ProfileSheetView(appState: appState)
         }
+        .sheet(item: $appState.activeHistoryRequest) { request in
+            MetricHistoryModalView(appState: appState, request: request)
+        }
         .task(id: appState.reloadKey) {
             await appState.loadRawMetrics()
         }

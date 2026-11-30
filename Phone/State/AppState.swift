@@ -48,6 +48,18 @@ enum VitalsLayoutMode: String, Sendable {
     }
 }
 
+struct HistoryModalRequest: Identifiable, Equatable {
+    let id: String
+    let metric: HistoryMetricKind
+    let currentDayInputs: [MetricInputItem]
+
+    init(metric: HistoryMetricKind, currentDayInputs: [MetricInputItem] = []) {
+        self.id = metric.id
+        self.metric = metric
+        self.currentDayInputs = currentDayInputs
+    }
+}
+
 @Observable
 @MainActor
 final class AppState {
@@ -59,6 +71,8 @@ final class AppState {
     var isProfileSheetPresented: Bool = false
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
     var selectedWorkoutForDetail: RawWorkoutSummary?
+    var activeHistoryRequest: HistoryModalRequest?
+    var selectedHistoryRange: HistoryRange = .days30
     var vitalsLayoutMode: VitalsLayoutMode {
         didSet {
             defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
@@ -81,8 +95,13 @@ final class AppState {
     private(set) var isLoadingActivityWorkouts: Bool = false
     private(set) var activeWorkoutDetail: WorkoutDetailData?
     private(set) var isLoadingWorkoutDetail: Bool = false
+    private(set) var historyBaselineSamples: [DailyBaselineSample] = []
+    private(set) var historyDailySummaries: [String: ComputedDaySummary] = [:]
+    private(set) var isLoadingHistory: Bool = false
 
     private var shouldAutoOpenFirstWorkoutDetail: Bool
+    private var pendingLaunchHistoryMetric: HistoryMetricKind?
+    private var loadedHistoryAnchorKey: String?
 
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
@@ -122,6 +141,7 @@ final class AppState {
         self.isMockMode = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
         self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
+        self.pendingLaunchHistoryMetric = Self.parseOpenHistoryMetric(from: arguments)
         self.persistenceSnapshot = persistence.snapshot()
 
         if let rawLayout = defaults.string(forKey: Self.layoutModeKey),
@@ -312,6 +332,7 @@ final class AppState {
             calendar: calendar
         ), cachedSummary.sleepScore.targetSleepMinutes == targetSleep {
             computedSummary = cachedSummary
+            await maybeOpenPendingLaunchHistory()
             return
         }
 
@@ -371,6 +392,155 @@ final class AppState {
 
         computedSummary = summary
         summaryCache.saveComputedSummary(summary, referenceNow: now, calendar: calendar)
+        await maybeOpenPendingLaunchHistory()
+    }
+
+    // MARK: - Universal History (7 / 30 / 90 days — Fase A7)
+
+    func openHistory(for metric: HistoryMetricKind, inputs: [MetricInputItem] = []) {
+        activeHistoryRequest = HistoryModalRequest(metric: metric, currentDayInputs: inputs)
+        Task {
+            await ensureHistoryLoaded(days: HistoryRange.days90.rawValue)
+        }
+    }
+
+    func ensureHistoryLoaded(days: Int = HistoryRange.days90.rawValue) async {
+        let targetDate = selectedDate
+        let targetMock = isMockMode
+        let anchorKey = "\(DayKey.string(for: targetDate, calendar: calendar))-\(targetMock)-\(manualReloadNonce)"
+        if loadedHistoryAnchorKey == anchorKey && historyBaselineSamples.count >= days {
+            return
+        }
+
+        isLoadingHistory = true
+        defer { isLoadingHistory = false }
+
+        let targetDayStart = calendar.startOfDay(for: targetDate)
+        let now = Date()
+        let expectedKeys: [String] = stride(from: days, through: 1, by: -1).compactMap { offset in
+            guard let d = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
+                return nil
+            }
+            return DayKey.string(for: d, calendar: calendar)
+        }
+
+        let cachedBaselines = summaryCache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+        var mergedByKey = cachedBaselines
+
+        if cachedBaselines.count < expectedKeys.count {
+            let source = activeSource
+            let fetched = await source.fetchBaselineHistory(endingAt: targetDayStart, days: days)
+            guard !Task.isCancelled else { return }
+            guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
+            var newlyFetched: [DailyBaselineSample] = []
+            for sample in fetched {
+                if mergedByKey[sample.dayKey] == nil {
+                    mergedByKey[sample.dayKey] = sample
+                    newlyFetched.append(sample)
+                }
+            }
+            summaryCache.saveBaselineSamples(
+                newlyFetched,
+                isMock: targetMock,
+                referenceNow: now,
+                calendar: calendar
+            )
+        }
+
+        let cachedSummaries = summaryCache.loadComputedSummaries(for: expectedKeys, isMock: targetMock)
+        historyBaselineSamples = expectedKeys.compactMap { mergedByKey[$0] }
+        historyDailySummaries = cachedSummaries
+        loadedHistoryAnchorKey = anchorKey
+    }
+
+    func buildHistorySeries(
+        for metric: HistoryMetricKind,
+        range: HistoryRange
+    ) -> MetricHistorySeries {
+        _ = journalRevision
+        var combinedHistory = historyBaselineSamples
+        var combinedSummaries = historyDailySummaries
+
+        if let summary = computedSummary {
+            combinedSummaries[summary.dayKey] = summary
+        }
+        if let raw = rawMetrics {
+            let currentSample = makeBaselineSample(from: raw, summary: computedSummary)
+            combinedHistory.removeAll { $0.dayKey == currentSample.dayKey }
+            combinedHistory.append(currentSample)
+        }
+
+        return HistoryEngine.buildSeries(
+            metric: metric,
+            range: range,
+            referenceDate: selectedDate,
+            baselineHistory: combinedHistory,
+            dailySummaries: combinedSummaries,
+            journalEntries: activeJournalStore.entries,
+            goals: userGoals,
+            baselines: computedSummary?.baselines,
+            calendar: calendar
+        )
+    }
+
+    private func makeBaselineSample(
+        from raw: RawDayMetrics,
+        summary: ComputedDaySummary?
+    ) -> DailyBaselineSample {
+        let dayStart = calendar.startOfDay(for: raw.date)
+        let key = DayKey.string(for: dayStart, calendar: calendar)
+        let workoutMins = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+        let workoutKcalValues = raw.workouts.compactMap(\.activeEnergyKcal)
+        let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
+            ? (raw.workouts.isEmpty ? 0.0 : nil)
+            : workoutKcalValues.reduce(0.0, +)
+
+        return DailyBaselineSample(
+            dayKey: key,
+            date: dayStart,
+            totalSleepMinutes: raw.sleepSummary.totalAsleepMinutes,
+            remMinutes: raw.sleepSummary.remMinutes,
+            deepMinutes: raw.sleepSummary.deepMinutes,
+            restingHeartRateBpm: raw.restingHeartRateBpm,
+            sleepHeartRateAvgBpm: raw.sleepHeartRateAvgBpm,
+            hrvSdnAvgMs: raw.hrvAverageMs,
+            respiratoryRateAvg: raw.respiratoryRateSummary.avg,
+            wristTemperatureCelsius: raw.wristTemperatureCelsius,
+            activeEnergyKcal: raw.activeEnergyKcal,
+            dailyTrainingLoad: summary?.fatigue.dailyLoad ?? 0.0,
+            steps: raw.steps,
+            workoutMinutes: workoutMins,
+            workoutCount: raw.workouts.count,
+            workoutActiveCaloriesKcal: workoutActiveKcal,
+            bodyBatteryLeft: summary?.bodyBattery.left,
+            bodyBatteryCharged: summary?.bodyBattery.charged,
+            bodyBatteryDrained: summary?.bodyBattery.drained,
+            fatigueATL: summary?.fatigue.atl7d,
+            stressAverage: summary?.stress.average.map(Double.init),
+            stressLowest: summary?.stress.lowest.map(Double.init),
+            stressHighest: summary?.stress.highest.map(Double.init)
+        )
+    }
+
+    private func maybeOpenPendingLaunchHistory() async {
+        guard let metric = pendingLaunchHistoryMetric else { return }
+        pendingLaunchHistoryMetric = nil
+        let defaultInputs: [MetricInputItem]
+        switch metric {
+        case .sleepDuration:
+            defaultInputs = computedSummary?.sleepScore.inputsBreakdown ?? []
+        case .bodyBatteryLeft, .bodyBatteryCharged, .bodyBatteryDrained:
+            defaultInputs = computedSummary?.bodyBattery.inputsBreakdown ?? []
+        case .fatigueATL:
+            defaultInputs = computedSummary?.fatigue.inputsBreakdown ?? []
+        case .stressDailyAverage, .stressDailyPeak, .stressDailyLowest:
+            defaultInputs = computedSummary?.stress.inputsBreakdown ?? []
+        default:
+            defaultInputs = []
+        }
+        activeHistoryRequest = HistoryModalRequest(metric: metric, currentDayInputs: defaultInputs)
+        await ensureHistoryLoaded(days: HistoryRange.days90.rawValue)
     }
 
     // MARK: - Activity Tab & On-Demand Workout Detail (Fase A6)
@@ -451,6 +621,10 @@ final class AppState {
         activityWorkouts = []
         activeWorkoutDetail = nil
         selectedWorkoutForDetail = nil
+        activeHistoryRequest = nil
+        historyBaselineSamples = []
+        historyDailySummaries = [:]
+        loadedHistoryAnchorKey = nil
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
@@ -460,6 +634,9 @@ final class AppState {
         summaryCache.clearAll()
         lastCacheClearDate = Date()
         computedSummary = nil
+        historyBaselineSamples = []
+        historyDailySummaries = [:]
+        loadedHistoryAnchorKey = nil
         triggerManualReload()
     }
 
@@ -475,5 +652,14 @@ final class AppState {
         guard valueIndex < arguments.endIndex else { return nil }
         let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return VitalTab(rawValue: raw)
+    }
+
+    private static func parseOpenHistoryMetric(from arguments: [String]) -> HistoryMetricKind? {
+        guard let flagIndex = arguments.firstIndex(of: "-openHistoryMetric") else {
+            return nil
+        }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return nil }
+        return HistoryMetricKind.fromLaunchArgument(arguments[valueIndex])
     }
 }

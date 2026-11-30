@@ -10,13 +10,14 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 - **Fase A3 (Concluída):** Motores biométricos puros em `Shared/Engines/`, documentação em [`Formulas.md`](Formulas.md), cache local versionado (`Shared/Cache/DailySummaryCache.swift`) e testes unitários `XCTest`.
 - **Fase A4 (Concluída):** Abas definitivas **`Vitals`** e **`Journal`**, metas pessoais, tags manuais e exportação/importação de backup em JSON.
 - **Fase A5 (Concluída):** Abas definitivas **`Timeline`** e **`Stress`** com gráficos interativos de 24h (`00h–24h`) em `Swift Charts`, segmentação pura em `Shared/Engines/ChartSeriesBuilder.swift` e inspeção por toque/arrasto.
-- **Fase A6 (Atual):** Aba definitiva **`Activity`** com filtro de período (`7 dias`, `30 dias`, `90 dias`, `Tudo`), leitura sob demanda de detalhes do treino, comparação com **Baseline por Esporte** (mínimo de 3 treinos anteriores nos últimos 90 dias), **Mapa GPS** (`MapKit` apenas em `Phone/`, com estado limpo para treinos indoor), **Zonas Cardíacas Z1–Z5** baseadas na FC Máxima configurável no Perfil, curva de FC do treino (`Swift Charts`) e **Recuperação Cardíaca (1 min)** com fallback calculado pós-treino.
+- **Fase A6 (Concluída):** Aba definitiva **`Activity`** com filtro de período (`7 dias`, `30 dias`, `90 dias`, `Tudo`), leitura sob demanda de detalhes do treino, **Baseline por Esporte** (90 dias, ≥ 3 treinos), **Mapa GPS** (`MapKit`), **Zonas Cardíacas Z1–Z5** e **Recuperação Cardíaca (1 min)**.
+- **Fase A7 (Atual):** **Histórico Universal de 7, 30 e 90 dias** ao tocar em qualquer card de todas as abas (`Vitals`, `Journal`, `Timeline`, `Stress`, `Activity` e Anel da Bateria no cabeçalho global), motor puro `Shared/Engines/HistoryEngine.swift`, leitura otimizada em lote de 90 dias com cache v2 (`DailySummaryCache`), preservação de lacunas `"Sem dados"` em sinais fisiológicos e modal interativo `MetricHistoryModalView` em `Swift Charts`.
 
 ### Arquitetura preparada para a Fase B (Apple Watch)
 
 - `Phone/`: arquivos exclusivos de iOS (`Theme/`, `State/`, `Utils/`, `Components/`, `Views/` — incluindo `import Charts` e `import MapKit` exclusivamente em `Phone/Views/`). Todas as views consomem exclusivamente tokens de `Phone/Theme/Theme.swift`.
-- `Shared/`: camada pura de modelos, cache, journal, motores biométricos e de atividade, importando **exclusivamente** `Foundation`, `HealthKit` e `CoreLocation` (sem `UIKit`, `SwiftUI`, `Charts`, `MapKit` ou `UniformTypeIdentifiers`).
-- `Tests/`: testes unitários (`VitalPulseTests`) cobrindo `BiometricEnginesTests`, `JournalStoreTests`, `ChartSeriesBuilderTests` e `ActivityEngineTests`.
+- `Shared/`: camada pura de modelos, cache, journal, motores biométricos, de atividade e de histórico, importando **exclusivamente** `Foundation`, `HealthKit` e `CoreLocation` (sem `UIKit`, `SwiftUI`, `Charts`, `MapKit` ou `UniformTypeIdentifiers`).
+- `Tests/`: testes unitários (`VitalPulseTests`) cobrindo `BiometricEnginesTests`, `JournalStoreTests`, `ChartSeriesBuilderTests`, `ActivityEngineTests` e `HistoryEngineTests`.
 
 ## Política de Privacidade e Repositório Público
 
@@ -24,6 +25,6 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 
 ## Artefatos do CI (GitHub Actions)
 
-1. **`unit-tests`:** executa `BiometricEnginesTests`, `JournalStoreTests`, `ChartSeriesBuilderTests` e `ActivityEngineTests` no Simulador iOS (log `unit-tests-log-A6` em falha).
-2. **`VitalPulse-A6`:** contém `VitalPulse-A6.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
-3. **`VitalPulse-A6-Screenshots`:** contém 8 capturas automáticas em `-useMockData` (5 abas em modo claro + `light_activity_detail.png`, `dark_activity.png` e `dark_activity_detail.png`).
+1. **`unit-tests`:** executa `BiometricEnginesTests`, `JournalStoreTests`, `ChartSeriesBuilderTests`, `ActivityEngineTests` e `HistoryEngineTests` no Simulador iOS (log `unit-tests-log-A7` em falha).
+2. **`VitalPulse-A7`:** contém `VitalPulse-A7.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
+3. **`VitalPulse-A7-Screenshots`:** contém 8 capturas automáticas em `-useMockData` (5 abas em modo claro + `light_history_sleep.png`, `dark_history_sleep.png` e `light_history_hrv.png`).

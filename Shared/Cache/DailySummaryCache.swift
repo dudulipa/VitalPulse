@@ -1,7 +1,7 @@
 import Foundation
 
 final class DailySummaryCache: @unchecked Sendable {
-    static let currentSchemaVersion: Int = 1
+    static let currentSchemaVersion: Int = 2
 
     private struct CacheEnvelope<T: Codable>: Codable {
         let cacheSchemaVersion: Int
@@ -101,6 +101,24 @@ final class DailySummaryCache: @unchecked Sendable {
             return nil
         }
         return envelope.payload
+    }
+
+    func loadComputedSummaries(
+        for dayKeys: [String],
+        isMock: Bool
+    ) -> [String: ComputedDaySummary] {
+        var result: [String: ComputedDaySummary] = [:]
+        for key in dayKeys {
+            let url = summaryURL(dayKey: key, isMock: isMock)
+            guard let data = try? Data(contentsOf: url),
+                  let envelope = try? decoder.decode(CacheEnvelope<ComputedDaySummary>.self, from: data),
+                  envelope.cacheSchemaVersion == Self.currentSchemaVersion,
+                  envelope.payload.isMock == isMock else {
+                continue
+            }
+            result[key] = envelope.payload
+        }
+        return result
     }
 
     func loadPreviousDayEndingBattery(

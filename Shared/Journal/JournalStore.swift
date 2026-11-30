@@ -181,7 +181,26 @@ final class JournalStore: @unchecked Sendable {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("VitalPulseMockJournal-\(UUID().uuidString)", isDirectory: true)
         let store = JournalStore(baseURL: tempDir)
-        let todayKey = DayKey.string(for: today, calendar: calendar)
+        let todayStart = calendar.startOfDay(for: today)
+
+        for offset in 1...45 {
+            guard let pastDate = calendar.date(byAdding: .day, value: -offset, to: todayStart) else { continue }
+            let key = DayKey.string(for: pastDate, calendar: calendar)
+            if offset % 2 == 0 || offset % 3 == 0 {
+                store.toggleTag("hydration_ok", for: key, now: pastDate)
+            }
+            if offset % 3 == 1 {
+                store.toggleTag("stretching_mobility", for: key, now: pastDate)
+            }
+            if offset % 5 == 0 {
+                store.toggleTag("caffeine_late", for: key, now: pastDate)
+            }
+            if offset % 6 == 2 {
+                store.toggleTag("muscle_soreness", for: key, now: pastDate)
+            }
+        }
+
+        let todayKey = DayKey.string(for: todayStart, calendar: calendar)
         store.toggleTag("hydration_ok", for: todayKey, now: today)
         store.toggleTag("stretching_mobility", for: todayKey, now: today)
         store.updateNote(

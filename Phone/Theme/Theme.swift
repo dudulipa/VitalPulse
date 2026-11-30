@@ -75,6 +75,11 @@ enum Theme {
         static let hrCurveAreaTop = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.24)
         static let hrCurveAreaBottom = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.02)
 
+        // Universal History chart tokens (7/30/90d)
+        static let historyReferenceBandFill = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.10)
+        static let historyGoalLine = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.78)
+        static let historyBarMuted = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.35)
+
         static func batteryColor(for value: Int?) -> Color {
             guard let value else { return textSecondary }
             if value >= 70 { return batteryHigh }
@@ -165,6 +170,11 @@ enum Theme {
         static let zoneBarHeight: CGFloat = 10
         static let miniChartHeight: CGFloat = 160
         static let minWorkoutStatColumnWidth: CGFloat = 104
+        static let historyChartHeight: CGFloat = 228
+        static let historyPointSymbolSize: CGFloat = 28
+        static let historyDensePointSymbolSize: CGFloat = 14
+        static let historyStatMinColumnWidth: CGFloat = 136
+        static let historyHintIconSize: CGFloat = 12
     }
 
     enum Shadow {

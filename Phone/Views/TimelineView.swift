@@ -69,21 +69,27 @@ struct TimelineView: View {
                 value: "+\(battery.charged)",
                 subtitle: "Sono e repouso",
                 icon: "arrow.up.right.circle.fill",
-                accent: Theme.Colors.batteryHigh
+                accent: Theme.Colors.batteryHigh,
+                historyMetric: .bodyBatteryCharged,
+                inputs: battery.inputsBreakdown
             )
             balanceTile(
                 title: "Drained",
                 value: "-\(battery.drained)",
                 subtitle: "Treinos e stress",
                 icon: "arrow.down.right.circle.fill",
-                accent: Theme.Colors.batteryLow
+                accent: Theme.Colors.batteryLow,
+                historyMetric: .bodyBatteryDrained,
+                inputs: battery.inputsBreakdown
             )
             balanceTile(
                 title: "Left",
                 value: "\(battery.left)",
                 subtitle: "Saldo (0–100)",
                 icon: "bolt.circle.fill",
-                accent: Theme.Colors.batteryColor(for: battery.left)
+                accent: Theme.Colors.batteryColor(for: battery.left),
+                historyMetric: .bodyBatteryLeft,
+                inputs: battery.inputsBreakdown
             )
         }
     }
@@ -93,35 +99,46 @@ struct TimelineView: View {
         value: String,
         subtitle: String,
         icon: String,
-        accent: Color
+        accent: Color,
+        historyMetric: HistoryMetricKind,
+        inputs: [MetricInputItem]
     ) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(spacing: Theme.Spacing.xxs) {
-                Image(systemName: icon)
-                    .font(Theme.Typography.caption)
+        Button {
+            appState.openHistory(for: historyMetric, inputs: inputs)
+        } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Image(systemName: icon)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(accent)
+                    Text(title)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+
+                Text(value)
+                    .font(Theme.Typography.metricValue)
                     .foregroundStyle(accent)
-                Text(title)
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    .contentTransition(.numericText())
+
+                Text(subtitle)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
-
-            Text(value)
-                .font(Theme.Typography.metricValue)
-                .foregroundStyle(accent)
-                .lineLimit(1)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                .contentTransition(.numericText())
-
-            Text(subtitle)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .lineLimit(2)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .vitalCard(padding: Theme.Spacing.sm)
         }
-        .frame(maxHeight: .infinity, alignment: .topLeading)
-        .vitalCard(padding: Theme.Spacing.sm)
+        .buttonStyle(.plain)
     }
 
     // MARK: - 2. 24h Battery Chart Card

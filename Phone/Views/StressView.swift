@@ -73,19 +73,25 @@ struct StressView: View {
                 title: "Lowest",
                 value: stress.lowest.map(String.init) ?? "--",
                 badge: series.lowestTime.map(Self.formatTime) ?? "Sem leitura",
-                color: Theme.Colors.stressCalm
+                color: Theme.Colors.stressCalm,
+                historyMetric: .stressDailyLowest,
+                inputs: stress.inputsBreakdown
             )
             statTile(
                 title: "Atual",
                 value: stress.current.map(String.init) ?? "--",
                 badge: currentZone,
-                color: stressColor(for: stress.current)
+                color: stressColor(for: stress.current),
+                historyMetric: .stressDailyAverage,
+                inputs: stress.inputsBreakdown
             )
             statTile(
                 title: "Highest",
                 value: stress.highest.map(String.init) ?? "--",
                 badge: series.highestTime.map(Self.formatTime) ?? "Sem leitura",
-                color: Theme.Colors.stressHigh
+                color: Theme.Colors.stressHigh,
+                historyMetric: .stressDailyPeak,
+                inputs: stress.inputsBreakdown
             )
         }
     }
@@ -94,33 +100,46 @@ struct StressView: View {
         title: String,
         value: String,
         badge: String,
-        color: Color
+        color: Color,
+        historyMetric: HistoryMetricKind,
+        inputs: [MetricInputItem]
     ) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Text(title)
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+        Button {
+            appState.openHistory(for: historyMetric, inputs: inputs)
+        } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Text(title)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
 
-            Text(value)
-                .font(Theme.Typography.metricValue)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                .contentTransition(.numericText())
-
-            HStack(spacing: Theme.Spacing.xxs) {
-                Circle()
-                    .fill(color)
-                    .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
-                Text(badge)
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                Text(value)
+                    .font(Theme.Typography.metricValue)
+                    .foregroundStyle(Theme.Colors.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    .contentTransition(.numericText())
+
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
+                    Text(badge)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .vitalCard(padding: Theme.Spacing.sm)
         }
-        .frame(maxHeight: .infinity, alignment: .topLeading)
-        .vitalCard(padding: Theme.Spacing.sm)
+        .buttonStyle(.plain)
     }
 
     // MARK: - 2. 24h Stress Chart Card

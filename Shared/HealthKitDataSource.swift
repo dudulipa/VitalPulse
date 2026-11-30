@@ -292,9 +292,23 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         }
         let sleepBatchStart = historyStart.addingTimeInterval(-6 * 3600)
 
+        async let stepsMapTask = fetchDailyCumulativeSums(
+            store: store,
+            quantityType: HKQuantityType(.stepCount),
+            unit: .count(),
+            startDate: historyStart,
+            endDate: targetDayStart
+        )
         async let activeEnergyMapTask = fetchDailyCumulativeSums(
             store: store,
             quantityType: HKQuantityType(.activeEnergyBurned),
+            unit: .kilocalorie(),
+            startDate: historyStart,
+            endDate: targetDayStart
+        )
+        async let basalEnergyMapTask = fetchDailyCumulativeSums(
+            store: store,
+            quantityType: HKQuantityType(.basalEnergyBurned),
             unit: .kilocalorie(),
             startDate: historyStart,
             endDate: targetDayStart
@@ -338,7 +352,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             endDate: targetDayStart
         )
 
+        let stepsByDay = await stepsMapTask
         let activeEnergyByDay = await activeEnergyMapTask
+        _ = await basalEnergyMapTask
         let rhrSamples = await rhrSamplesTask.samples
         let hrvSamples = await hrvSamplesTask.samples
         let respSamples = await respSamplesTask.samples
@@ -359,6 +375,10 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
 
         var output: [DailyBaselineSample] = []
         output.reserveCapacity(days)
+
+        let atlAlpha = 2.0 / 8.0
+        var rollingATL: Double?
+        var rollingBattery = 50
 
         for offset in stride(from: days, through: 1, by: -1) {
             guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
@@ -387,7 +407,13 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             }()
             let wristTemp = tempByDay[key]?.first?.value
             let activeKcal = activeEnergyByDay[key]
+            let stepsCount = stepsByDay[key].map { Int($0.rounded()) }
             let dayWorkouts = workoutsByDay[key] ?? []
+            let workoutMins = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+            let workoutKcalValues = dayWorkouts.compactMap(\.activeEnergyKcal)
+            let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
+                ? (dayWorkouts.isEmpty ? 0.0 : nil)
+                : workoutKcalValues.reduce(0.0, +)
 
             let load = FatigueEngine.computeDailyLoad(
                 workouts: dayWorkouts,
@@ -395,6 +421,30 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 restingHeartRateBpm: rhr,
                 baselineActiveEnergyKcal: avgActiveEnergy
             )
+
+            if let prevATL = rollingATL {
+                rollingATL = atlAlpha * load + (1.0 - atlAlpha) * prevATL
+            } else {
+                rollingATL = load
+            }
+
+            let estCharged: Int?
+            let estDrained: Int?
+            let estLeft: Int?
+            if sleepSummary.totalAsleepMinutes > 0 || load > 0 || (activeKcal ?? 0) > 0 {
+                let sleepRatio = min(1.0, Double(sleepSummary.totalAsleepMinutes) / 480.0)
+                let charged = Int((sleepRatio * 55.0).rounded())
+                let drained = min(65, Int((load * 0.35 + ((activeKcal ?? 0) / 45.0)).rounded()))
+                let nextLeft = min(100, max(5, rollingBattery + charged - drained))
+                rollingBattery = nextLeft
+                estCharged = charged
+                estDrained = drained
+                estLeft = nextLeft
+            } else {
+                estCharged = nil
+                estDrained = nil
+                estLeft = nil
+            }
 
             output.append(
                 DailyBaselineSample(
@@ -409,7 +459,18 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     respiratoryRateAvg: respAvg,
                     wristTemperatureCelsius: wristTemp,
                     activeEnergyKcal: activeKcal,
-                    dailyTrainingLoad: load
+                    dailyTrainingLoad: load,
+                    steps: stepsCount,
+                    workoutMinutes: workoutMins,
+                    workoutCount: dayWorkouts.count,
+                    workoutActiveCaloriesKcal: workoutActiveKcal,
+                    bodyBatteryLeft: estLeft,
+                    bodyBatteryCharged: estCharged,
+                    bodyBatteryDrained: estDrained,
+                    fatigueATL: rollingATL,
+                    stressAverage: nil,
+                    stressLowest: nil,
+                    stressHighest: nil
                 )
             )
         }

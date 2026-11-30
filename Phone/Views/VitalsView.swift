@@ -3,8 +3,6 @@ import SwiftUI
 struct VitalsView: View {
     let appState: AppState
 
-    @State private var selectedCardDetail: VitalCardItem?
-
     private struct VitalCardItem: Identifiable {
         let id: String
         let title: String
@@ -16,6 +14,7 @@ struct VitalsView: View {
         let statusText: String
         let statusStyle: BadgeStyle
         let accent: Color
+        let historyMetric: HistoryMetricKind
         let inputs: [MetricInputItem]
     }
 
@@ -42,7 +41,7 @@ struct VitalsView: View {
                     LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.sm) {
                         ForEach(items) { item in
                             Button {
-                                selectedCardDetail = item
+                                appState.openHistory(for: item.historyMetric, inputs: item.inputs)
                             } label: {
                                 gridCard(item)
                             }
@@ -53,7 +52,7 @@ struct VitalsView: View {
                     VStack(spacing: Theme.Spacing.sm) {
                         ForEach(items) { item in
                             Button {
-                                selectedCardDetail = item
+                                appState.openHistory(for: item.historyMetric, inputs: item.inputs)
                             } label: {
                                 compactRow(item)
                             }
@@ -64,16 +63,6 @@ struct VitalsView: View {
             } else {
                 loadingCard
             }
-        }
-        .sheet(item: $selectedCardDetail) { item in
-            VitalMetricDetailSheet(
-                title: item.title,
-                primaryValue: item.unit.isEmpty ? item.primaryValue : "\(item.primaryValue) \(item.unit)",
-                subtitle: item.subtitle,
-                baselineRange: item.baselineRange,
-                statusText: item.statusText,
-                inputs: item.inputs
-            )
         }
     }
 
@@ -178,6 +167,9 @@ struct VitalsView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 Spacer(minLength: 0)
+                Image(systemName: "chart.xyaxis.line")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
@@ -252,6 +244,10 @@ struct VitalsView: View {
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
+
+            Image(systemName: "chevron.right")
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(Theme.Colors.textSecondary)
         }
         .vitalCard(padding: Theme.Spacing.sm)
     }
@@ -309,6 +305,7 @@ struct VitalsView: View {
             statusText: sleepBadge.text,
             statusStyle: sleepBadge.style,
             accent: Theme.Colors.accent,
+            historyMetric: .sleepDuration,
             inputs: summary.sleepScore.inputsBreakdown
         )
 
@@ -332,6 +329,7 @@ struct VitalsView: View {
             statusText: fatigue.level.label,
             statusStyle: fatigueStyle,
             accent: Theme.Colors.batteryMedium,
+            historyMetric: .fatigueATL,
             inputs: fatigue.inputsBreakdown
         )
 
@@ -356,6 +354,7 @@ struct VitalsView: View {
             statusText: hrvBadge.text,
             statusStyle: hrvBadge.style,
             accent: Theme.Colors.batteryHigh,
+            historyMetric: .hrvSdnn,
             inputs: hrvInputs
         )
 
@@ -381,6 +380,7 @@ struct VitalsView: View {
             statusText: hrBadge.text,
             statusStyle: hrBadge.style,
             accent: Theme.Colors.batteryLow,
+            historyMetric: .sleepHeartRate,
             inputs: hrInputs
         )
 
@@ -404,6 +404,7 @@ struct VitalsView: View {
             statusText: respBadge.text,
             statusStyle: respBadge.style,
             accent: Theme.Colors.stressCalm,
+            historyMetric: .respiratoryRate,
             inputs: respInputs
         )
 
@@ -437,6 +438,7 @@ struct VitalsView: View {
             statusText: tempBadge.text,
             statusStyle: tempBadge.style,
             accent: Theme.Colors.stressModerate,
+            historyMetric: .wristTemperature,
             inputs: tempInputs
         )
 
@@ -481,85 +483,5 @@ struct VitalsView: View {
         formatter.minimumFractionDigits = digits
         formatter.maximumFractionDigits = digits
         return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
-    }
-}
-
-private struct VitalMetricDetailSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let title: String
-    let primaryValue: String
-    let subtitle: String
-    let baselineRange: String
-    let statusText: String
-    let inputs: [MetricInputItem]
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        HStack {
-                            Text(primaryValue)
-                                .font(Theme.Typography.metricHero)
-                                .foregroundStyle(Theme.Colors.textPrimary)
-                            Spacer(minLength: Theme.Spacing.xs)
-                            Text(statusText)
-                                .font(Theme.Typography.captionBold)
-                                .foregroundStyle(Theme.Colors.accent)
-                                .padding(.horizontal, Theme.Spacing.xs)
-                                .padding(.vertical, Theme.Spacing.xxs)
-                                .background(Theme.Colors.accentSoft)
-                                .clipShape(Capsule())
-                        }
-                        Text(subtitle)
-                            .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textSecondary)
-                        Text(baselineRange)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.textSecondary)
-                    }
-                    .vitalCard()
-
-                    VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                        Text("Entradas usadas")
-                            .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
-
-                        ForEach(inputs) { item in
-                            HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                                Text(item.label)
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(Theme.Colors.textSecondary)
-                                Spacer(minLength: Theme.Spacing.xs)
-                                Text(item.value)
-                                    .font(Theme.Typography.mono)
-                                    .foregroundStyle(Theme.Colors.textPrimary)
-                                    .multilineTextAlignment(.trailing)
-                            }
-                            .padding(.vertical, Theme.Spacing.xxs)
-                        }
-                    }
-                    .vitalCard()
-
-                    Text("Histórico detalhado de 7 / 30 / 90 dias será ativado na Fase A7.")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-                .padding(Theme.Spacing.md)
-            }
-            .background(Theme.Colors.background)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") {
-                        dismiss()
-                    }
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.accent)
-                }
-            }
-        }
     }
 }

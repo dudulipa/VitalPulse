@@ -215,3 +215,18 @@ $$\text{Percentual}_z = \frac{T_z}{\sum_{k=1}^{5} T_k} \times 100\%$$
    - $\text{FC}_{+1\text{m}}$ = média das amostras em `(endDate + 60 s) ± 15 s`
    - $\text{Recuperação} = \max(0,\; \text{FC}_{\text{fim}} - \text{FC}_{+1\text{m}})$
 3. **Sem leitura:** se não houver amostra nativa nem amostras válidas nas duas janelas pós-treino, retorna `nil` (**`"Sem leitura pós-treino"`**).
+
+---
+
+## 8. Históricos de 7, 30 e 90 Dias e Regra de Tendência
+
+### Preservação de Lacunas (`"Sem dados"`)
+- Ao montar séries históricas de `7`, `30` ou `90` dias (`HistoryEngine`), toda a grade cronológica diária é preservada, mas dias sem leitura em sinais fisiológicos (**Sono**, **`VFC (SDNN)`**, **FC no Sono/Repouso**, **Frequência Respiratória**, **Temperatura do Pulso** e **Stress**) permanecem explicitamente como `nil` (**`"Sem dados"`**).
+- Esses dias **nunca** são preenchidos com `0`, não entram no cálculo de média/mínimo/máximo e quebram a linha contínua do gráfico para evitar interpolação enganosa em períodos sem uso do relógio.
+
+### Tendência do Período (`trendDeltaText`)
+- Divide-se a janela selecionada (`7`, `30` ou `90` dias) em duas metades cronológicas iguais: **metade anterior** ($H_1$) e **metade recente** ($H_2$).
+- Calcula-se a média apenas sobre os dias válidos de cada metade ($\bar{x}_{H_1}$ e $\bar{x}_{H_2}$). Quando ambas as metades possuem ao menos 1 dia válido e $|\bar{x}_{H_1}| > 0$:
+  $$\Delta\% = \frac{\bar{x}_{H_2} - \bar{x}_{H_1}}{|\bar{x}_{H_1}|} \times 100\%$$
+- Para **Temperatura do Pulso**, a tendência é exibida em desvio absoluto ($\bar{x}_{H_2} - \bar{x}_{H_1}$ em `°C`).
+- Para **Tags do Journal**, a tendência compara a diferença absoluta de dias marcados entre a metade recente e a metade anterior.

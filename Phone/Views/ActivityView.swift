@@ -119,47 +119,65 @@ struct ActivityView: View {
                     title: "Treinos",
                     value: "\(workouts.count)",
                     icon: "figure.run",
-                    tint: Theme.Colors.accent
+                    tint: Theme.Colors.accent,
+                    historyMetric: .workoutCount
                 )
                 summaryTile(
-                    title: "Tempo Total",
+                    title: "Tempo",
                     value: RawSleepSummary.formatDuration(minutes: totalDurationMinutes),
                     icon: "clock.fill",
-                    tint: Theme.Colors.batteryHigh
+                    tint: Theme.Colors.batteryHigh,
+                    historyMetric: .workoutDuration
                 )
                 summaryTile(
-                    title: "Calorias Ativas",
+                    title: "Calorias",
                     value: "\(Self.formatInt(totalKcal)) kcal",
                     icon: "flame.fill",
-                    tint: Theme.Colors.batteryMedium
+                    tint: Theme.Colors.batteryMedium,
+                    historyMetric: .workoutActiveCalories
                 )
             }
         }
         .vitalCard()
     }
 
-    private func summaryTile(title: String, value: String, icon: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            HStack(spacing: Theme.Spacing.xxs) {
-                Image(systemName: icon)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .lineLimit(1)
-            }
+    private func summaryTile(
+        title: String,
+        value: String,
+        icon: String,
+        tint: Color,
+        historyMetric: HistoryMetricKind
+    ) -> some View {
+        Button {
+            appState.openHistory(for: historyMetric)
+        } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Image(systemName: icon)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(tint)
+                    Text(title)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
 
-            Text(value)
-                .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                Text(value)
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.Spacing.sm)
+            .background(Theme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .buttonStyle(.plain)
     }
 
     // MARK: - Lista de Treinos

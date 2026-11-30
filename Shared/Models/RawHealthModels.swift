@@ -93,10 +93,7 @@ struct RawSleepSummary: Sendable, Codable, Equatable {
     }
 
     static func formatDuration(minutes: Int) -> String {
-        let clamped = max(0, minutes)
-        let hours = clamped / 60
-        let mins = clamped % 60
-        return String(format: "%dh %02dm", hours, mins)
+        DurationFormatter.formatHoursMinutes(totalMinutes: minutes)
     }
 }
 
@@ -135,6 +132,69 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     let activeEnergyKcal: Double?
     let dailyTrainingLoad: Double
 
+    // Campos estendidos da Fase A7 (histórico universal de 7/30/90 dias)
+    let steps: Int?
+    let workoutMinutes: Int
+    let workoutCount: Int
+    let workoutActiveCaloriesKcal: Double?
+    let bodyBatteryLeft: Int?
+    let bodyBatteryCharged: Int?
+    let bodyBatteryDrained: Int?
+    let fatigueATL: Double?
+    let stressAverage: Double?
+    let stressLowest: Double?
+    let stressHighest: Double?
+
+    init(
+        dayKey: String,
+        date: Date,
+        totalSleepMinutes: Int,
+        remMinutes: Int,
+        deepMinutes: Int,
+        restingHeartRateBpm: Double?,
+        sleepHeartRateAvgBpm: Double?,
+        hrvSdnAvgMs: Double?,
+        respiratoryRateAvg: Double?,
+        wristTemperatureCelsius: Double?,
+        activeEnergyKcal: Double?,
+        dailyTrainingLoad: Double,
+        steps: Int? = nil,
+        workoutMinutes: Int = 0,
+        workoutCount: Int = 0,
+        workoutActiveCaloriesKcal: Double? = nil,
+        bodyBatteryLeft: Int? = nil,
+        bodyBatteryCharged: Int? = nil,
+        bodyBatteryDrained: Int? = nil,
+        fatigueATL: Double? = nil,
+        stressAverage: Double? = nil,
+        stressLowest: Double? = nil,
+        stressHighest: Double? = nil
+    ) {
+        self.dayKey = dayKey
+        self.date = date
+        self.totalSleepMinutes = totalSleepMinutes
+        self.remMinutes = remMinutes
+        self.deepMinutes = deepMinutes
+        self.restingHeartRateBpm = restingHeartRateBpm
+        self.sleepHeartRateAvgBpm = sleepHeartRateAvgBpm
+        self.hrvSdnAvgMs = hrvSdnAvgMs
+        self.respiratoryRateAvg = respiratoryRateAvg
+        self.wristTemperatureCelsius = wristTemperatureCelsius
+        self.activeEnergyKcal = activeEnergyKcal
+        self.dailyTrainingLoad = dailyTrainingLoad
+        self.steps = steps
+        self.workoutMinutes = workoutMinutes
+        self.workoutCount = workoutCount
+        self.workoutActiveCaloriesKcal = workoutActiveCaloriesKcal
+        self.bodyBatteryLeft = bodyBatteryLeft
+        self.bodyBatteryCharged = bodyBatteryCharged
+        self.bodyBatteryDrained = bodyBatteryDrained
+        self.fatigueATL = fatigueATL
+        self.stressAverage = stressAverage
+        self.stressLowest = stressLowest
+        self.stressHighest = stressHighest
+    }
+
     var hasAnyBiometricData: Bool {
         totalSleepMinutes > 0
             || restingHeartRateBpm != nil
@@ -143,6 +203,7 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             || respiratoryRateAvg != nil
             || wristTemperatureCelsius != nil
             || (activeEnergyKcal ?? 0) > 0
+            || (steps ?? 0) > 0
             || dailyTrainingLoad > 0
     }
 }

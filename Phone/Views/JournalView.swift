@@ -131,7 +131,9 @@ struct JournalView: View {
                 icon: "bed.double.fill",
                 valueText: "\(RawSleepSummary.formatDuration(minutes: sleepMinutes)) / \(goals.formattedSleepTarget)",
                 progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
-                achieved: sleepMinutes >= goals.sleepTargetMinutes
+                achieved: sleepMinutes >= goals.sleepTargetMinutes,
+                historyMetric: .sleepDuration,
+                inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
             )
 
             goalProgressRow(
@@ -139,7 +141,9 @@ struct JournalView: View {
                 icon: "figure.walk",
                 valueText: "\(Self.formatInt(steps)) / \(Self.formatInt(goals.stepsTarget))",
                 progress: Double(steps) / Double(max(1, goals.stepsTarget)),
-                achieved: steps >= goals.stepsTarget
+                achieved: steps >= goals.stepsTarget,
+                historyMetric: .steps,
+                inputs: []
             )
 
             goalProgressRow(
@@ -147,7 +151,9 @@ struct JournalView: View {
                 icon: "flame.fill",
                 valueText: "\(Self.formatInt(activeKcal)) / \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
                 progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
-                achieved: activeKcal >= goals.activeEnergyTargetKcal
+                achieved: activeKcal >= goals.activeEnergyTargetKcal,
+                historyMetric: .activeEnergy,
+                inputs: []
             )
 
             goalProgressRow(
@@ -157,7 +163,9 @@ struct JournalView: View {
                     ? "Nenhum treino registrado"
                     : "\(dayWorkouts.count) treino(s) • \(RawSleepSummary.formatDuration(minutes: workoutMinutes))",
                 progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
-                achieved: !dayWorkouts.isEmpty
+                achieved: !dayWorkouts.isEmpty,
+                historyMetric: .workoutDuration,
+                inputs: []
             )
         }
         .vitalCard()
@@ -168,46 +176,57 @@ struct JournalView: View {
         icon: String,
         valueText: String,
         progress: Double,
-        achieved: Bool
+        achieved: Bool,
+        historyMetric: HistoryMetricKind,
+        inputs: [MetricInputItem]
     ) -> some View {
         let clamped = min(max(progress, 0.0), 1.0)
-        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: icon)
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.accent)
+        return Button {
+            appState.openHistory(for: historyMetric, inputs: inputs)
+        } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Image(systemName: icon)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.accent)
 
-                Text(title)
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    Text(title)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
 
-                Spacer(minLength: Theme.Spacing.xs)
+                    Spacer(minLength: Theme.Spacing.xs)
 
-                Text(valueText)
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    Text(valueText)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
-                Image(systemName: achieved ? "checkmark.circle.fill" : "circle")
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.border)
-            }
+                    Image(systemName: achieved ? "checkmark.circle.fill" : "circle")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.border)
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Theme.Colors.ringTrack)
-                    Capsule()
-                        .fill(achieved ? Theme.Colors.batteryHigh : Theme.Colors.accent)
-                        .frame(width: geo.size.width * clamped)
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Theme.Colors.ringTrack)
+                        Capsule()
+                            .fill(achieved ? Theme.Colors.batteryHigh : Theme.Colors.accent)
+                            .frame(width: geo.size.width * clamped)
+                    }
+                }
+                .frame(height: Theme.Sizes.progressBarHeight)
             }
-            .frame(height: Theme.Sizes.progressBarHeight)
+            .padding(Theme.Spacing.sm)
+            .background(Theme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .buttonStyle(.plain)
     }
 
     // MARK: - 2. Check-in Rápido (Tags Manuais)
@@ -234,13 +253,14 @@ struct JournalView: View {
             LazyVGrid(columns: tagColumns, spacing: Theme.Spacing.xs) {
                 ForEach(HabitTagDefinition.defaultCatalog) { tag in
                     let isSelected = selectedSet.contains(tag.id)
-                    Button {
-                        appState.toggleJournalTag(tag.id)
-                    } label: {
-                        tagChip(tag, isSelected: isSelected)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    tagChip(tag, isSelected: isSelected)
+                        .contextMenu {
+                            Button {
+                                appState.openHistory(for: .habitTag(id: tag.id, title: tag.title))
+                            } label: {
+                                Label("Ver histórico 7/30/90d", systemImage: "chart.xyaxis.line")
+                            }
+                        }
                 }
             }
         }
@@ -266,28 +286,49 @@ struct JournalView: View {
             selectedBorder = Theme.Colors.accent
         }
 
-        return HStack(spacing: Theme.Spacing.xs) {
-            Image(systemName: tag.symbolName)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
+        return HStack(spacing: Theme.Spacing.xxs) {
+            Button {
+                appState.toggleJournalTag(tag.id)
+            } label: {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Image(systemName: tag.symbolName)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
 
-            Text(tag.title)
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textPrimary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    Text(tag.title)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
-            Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-            if isSelected {
-                Image(systemName: "checkmark")
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(selectedFg)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(selectedFg)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Theme.Sizes.buttonMinHeight, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+
+            Button {
+                appState.openHistory(for: .habitTag(id: tag.id, title: tag.title))
+            } label: {
+                Image(systemName: "chart.xyaxis.line")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
+                    .padding(Theme.Spacing.xxs)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ver histórico de \(tag.title)")
         }
         .padding(.horizontal, Theme.Spacing.sm)
-        .padding(.vertical, Theme.Spacing.xs)
+        .padding(.vertical, Theme.Spacing.xxs)
         .frame(maxWidth: .infinity, minHeight: Theme.Sizes.buttonMinHeight, alignment: .leading)
         .background(isSelected ? selectedBg : Theme.Colors.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))

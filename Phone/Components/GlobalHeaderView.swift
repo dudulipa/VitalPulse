@@ -11,11 +11,20 @@ struct GlobalHeaderView: View {
 
                 Spacer(minLength: Theme.Spacing.xs)
 
-                BodyBatteryRingView(
-                    value: appState.batteryPreviewValue,
-                    progress: appState.batteryProgress,
-                    displayText: appState.batteryDisplayText
-                )
+                Button {
+                    appState.openHistory(
+                        for: .bodyBatteryLeft,
+                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
+                    )
+                } label: {
+                    BodyBatteryRingView(
+                        value: appState.batteryPreviewValue,
+                        progress: appState.batteryProgress,
+                        displayText: appState.batteryDisplayText
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias da Bateria Corporal")
 
                 Spacer(minLength: Theme.Spacing.xs)
 
