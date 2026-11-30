@@ -1,0 +1,15 @@
+# XcodeGen generated project
+VitalPulse.xcodeproj/
+
+# Build & IPA packaging artifacts
+build/
+Payload/
+*.ipa
+
+# macOS & Xcode metadata
+.DS_Store
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/

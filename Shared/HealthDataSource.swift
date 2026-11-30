@@ -1,0 +1,22 @@
+import Foundation
+
+struct HealthAuthResult: Sendable {
+    let isHealthDataAvailable: Bool
+    let requestSucceeded: Bool
+    let errorDescription: String?
+    let timestamp: Date
+}
+
+struct StepsReadResult: Sendable {
+    let steps: Int
+    let startDate: Date
+    let endDate: Date
+    let errorDescription: String?
+    let sourceLabel: String
+}
+
+protocol HealthDataSource: Sendable {
+    var isMock: Bool { get }
+    func requestAuthorization() async -> HealthAuthResult
+    func fetchTodaySteps() async -> StepsReadResult
+}
