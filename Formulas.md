@@ -161,3 +161,57 @@ $$\text{CTL}_t = \alpha_{\text{CTL}} \cdot L_t + (1 - \alpha_{\text{CTL}}) \cdot
 $$\text{Left} = \text{clamp}(\text{startLevel} + \text{Charged} - \text{Drained},\; 0,\; 100)$$
 
 A curva `batteryTimeline` distribui a recarga noturna pelos blocos do sono e aplica drenagens de treinos e stress bloco a bloco (de 30 em 30 min), sempre respeitando o clamping `[0, 100]`.
+
+---
+
+## 6. Zonas Cardíacas (Z1 a Z5)
+
+### Entradas
+- Amostras de frequência cardíaca (`bpm`) registradas durante o intervalo do treino (`[startDate, endDate]`), ordenadas cronologicamente.
+- **Frequência Cardíaca Máxima configurável (`maxHeartRateBpm`)** em `UserGoals` (padrão: **`190 bpm`**, ajustável entre `120` e `230 bpm` na tela de Perfil/Metas).
+
+### Faixas Percentuais
+Com $f = \text{FC} / \text{FC}_{\text{máx}}$:
+
+| Zona | Rótulo | Faixa de `% FC Máx` | Classificação |
+| :--- | :--- | :---: | :--- |
+| **Z1** | Recuperação | `50–60%` | $f < 0{,}60$ (inclui aquecimento e descanso abaixo de `50%`) |
+| **Z2** | Aeróbico Leve | `60–70%` | $0{,}60 \le f < 0{,}70$ |
+| **Z3** | Tempo | `70–80%` | $0{,}70 \le f < 0{,}80$ |
+| **Z4** | Limiar | `80–90%` | $0{,}80 \le f < 0{,}90$ |
+| **Z5** | Máximo | `90–100%+` | $f \ge 0{,}90$ |
+
+### Cálculo de Tempo por Zona e Limite de Lacuna
+Para cada amostra $i$ com instante $t_i$ (e $t_{i+1}$ sendo a próxima amostra ou `workoutEnd` na última amostra):
+
+$$\Delta t_i = \min\big(60\text{ s},\; \max(0,\; t_{i+1} - t_i)\big)$$
+
+- O limite máximo de **`60 segundos`** por intervalo impede que uma queda de sinal do sensor óptico (ex.: 5 minutos sem leitura) infle artificialmente o tempo de uma única zona.
+- O percentual de cada zona é normalizado sobre o tempo total válido contabilizado:
+
+$$\text{Percentual}_z = \frac{T_z}{\sum_{k=1}^{5} T_k} \times 100\%$$
+
+- **Caso de borda (sem amostras de FC):** retorna as 5 zonas (`Z1` a `Z5`) com faixas de `bpm` calculadas, duração `0h 00m` e `0%` (garantia de zero `NaN`).
+
+---
+
+## 7. Baseline por Esporte e Recuperação Cardíaca
+
+### Baseline por Esporte (Janela de 90 Dias)
+- Para um treino alvo de modalidade `activityTypeCode`, o motor filtra treinos anteriores da **mesma modalidade** (`id != target.id`) ocorridos nos **90 dias anteriores** (`target.startDate - 90d <= startDate < target.startDate`).
+- **Mínimo obrigatório:** **`3 treinos anteriores`** compatíveis.
+  - Se houver `< 3` treinos compatíveis: `hasBaseline = false`, exibindo explicitamente o estado **`"Sem baseline"`** com a contagem atual (`X de 3`).
+  - Se houver `>= 3` treinos compatíveis: calcula a média histórica e o delta do treino atual para:
+    - **Duração:** $\Delta\% = \frac{\text{duração} - \bar{d}}{\bar{d}} \times 100$
+    - **Calorias Ativas:** $\Delta\% = \frac{\text{kcal} - \bar{e}}{\bar{e}} \times 100$
+    - **FC Média:** $\Delta\text{bpm} = \text{FC}_{\text{média}} - \overline{\text{FC}}$
+    - **Distância (quando aplicável):** $\Delta\% = \frac{\text{dist} - \bar{s}}{\bar{s}} \times 100$
+  - Todas as divisões verificam denominador $> 0$ para evitar `NaN` ou `Infinity`.
+
+### Recuperação Cardíaca (1 Minuto Pós-Treino)
+1. **Fonte primária (`Apple Saúde (1 min)`):** leitura direta de `HKQuantityType(.heartRateRecoveryOneMinute)` na janela próxima ao encerramento do treino (`[endDate - 1 min, endDate + 15 min]`).
+2. **Fallback calculado (`Calculado via FC pós-treino`):** quando não existe amostra nativa de recuperação, o motor busca amostras de `heartRate` nos 2 minutos após o encerramento e estima a queda em `bpm`:
+   - $\text{FC}_{\text{fim}}$ = média das amostras em `endDate ± 15 s`
+   - $\text{FC}_{+1\text{m}}$ = média das amostras em `(endDate + 60 s) ± 15 s`
+   - $\text{Recuperação} = \max(0,\; \text{FC}_{\text{fim}} - \text{FC}_{+1\text{m}})$
+3. **Sem leitura:** se não houver amostra nativa nem amostras válidas nas duas janelas pós-treino, retorna `nil` (**`"Sem leitura pós-treino"`**).

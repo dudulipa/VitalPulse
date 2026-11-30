@@ -21,4 +21,10 @@ protocol HealthDataSource: Sendable {
     func fetchTodaySteps() async -> StepsReadResult
     func fetchRawMetrics(for date: Date) async -> RawDayMetrics
     func fetchBaselineHistory(endingAt date: Date, days: Int) async -> [DailyBaselineSample]
+    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary]
+    func fetchWorkoutDetail(
+        for workout: RawWorkoutSummary,
+        allLoadedWorkouts: [RawWorkoutSummary],
+        maxHeartRateBpm: Int
+    ) async -> WorkoutDetailData
 }

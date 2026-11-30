@@ -1089,6 +1089,297 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         return (true, allPoints, nil)
     }
 
+    // MARK: - On-Demand Activity Tab Queries (Fase A6)
+
+    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary] {
+        guard HKHealthStore.isHealthDataAvailable(), let store else {
+            return []
+        }
+
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: referenceDate)
+        let endDate = calendar.isDateInToday(referenceDate)
+            ? Date()
+            : (calendar.date(byAdding: .day, value: 1, to: dayStart) ?? referenceDate)
+
+        let predicate: NSPredicate?
+        if let days = period.dayWindow {
+            let startDate = calendar.date(byAdding: .day, value: -days, to: dayStart)
+                ?? dayStart.addingTimeInterval(-Double(days) * 86_400)
+            predicate = HKQuery.predicateForSamples(
+                withStart: startDate,
+                end: endDate,
+                options: .strictStartDate
+            )
+        } else {
+            predicate = HKQuery.predicateForSamples(
+                withStart: nil,
+                end: endDate,
+                options: []
+            )
+        }
+
+        let sortDescriptor = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+
+        let hkWorkouts: [HKWorkout] = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKObjectType.workoutType(),
+                predicate: predicate,
+                limit: HKObjectQueryNoLimit,
+                sortDescriptors: [sortDescriptor]
+            ) { _, samples, _ in
+                continuation.resume(returning: (samples as? [HKWorkout]) ?? [])
+            }
+            store.execute(query)
+        }
+
+        var summaries: [RawWorkoutSummary] = []
+        summaries.reserveCapacity(hkWorkouts.count)
+
+        for (index, workout) in hkWorkouts.enumerated() {
+            let energy = workout
+                .statistics(for: HKQuantityType(.activeEnergyBurned))?
+                .sumQuantity()?
+                .doubleValue(for: .kilocalorie())
+            let distanceMeters = workout.totalDistance?.doubleValue(for: .meter())
+            let avgHR = workout
+                .statistics(for: HKQuantityType(.heartRate))?
+                .averageQuantity()?
+                .doubleValue(for: Self.bpmUnit)
+            let maxHR = workout
+                .statistics(for: HKQuantityType(.heartRate))?
+                .maximumQuantity()?
+                .doubleValue(for: Self.bpmUnit)
+
+            let isIndoor = (workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool) ?? false
+            let hasGPSRoute: Bool
+            if isIndoor {
+                hasGPSRoute = false
+            } else if index < 30 {
+                hasGPSRoute = await hasWorkoutRouteObject(store: store, workout: workout)
+            } else {
+                hasGPSRoute = (distanceMeters ?? 0) > 0
+            }
+
+            summaries.append(
+                RawWorkoutSummary(
+                    id: workout.uuid,
+                    activityTypeCode: workout.workoutActivityType.rawValue,
+                    activityName: Self.localizedActivityName(for: workout.workoutActivityType),
+                    startDate: workout.startDate,
+                    endDate: workout.endDate,
+                    durationSeconds: workout.duration,
+                    activeEnergyKcal: energy,
+                    distanceMeters: distanceMeters,
+                    avgHeartRateBpm: avgHR,
+                    maxHeartRateBpm: maxHR,
+                    hasGPSRoute: hasGPSRoute,
+                    routePointCount: 0,
+                    routePoints: [],
+                    sourceName: workout.sourceRevision.source.name
+                )
+            )
+        }
+
+        return summaries
+    }
+
+    func fetchWorkoutDetail(
+        for workout: RawWorkoutSummary,
+        allLoadedWorkouts: [RawWorkoutSummary],
+        maxHeartRateBpm: Int
+    ) async -> WorkoutDetailData {
+        guard HKHealthStore.isHealthDataAvailable(), let store else {
+            let emptyZones = ActivityEngine.computeHeartRateZones(
+                samples: [],
+                workoutStart: workout.startDate,
+                workoutEnd: workout.endDate,
+                maxHeartRateBpm: maxHeartRateBpm
+            )
+            let baseline = ActivityEngine.computeSportBaseline(for: workout, history: allLoadedWorkouts)
+            return WorkoutDetailData(
+                summary: workout,
+                heartRateSamples: [],
+                routeCoordinates: [],
+                zones: emptyZones,
+                sportBaseline: baseline,
+                heartRateRecoveryBpm: nil,
+                heartRateRecoverySource: "Sem leitura pós-treino",
+                detailErrors: ["HealthKit indisponível neste dispositivo."]
+            )
+        }
+
+        let baselineWindowStart = workout.startDate.addingTimeInterval(
+            -Double(ActivityEngine.sportBaselineWindowDays) * 86_400.0
+        )
+
+        async let hrSamplesTask = fetchQuantitySamples(
+            store: store,
+            quantityType: HKQuantityType(.heartRate),
+            unit: Self.bpmUnit,
+            startDate: workout.startDate,
+            endDate: workout.endDate
+        )
+        async let routeTask = fetchWorkoutRouteCoordinates(store: store, workoutID: workout.id)
+        async let nativeRecoveryTask = fetchLatestQuantitySample(
+            store: store,
+            quantityType: HKQuantityType(.heartRateRecoveryOneMinute),
+            unit: Self.bpmUnit,
+            startDate: workout.endDate.addingTimeInterval(-60),
+            endDate: workout.endDate.addingTimeInterval(15 * 60)
+        )
+        async let postWorkoutHRTask = fetchQuantitySamples(
+            store: store,
+            quantityType: HKQuantityType(.heartRate),
+            unit: Self.bpmUnit,
+            startDate: workout.endDate.addingTimeInterval(-15),
+            endDate: workout.endDate.addingTimeInterval(120)
+        )
+        async let history90dTask = fetchLightweightWorkouts(
+            store: store,
+            startDate: baselineWindowStart,
+            endDate: workout.startDate
+        )
+
+        let hrResult = await hrSamplesTask
+        let routeResult = await routeTask
+        let nativeRecoveryResult = await nativeRecoveryTask
+        let postWorkoutHRResult = await postWorkoutHRTask
+        let history90d = await history90dTask
+
+        var detailErrors: [String] = []
+        if let err = hrResult.error { detailErrors.append("FC do treino: \(err)") }
+        if let err = routeResult.error { detailErrors.append("Rota GPS: \(err)") }
+        if let err = nativeRecoveryResult.error { detailErrors.append("Recuperação: \(err)") }
+
+        let hrSamplesAsc = hrResult.samples.sorted { $0.date < $1.date }
+        let downsampledCoords = ActivityEngine.downsampleCoordinates(
+            routeResult.coordinates,
+            maxCount: ActivityEngine.maxMapRoutePoints
+        )
+
+        let hrValues = hrSamplesAsc.map(\.value)
+        let computedAvgHR: Double? = workout.avgHeartRateBpm
+            ?? (hrValues.isEmpty ? nil : hrValues.reduce(0, +) / Double(hrValues.count))
+        let computedMaxHR: Double? = workout.maxHeartRateBpm ?? hrValues.max()
+
+        let enrichedSummary = RawWorkoutSummary(
+            id: workout.id,
+            activityTypeCode: workout.activityTypeCode,
+            activityName: workout.activityName,
+            startDate: workout.startDate,
+            endDate: workout.endDate,
+            durationSeconds: workout.durationSeconds,
+            activeEnergyKcal: workout.activeEnergyKcal,
+            distanceMeters: workout.distanceMeters,
+            avgHeartRateBpm: computedAvgHR,
+            maxHeartRateBpm: computedMaxHR,
+            hasGPSRoute: !downsampledCoords.isEmpty || workout.hasGPSRoute,
+            routePointCount: downsampledCoords.count,
+            routePoints: [],
+            sourceName: workout.sourceName
+        )
+
+        let zones = ActivityEngine.computeHeartRateZones(
+            samples: hrSamplesAsc,
+            workoutStart: workout.startDate,
+            workoutEnd: workout.endDate,
+            maxHeartRateBpm: maxHeartRateBpm
+        )
+
+        let combinedHistory = history90d + allLoadedWorkouts
+        let sportBaseline = ActivityEngine.computeSportBaseline(
+            for: enrichedSummary,
+            history: combinedHistory
+        )
+
+        let recoveryBpm: Double?
+        let recoverySource: String
+        if let nativeVal = nativeRecoveryResult.value {
+            recoveryBpm = nativeVal
+            recoverySource = "Apple Saúde (1 min)"
+        } else if let fallbackVal = ActivityEngine.computeFallbackHeartRateRecovery(
+            workoutEnd: workout.endDate,
+            postWorkoutSamples: postWorkoutHRResult.samples
+        ) {
+            recoveryBpm = fallbackVal
+            recoverySource = "Calculado via FC pós-treino"
+        } else {
+            recoveryBpm = nil
+            recoverySource = "Sem leitura pós-treino"
+        }
+
+        return WorkoutDetailData(
+            summary: enrichedSummary,
+            heartRateSamples: hrSamplesAsc,
+            routeCoordinates: downsampledCoords,
+            zones: zones,
+            sportBaseline: sportBaseline,
+            heartRateRecoveryBpm: recoveryBpm,
+            heartRateRecoverySource: recoverySource,
+            detailErrors: detailErrors
+        )
+    }
+
+    private func hasWorkoutRouteObject(store: HKHealthStore, workout: HKWorkout) async -> Bool {
+        let routePredicate = HKQuery.predicateForObjects(from: workout)
+        return await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKSeriesType.workoutRoute(),
+                predicate: routePredicate,
+                limit: 1,
+                sortDescriptors: nil
+            ) { _, samples, _ in
+                continuation.resume(returning: !(samples?.isEmpty ?? true))
+            }
+            store.execute(query)
+        }
+    }
+
+    private func fetchWorkoutRouteCoordinates(
+        store: HKHealthStore,
+        workoutID: UUID
+    ) async -> (coordinates: [GeoCoordinate], error: String?) {
+        let predicate = HKQuery.predicateForObject(with: workoutID)
+        let workoutFetch: (workout: HKWorkout?, error: String?) = await withCheckedContinuation { continuation in
+            let query = HKSampleQuery(
+                sampleType: HKObjectType.workoutType(),
+                predicate: predicate,
+                limit: 1,
+                sortDescriptors: nil
+            ) { _, samples, error in
+                if let error {
+                    if Self.isNoDataError(error) {
+                        continuation.resume(returning: (nil, nil))
+                    } else {
+                        continuation.resume(returning: (nil, Self.formatError(error)))
+                    }
+                    return
+                }
+                continuation.resume(returning: ((samples as? [HKWorkout])?.first, nil))
+            }
+            store.execute(query)
+        }
+
+        if let err = workoutFetch.error {
+            return ([], err)
+        }
+        guard let hkWorkout = workoutFetch.workout else {
+            return ([], nil)
+        }
+
+        let routeResult = await fetchWorkoutRoutePoints(store: store, workout: hkWorkout)
+        let coords = routeResult.points.map { pt in
+            GeoCoordinate(
+                latitude: pt.latitude,
+                longitude: pt.longitude,
+                altitudeMeters: pt.altitude,
+                timestamp: pt.timestamp
+            )
+        }
+        return (coords, routeResult.error)
+    }
+
     // MARK: - Helpers
 
     private static var bpmUnit: HKUnit {

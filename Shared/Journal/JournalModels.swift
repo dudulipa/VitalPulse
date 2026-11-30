@@ -13,16 +13,55 @@ struct UserGoals: Sendable, Codable, Equatable {
     static let activeEnergyMaxKcal: Int = 4000
     static let activeEnergyStepKcal: Int = 50
 
+    static let maxHeartRateMinBpm: Int = 120
+    static let maxHeartRateMaxBpm: Int = 230
+    static let maxHeartRateStepBpm: Int = 1
+    static let defaultMaxHeartRateBpm: Int = 190
+
     var sleepTargetMinutes: Int
     var stepsTarget: Int
     var activeEnergyTargetKcal: Int
     var restingHRAlertThresholdBpm: Int?
+    var maxHeartRateBpm: Int
+
+    enum CodingKeys: String, CodingKey {
+        case sleepTargetMinutes
+        case stepsTarget
+        case activeEnergyTargetKcal
+        case restingHRAlertThresholdBpm
+        case maxHeartRateBpm
+    }
+
+    init(
+        sleepTargetMinutes: Int,
+        stepsTarget: Int,
+        activeEnergyTargetKcal: Int,
+        restingHRAlertThresholdBpm: Int?,
+        maxHeartRateBpm: Int = UserGoals.defaultMaxHeartRateBpm
+    ) {
+        self.sleepTargetMinutes = sleepTargetMinutes
+        self.stepsTarget = stepsTarget
+        self.activeEnergyTargetKcal = activeEnergyTargetKcal
+        self.restingHRAlertThresholdBpm = restingHRAlertThresholdBpm
+        self.maxHeartRateBpm = maxHeartRateBpm
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.sleepTargetMinutes = try container.decode(Int.self, forKey: .sleepTargetMinutes)
+        self.stepsTarget = try container.decode(Int.self, forKey: .stepsTarget)
+        self.activeEnergyTargetKcal = try container.decode(Int.self, forKey: .activeEnergyTargetKcal)
+        self.restingHRAlertThresholdBpm = try container.decodeIfPresent(Int.self, forKey: .restingHRAlertThresholdBpm)
+        self.maxHeartRateBpm = try container.decodeIfPresent(Int.self, forKey: .maxHeartRateBpm)
+            ?? Self.defaultMaxHeartRateBpm
+    }
 
     static let `default` = UserGoals(
         sleepTargetMinutes: 480,
         stepsTarget: 8000,
         activeEnergyTargetKcal: 500,
-        restingHRAlertThresholdBpm: nil
+        restingHRAlertThresholdBpm: nil,
+        maxHeartRateBpm: UserGoals.defaultMaxHeartRateBpm
     )
 
     var formattedSleepTarget: String {
@@ -35,12 +74,14 @@ struct UserGoals: Sendable, Codable, Equatable {
         let clampedSteps = min(Self.stepsMax, max(Self.stepsMin, stepsTarget))
         let clampedKcal = min(Self.activeEnergyMaxKcal, max(Self.activeEnergyMinKcal, activeEnergyTargetKcal))
         let clampedAlert = restingHRAlertThresholdBpm.map { min(120, max(40, $0)) }
+        let clampedMaxHR = min(Self.maxHeartRateMaxBpm, max(Self.maxHeartRateMinBpm, maxHeartRateBpm))
 
         return UserGoals(
             sleepTargetMinutes: snappedSleep,
             stepsTarget: clampedSteps,
             activeEnergyTargetKcal: clampedKcal,
-            restingHRAlertThresholdBpm: clampedAlert
+            restingHRAlertThresholdBpm: clampedAlert,
+            maxHeartRateBpm: clampedMaxHR
         )
     }
 }

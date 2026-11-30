@@ -307,4 +307,300 @@ struct MockDataSource: HealthDataSource {
         }
         return samples
     }
+
+    // MARK: - Activity Tab Synthetic Catalog (7 workouts across 90 days — zero personal data)
+
+    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary] {
+        let catalog = Self.buildSyntheticCatalog(referenceDate: referenceDate)
+        guard let days = period.dayWindow else {
+            return catalog
+        }
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: referenceDate)
+        let cutoff = calendar.date(byAdding: .day, value: -days, to: dayStart)
+            ?? dayStart.addingTimeInterval(-Double(days) * 86_400)
+        return catalog.filter { $0.startDate >= cutoff }
+    }
+
+    func fetchWorkoutDetail(
+        for workout: RawWorkoutSummary,
+        allLoadedWorkouts: [RawWorkoutSummary],
+        maxHeartRateBpm: Int
+    ) async -> WorkoutDetailData {
+        let catalog = Self.buildSyntheticCatalog(referenceDate: Date())
+        let hrSamples = Self.buildSyntheticHeartRateSamples(for: workout)
+        let routeCoords = workout.hasGPSRoute ? Self.buildSyntheticGPSLoop(for: workout) : []
+
+        let zones = ActivityEngine.computeHeartRateZones(
+            samples: hrSamples,
+            workoutStart: workout.startDate,
+            workoutEnd: workout.endDate,
+            maxHeartRateBpm: maxHeartRateBpm
+        )
+
+        let baseline = ActivityEngine.computeSportBaseline(
+            for: workout,
+            history: catalog + allLoadedWorkouts
+        )
+
+        let recoveryBpm: Double?
+        let recoverySource: String
+        if workout.activityTypeCode == 37 {
+            recoveryBpm = 29.0
+            recoverySource = "Apple Saúde (1 min)"
+        } else if workout.activityTypeCode == 50 {
+            let postSamples = [
+                TimedMetricSample(value: 138.0, date: workout.endDate.addingTimeInterval(4), sourceName: "Apple Watch (Mock)"),
+                TimedMetricSample(value: 119.0, date: workout.endDate.addingTimeInterval(62), sourceName: "Apple Watch (Mock)")
+            ]
+            recoveryBpm = ActivityEngine.computeFallbackHeartRateRecovery(
+                workoutEnd: workout.endDate,
+                postWorkoutSamples: postSamples
+            )
+            recoverySource = recoveryBpm != nil ? "Calculado via FC pós-treino" : "Sem leitura pós-treino"
+        } else {
+            recoveryBpm = 24.0
+            recoverySource = "Apple Saúde (1 min)"
+        }
+
+        let enrichedSummary = RawWorkoutSummary(
+            id: workout.id,
+            activityTypeCode: workout.activityTypeCode,
+            activityName: workout.activityName,
+            startDate: workout.startDate,
+            endDate: workout.endDate,
+            durationSeconds: workout.durationSeconds,
+            activeEnergyKcal: workout.activeEnergyKcal,
+            distanceMeters: workout.distanceMeters,
+            avgHeartRateBpm: workout.avgHeartRateBpm,
+            maxHeartRateBpm: workout.maxHeartRateBpm,
+            hasGPSRoute: !routeCoords.isEmpty,
+            routePointCount: routeCoords.count,
+            routePoints: [],
+            sourceName: workout.sourceName
+        )
+
+        return WorkoutDetailData(
+            summary: enrichedSummary,
+            heartRateSamples: hrSamples,
+            routeCoordinates: routeCoords,
+            zones: zones,
+            sportBaseline: baseline,
+            heartRateRecoveryBpm: recoveryBpm,
+            heartRateRecoverySource: recoverySource,
+            detailErrors: []
+        )
+    }
+
+    private static func buildSyntheticCatalog(referenceDate: Date) -> [RawWorkoutSummary] {
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: referenceDate)
+
+        func makeDate(daysAgo: Int, hour: Int, minute: Int) -> Date {
+            let base = calendar.date(byAdding: .day, value: -daysAgo, to: todayStart) ?? todayStart
+            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: base) ?? base
+        }
+
+        // 7 treinos sintéticos ao longo de 90 dias:
+        // - 4 Corridas ao ar livre (GPS + 3 anteriores -> COM baseline de esporte)
+        // - 2 Musculações indoor (sem GPS + apenas 1 anterior -> "Sem baseline")
+        // - 1 Ciclismo ao ar livre (GPS + 0 anteriores -> "Sem baseline")
+        let run1Start = makeDate(daysAgo: 0, hour: 7, minute: 30)
+        let run1 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000101")!,
+            activityTypeCode: 37,
+            activityName: "Corrida",
+            startDate: run1Start,
+            endDate: run1Start.addingTimeInterval(42 * 60),
+            durationSeconds: 42 * 60,
+            activeEnergyKcal: 438.0,
+            distanceMeters: 6850.0,
+            avgHeartRateBpm: 154.0,
+            maxHeartRateBpm: 179.0,
+            hasGPSRoute: true,
+            routePointCount: 120,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let strength1Start = makeDate(daysAgo: 1, hour: 18, minute: 10)
+        let strength1 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000102")!,
+            activityTypeCode: 50,
+            activityName: "Musculação",
+            startDate: strength1Start,
+            endDate: strength1Start.addingTimeInterval(52 * 60),
+            durationSeconds: 52 * 60,
+            activeEnergyKcal: 312.0,
+            distanceMeters: nil,
+            avgHeartRateBpm: 121.0,
+            maxHeartRateBpm: 149.0,
+            hasGPSRoute: false,
+            routePointCount: 0,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let cycleStart = makeDate(daysAgo: 5, hour: 6, minute: 45)
+        let cycle1 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000103")!,
+            activityTypeCode: 13,
+            activityName: "Ciclismo",
+            startDate: cycleStart,
+            endDate: cycleStart.addingTimeInterval(64 * 60),
+            durationSeconds: 64 * 60,
+            activeEnergyKcal: 565.0,
+            distanceMeters: 24_200.0,
+            avgHeartRateBpm: 141.0,
+            maxHeartRateBpm: 167.0,
+            hasGPSRoute: true,
+            routePointCount: 140,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let run2Start = makeDate(daysAgo: 11, hour: 7, minute: 15)
+        let run2 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000104")!,
+            activityTypeCode: 37,
+            activityName: "Corrida",
+            startDate: run2Start,
+            endDate: run2Start.addingTimeInterval(38 * 60),
+            durationSeconds: 38 * 60,
+            activeEnergyKcal: 395.0,
+            distanceMeters: 6100.0,
+            avgHeartRateBpm: 150.0,
+            maxHeartRateBpm: 173.0,
+            hasGPSRoute: true,
+            routePointCount: 110,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let strength2Start = makeDate(daysAgo: 18, hour: 18, minute: 25)
+        let strength2 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000105")!,
+            activityTypeCode: 50,
+            activityName: "Musculação",
+            startDate: strength2Start,
+            endDate: strength2Start.addingTimeInterval(48 * 60),
+            durationSeconds: 48 * 60,
+            activeEnergyKcal: 285.0,
+            distanceMeters: nil,
+            avgHeartRateBpm: 116.0,
+            maxHeartRateBpm: 142.0,
+            hasGPSRoute: false,
+            routePointCount: 0,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let run3Start = makeDate(daysAgo: 36, hour: 7, minute: 20)
+        let run3 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000106")!,
+            activityTypeCode: 37,
+            activityName: "Corrida",
+            startDate: run3Start,
+            endDate: run3Start.addingTimeInterval(46 * 60),
+            durationSeconds: 46 * 60,
+            activeEnergyKcal: 470.0,
+            distanceMeters: 7400.0,
+            avgHeartRateBpm: 156.0,
+            maxHeartRateBpm: 180.0,
+            hasGPSRoute: true,
+            routePointCount: 130,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let run4Start = makeDate(daysAgo: 62, hour: 7, minute: 10)
+        let run4 = RawWorkoutSummary(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000107")!,
+            activityTypeCode: 37,
+            activityName: "Corrida",
+            startDate: run4Start,
+            endDate: run4Start.addingTimeInterval(35 * 60),
+            durationSeconds: 35 * 60,
+            activeEnergyKcal: 360.0,
+            distanceMeters: 5600.0,
+            avgHeartRateBpm: 147.0,
+            maxHeartRateBpm: 169.0,
+            hasGPSRoute: true,
+            routePointCount: 105,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        return [run1, strength1, cycle1, run2, strength2, run3, run4]
+    }
+
+    private static func buildSyntheticHeartRateSamples(for workout: RawWorkoutSummary) -> [TimedMetricSample] {
+        let stepSeconds: Double = 30.0
+        let count = max(12, Int(workout.durationSeconds / stepSeconds))
+        let isIndoorStrength = workout.activityTypeCode == 50
+
+        var samples: [TimedMetricSample] = []
+        samples.reserveCapacity(count)
+
+        for i in 0..<count {
+            let progress = Double(i) / Double(max(1, count - 1))
+            let sampleDate = workout.startDate.addingTimeInterval(Double(i) * stepSeconds)
+
+            let bpm: Double
+            if isIndoorStrength {
+                // Musculação: séries alternadas entre Z1, Z2, Z3 e picos breves em Z4
+                let wave = sin(progress * .pi * 10.0)
+                bpm = 118.0 + wave * 20.0 + (progress < 0.12 ? -14.0 : 0.0)
+            } else {
+                // Corrida / Ciclismo: aquecimento Z1 -> Z2 -> tempo Z3 -> limiar Z4 -> sprint Z5 -> desaquecimento Z2
+                switch progress {
+                case 0.0..<0.10:
+                    bpm = 104.0 + progress * 120.0
+                case 0.10..<0.30:
+                    bpm = 122.0 + (progress - 0.10) * 60.0
+                case 0.30..<0.60:
+                    bpm = 142.0 + sin(progress * 20.0) * 5.0
+                case 0.60..<0.82:
+                    bpm = 161.0 + sin(progress * 24.0) * 6.0
+                case 0.82..<0.93:
+                    bpm = 175.0 + sin(progress * 18.0) * 4.0
+                default:
+                    bpm = 145.0 - (progress - 0.93) * 320.0
+                }
+            }
+
+            samples.append(
+                TimedMetricSample(
+                    value: max(88.0, min(188.0, bpm.rounded())),
+                    date: sampleDate,
+                    sourceName: "Apple Watch (Mock)"
+                )
+            )
+        }
+        return samples
+    }
+
+    private static func buildSyntheticGPSLoop(for workout: RawWorkoutSummary) -> [GeoCoordinate] {
+        // Circuito fechado sintético em área pública (zero dados pessoais)
+        let centerLat = -23.5874
+        let centerLon = -46.6576
+        let radiusLat = workout.activityTypeCode == 13 ? 0.011 : 0.0045
+        let radiusLon = workout.activityTypeCode == 13 ? 0.014 : 0.0058
+        let pointCount = 120
+        let stepSeconds = workout.durationSeconds / Double(pointCount)
+
+        return (0...pointCount).map { idx in
+            let theta = (Double(idx) / Double(pointCount)) * 2.0 * .pi
+            // Leve ondulação para lembrar pista real de parque
+            let wobble = 1.0 + 0.14 * sin(3.0 * theta) + 0.08 * cos(2.0 * theta)
+            let lat = centerLat + radiusLat * wobble * sin(theta)
+            let lon = centerLon + radiusLon * wobble * cos(theta)
+            return GeoCoordinate(
+                latitude: lat,
+                longitude: lon,
+                altitudeMeters: 760.0 + 8.0 * sin(2.0 * theta),
+                timestamp: workout.startDate.addingTimeInterval(Double(idx) * stepSeconds)
+            )
+        }
+    }
 }

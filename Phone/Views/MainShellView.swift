@@ -38,7 +38,7 @@ struct MainShellView: View {
         case .stress:
             StressView(appState: appState)
         case .activity:
-            ActivityPlaceholderView(appState: appState)
+            ActivityView(appState: appState)
         }
     }
 }

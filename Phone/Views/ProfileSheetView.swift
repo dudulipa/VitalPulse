@@ -108,6 +108,15 @@ struct ProfileSheetView: View {
             }
         )
 
+        let maxHRBinding = Binding<Int>(
+            get: { appState.userGoals.maxHeartRateBpm },
+            set: { newVal in
+                var updated = appState.userGoals
+                updated.maxHeartRateBpm = newVal
+                appState.updateGoals(updated)
+            }
+        )
+
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label("Metas Pessoais", systemImage: "target")
                 .font(Theme.Typography.headline)
@@ -164,6 +173,24 @@ struct ProfileSheetView: View {
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Text("\(Self.formatInt(appState.userGoals.activeEnergyTargetKcal)) kcal")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.accent)
+                }
+            }
+            .padding(Theme.Spacing.sm)
+            .background(Theme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            Stepper(
+                value: maxHRBinding,
+                in: UserGoals.maxHeartRateMinBpm...UserGoals.maxHeartRateMaxBpm,
+                step: UserGoals.maxHeartRateStepBpm
+            ) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("FC Máxima (Zonas Z1–Z5)")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    Text("\(appState.userGoals.maxHeartRateBpm) bpm")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.accent)
                 }

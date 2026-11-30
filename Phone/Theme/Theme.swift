@@ -60,11 +60,36 @@ enum Theme {
         static let stressZoneModerateFill = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.06)
         static let stressZoneHighFill = dynamic(light: 0xDC2626, dark: 0xF87171, alpha: 0.07)
 
+        // Heart rate zone tokens (Z1-Z5) & GPS map tokens
+        static let zone1 = dynamic(light: 0x0EA5E9, dark: 0x38BDF8)
+        static let zone2 = dynamic(light: 0x10B981, dark: 0x34D399)
+        static let zone3 = dynamic(light: 0xD97706, dark: 0xFBBF24)
+        static let zone4 = dynamic(light: 0xEA580C, dark: 0xFB923C)
+        static let zone5 = dynamic(light: 0xE11D48, dark: 0xFB7185)
+
+        static let mapRouteStroke = dynamic(light: 0x0284C7, dark: 0x38BDF8)
+        static let mapStartPin = dynamic(light: 0x059669, dark: 0x34D399)
+        static let mapEndPin = dynamic(light: 0xE11D48, dark: 0xFB7185)
+
+        static let hrCurveLine = dynamic(light: 0xE11D48, dark: 0xFB7185)
+        static let hrCurveAreaTop = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.24)
+        static let hrCurveAreaBottom = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.02)
+
         static func batteryColor(for value: Int?) -> Color {
             guard let value else { return textSecondary }
             if value >= 70 { return batteryHigh }
             if value >= 35 { return batteryMedium }
             return batteryLow
+        }
+
+        static func zoneColor(for level: HeartRateZoneLevel) -> Color {
+            switch level {
+            case .z1: return zone1
+            case .z2: return zone2
+            case .z3: return zone3
+            case .z4: return zone4
+            case .z5: return zone5
+            }
         }
     }
 
@@ -131,6 +156,15 @@ enum Theme {
         static let chartLegendSwatchHeight: CGFloat = 8
         static let chartLegendLineHeight: CGFloat = 3
         static let chartDashPattern: [CGFloat] = [4, 4]
+        static let mapPreviewHeight: CGFloat = 220
+        static let mapRouteLineWidth: CGFloat = 4
+        static let mapPinSize: CGFloat = 24
+        static let mapPinBorderWidth: CGFloat = 2
+        static let mapRegionPaddingFactor: Double = 1.35
+        static let mapMinimumSpanDelta: Double = 0.004
+        static let zoneBarHeight: CGFloat = 10
+        static let miniChartHeight: CGFloat = 160
+        static let minWorkoutStatColumnWidth: CGFloat = 104
     }
 
     enum Shadow {

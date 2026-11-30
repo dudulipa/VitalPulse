@@ -57,6 +57,8 @@ final class AppState {
     var selectedDate: Date
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
+    var selectedActivityPeriod: ActivityPeriodFilter = .days30
+    var selectedWorkoutForDetail: RawWorkoutSummary?
     var vitalsLayoutMode: VitalsLayoutMode {
         didSet {
             defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
@@ -75,6 +77,12 @@ final class AppState {
     private(set) var isLoadingRawMetrics: Bool = false
     private(set) var manualReloadNonce: Int = 0
     private(set) var lastCacheClearDate: Date?
+    private(set) var activityWorkouts: [RawWorkoutSummary] = []
+    private(set) var isLoadingActivityWorkouts: Bool = false
+    private(set) var activeWorkoutDetail: WorkoutDetailData?
+    private(set) var isLoadingWorkoutDetail: Bool = false
+
+    private var shouldAutoOpenFirstWorkoutDetail: Bool
 
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
@@ -113,6 +121,7 @@ final class AppState {
         self.selectedDate = calendar.startOfDay(for: Date())
         self.isMockMode = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
+        self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
         self.persistenceSnapshot = persistence.snapshot()
 
         if let rawLayout = defaults.string(forKey: Self.layoutModeKey),
@@ -150,6 +159,10 @@ final class AppState {
 
     var reloadKey: String {
         "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(manualReloadNonce)"
+    }
+
+    var activityReloadKey: String {
+        "\(selectedActivityPeriod.rawValue)-\(isMockMode)-\(manualReloadNonce)"
     }
 
     var isToday: Bool {
@@ -360,6 +373,52 @@ final class AppState {
         summaryCache.saveComputedSummary(summary, referenceNow: now, calendar: calendar)
     }
 
+    // MARK: - Activity Tab & On-Demand Workout Detail (Fase A6)
+
+    func loadActivityWorkouts() async {
+        let targetPeriod = selectedActivityPeriod
+        let targetMock = isMockMode
+        let source = activeSource
+
+        isLoadingActivityWorkouts = true
+        defer { isLoadingActivityWorkouts = false }
+
+        let fetched = await source.fetchWorkouts(for: targetPeriod, referenceDate: Date())
+        guard !Task.isCancelled else { return }
+        guard selectedActivityPeriod == targetPeriod && isMockMode == targetMock else { return }
+
+        activityWorkouts = fetched
+
+        if shouldAutoOpenFirstWorkoutDetail, let first = fetched.first {
+            shouldAutoOpenFirstWorkoutDetail = false
+            selectedWorkoutForDetail = first
+            await loadWorkoutDetail(for: first)
+        }
+    }
+
+    func loadWorkoutDetail(for workout: RawWorkoutSummary) async {
+        let targetMock = isMockMode
+        let targetMaxHR = userGoals.maxHeartRateBpm
+        let loadedHistory = activityWorkouts
+        let source = activeSource
+
+        if activeWorkoutDetail?.summary.id != workout.id {
+            activeWorkoutDetail = nil
+        }
+        isLoadingWorkoutDetail = true
+        defer { isLoadingWorkoutDetail = false }
+
+        let detail = await source.fetchWorkoutDetail(
+            for: workout,
+            allLoadedWorkouts: loadedHistory,
+            maxHeartRateBpm: targetMaxHR
+        )
+        guard !Task.isCancelled else { return }
+        guard isMockMode == targetMock else { return }
+
+        activeWorkoutDetail = detail
+    }
+
     func requestAuthorization() async {
         guard !isBusy else { return }
         isBusy = true
@@ -389,6 +448,9 @@ final class AppState {
         stepsResult = nil
         rawMetrics = nil
         computedSummary = nil
+        activityWorkouts = []
+        activeWorkoutDetail = nil
+        selectedWorkoutForDetail = nil
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1

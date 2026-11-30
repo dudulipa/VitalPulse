@@ -1,0 +1,350 @@
+import SwiftUI
+
+struct ActivityView: View {
+    @Bindable var appState: AppState
+
+    private var summaryColumns: [GridItem] {
+        [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.xs)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            headerSection
+            periodSelector
+            periodSummaryCard
+            workoutsListCard
+        }
+        .task(id: appState.activityReloadKey) {
+            await appState.loadActivityWorkouts()
+        }
+        .sheet(item: $appState.selectedWorkoutForDetail) { workout in
+            WorkoutDetailView(appState: appState, workout: workout)
+        }
+    }
+
+    // MARK: - Header
+
+    private var headerSection: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("Activity")
+                    .font(Theme.Typography.largeTitle)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Text("Treinos, baseline por esporte, GPS e zonas Z1–Z5")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            if appState.isLoadingActivityWorkouts {
+                ProgressView()
+                    .tint(Theme.Colors.accent)
+            }
+        }
+    }
+
+    // MARK: - Filtro de Período
+
+    private var periodSelector: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            ForEach(ActivityPeriodFilter.allCases) { period in
+                let isSelected = period == appState.selectedActivityPeriod
+                Button {
+                    appState.selectedActivityPeriod = period
+                } label: {
+                    Text(period.rawValue)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(
+                            isSelected ? Theme.Colors.onAccent : Theme.Colors.textSecondary
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Theme.Spacing.xs)
+                        .padding(.horizontal, Theme.Spacing.xxs)
+                        .background(
+                            isSelected ? Theme.Colors.accent : Theme.Colors.surface
+                        )
+                        .clipShape(Capsule())
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    isSelected ? Theme.Colors.accent : Theme.Colors.border,
+                                    lineWidth: Theme.Sizes.borderWidth
+                                )
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: - Resumo Compacto do Período
+
+    private var periodSummaryCard: some View {
+        let workouts = appState.activityWorkouts
+        let totalDurationMinutes = Int(
+            (workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded()
+        )
+        let totalKcal = Int(
+            workouts.compactMap(\.activeEnergyKcal).reduce(0.0, +).rounded()
+        )
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(spacing: Theme.Spacing.xs) {
+                Label("Resumo (\(appState.selectedActivityPeriod.rawValue))", systemImage: "chart.bar.fill")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Spacer(minLength: Theme.Spacing.xs)
+                Text(appState.modeLabel)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(
+                        appState.isMockMode
+                            ? Theme.Colors.mockBadgeForeground
+                            : Theme.Colors.liveBadgeForeground
+                    )
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxs)
+                    .background(
+                        appState.isMockMode
+                            ? Theme.Colors.mockBadgeBackground
+                            : Theme.Colors.liveBadgeBackground
+                    )
+                    .clipShape(Capsule())
+            }
+
+            LazyVGrid(columns: summaryColumns, spacing: Theme.Spacing.xs) {
+                summaryTile(
+                    title: "Treinos",
+                    value: "\(workouts.count)",
+                    icon: "figure.run",
+                    tint: Theme.Colors.accent
+                )
+                summaryTile(
+                    title: "Tempo Total",
+                    value: RawSleepSummary.formatDuration(minutes: totalDurationMinutes),
+                    icon: "clock.fill",
+                    tint: Theme.Colors.batteryHigh
+                )
+                summaryTile(
+                    title: "Calorias Ativas",
+                    value: "\(Self.formatInt(totalKcal)) kcal",
+                    icon: "flame.fill",
+                    tint: Theme.Colors.batteryMedium
+                )
+            }
+        }
+        .vitalCard()
+    }
+
+    private func summaryTile(title: String, value: String, icon: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            HStack(spacing: Theme.Spacing.xxs) {
+                Image(systemName: icon)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(tint)
+                Text(title)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Text(value)
+                .font(Theme.Typography.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.Spacing.sm)
+        .background(Theme.Colors.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+    }
+
+    // MARK: - Lista de Treinos
+
+    private var workoutsListCard: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(spacing: Theme.Spacing.xs) {
+                Text("Treinos Recentes")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                Spacer(minLength: Theme.Spacing.xs)
+                Text("\(appState.activityWorkouts.count) registro(s)")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+
+            if appState.isLoadingActivityWorkouts && appState.activityWorkouts.isEmpty {
+                HStack(spacing: Theme.Spacing.sm) {
+                    ProgressView()
+                        .tint(Theme.Colors.accent)
+                    Text("Carregando treinos do período...")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Theme.Spacing.md)
+                .background(Theme.Colors.surfaceElevated)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            } else if appState.activityWorkouts.isEmpty {
+                emptyWorkoutsState
+            } else {
+                VStack(spacing: Theme.Spacing.xs) {
+                    ForEach(appState.activityWorkouts) { workout in
+                        workoutRowButton(workout)
+                    }
+                }
+            }
+        }
+        .vitalCard()
+    }
+
+    private var emptyWorkoutsState: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Label("Nenhum treino encontrado neste período", systemImage: "figure.run.circle")
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+
+            Text("Tente ampliar o filtro para \"90 dias\" ou \"Tudo\", ou verifique as permissões do app Saúde no Perfil.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.Spacing.md)
+        .background(Theme.Colors.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+    }
+
+    private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
+        Button {
+            appState.selectedWorkoutForDetail = workout
+        } label: {
+            HStack(spacing: Theme.Spacing.sm) {
+                Image(systemName: workout.sportSymbolName)
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.accent)
+                    .frame(
+                        width: Theme.Sizes.iconButtonDiameter,
+                        height: Theme.Sizes.iconButtonDiameter
+                    )
+                    .background(Theme.Colors.accentSoft)
+                    .clipShape(Circle())
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Text(workout.activityName)
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .lineLimit(1)
+
+                        gpsBadge(hasGPS: workout.hasGPSRoute)
+                    }
+
+                    Text(Self.formatWorkoutDate(workout.startDate))
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+
+                    HStack(spacing: Theme.Spacing.sm) {
+                        if let dist = workout.distanceMeters, dist > 0 {
+                            Label(Self.formatDistance(dist), systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                        }
+
+                        if let avgHR = workout.avgHeartRateBpm {
+                            Label("\(Int(avgHR.rounded())) bpm", systemImage: "heart.fill")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                        }
+                    }
+                }
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
+                    Text(workout.formattedDuration)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .lineLimit(1)
+
+                    if let kcal = workout.activeEnergyKcal {
+                        Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .lineLimit(1)
+                    } else {
+                        Text("-- kcal")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+            .padding(Theme.Spacing.sm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func gpsBadge(hasGPS: Bool) -> some View {
+        Text(hasGPS ? "GPS" : "Indoor")
+            .font(Theme.Typography.captionBold)
+            .foregroundStyle(
+                hasGPS ? Theme.Colors.liveBadgeForeground : Theme.Colors.textSecondary
+            )
+            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.vertical, Theme.Spacing.xxs)
+            .background(
+                hasGPS ? Theme.Colors.liveBadgeBackground : Theme.Colors.surface
+            )
+            .clipShape(Capsule())
+    }
+
+    // MARK: - Formatters
+
+    private static let dateTimeFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "dd MMM • HH:mm"
+        return f
+    }()
+
+    private static let intFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        return f
+    }()
+
+    private static let distanceFormatter: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 2
+        f.maximumFractionDigits = 2
+        return f
+    }()
+
+    private static func formatWorkoutDate(_ date: Date) -> String {
+        dateTimeFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+    }
+
+    private static func formatInt(_ value: Int) -> String {
+        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
+
+    private static func formatDistance(_ meters: Double) -> String {
+        let km = meters / 1000.0
+        let formatted = distanceFormatter.string(from: NSNumber(value: km)) ?? String(format: "%.2f", km)
+        return "\(formatted) km"
+    }
+}

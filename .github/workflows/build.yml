@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A5)
+name: Build VitalPulse (Fase A6)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    name: Unit Tests (Engines + Journal + Charts)
+    name: Unit Tests (Engines + Journal + Charts + Activity)
     runs-on: macos-26
 
     steps:
@@ -78,7 +78,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-A5
+          name: unit-tests-log-A6
           path: build/unit-tests.log
           if-no-files-found: warn
 
@@ -119,7 +119,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A5
+          name: xcodebuild-log-A6
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -136,13 +136,13 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A5.ipa Payload
+        run: zip -qr VitalPulse-A6.ipa Payload
 
-      - name: Upload VitalPulse-A5 IPA artifact
+      - name: Upload VitalPulse-A6 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A5
-          path: VitalPulse-A5.ipa
+          name: VitalPulse-A6
+          path: VitalPulse-A6.ipa
           if-no-files-found: error
 
   simulator-screenshots:
@@ -235,21 +235,31 @@ jobs:
             capture_tab() {
               local out_file="$1"
               local tab_name="$2"
+              local extra_flag="${3:-}"
+              local wait_secs="${4:-5}"
               echo "--- Capturing ${out_file} ---"
               xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
               sleep 1
-              xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name"
-              sleep 5
+              if [ -n "$extra_flag" ]; then
+                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" "$extra_flag"
+              else
+                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name"
+              fi
+              sleep "$wait_secs"
               xcrun simctl io "$SIM_UDID" screenshot "$out_file"
               local attempt=1
               while [ "$attempt" -le 2 ]; do
                 local fsize
                 fsize=$(stat -f%z "$out_file" 2>/dev/null || echo 0)
-                if [ "$fsize" -ge 120000 ] && [ "$fsize" -le 2000000 ]; then
+                if [ "$fsize" -ge 120000 ] && [ "$fsize" -le 2800000 ]; then
                   break
                 fi
                 echo "Retrying screenshot ${out_file} (attempt ${attempt}, size ${fsize} bytes)..."
-                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" || true
+                if [ -n "$extra_flag" ]; then
+                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" "$extra_flag" || true
+                else
+                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" || true
+                fi
                 sleep 4
                 xcrun simctl io "$SIM_UDID" screenshot "$out_file"
                 attempt=$((attempt + 1))
@@ -261,21 +271,21 @@ jobs:
             for tab in vitals journal timeline stress activity; do
               capture_tab "screenshots/light_${tab}.png" "$tab"
             done
+            capture_tab "screenshots/light_activity_detail.png" "activity" "-openFirstWorkoutDetail" 7
 
-            echo "=== Capturing Dark Mode screenshots (vitals, timeline, stress) ==="
+            echo "=== Capturing Dark Mode screenshots (activity + detail) ==="
             xcrun simctl ui "$SIM_UDID" appearance dark
-            capture_tab "screenshots/dark_vitals.png" "vitals"
-            capture_tab "screenshots/dark_timeline.png" "timeline"
-            capture_tab "screenshots/dark_stress.png" "stress"
+            capture_tab "screenshots/dark_activity.png" "activity"
+            capture_tab "screenshots/dark_activity_detail.png" "activity" "-openFirstWorkoutDetail" 7
 
             echo "=== Screenshots summary ==="
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-A5-Screenshots artifact
+      - name: Upload VitalPulse-A6-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A5-Screenshots
+          name: VitalPulse-A6-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -283,6 +293,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-A5
+          name: simulator-log-A6
           path: build/sim/simulator.log
           if-no-files-found: warn
