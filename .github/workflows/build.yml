@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A0)
+name: Build VitalPulse (Fase A1)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ios-a0:
+  build-ipa:
     name: Build Unsigned IPA (iOS 17.0+)
     runs-on: macos-26
 
@@ -44,7 +44,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A0
+          name: xcodebuild-log-A1
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -61,11 +61,134 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A0.ipa Payload
+        run: zip -qr VitalPulse-A1.ipa Payload
 
-      - name: Upload VitalPulse-A0 IPA artifact
+      - name: Upload VitalPulse-A1 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A0
-          path: VitalPulse-A0.ipa
+          name: VitalPulse-A1
+          path: VitalPulse-A1.ipa
           if-no-files-found: error
+
+  simulator-screenshots:
+    name: Simulator Screenshots (Light & Dark)
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Select available iPhone Simulator dynamically
+        run: |
+          mkdir -p build/sim
+          python3 - <<'PY' | tee build/sim/simulator.log
+          import json, os, subprocess, sys
+
+          raw = subprocess.check_output(
+              ["xcrun", "simctl", "list", "devices", "available", "-j"],
+              text=True
+          )
+          data = json.loads(raw)
+          devices_by_runtime = data.get("devices", {})
+
+          # Prefer newest iOS runtime, then first available iPhone device
+          ios_runtimes = sorted(
+              [k for k in devices_by_runtime.keys() if "iOS" in k],
+              reverse=True
+          )
+          selected = None
+          for rt in ios_runtimes:
+              for dev in devices_by_runtime.get(rt, []):
+                  if dev.get("isAvailable", False) and dev.get("name", "").startswith("iPhone"):
+                      selected = (rt, dev["name"], dev["udid"])
+                      break
+              if selected:
+                  break
+
+          if not selected:
+              print("ERROR: No available iPhone simulator found.", file=sys.stderr)
+              sys.exit(1)
+
+          rt, name, udid = selected
+          print(f"Selected Simulator: {name} | UDID: {udid} | Runtime: {rt}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
+              env_file.write(f"SIM_UDID={udid}\n")
+              env_file.write(f"SIM_NAME={name}\n")
+          PY
+
+      - name: Build Debug for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project VitalPulse.xcodeproj \
+            -scheme VitalPulse \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "id=$SIM_UDID" \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/sim/simulator.log
+
+      - name: Boot simulator, install app, and capture screenshots
+        run: |
+          set -o pipefail
+          {
+            echo "=== Booting simulator $SIM_NAME ($SIM_UDID) ==="
+            xcrun simctl boot "$SIM_UDID" || true
+            xcrun simctl bootstatus "$SIM_UDID" -b
+
+            APP_PATH=$(find build/sim/Build/Products/Debug-iphonesimulator -maxdepth 2 -name "VitalPulse.app" | head -n 1)
+            echo "=== Installing $APP_PATH ==="
+            test -n "$APP_PATH"
+            xcrun simctl install "$SIM_UDID" "$APP_PATH"
+
+            mkdir -p screenshots
+            BUNDLE_ID="com.r7x3n9b5w2.vitalpulse"
+
+            echo "=== Capturing Light Mode screenshots ==="
+            xcrun simctl ui "$SIM_UDID" appearance light
+            for tab in vitals journal timeline stress activity; do
+              echo "--- Capturing light_${tab}.png ---"
+              xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+              xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab"
+              sleep 2
+              xcrun simctl io "$SIM_UDID" screenshot "screenshots/light_${tab}.png"
+            done
+
+            echo "=== Capturing Dark Mode screenshot ==="
+            xcrun simctl ui "$SIM_UDID" appearance dark
+            xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+            xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab vitals
+            sleep 2
+            xcrun simctl io "$SIM_UDID" screenshot "screenshots/dark_vitals.png"
+
+            echo "=== Screenshots summary ==="
+            ls -lh screenshots/
+          } 2>&1 | tee -a build/sim/simulator.log
+
+      - name: Upload VitalPulse-A1-Screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VitalPulse-A1-Screenshots
+          path: screenshots/
+          if-no-files-found: error
+
+      - name: Upload simulator log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-log-A1
+          path: build/sim/simulator.log
+          if-no-files-found: warn

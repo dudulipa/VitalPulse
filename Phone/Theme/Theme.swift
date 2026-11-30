@@ -1,0 +1,163 @@
+import SwiftUI
+import UIKit
+
+enum Theme {
+    enum Colors {
+        private static func dynamic(light: UInt32, dark: UInt32, alpha: CGFloat = 1.0) -> Color {
+            Color(
+                uiColor: UIColor { traits in
+                    let hex = traits.userInterfaceStyle == .dark ? dark : light
+                    let r = CGFloat((hex >> 16) & 0xFF) / 255.0
+                    let g = CGFloat((hex >> 8) & 0xFF) / 255.0
+                    let b = CGFloat(hex & 0xFF) / 255.0
+                    return UIColor(red: r, green: g, blue: b, alpha: alpha)
+                }
+            )
+        }
+
+        static let background = dynamic(light: 0xF3F6FA, dark: 0x090D16)
+        static let surface = dynamic(light: 0xFFFFFF, dark: 0x131A28)
+        static let surfaceElevated = dynamic(light: 0xEAF0F7, dark: 0x1B2538)
+        static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
+        static let textSecondary = dynamic(light: 0x64748B, dark: 0x94A3B8)
+        static let border = dynamic(light: 0xDFE6F0, dark: 0x253249)
+        static let accent = dynamic(light: 0x0284C7, dark: 0x38BDF8)
+        static let accentSoft = dynamic(light: 0x0284C7, dark: 0x38BDF8, alpha: 0.14)
+        static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x06101B)
+
+        static let batteryHigh = dynamic(light: 0x059669, dark: 0x34D399)
+        static let batteryMedium = dynamic(light: 0xD97706, dark: 0xFBBF24)
+        static let batteryLow = dynamic(light: 0xE11D48, dark: 0xFB7185)
+
+        static let stressCalm = dynamic(light: 0x0891B2, dark: 0x22D3EE)
+        static let stressModerate = dynamic(light: 0xD97706, dark: 0xFBBF24)
+        static let stressHigh = dynamic(light: 0xDC2626, dark: 0xF87171)
+
+        static let ringTrack = dynamic(light: 0xE2E8F0, dark: 0x233046)
+        static let mockBadgeBackground = dynamic(light: 0x7C3AED, dark: 0xA78BFA, alpha: 0.16)
+        static let mockBadgeForeground = dynamic(light: 0x6D28D9, dark: 0xC4B5FD)
+        static let liveBadgeBackground = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.16)
+        static let liveBadgeForeground = dynamic(light: 0x047857, dark: 0x6EE7B7)
+        static let warningSoft = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.14)
+        static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
+        static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)
+        static let skeletonFill = dynamic(light: 0xDCE4EE, dark: 0x26344B)
+
+        static func batteryColor(for value: Int?) -> Color {
+            guard let value else { return textSecondary }
+            if value >= 70 { return batteryHigh }
+            if value >= 35 { return batteryMedium }
+            return batteryLow
+        }
+    }
+
+    enum Typography {
+        static let largeTitle = Font.system(.largeTitle, design: .rounded, weight: .bold)
+        static let title = Font.system(.title2, design: .rounded, weight: .bold)
+        static let headline = Font.system(.headline, design: .rounded, weight: .semibold)
+        static let subheadline = Font.system(.subheadline, design: .default, weight: .medium)
+        static let body = Font.system(.body, design: .default, weight: .regular)
+        static let caption = Font.system(.caption, design: .default, weight: .medium)
+        static let captionBold = Font.system(.caption2, design: .rounded, weight: .bold)
+        static let metricValue = Font.system(.title2, design: .rounded, weight: .bold)
+        static let metricHero = Font.system(.largeTitle, design: .rounded, weight: .bold)
+        static let metricUnit = Font.system(.caption, design: .rounded, weight: .medium)
+        static let ringValue = Font.system(.title3, design: .rounded, weight: .bold)
+        static let mono = Font.system(.footnote, design: .monospaced, weight: .regular)
+    }
+
+    enum Spacing {
+        static let xxs: CGFloat = 4
+        static let xs: CGFloat = 8
+        static let sm: CGFloat = 12
+        static let md: CGFloat = 16
+        static let lg: CGFloat = 24
+        static let xl: CGFloat = 32
+    }
+
+    enum Radius {
+        static let sm: CGFloat = 10
+        static let md: CGFloat = 16
+        static let lg: CGFloat = 22
+        static let pill: CGFloat = 999
+    }
+
+    enum Sizes {
+        static let borderWidth: CGFloat = 1
+        static let ringDiameter: CGFloat = 76
+        static let ringLineWidth: CGFloat = 7
+        static let ringStartAngleDegrees: Double = -90
+        static let headerSideSlotWidth: CGFloat = 72
+        static let iconButtonDiameter: CGFloat = 38
+        static let dateNavButtonSize: CGFloat = 34
+        static let dockIconHeight: CGFloat = 20
+        static let chartPlaceholderHeight: CGFloat = 152
+        static let vitalCardMinHeight: CGFloat = 112
+        static let minGridColumnWidth: CGFloat = 152
+        static let minActionColumnWidth: CGFloat = 220
+        static let minScaleFactor: CGFloat = 0.65
+        static let accentDotSize: CGFloat = 8
+        static let skeletonBarHeight: CGFloat = 8
+        static let buttonMinHeight: CGFloat = 44
+        static let disabledOpacity: Double = 0.35
+        static let subtleFillOpacity: Double = 0.22
+        static let mediumFillOpacity: Double = 0.65
+        static let barBaseHeight: CGFloat = 104
+    }
+
+    enum Shadow {
+        struct Style {
+            let color: Color
+            let radius: CGFloat
+            let x: CGFloat
+            let y: CGFloat
+        }
+
+        static func card(for colorScheme: ColorScheme) -> Style {
+            if colorScheme == .dark {
+                return Style(
+                    color: Color(uiColor: UIColor(white: 0, alpha: 0.35)),
+                    radius: 10,
+                    x: 0,
+                    y: 4
+                )
+            } else {
+                return Style(
+                    color: Color(uiColor: UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 0.06)),
+                    radius: 12,
+                    x: 0,
+                    y: 4
+                )
+            }
+        }
+    }
+}
+
+private struct VitalCardModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let padding: CGFloat
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shadow = Theme.Shadow.card(for: colorScheme)
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+            )
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+}
+
+extension View {
+    func vitalCard(
+        padding: CGFloat = Theme.Spacing.md,
+        cornerRadius: CGFloat = Theme.Radius.md
+    ) -> some View {
+        modifier(VitalCardModifier(padding: padding, cornerRadius: cornerRadius))
+    }
+}

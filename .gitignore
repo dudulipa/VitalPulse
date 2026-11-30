@@ -1,9 +1,10 @@
 # XcodeGen generated project
 VitalPulse.xcodeproj/
 
-# Build & IPA packaging artifacts
+# Build, IPA & Simulator screenshot artifacts
 build/
 Payload/
+screenshots/
 *.ipa
 
 # macOS & Xcode metadata

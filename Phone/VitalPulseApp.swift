@@ -2,22 +2,18 @@ import SwiftUI
 
 @main
 struct VitalPulseApp: App {
-    private let persistence: AppPersistence
-    private let initialUseMock: Bool
+    @State private var appState: AppState
 
+    @MainActor
     init() {
-        let appPersistence = AppPersistence()
-        appPersistence.registerLaunch()
-        self.persistence = appPersistence
-        self.initialUseMock = ProcessInfo.processInfo.arguments.contains("-useMockData")
+        let persistence = AppPersistence()
+        persistence.registerLaunch()
+        _appState = State(initialValue: AppState(persistence: persistence))
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(
-                persistence: persistence,
-                initialUseMock: initialUseMock
-            )
+            MainShellView(appState: appState)
         }
     }
 }
