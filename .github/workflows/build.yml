@@ -162,16 +162,18 @@ jobs:
             for tab in vitals journal timeline stress activity; do
               echo "--- Capturing light_${tab}.png ---"
               xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+              sleep 1
               xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab"
-              sleep 2
+              sleep 4
               xcrun simctl io "$SIM_UDID" screenshot "screenshots/light_${tab}.png"
             done
 
             echo "=== Capturing Dark Mode screenshot ==="
             xcrun simctl ui "$SIM_UDID" appearance dark
             xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+            sleep 1
             xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab vitals
-            sleep 2
+            sleep 4
             xcrun simctl io "$SIM_UDID" screenshot "screenshots/dark_vitals.png"
 
             echo "=== Screenshots summary ==="

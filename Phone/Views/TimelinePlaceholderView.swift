@@ -9,7 +9,7 @@ struct TimelinePlaceholderView: View {
     ]
 
     private var summaryColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.sm)]
+        [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.sm)]
     }
 
     var body: some View {
@@ -123,6 +123,7 @@ struct TimelinePlaceholderView: View {
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .lineLimit(2)
         }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .vitalCard(padding: Theme.Spacing.sm)
     }
 }

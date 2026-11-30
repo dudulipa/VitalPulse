@@ -94,6 +94,7 @@ enum Theme {
         static let chartPlaceholderHeight: CGFloat = 152
         static let vitalCardMinHeight: CGFloat = 112
         static let minGridColumnWidth: CGFloat = 152
+        static let minCompactColumnWidth: CGFloat = 100
         static let minActionColumnWidth: CGFloat = 220
         static let minScaleFactor: CGFloat = 0.65
         static let accentDotSize: CGFloat = 8
