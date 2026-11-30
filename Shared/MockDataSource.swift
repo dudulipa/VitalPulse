@@ -24,4 +24,189 @@ struct MockDataSource: HealthDataSource {
             sourceLabel: "Mock (dados sintéticos)"
         )
     }
+
+    func fetchRawMetrics(for date: Date) async -> RawDayMetrics {
+        let calendar = Calendar.current
+        let dayStart = calendar.startOfDay(for: date)
+        let todayStart = calendar.startOfDay(for: Date())
+        let offset = max(0, calendar.dateComponents([.day], from: dayStart, to: todayStart).day ?? 0)
+        let seed = offset % 7
+
+        let stepsTable = [6420, 9180, 5310, 7840, 11250, 4890, 8450]
+        let activeKcalTable = [485.0, 640.0, 390.0, 560.0, 790.0, 320.0, 615.0]
+        let basalKcalTable = [1680.0, 1715.0, 1690.0, 1705.0, 1730.0, 1675.0, 1710.0]
+        let rhrTable = [54.0, 52.0, 57.0, 55.0, 51.0, 58.0, 53.0]
+        let hrvBaseTable = [64.0, 71.0, 53.0, 61.0, 76.0, 49.0, 67.0]
+        let remTable = [96, 108, 82, 91, 114, 76, 102]
+        let coreTable = [278, 294, 245, 268, 302, 238, 286]
+        let deepTable = [74, 86, 58, 70, 92, 54, 79]
+        let awakeTable = [18, 12, 27, 21, 10, 32, 16]
+        let respTable = [14.2, 13.8, 15.1, 14.4, 13.6, 15.4, 14.0]
+        let tempTable = [36.42, 36.38, 36.61, 36.45, 36.34, 36.68, 36.40]
+        let recoveryTable = [31.0, 36.0, 25.0, 29.0, 38.0, 22.0, 33.0]
+
+        let baseHRV = hrvBaseTable[seed]
+        let hrvHours = [2, 5, 8, 13, 18]
+        let hrvOffsets = [6.0, 11.0, -3.0, -7.0, -2.0]
+        let hrvSamples: [TimedMetricSample] = zip(hrvHours, hrvOffsets).map { hour, delta in
+            let sampleDate = calendar.date(bySettingHour: hour, minute: 15, second: 0, of: dayStart) ?? dayStart
+            return TimedMetricSample(
+                value: max(18.0, (baseHRV + delta).rounded()),
+                date: sampleDate,
+                sourceName: "Apple Watch (Mock)"
+            )
+        }.reversed()
+
+        let rem = remTable[seed]
+        let core = coreTable[seed]
+        let deep = deepTable[seed]
+        let awake = awakeTable[seed]
+        let totalAsleep = rem + core + deep
+        let inBed = totalAsleep + awake + 14
+
+        let previousDay = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart.addingTimeInterval(-86_400)
+        let bedtime = calendar.date(bySettingHour: 23, minute: 12, second: 0, of: previousDay)
+        let wakeTime = calendar.date(bySettingHour: 6, minute: 54, second: 0, of: dayStart)
+
+        let sleepSummary = RawSleepSummary(
+            totalAsleepMinutes: totalAsleep,
+            remMinutes: rem,
+            coreMinutes: core,
+            deepMinutes: deep,
+            unspecifiedMinutes: 0,
+            awakeMinutes: awake,
+            inBedMinutes: inBed,
+            bedtimeStart: bedtime,
+            wakeTimeEnd: wakeTime,
+            selectedSourceDescription: "Apple Watch (prioritário)",
+            rawSampleCount: 24 + seed
+        )
+
+        let hrSummary = HeartRateDaySummary(
+            minBpm: rhrTable[seed] - 4,
+            maxBpm: 162.0 + Double(seed * 2),
+            avgBpm: 72.0 + Double(seed),
+            latestBpm: 68.0 + Double(seed),
+            sampleCount: 148 + seed * 11
+        )
+
+        let respAvg = respTable[seed]
+        let respSummary = MetricRangeSummary(
+            avg: respAvg,
+            min: (respAvg - 1.4),
+            max: (respAvg + 1.8),
+            sampleCount: 38 + seed * 3
+        )
+
+        let runStart = calendar.date(bySettingHour: 7, minute: 30, second: 0, of: dayStart) ?? dayStart
+        let runDuration: Double = Double(38 + seed * 3) * 60.0
+        let runEnd = runStart.addingTimeInterval(runDuration)
+        let runRoutePoints: [RoutePoint] = (0..<342).map { idx in
+            let step = Double(idx) * 0.0001
+            return RoutePoint(
+                latitude: -23.5874 + step,
+                longitude: -46.6576 + step * 0.6,
+                altitude: 760.0 + Double(idx % 12),
+                timestamp: runStart.addingTimeInterval(Double(idx) * 6.0)
+            )
+        }
+        let outdoorRun = RawWorkoutSummary(
+            id: UUID(),
+            activityTypeCode: 37, // HKWorkoutActivityType.running
+            activityName: "Corrida",
+            startDate: runStart,
+            endDate: runEnd,
+            durationSeconds: runDuration,
+            activeEnergyKcal: 410.0 + Double(seed * 18),
+            distanceMeters: 6200.0 + Double(seed * 350),
+            avgHeartRateBpm: 149.0 + Double(seed),
+            maxHeartRateBpm: 171.0 + Double(seed),
+            hasGPSRoute: true,
+            routePointCount: runRoutePoints.count,
+            routePoints: runRoutePoints,
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let strengthStart = calendar.date(bySettingHour: 18, minute: 10, second: 0, of: dayStart) ?? dayStart
+        let strengthDuration: Double = 50.0 * 60.0
+        let strengthEnd = strengthStart.addingTimeInterval(strengthDuration)
+        let indoorStrength = RawWorkoutSummary(
+            id: UUID(),
+            activityTypeCode: 50, // HKWorkoutActivityType.traditionalStrengthTraining
+            activityName: "Musculação",
+            startDate: strengthStart,
+            endDate: strengthEnd,
+            durationSeconds: strengthDuration,
+            activeEnergyKcal: 295.0 + Double(seed * 12),
+            distanceMeters: nil,
+            avgHeartRateBpm: 118.0 + Double(seed),
+            maxHeartRateBpm: 146.0 + Double(seed),
+            hasGPSRoute: false,
+            routePointCount: 0,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let dayWorkouts = [outdoorRun, indoorStrength]
+
+        let twoDaysAgo = calendar.date(byAdding: .day, value: -2, to: dayStart) ?? dayStart
+        let walkStart = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: twoDaysAgo) ?? twoDaysAgo
+        let recentWalk = RawWorkoutSummary(
+            id: UUID(),
+            activityTypeCode: 52, // HKWorkoutActivityType.walking
+            activityName: "Caminhada",
+            startDate: walkStart,
+            endDate: walkStart.addingTimeInterval(35 * 60),
+            durationSeconds: 35 * 60,
+            activeEnergyKcal: 165.0,
+            distanceMeters: 3100.0,
+            avgHeartRateBpm: 104.0,
+            maxHeartRateBpm: 119.0,
+            hasGPSRoute: true,
+            routePointCount: 186,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let fourDaysAgo = calendar.date(byAdding: .day, value: -4, to: dayStart) ?? dayStart
+        let cycleStart = calendar.date(bySettingHour: 6, minute: 45, second: 0, of: fourDaysAgo) ?? fourDaysAgo
+        let recentCycle = RawWorkoutSummary(
+            id: UUID(),
+            activityTypeCode: 13, // HKWorkoutActivityType.cycling
+            activityName: "Ciclismo",
+            startDate: cycleStart,
+            endDate: cycleStart.addingTimeInterval(55 * 60),
+            durationSeconds: 55 * 60,
+            activeEnergyKcal: 520.0,
+            distanceMeters: 21400.0,
+            avgHeartRateBpm: 138.0,
+            maxHeartRateBpm: 164.0,
+            hasGPSRoute: true,
+            routePointCount: 512,
+            routePoints: [],
+            sourceName: "Apple Watch (Mock)"
+        )
+
+        let recentWorkouts = [outdoorRun, indoorStrength, recentWalk, recentCycle]
+
+        return RawDayMetrics(
+            date: dayStart,
+            steps: stepsTable[seed],
+            activeEnergyKcal: activeKcalTable[seed],
+            basalEnergyKcal: basalKcalTable[seed],
+            restingHeartRateBpm: rhrTable[seed],
+            heartRateSummary: hrSummary,
+            hrvSamples: hrvSamples,
+            sleepSummary: sleepSummary,
+            respiratoryRateSummary: respSummary,
+            wristTemperatureCelsius: tempTable[seed],
+            wristTemperatureDate: wakeTime,
+            heartRateRecoveryBpm: recoveryTable[seed],
+            heartRateRecoveryDate: runEnd.addingTimeInterval(60),
+            workouts: dayWorkouts,
+            recentWorkouts: recentWorkouts,
+            metricErrors: [:],
+            fetchedAt: Date()
+        )
+    }
 }

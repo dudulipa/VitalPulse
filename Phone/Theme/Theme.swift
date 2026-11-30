@@ -38,6 +38,8 @@ enum Theme {
         static let mockBadgeForeground = dynamic(light: 0x6D28D9, dark: 0xC4B5FD)
         static let liveBadgeBackground = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.16)
         static let liveBadgeForeground = dynamic(light: 0x047857, dark: 0x6EE7B7)
+        static let errorSoft = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.14)
+        static let errorForeground = dynamic(light: 0xBE123C, dark: 0xFDA4AF)
         static let warningSoft = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.14)
         static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
         static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)

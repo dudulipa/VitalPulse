@@ -21,8 +21,8 @@ struct MainShellView: View {
         .sheet(isPresented: $appState.isProfileSheetPresented) {
             ProfileSheetView(appState: appState)
         }
-        .task {
-            await appState.loadInitialDataIfNeeded()
+        .task(id: appState.reloadKey) {
+            await appState.loadRawMetrics()
         }
     }
 
@@ -30,7 +30,7 @@ struct MainShellView: View {
     private var activeTabContent: some View {
         switch appState.selectedTab {
         case .vitals:
-            VitalsPlaceholderView(appState: appState)
+            RawMetricsAuditView(appState: appState)
         case .journal:
             JournalPlaceholderView(appState: appState)
         case .timeline:

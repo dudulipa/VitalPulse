@@ -41,8 +41,11 @@ final class AppState {
 
     private(set) var authResult: HealthAuthResult?
     private(set) var stepsResult: StepsReadResult?
+    private(set) var rawMetrics: RawDayMetrics?
     private(set) var persistenceSnapshot: PersistenceSnapshot
     private(set) var isBusy: Bool = false
+    private(set) var isLoadingRawMetrics: Bool = false
+    private(set) var manualReloadNonce: Int = 0
 
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
@@ -79,6 +82,10 @@ final class AppState {
 
     var modeLabel: String {
         activeSource.isMock ? "Mock" : "Real / HealthKit"
+    }
+
+    var reloadKey: String {
+        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(manualReloadNonce)"
     }
 
     var isToday: Bool {
@@ -136,9 +143,33 @@ final class AppState {
         selectedDate = min(candidate, todayStart)
     }
 
-    func loadInitialDataIfNeeded() async {
-        guard isMockMode, stepsResult == nil else { return }
-        await fetchTodaySteps()
+    func triggerManualReload() {
+        manualReloadNonce += 1
+    }
+
+    func loadRawMetrics() async {
+        let targetDate = selectedDate
+        let targetMock = isMockMode
+        let source = activeSource
+
+        isLoadingRawMetrics = true
+        defer { isLoadingRawMetrics = false }
+
+        let fetched = await source.fetchRawMetrics(for: targetDate)
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
+        rawMetrics = fetched
+
+        if calendar.isDateInToday(targetDate), let steps = fetched.steps {
+            stepsResult = StepsReadResult(
+                steps: steps,
+                startDate: calendar.startOfDay(for: targetDate),
+                endDate: fetched.fetchedAt,
+                errorDescription: fetched.metricErrors["Passos"],
+                sourceLabel: targetMock ? "Mock (dados sintéticos)" : "HealthKit (.cumulativeSum)"
+            )
+        }
     }
 
     func requestAuthorization() async {
@@ -148,6 +179,11 @@ final class AppState {
 
         let source = activeSource
         authResult = await source.requestAuthorization()
+    }
+
+    func requestAuthorizationAndReload() async {
+        await requestAuthorization()
+        await loadRawMetrics()
     }
 
     func fetchTodaySteps() async {
@@ -163,6 +199,7 @@ final class AppState {
         isMockMode.toggle()
         authResult = nil
         stepsResult = nil
+        rawMetrics = nil
     }
 
     func recordManualCheck() {

@@ -19,4 +19,5 @@ protocol HealthDataSource: Sendable {
     var isMock: Bool { get }
     func requestAuthorization() async -> HealthAuthResult
     func fetchTodaySteps() async -> StepsReadResult
+    func fetchRawMetrics(for date: Date) async -> RawDayMetrics
 }

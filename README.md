@@ -5,12 +5,13 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 ## Fases do Projeto
 
 - **Fase A0 (Concluída):** Viabilidade do HealthKit iPhone-only (`HKQuantityType(.stepCount)` via `HKStatisticsQuery` `.cumulativeSum`), persistência local em `UserDefaults.standard` e assinatura preservando `com.apple.developer.healthkit`.
-- **Fase A1 (Atual):** Fundação visual com sistema de design único (`Phone/Theme/Theme.swift`), estado reativo (`@Observable`), cabeçalho global fixo com anel da Bateria Corporal + seletor de data, dock inferior de 5 abas (`Vitals`, `Journal`, `Timeline`, `Stress`, `Activity`), folha de Perfil/Diagnóstico e captura automática de screenshots no Simulador iOS via GitHub Actions.
+- **Fase A1 (Concluída):** Fundação visual com sistema de design único (`Phone/Theme/Theme.swift`), estado reativo (`@Observable`), cabeçalho global fixo com anel da Bateria Corporal + seletor de data, dock inferior de 5 abas e screenshots automáticos no Simulador iOS.
+- **Fase A2 (Atual):** Leitura bruta completa de todas as métricas do HealthKit (passos, calorias ativas/repouso via `.cumulativeSum`, FC de repouso, FC do dia, `VFC (SDNN)`, sono na janela noturna 18h→14h com prioridade Apple Watch e mesclagem de intervalos, frequência respiratória, temperatura do pulso, recuperação cardíaca 1 min e treinos + rotas GPS via `HKWorkoutRouteQuery`) com tela de conferência bruta na aba **Vitals**.
 
 ### Arquitetura preparada para a Fase B (Apple Watch)
 
 - `Phone/`: arquivos exclusivos de iOS (`Theme/`, `State/`, `Components/`, `Views/`, assets, `Info.plist`, entitlements). Todas as views consomem exclusivamente tokens de `Phone/Theme/Theme.swift`.
-- `Shared/`: camada pura de dados e persistência, importando **exclusivamente** `Foundation` e `HealthKit` (sem `UIKit`, `SwiftUI`, `Charts` ou `MapKit`), pronta para ser compartilhada com um futuro target `watchOS`.
+- `Shared/`: camada pura de modelos, serviços de dados e persistência, importando **exclusivamente** `Foundation`, `HealthKit` e `CoreLocation` (apenas para ler `CLLocation` dentro de `HKWorkoutRouteQuery`), sem `UIKit`, `SwiftUI`, `Charts` ou `MapKit`.
 
 ## Política de Privacidade e Repositório Público
 
@@ -18,10 +19,5 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 
 ## Artefatos do CI (GitHub Actions)
 
-1. **`VitalPulse-A1`:** contém `VitalPulse-A1.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
-2. **`VitalPulse-A1-Screenshots`:** contém capturas automáticas no Simulador iOS com dados mock (`light_vitals.png`, `light_journal.png`, `light_timeline.png`, `light_stress.png`, `light_activity.png`, `dark_vitals.png`).
-
-### Argumentos de lançamento para testes
-
-- `-useMockData`: inicia diretamente em modo de dados simulados.
-- `-initialTab <vitals|journal|timeline|stress|activity>`: abre diretamente na aba informada.
+1. **`VitalPulse-A2`:** contém `VitalPulse-A2.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
+2. **`VitalPulse-A2-Screenshots`:** contém capturas automáticas no Simulador iOS com dados sintéticos (`light_vitals.png`, `light_journal.png`, `light_timeline.png`, `light_stress.png`, `light_activity.png`, `dark_vitals.png`).
