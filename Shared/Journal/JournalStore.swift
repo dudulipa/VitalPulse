@@ -1,0 +1,194 @@
+import Foundation
+
+final class JournalStore: @unchecked Sendable {
+    private let fileURL: URL
+    private let fileManager: FileManager
+    private let encoder: JSONEncoder
+    private let decoder: JSONDecoder
+
+    private(set) var goals: UserGoals = .default
+    private(set) var entries: [String: DailyJournalEntry] = [:]
+    private(set) var lastModifiedAt: Date?
+
+    init(baseURL: URL? = nil, fileManager: FileManager = .default) {
+        self.fileManager = fileManager
+
+        let directoryURL: URL
+        if let baseURL {
+            directoryURL = baseURL
+        } else {
+            let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? fileManager.temporaryDirectory
+            directoryURL = appSupport.appendingPathComponent("VitalPulse", isDirectory: true)
+        }
+        self.fileURL = directoryURL.appendingPathComponent("journal.json")
+
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        enc.dateEncodingStrategy = .iso8601
+        self.encoder = enc
+
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        self.decoder = dec
+
+        load()
+    }
+
+    func load() {
+        guard fileManager.fileExists(atPath: fileURL.path),
+              let data = try? Data(contentsOf: fileURL),
+              let payload = try? decoder.decode(JournalBackupPayload.self, from: data),
+              payload.schemaVersion == JournalBackupPayload.currentSchemaVersion else {
+            return
+        }
+
+        self.goals = payload.goals.clamped()
+        self.entries = payload.entries
+        self.lastModifiedAt = payload.exportedAt
+    }
+
+    func save(now: Date = Date()) {
+        let dir = fileURL.deletingLastPathComponent()
+        if !fileManager.fileExists(atPath: dir.path) {
+            try? fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+
+        let payload = JournalBackupPayload(
+            schemaVersion: JournalBackupPayload.currentSchemaVersion,
+            exportedAt: now,
+            appName: JournalBackupPayload.expectedAppName,
+            goals: goals,
+            entries: entries
+        )
+
+        guard let data = try? encoder.encode(payload) else { return }
+        try? data.write(to: fileURL, options: [.atomic])
+        self.lastModifiedAt = now
+    }
+
+    func updateGoals(_ newGoals: UserGoals, now: Date = Date()) {
+        self.goals = newGoals.clamped()
+        save(now: now)
+    }
+
+    func entry(for dayKey: String) -> DailyJournalEntry {
+        entries[dayKey] ?? DailyJournalEntry(dayKey: dayKey)
+    }
+
+    func toggleTag(_ tagID: String, for dayKey: String, now: Date = Date()) {
+        var current = entry(for: dayKey)
+        if let existingIndex = current.selectedTagIDs.firstIndex(of: tagID) {
+            current.selectedTagIDs.remove(at: existingIndex)
+        } else {
+            current.selectedTagIDs.append(tagID)
+        }
+        current.updatedAt = now
+
+        if current.isEmpty {
+            entries.removeValue(forKey: dayKey)
+        } else {
+            entries[dayKey] = current
+        }
+        save(now: now)
+    }
+
+    func updateNote(_ note: String, for dayKey: String, now: Date = Date()) {
+        var current = entry(for: dayKey)
+        current.note = note
+        current.updatedAt = now
+
+        if current.isEmpty {
+            entries.removeValue(forKey: dayKey)
+        } else {
+            entries[dayKey] = current
+        }
+        save(now: now)
+    }
+
+    func exportJSONData(now: Date = Date()) throws -> Data {
+        let payload = JournalBackupPayload(
+            schemaVersion: JournalBackupPayload.currentSchemaVersion,
+            exportedAt: now,
+            appName: JournalBackupPayload.expectedAppName,
+            goals: goals,
+            entries: entries
+        )
+        return try encoder.encode(payload)
+    }
+
+    @discardableResult
+    func importJSONData(
+        _ data: Data,
+        strategy: JournalImportStrategy,
+        now: Date = Date()
+    ) throws -> JournalImportReport {
+        let payload: JournalBackupPayload
+        do {
+            payload = try decoder.decode(JournalBackupPayload.self, from: data)
+        } catch {
+            throw JournalStoreError.invalidJSON(error.localizedDescription)
+        }
+
+        guard payload.schemaVersion == JournalBackupPayload.currentSchemaVersion else {
+            throw JournalStoreError.unsupportedSchemaVersion(payload.schemaVersion)
+        }
+
+        guard payload.appName == JournalBackupPayload.expectedAppName else {
+            throw JournalStoreError.invalidAppName(payload.appName)
+        }
+
+        let sanitizedGoals = payload.goals.clamped()
+        var importedCount = 0
+
+        switch strategy {
+        case .replace:
+            self.goals = sanitizedGoals
+            self.entries = payload.entries
+            importedCount = payload.entries.count
+
+        case .merge:
+            self.goals = sanitizedGoals
+            for (key, incoming) in payload.entries {
+                if let existing = self.entries[key] {
+                    if incoming.updatedAt >= existing.updatedAt {
+                        self.entries[key] = incoming
+                        importedCount += 1
+                    }
+                } else {
+                    self.entries[key] = incoming
+                    importedCount += 1
+                }
+            }
+        }
+
+        save(now: now)
+
+        return JournalImportReport(
+            strategy: strategy,
+            importedEntriesCount: importedCount,
+            totalEntriesAfterImport: entries.count,
+            goalsUpdated: true
+        )
+    }
+
+    /// Cria um JournalStore isolado em diretório temporário para o modo `-useMockData`,
+    /// garantindo que demonstrações e prints no simulador nunca sobrescrevam dados reais.
+    static func makeMockDemoStore(
+        for today: Date = Date(),
+        calendar: Calendar = .current
+    ) -> JournalStore {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VitalPulseMockJournal-\(UUID().uuidString)", isDirectory: true)
+        let store = JournalStore(baseURL: tempDir)
+        let todayKey = DayKey.string(for: today, calendar: calendar)
+        store.toggleTag("hydration_ok", for: todayKey, now: today)
+        store.toggleTag("stretching_mobility", for: todayKey, now: today)
+        store.updateNote(
+            "Treino matinal com boa disposição e hidratação constante ao longo do dia.",
+            for: todayKey,
+            now: today
+        )
+        return store
+    }
+}

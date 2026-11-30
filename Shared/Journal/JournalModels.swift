@@ -1,0 +1,187 @@
+import Foundation
+
+struct UserGoals: Sendable, Codable, Equatable {
+    static let sleepMinMinutes: Int = 300   // 5h 00m
+    static let sleepMaxMinutes: Int = 660   // 11h 00m
+    static let sleepStepMinutes: Int = 15
+
+    static let stepsMin: Int = 1000
+    static let stepsMax: Int = 50_000
+    static let stepsStep: Int = 500
+
+    static let activeEnergyMinKcal: Int = 100
+    static let activeEnergyMaxKcal: Int = 4000
+    static let activeEnergyStepKcal: Int = 50
+
+    var sleepTargetMinutes: Int
+    var stepsTarget: Int
+    var activeEnergyTargetKcal: Int
+    var restingHRAlertThresholdBpm: Int?
+
+    static let `default` = UserGoals(
+        sleepTargetMinutes: 480,
+        stepsTarget: 8000,
+        activeEnergyTargetKcal: 500,
+        restingHRAlertThresholdBpm: nil
+    )
+
+    var formattedSleepTarget: String {
+        RawSleepSummary.formatDuration(minutes: sleepTargetMinutes)
+    }
+
+    func clamped() -> UserGoals {
+        let clampedSleep = min(Self.sleepMaxMinutes, max(Self.sleepMinMinutes, sleepTargetMinutes))
+        let snappedSleep = (clampedSleep / Self.sleepStepMinutes) * Self.sleepStepMinutes
+        let clampedSteps = min(Self.stepsMax, max(Self.stepsMin, stepsTarget))
+        let clampedKcal = min(Self.activeEnergyMaxKcal, max(Self.activeEnergyMinKcal, activeEnergyTargetKcal))
+        let clampedAlert = restingHRAlertThresholdBpm.map { min(120, max(40, $0)) }
+
+        return UserGoals(
+            sleepTargetMinutes: snappedSleep,
+            stepsTarget: clampedSteps,
+            activeEnergyTargetKcal: clampedKcal,
+            restingHRAlertThresholdBpm: clampedAlert
+        )
+    }
+}
+
+enum HabitTagCategory: String, Sendable, Codable, Equatable {
+    case positivo
+    case neutro
+    case atencao
+}
+
+struct HabitTagDefinition: Sendable, Codable, Identifiable, Equatable {
+    let id: String
+    let title: String
+    let symbolName: String
+    let category: HabitTagCategory
+
+    static let defaultCatalog: [HabitTagDefinition] = [
+        HabitTagDefinition(
+            id: "caffeine_late",
+            title: "Cafeína tarde",
+            symbolName: "cup.and.saucer.fill",
+            category: .atencao
+        ),
+        HabitTagDefinition(
+            id: "alcohol",
+            title: "Álcool",
+            symbolName: "wineglass.fill",
+            category: .atencao
+        ),
+        HabitTagDefinition(
+            id: "muscle_soreness",
+            title: "Dor muscular",
+            symbolName: "figure.strengthtraining.traditional",
+            category: .atencao
+        ),
+        HabitTagDefinition(
+            id: "hydration_ok",
+            title: "Hidratação em dia",
+            symbolName: "drop.fill",
+            category: .positivo
+        ),
+        HabitTagDefinition(
+            id: "high_mental_stress",
+            title: "Estresse mental alto",
+            symbolName: "brain.head.profile",
+            category: .atencao
+        ),
+        HabitTagDefinition(
+            id: "late_meal",
+            title: "Refeição tarde",
+            symbolName: "fork.knife",
+            category: .atencao
+        ),
+        HabitTagDefinition(
+            id: "stretching_mobility",
+            title: "Alongamento / Mobilidade",
+            symbolName: "figure.cooldown",
+            category: .positivo
+        ),
+        HabitTagDefinition(
+            id: "feeling_sick",
+            title: "Mal-estar / Gripe",
+            symbolName: "thermometer.medium",
+            category: .atencao
+        )
+    ]
+}
+
+struct DailyJournalEntry: Sendable, Codable, Equatable {
+    let dayKey: String
+    var selectedTagIDs: [String]
+    var note: String
+    var updatedAt: Date
+
+    init(
+        dayKey: String,
+        selectedTagIDs: [String] = [],
+        note: String = "",
+        updatedAt: Date = Date()
+    ) {
+        self.dayKey = dayKey
+        self.selectedTagIDs = selectedTagIDs
+        self.note = note
+        self.updatedAt = updatedAt
+    }
+
+    var isEmpty: Bool {
+        selectedTagIDs.isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+struct JournalBackupPayload: Sendable, Codable, Equatable {
+    static let currentSchemaVersion: Int = 1
+    static let expectedAppName: String = "VitalPulse"
+
+    let schemaVersion: Int
+    let exportedAt: Date
+    let appName: String
+    let goals: UserGoals
+    let entries: [String: DailyJournalEntry]
+
+    init(
+        schemaVersion: Int = JournalBackupPayload.currentSchemaVersion,
+        exportedAt: Date = Date(),
+        appName: String = JournalBackupPayload.expectedAppName,
+        goals: UserGoals,
+        entries: [String: DailyJournalEntry]
+    ) {
+        self.schemaVersion = schemaVersion
+        self.exportedAt = exportedAt
+        self.appName = appName
+        self.goals = goals
+        self.entries = entries
+    }
+}
+
+enum JournalImportStrategy: String, Sendable, Codable, Equatable {
+    case merge
+    case replace
+}
+
+struct JournalImportReport: Sendable, Equatable {
+    let strategy: JournalImportStrategy
+    let importedEntriesCount: Int
+    let totalEntriesAfterImport: Int
+    let goalsUpdated: Bool
+}
+
+enum JournalStoreError: Error, LocalizedError, Equatable, Sendable {
+    case invalidJSON(String)
+    case unsupportedSchemaVersion(Int)
+    case invalidAppName(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidJSON(let detail):
+            return "Arquivo JSON inválido ou corrompido: \(detail)"
+        case .unsupportedSchemaVersion(let version):
+            return "Versão de schema incompatível (\(version)). Este app suporta apenas schemaVersion = \(JournalBackupPayload.currentSchemaVersion)."
+        case .invalidAppName(let name):
+            return "Backup incompatível (appName '\(name)' diferente de '\(JournalBackupPayload.expectedAppName)')."
+        }
+    }
+}

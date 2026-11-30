@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A3)
+name: Build VitalPulse (Fase A4)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    name: Unit Tests (Shared Biometric Engines)
+    name: Unit Tests (Engines + JournalStore)
     runs-on: macos-26
 
     steps:
@@ -78,7 +78,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-A3
+          name: unit-tests-log-A4
           path: build/unit-tests.log
           if-no-files-found: warn
 
@@ -119,7 +119,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A3
+          name: xcodebuild-log-A4
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -136,13 +136,13 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A3.ipa Payload
+        run: zip -qr VitalPulse-A4.ipa Payload
 
-      - name: Upload VitalPulse-A3 IPA artifact
+      - name: Upload VitalPulse-A4 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A3
-          path: VitalPulse-A3.ipa
+          name: VitalPulse-A4
+          path: VitalPulse-A4.ipa
           if-no-files-found: error
 
   simulator-screenshots:
@@ -241,13 +241,18 @@ jobs:
               xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name"
               sleep 5
               xcrun simctl io "$SIM_UDID" screenshot "$out_file"
-              local fsize
-              fsize=$(stat -f%z "$out_file" 2>/dev/null || echo 0)
-              if [ "$fsize" -lt 120000 ]; then
-                echo "Retrying screenshot ${out_file} (initial capture was ${fsize} bytes)..."
+              local attempt=1
+              while [ "$attempt" -le 2 ]; do
+                local fsize
+                fsize=$(stat -f%z "$out_file" 2>/dev/null || echo 0)
+                if [ "$fsize" -ge 120000 ]; then
+                  break
+                fi
+                echo "Retrying screenshot ${out_file} (attempt ${attempt}, size ${fsize} bytes)..."
                 sleep 4
                 xcrun simctl io "$SIM_UDID" screenshot "$out_file"
-              fi
+                attempt=$((attempt + 1))
+              done
             }
 
             echo "=== Capturing Light Mode screenshots ==="
@@ -256,18 +261,19 @@ jobs:
               capture_tab "screenshots/light_${tab}.png" "$tab"
             done
 
-            echo "=== Capturing Dark Mode screenshot ==="
+            echo "=== Capturing Dark Mode screenshots (vitals + journal) ==="
             xcrun simctl ui "$SIM_UDID" appearance dark
             capture_tab "screenshots/dark_vitals.png" "vitals"
+            capture_tab "screenshots/dark_journal.png" "journal"
 
             echo "=== Screenshots summary ==="
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-A3-Screenshots artifact
+      - name: Upload VitalPulse-A4-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A3-Screenshots
+          name: VitalPulse-A4-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -275,6 +281,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-A3
+          name: simulator-log-A4
           path: build/sim/simulator.log
           if-no-files-found: warn

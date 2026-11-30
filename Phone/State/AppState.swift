@@ -31,34 +31,46 @@ enum VitalTab: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum VitalsSubmode: String, CaseIterable, Identifiable, Sendable {
-    case calculations
-    case rawAudit
+enum VitalsLayoutMode: String, Sendable {
+    case grid
+    case compact
 
-    var id: String { rawValue }
+    var next: VitalsLayoutMode {
+        self == .grid ? .compact : .grid
+    }
 
-    var title: String {
-        switch self {
-        case .calculations: return "Cálculos (A3)"
-        case .rawAudit: return "Brutos (A2)"
-        }
+    var toggleIconName: String {
+        self == .grid ? "list.bullet" : "square.grid.2x2"
+    }
+
+    var toggleAccessibilityLabel: String {
+        self == .grid ? "Alternar para modo compacto" : "Alternar para modo grade"
     }
 }
 
 @Observable
 @MainActor
 final class AppState {
+    private static let layoutModeKey = "vitalpulse.ui.vitalsLayoutMode"
+
     var selectedTab: VitalTab
-    var vitalsSubmode: VitalsSubmode = .calculations
     var selectedDate: Date
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
+    var vitalsLayoutMode: VitalsLayoutMode {
+        didSet {
+            defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
+        }
+    }
 
     private(set) var authResult: HealthAuthResult?
     private(set) var stepsResult: StepsReadResult?
     private(set) var rawMetrics: RawDayMetrics?
     private(set) var computedSummary: ComputedDaySummary?
     private(set) var persistenceSnapshot: PersistenceSnapshot
+    private(set) var userGoals: UserGoals
+    private(set) var journalRevision: Int = 0
+    private(set) var journalLastModifiedAt: Date?
     private(set) var isBusy: Bool = false
     private(set) var isLoadingRawMetrics: Bool = false
     private(set) var manualReloadNonce: Int = 0
@@ -68,6 +80,9 @@ final class AppState {
     private let healthKitSource: HealthKitDataSource
     private let mockSource: MockDataSource
     private let summaryCache: DailySummaryCache
+    private let realJournalStore: JournalStore
+    private let mockJournalStore: JournalStore
+    private let defaults: UserDefaults
     private let calendar: Calendar
 
     private static let ptBRDateFormatter: DateFormatter = {
@@ -80,6 +95,8 @@ final class AppState {
     init(
         persistence: AppPersistence,
         summaryCache: DailySummaryCache = DailySummaryCache(),
+        journalStore: JournalStore = JournalStore(),
+        defaults: UserDefaults = .standard,
         arguments: [String] = ProcessInfo.processInfo.arguments,
         calendar: Calendar = .current
     ) {
@@ -87,23 +104,52 @@ final class AppState {
         self.healthKitSource = HealthKitDataSource()
         self.mockSource = MockDataSource()
         self.summaryCache = summaryCache
+        self.realJournalStore = journalStore
+        self.mockJournalStore = JournalStore.makeMockDemoStore(for: Date(), calendar: calendar)
+        self.defaults = defaults
         self.calendar = calendar
+
+        let mockEnabled = arguments.contains("-useMockData")
         self.selectedDate = calendar.startOfDay(for: Date())
-        self.isMockMode = arguments.contains("-useMockData")
+        self.isMockMode = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
         self.persistenceSnapshot = persistence.snapshot()
+
+        if let rawLayout = defaults.string(forKey: Self.layoutModeKey),
+           let parsedLayout = VitalsLayoutMode(rawValue: rawLayout) {
+            self.vitalsLayoutMode = parsedLayout
+        } else {
+            self.vitalsLayoutMode = .grid
+        }
+
+        let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
+        self.userGoals = initialJournal.goals
+        self.journalLastModifiedAt = initialJournal.lastModifiedAt
     }
 
     private var activeSource: any HealthDataSource {
         isMockMode ? mockSource : healthKitSource
     }
 
+    private var activeJournalStore: JournalStore {
+        isMockMode ? mockJournalStore : realJournalStore
+    }
+
     var modeLabel: String {
         activeSource.isMock ? "Mock" : "Real / HealthKit"
     }
 
+    var selectedDayKey: String {
+        DayKey.string(for: selectedDate, calendar: calendar)
+    }
+
+    var currentJournalEntry: DailyJournalEntry {
+        _ = journalRevision
+        return activeJournalStore.entry(for: selectedDayKey)
+    }
+
     var reloadKey: String {
-        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(manualReloadNonce)"
+        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(manualReloadNonce)"
     }
 
     var isToday: Bool {
@@ -141,6 +187,10 @@ final class AppState {
         batteryPreviewValue.map(String.init) ?? "--"
     }
 
+    func toggleVitalsLayoutMode() {
+        vitalsLayoutMode = vitalsLayoutMode.next
+    }
+
     func goToPreviousDay() {
         guard let previous = calendar.date(byAdding: .day, value: -1, to: selectedDate) else {
             return
@@ -162,9 +212,64 @@ final class AppState {
         manualReloadNonce += 1
     }
 
+    // MARK: - Journal & Goals Actions
+
+    func updateGoals(_ newGoals: UserGoals) {
+        let previousSleepTarget = userGoals.sleepTargetMinutes
+        activeJournalStore.updateGoals(newGoals)
+        userGoals = activeJournalStore.goals
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+
+        if userGoals.sleepTargetMinutes != previousSleepTarget {
+            summaryCache.clearAll()
+            computedSummary = nil
+            triggerManualReload()
+        }
+    }
+
+    func toggleJournalTag(_ tagID: String) {
+        activeJournalStore.toggleTag(tagID, for: selectedDayKey)
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+    }
+
+    func updateJournalNote(_ note: String) {
+        let current = activeJournalStore.entry(for: selectedDayKey)
+        guard current.note != note else { return }
+        activeJournalStore.updateNote(note, for: selectedDayKey)
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+    }
+
+    func exportJournalJSONData() throws -> Data {
+        try activeJournalStore.exportJSONData()
+    }
+
+    func importJournalJSONData(
+        _ data: Data,
+        strategy: JournalImportStrategy
+    ) throws -> JournalImportReport {
+        let previousSleepTarget = userGoals.sleepTargetMinutes
+        let report = try activeJournalStore.importJSONData(data, strategy: strategy)
+        userGoals = activeJournalStore.goals
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+
+        if userGoals.sleepTargetMinutes != previousSleepTarget {
+            summaryCache.clearAll()
+            computedSummary = nil
+            triggerManualReload()
+        }
+        return report
+    }
+
+    // MARK: - HealthKit & Pipeline Loading
+
     func loadRawMetrics() async {
         let targetDate = selectedDate
         let targetMock = isMockMode
+        let targetSleep = userGoals.sleepTargetMinutes
         let source = activeSource
         let now = Date()
 
@@ -187,18 +292,16 @@ final class AppState {
             )
         }
 
-        // Para dias passados fechados, reaproveita resumo em cache quando já disponível
         if let cachedSummary = summaryCache.loadComputedSummary(
             for: targetDate,
             isMock: targetMock,
             referenceNow: now,
             calendar: calendar
-        ) {
+        ), cachedSummary.sleepScore.targetSleepMinutes == targetSleep {
             computedSummary = cachedSummary
             return
         }
 
-        // Carregar histórico de 30 dias anteriores usando cache em disco para evitar reconsultas
         let historyDays = 30
         let targetDayStart = calendar.startOfDay(for: targetDate)
         let expectedKeys: [String] = stride(from: historyDays, through: 1, by: -1).compactMap { offset in
@@ -246,6 +349,7 @@ final class AppState {
             history: orderedHistory,
             previousDayEndingBattery: previousBattery,
             isMock: targetMock,
+            targetSleepMinutes: targetSleep,
             cachedHistoryDaysCount: cachedBaselines.count,
             fetchedHistoryDaysCount: fetchedCount,
             now: now,
@@ -285,6 +389,9 @@ final class AppState {
         stepsResult = nil
         rawMetrics = nil
         computedSummary = nil
+        userGoals = activeJournalStore.goals
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
     }
 
     func clearAllCache() {

@@ -30,9 +30,9 @@ struct MainShellView: View {
     private var activeTabContent: some View {
         switch appState.selectedTab {
         case .vitals:
-            VitalsTabView(appState: appState)
+            VitalsView(appState: appState)
         case .journal:
-            JournalPlaceholderView(appState: appState)
+            JournalView(appState: appState)
         case .timeline:
             TimelinePlaceholderView(appState: appState)
         case .stress:

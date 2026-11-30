@@ -107,6 +107,8 @@ enum Theme {
         static let subtleFillOpacity: Double = 0.22
         static let mediumFillOpacity: Double = 0.65
         static let barBaseHeight: CGFloat = 104
+        static let progressBarHeight: CGFloat = 6
+        static let noteMinHeight: CGFloat = 88
     }
 
     enum Shadow {
