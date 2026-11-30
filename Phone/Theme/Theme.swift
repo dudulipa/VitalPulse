@@ -46,6 +46,20 @@ enum Theme {
         static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)
         static let skeletonFill = dynamic(light: 0xDCE4EE, dark: 0x26344B)
 
+        // Chart semantic tokens
+        static let chartGridLine = dynamic(light: 0xCBD5E1, dark: 0x334155, alpha: 0.55)
+        static let chartAxisLabel = dynamic(light: 0x64748B, dark: 0x94A3B8)
+        static let chartSelectionLine = dynamic(light: 0x0F172A, dark: 0xF8FAFC, alpha: 0.65)
+        static let chartNoDataFill = dynamic(light: 0x94A3B8, dark: 0x64748B, alpha: 0.18)
+        static let chartSleepBandFill = dynamic(light: 0x6366F1, dark: 0x818CF8, alpha: 0.12)
+        static let chartWorkoutBandFill = dynamic(light: 0xF97316, dark: 0xFB923C, alpha: 0.16)
+        static let timelineLine = dynamic(light: 0x059669, dark: 0x34D399)
+        static let timelineAreaTop = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.30)
+        static let timelineAreaBottom = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.02)
+        static let stressZoneCalmFill = dynamic(light: 0x0891B2, dark: 0x22D3EE, alpha: 0.06)
+        static let stressZoneModerateFill = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.06)
+        static let stressZoneHighFill = dynamic(light: 0xDC2626, dark: 0xF87171, alpha: 0.07)
+
         static func batteryColor(for value: Int?) -> Color {
             guard let value else { return textSecondary }
             if value >= 70 { return batteryHigh }
@@ -109,6 +123,14 @@ enum Theme {
         static let barBaseHeight: CGFloat = 104
         static let progressBarHeight: CGFloat = 6
         static let noteMinHeight: CGFloat = 88
+        static let chartHeight: CGFloat = 224
+        static let chartLineWidth: CGFloat = 2.5
+        static let chartRuleLineWidth: CGFloat = 1.5
+        static let chartPointSymbolSize: CGFloat = 44
+        static let chartLegendSwatchWidth: CGFloat = 14
+        static let chartLegendSwatchHeight: CGFloat = 8
+        static let chartLegendLineHeight: CGFloat = 3
+        static let chartDashPattern: [CGFloat] = [4, 4]
     }
 
     enum Shadow {

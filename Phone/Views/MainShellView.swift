@@ -34,9 +34,9 @@ struct MainShellView: View {
         case .journal:
             JournalView(appState: appState)
         case .timeline:
-            TimelinePlaceholderView(appState: appState)
+            TimelineView(appState: appState)
         case .stress:
-            StressPlaceholderView(appState: appState)
+            StressView(appState: appState)
         case .activity:
             ActivityPlaceholderView(appState: appState)
         }
