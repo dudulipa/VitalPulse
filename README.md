@@ -15,12 +15,11 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 - **Fase A8 — Rodada 1 (Concluída):** Polimento visual, estados unificados (`VitalSkeletonCard`, `VitalEmptyStateView`, `CalibrationBannerView`, `VitalErrorBannerView`), acessibilidade (Dynamic Type + VoiceOver + Landscape), cancelamento de tarefas concorrentes, I/O fora da Main Thread e pull-to-refresh universal.
 - **Fase A9 (Concluída):** Sistema híbrido de Liquid Glass (`Phone/Theme/LiquidGlassModifiers.swift`), Arco da Bateria Corporal (~235°) com Sheet de Readiness (`ReadinessSheetView` + `ReadinessEngine`) e reformulação da aba `Stress` (4 personagens vetoriais, matriz semanal `7×12`, rosca `SectorMark` e horários mais estressantes).
 - **Fase A8 — Rodada 2 (Concluída):** Bateria Corporal acompanhando o scroll (`TopNavigationBarView` + `BodyBatteryHeroView`), cards `Vitals` minimalistas com cápsula vertical (`VerticalBaselineGaugeView`), `FlowLayout` nativo no `Journal` e eixo X corrigido.
-- **Fase A8 — Rodada 3 (Atual):** Ajuste fino de proporção e linguagem nativa Apple em linhas modernas:
+- **Fase A8 — Rodada 3 (Concluída):** Ajuste fino de proporção e linguagem nativa Apple em linhas modernas:
   1. **Cards `Vitals` compactos:** altura enxuta (padding `12pt` V / `14pt` H, `6pt` entre linhas, cápsula vertical `70×17pt`) exibindo toda a grade 2×3 em proporção horizontal equilibrada.
   2. **Aba `Journal` em linhas modernas:** lista agrupada única (`24pt` contínuo) com 4 linhas horizontais (`Sono`, `Passos`, `Calorias Ativas`, `Treino`) com anéis compactos `30pt` e divisores hairline com recuo óptico; `Check-in Rápido` em pílulas fluidas (`FlowLayout`) e `Nota do Dia` arredondada (`22pt`).
   3. **Modais de complicação simples e arredondados (`MetricHistoryModalView` & `WorkoutDetailView`):** `.presentationCornerRadius(32)`, cabeçalho ultra-limpo (título + botão circular `×`), seletor `7d | 30d | 90d` em pílula, gráfico sem corte no eixo X (`.chartPlotStyle`), resumo e baseline do esporte em **linhas simples** e `Detalhes de hoje` recolhido por padrão.
-
-- **Fase A10 (Nova): Assistente de IA local.** Botão ✨ no cabeçalho abre um chat que responde perguntas sobre os dados do app usando um modelo **open source rodando 100% no iPhone** via [Apple MLX](https://github.com/ml-explore/mlx-swift-lm) — sem servidor, sem chave de API e sem os dados saírem do aparelho.
+- **Fase A10 (Atual): Assistente de IA local.** Botão ✨ no cabeçalho abre um chat que responde perguntas sobre os dados do app usando um modelo **open source rodando 100% no iPhone** via [Apple MLX](https://github.com/ml-explore/mlx-swift-lm) — sem servidor, sem chave de API e sem os dados saírem do aparelho.
   - `Shared/Assistant/HealthContextBuilder.swift`: transforma `ComputedDaySummary`, `ReadinessBreakdown`, histórico (`DailyBaselineSample`, até 90 dias), Journal, metas e treinos em texto compacto. A janela (7/30/90 dias) é escolhida por palavras da pergunta, sem IA. O modelo só lê e explica — não faz contas nem chama ferramentas.
   - `Phone/Assistant/HealthAssistant.swift`: download (Hugging Face, só na 1ª vez), carregamento e streaming da resposta. Modelos: **Qwen3 1.7B** (padrão, ~1 GB), **Qwen3 4B** (~2,3 GB, iPhones com 8 GB de RAM) e **LFM2.5 2.6B** (~1,5 GB). O modelo é liberado da memória quando o chat fecha.
   - `Phone/Views/AssistantSheetView.swift`: escolha do modelo, progresso do download, sugestões de perguntas e chat.
@@ -38,6 +37,6 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 
 ## Artefatos do CI (GitHub Actions)
 
-1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A8-R3` em falha).
-2. **`VitalPulse-A8-R3`:** contém `VitalPulse-A8-R3.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
-3. **`VitalPulse-A8-R3-Screenshots`:** contém 7 capturas automáticas em `-useMockData` (`dark_vitals.png`, `light_vitals.png`, `dark_journal.png`, `light_journal.png`, `dark_history_sleep.png`, `dark_history_fatigue.png`, `dark_activity_detail.png`).
+1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A10` em falha).
+2. **`VitalPulse-A10`:** contém `VitalPulse-A10.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
+3. **`VitalPulse-A10-Screenshots`:** contém 7 capturas automáticas em `-useMockData` (`dark_vitals.png`, `light_vitals.png`, `dark_journal.png`, `light_journal.png`, `dark_history_sleep.png`, `dark_history_fatigue.png`, `dark_activity_detail.png`).
