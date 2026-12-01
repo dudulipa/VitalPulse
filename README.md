@@ -12,12 +12,13 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 - **Fase A5 (Concluída):** Abas definitivas **`Timeline`** e **`Stress`** com gráficos interativos de 24h (`00h–24h`) em `Swift Charts`, segmentação pura em `Shared/Engines/ChartSeriesBuilder.swift` e inspeção por toque/arrasto.
 - **Fase A6 (Concluída):** Aba definitiva **`Activity`** com filtro de período (`7 dias`, `30 dias`, `90 dias`, `Tudo`), leitura sob demanda de detalhes do treino, **Baseline por Esporte** (90 dias, ≥ 3 treinos), **Mapa GPS** (`MapKit`), **Zonas Cardíacas Z1–Z5** e **Recuperação Cardíaca (1 min)**.
 - **Fase A7 (Concluída):** **Histórico Universal de 7, 30 e 90 dias** ao tocar em qualquer card de todas as abas (`Vitals`, `Journal`, `Timeline`, `Stress`, `Activity` e Bateria Corporal no cabeçalho global), leitura em lote de 90 dias com cache v2 e modal interativo `MetricHistoryModalView`.
-- **Fase A8 (Concluída):** Polimento visual, estados unificados (`VitalSkeletonCard`, `VitalEmptyStateView`, `CalibrationBannerView`, `VitalErrorBannerView`), acessibilidade (Dynamic Type + VoiceOver + Landscape), cancelamento de tarefas concorrentes, I/O fora da Main Thread e pull-to-refresh universal.
-- **Fase A9 (Atual):** Refinamento completo de UI iOS:
-  1. **Sistema híbrido de Liquid Glass** (`Phone/Theme/LiquidGlassModifiers.swift`) compatível com iOS 17–18 (fallback `.ultraThinMaterial` + borda especular) e iOS 26+ (`.glassEffect(.regular.interactive(), in:)` + `GlassEffectContainer`) aplicado no **dock flutuante em cápsula**, cabeçalho global e seletores segmentados (mantendo cards de conteúdo foscos).
-  2. **Arco da Bateria Corporal (~235°)** (`BodyBatteryArcView`) de destaque com indicador luminoso deslizante, cor dinâmica por faixa (`Ready` / `Moderado` / `Recuperar`) e **Sheet de Readiness** (`ReadinessSheetView` + `Shared/Engines/ReadinessEngine.swift`).
-  3. **Reformulação completa da aba `Stress`**: 4 personagens vetoriais em código (`StressMoodCharacterView`: Great / Normal / Pay Attention / Overload), matriz semanal `7×12` de blocos de 2h (`StressPatternMatrixView`), gráfico de rosca `SectorMark` (`StressLevelsDonutView`) e insight de horários mais estressantes (`MostStressfulHoursView` + `Shared/Engines/StressAnalyticsEngine.swift`).
-  4. **Geometria concêntrica squircle (`Phone/Theme/VitalTheme.swift`)** com containers externos `28pt`, cards internos `20pt`, badges circulares `28×28pt`, ícones circulares de status e barra de faixa em cápsula nos 6 cards de `Vitals`.
+- **Fase A8 — Rodada 1 (Concluída):** Polimento visual, estados unificados (`VitalSkeletonCard`, `VitalEmptyStateView`, `CalibrationBannerView`, `VitalErrorBannerView`), acessibilidade (Dynamic Type + VoiceOver + Landscape), cancelamento de tarefas concorrentes, I/O fora da Main Thread e pull-to-refresh universal.
+- **Fase A9 (Concluída):** Sistema híbrido de Liquid Glass (`Phone/Theme/LiquidGlassModifiers.swift`), Arco da Bateria Corporal (~235°) com Sheet de Readiness (`ReadinessSheetView` + `ReadinessEngine`) e reformulação da aba `Stress` (4 personagens vetoriais, matriz semanal `7×12`, rosca `SectorMark` e horários mais estressantes).
+- **Fase A8 — Rodada 2 (Atual):** Refinamento visual cirúrgico baseado nos testes em dispositivo físico:
+  1. **Bateria Corporal acompanhando o scroll:** barra superior fixa enxuta (`TopNavigationBarView`) e arco 235° (`BodyBatteryHeroView`) integrado ao `ScrollView` com folga inferior segura acima do dock flutuante em todas as 5 abas.
+  2. **Cards `Vitals` minimalistas com cápsula vertical:** componente `VerticalBaselineGaugeView` com trilha vertical, marcas de limite e marcador luminoso semântico; cards limpos com ícone monocromático, valor + unidade e status em 1 palavra.
+  3. **Modal universal de histórico enxuto (`MetricHistoryModalView`):** topo limpo com título e botão circular `xmark`, seletor `7d | 30d | 90d`, faixa única de resumo reativa ao toque, eixo X sem truncamento e `DisclosureGroup("Detalhes de hoje")` recolhido por padrão.
+  4. **Aba `Journal` moderna:** grid 2×2 de anéis circulares em `Metas do Dia`, chips fluidos em `Capsule` via `FlowLayout` nativo no `Check-in Rápido`, campo minimalista em `Nota do Dia` e atalho discreto de backup JSON no rodapé.
 
 ### Arquitetura preparada para a Fase B (Apple Watch)
 
@@ -31,6 +32,6 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 
 ## Artefatos do CI (GitHub Actions)
 
-1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A9` em falha).
-2. **`VitalPulse-A9`:** contém `VitalPulse-A9.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
-3. **`VitalPulse-A9-Screenshots`:** contém 11 capturas automáticas em `-useMockData` (5 abas Modo Claro + 5 abas Modo Escuro + `dark_readiness_sheet.png`).
+1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A8-R2` em falha).
+2. **`VitalPulse-A8-R2`:** contém `VitalPulse-A8-R2.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
+3. **`VitalPulse-A8-R2-Screenshots`:** contém 9 capturas automáticas em `-useMockData` (`dark_vitals.png`, `light_vitals.png`, `dark_journal.png`, `light_journal.png`, `dark_history_sleep.png`, `light_history_sleep.png`, `dark_timeline.png`, `dark_stress.png`, `dark_activity.png`).

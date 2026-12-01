@@ -6,244 +6,204 @@ struct MetricHistoryModalView: View {
     let request: HistoryModalRequest
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedDate: Date?
-    @State private var showAllRecentRows: Bool = false
-
-    private var statColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
-        }
-        return [GridItem(.adaptive(minimum: Theme.Sizes.historyStatMinColumnWidth), spacing: Theme.Spacing.xs)]
-    }
+    @State private var isTodayDetailsExpanded: Bool = false
 
     var body: some View {
         let series = appState.buildHistorySeries(
             for: request.metric,
             range: appState.selectedHistoryRange
         )
+        let inspectedPoint = selectedDate.flatMap { nearestPoint(to: $0, in: series.points) }
 
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    headerAndRangeSection(series: series)
-                    summaryStatsCard(series: series)
-                    interactiveChartCard(series: series)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                topBar
+                rangePicker
+                summaryAndChartCard(series: series, inspectedPoint: inspectedPoint)
 
-                    if !request.currentDayInputs.isEmpty {
-                        currentDayInputsCard(inputs: request.currentDayInputs)
-                    }
-
-                    recentReadingsCard(series: series)
-                }
-                .padding(Theme.Spacing.md)
-            }
-            .background(Theme.Colors.background)
-            .navigationTitle(request.metric.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") {
-                        dismiss()
-                    }
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.accent)
+                if !request.currentDayInputs.isEmpty {
+                    todayDetailsDisclosure(inputs: request.currentDayInputs)
                 }
             }
-            .sensoryFeedback(.selection, trigger: appState.selectedHistoryRange)
-            .onChange(of: appState.selectedHistoryRange) { _, _ in
-                selectedDate = nil
-            }
-            .task {
-                await appState.ensureHistoryLoaded(days: HistoryRange.days90.rawValue)
-            }
+            .padding(Theme.Spacing.md)
+        }
+        .background(Theme.Colors.background.ignoresSafeArea())
+        .presentationDragIndicator(.visible)
+        .sensoryFeedback(.selection, trigger: appState.selectedHistoryRange)
+        .onChange(of: appState.selectedHistoryRange) { _, _ in
+            selectedDate = nil
+        }
+        .task {
+            await appState.ensureHistoryLoaded(days: HistoryRange.days90.rawValue)
         }
     }
 
-    // MARK: - 1. Topo e Seletor de Janela (7 / 30 / 90 dias)
+    // MARK: - 1. Topo Ultra-Limpo (Título + Fechar Circular)
 
-    private func headerAndRangeSection(series: MetricHistorySeries) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                VitalSymbol(request.metric.systemImage)
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(metricAccentColor)
-                    .frame(
-                        width: Theme.Sizes.dateNavButtonSize,
-                        height: Theme.Sizes.dateNavButtonSize
-                    )
-                    .background(Theme.Colors.surfaceElevated)
-                    .clipShape(Circle())
-
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text(series.subtitle)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text("Unidade: \(series.unitLabel) • Referência até \(appState.formattedSelectedDate)")
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-
-                Spacer(minLength: Theme.Spacing.xs)
-
-                if appState.isLoadingHistory {
-                    ProgressView()
-                        .tint(Theme.Colors.accent)
-                }
-            }
-
-            VitalGlassContainer {
-                HStack(spacing: Theme.Spacing.xxs) {
-                    ForEach(HistoryRange.allCases) { range in
-                        let isSelected = range == appState.selectedHistoryRange
-                        Button {
-                            appState.selectedHistoryRange = range
-                        } label: {
-                            Text(range.label)
-                                .font(Theme.Typography.captionBold)
-                                .foregroundStyle(
-                                    isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
-                                )
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, Theme.Spacing.xs)
-                                .background {
-                                    if isSelected {
-                                        Capsule()
-                                            .fill(VitalTheme.Palette.dockActivePillFill)
-                                    }
-                                }
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
-                }
-                .padding(Theme.Spacing.xxs)
-                .vitalLiquidGlass(in: Capsule(), interactive: true)
-            }
-        }
-    }
-
-    // MARK: - 2. Grade de Resumo (4 mini-cards + cobertura)
-
-    private func summaryStatsCard(series: MetricHistorySeries) -> some View {
-        let stats = series.stats
-        let coverageText: String = request.metric.isBinaryHabit
-            ? "Marcada em \(stats.validDaysCount) de \(stats.totalDaysCount) dias"
-            : "\(stats.validDaysCount) de \(stats.totalDaysCount) dias com dados"
-
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.xs) {
-                Text("Resumo (\(series.range.label))")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                Text(coverageText)
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .padding(.horizontal, Theme.Spacing.xs)
-                    .padding(.vertical, Theme.Spacing.xxs)
-                    .background(Theme.Colors.surfaceElevated)
-                    .clipShape(Capsule())
-            }
-
-            LazyVGrid(columns: statColumns, spacing: Theme.Spacing.xs) {
-                statTile(
-                    title: request.metric.isBinaryHabit ? "Frequência" : "Média",
-                    value: stats.formattedAverage,
-                    tint: metricAccentColor
-                )
-                statTile(
-                    title: "Mínimo",
-                    value: stats.formattedMin,
-                    tint: Theme.Colors.textPrimary
-                )
-                statTile(
-                    title: "Máximo",
-                    value: stats.formattedMax,
-                    tint: Theme.Colors.textPrimary
-                )
-                statTile(
-                    title: "Tendência",
-                    value: stats.trendDeltaText ?? "--",
-                    tint: trendColor(stats.trendDeltaText)
-                )
-            }
-        }
-        .vitalCard()
-    }
-
-    private func statTile(title: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            Text(title)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .lineLimit(1)
-            Text(value)
-                .font(Theme.Typography.headline)
-                .foregroundStyle(tint)
-                .monospacedDigit()
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+            Text(request.metric.title)
+                .font(Theme.Typography.title)
+                .foregroundStyle(Theme.Colors.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
+            if appState.isLoadingHistory {
+                ProgressView()
+                    .tint(Theme.Colors.accent)
+                    .accessibilityLabel("Carregando histórico")
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            Button {
+                dismiss()
+            } label: {
+                VitalSymbol("xmark")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .frame(
+                        width: Theme.Sizes.modalCloseButtonSize,
+                        height: Theme.Sizes.modalCloseButtonSize
+                    )
+                    .background(Theme.Colors.modalCloseBackground)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fechar histórico")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
-    // MARK: - 3. Gráfico Interativo (Swift Charts)
+    // MARK: - 2. Seletor Compacto (7d | 30d | 90d)
 
-    private func interactiveChartCard(series: MetricHistorySeries) -> some View {
-        let inspectedPoint = selectedDate.flatMap { nearestPoint(to: $0, in: series.points) }
+    private var rangePicker: some View {
+        VitalGlassContainer {
+            HStack(spacing: Theme.Spacing.xxs) {
+                ForEach(HistoryRange.allCases) { range in
+                    let isSelected = range == appState.selectedHistoryRange
+                    Button {
+                        appState.selectedHistoryRange = range
+                    } label: {
+                        Text(shortRangeLabel(range))
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(
+                                isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                            )
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .background {
+                                if isSelected {
+                                    Capsule()
+                                        .fill(VitalTheme.Palette.dockActivePillFill)
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(range.label)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(Theme.Spacing.xxs)
+            .vitalLiquidGlass(in: Capsule(), interactive: true)
+        }
+    }
+
+    // MARK: - 3. Faixa Única de Resumo + Gráfico Interativo
+
+    private func summaryAndChartCard(
+        series: MetricHistorySeries,
+        inspectedPoint: HistoryDataPoint?
+    ) -> some View {
         let hasValidPoints = series.points.contains { $0.value != nil }
 
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Spacing.xs) {
-                    Text("Evolução (\(series.range.label))")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    Spacer(minLength: Theme.Spacing.xs)
-                    Text("Toque ou arraste para inspecionar")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Evolução (\(series.range.label))")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    Text("Toque ou arraste para inspecionar")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-            }
-
-            if let pt = inspectedPoint {
-                inspectionBanner(for: pt)
-            }
+        return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            singleBandSummary(series: series, inspectedPoint: inspectedPoint)
 
             if !hasValidPoints || (request.metric.isBinaryHabit == false && series.stats.validDaysCount == 0) {
                 VitalEmptyStateView(
                     icon: "chart.xyaxis.line",
                     title: "Sem leituras neste período",
-                    message: "Não há dados suficientes de \(request.metric.title) nos últimos \(series.range.rawValue) dias para traçar o gráfico."
+                    message: "Não há dados suficientes de \(request.metric.title) nos últimos \(series.range.rawValue) dias."
                 )
             } else {
                 historyChart(series: series, inspectedPoint: inspectedPoint)
+                    .padding(.horizontal, Theme.Sizes.historyChartXAxisEdgePadding)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Gráfico histórico de \(request.metric.title) em \(series.range.label)")
                     .accessibilityValue(
-                        "Média \(series.stats.formattedAverage), mínimo \(series.stats.formattedMin), máximo \(series.stats.formattedMax). \(series.stats.validDaysCount) de \(series.stats.totalDaysCount) dias com dados."
+                        "Média \(series.stats.formattedAverage), mínimo \(series.stats.formattedMin), máximo \(series.stats.formattedMax)."
                     )
             }
 
-            chartLegend(series: series)
+            if series.stats.referenceBand != nil || series.stats.goalLineValue != nil {
+                minimalLegend(series: series)
+            }
         }
-        .vitalCard()
+        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.card)
     }
+
+    private func singleBandSummary(
+        series: MetricHistorySeries,
+        inspectedPoint: HistoryDataPoint?
+    ) -> some View {
+        let stats = series.stats
+        let heroLabel: String
+        let heroValue: String
+        let heroColor: Color
+
+        if let point = inspectedPoint {
+            heroLabel = Self.formatDayMonthLong(point.date)
+            heroValue = point.formattedValue
+            heroColor = point.value == nil ? Theme.Colors.textSecondary : metricAccentColor
+        } else {
+            heroLabel = request.metric.isBinaryHabit
+                ? "Frequência • \(shortRangeLabel(series.range))"
+                : "Média • \(shortRangeLabel(series.range))"
+            heroValue = stats.formattedAverage
+            heroColor = metricAccentColor
+        }
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            Text(heroLabel)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .monospacedDigit()
+
+            Text(heroValue)
+                .font(Theme.Typography.metricHero)
+                .foregroundStyle(heroColor)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
+            Text(summaryFooterLine(stats: stats))
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .monospacedDigit()
+                .lineLimit(2)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func summaryFooterLine(stats: HistorySummaryStats) -> String {
+        var parts: [String] = [
+            "Mín \(stats.formattedMin)",
+            "Máx \(stats.formattedMax)"
+        ]
+        if let trend = stats.trendDeltaText {
+            parts.append(trend)
+        }
+        if stats.validDaysCount < stats.totalDaysCount {
+            parts.append("\(stats.validDaysCount)/\(stats.totalDaysCount)d")
+        }
+        return parts.joined(separator: " • ")
+    }
+
+    // MARK: - 4. Gráfico Swift Charts (Eixo X Sem Truncamento)
 
     private func historyChart(
         series: MetricHistorySeries,
@@ -252,6 +212,7 @@ struct MetricHistoryModalView: View {
         let yBounds = computeYDomain(series: series)
         let segments = HistoryEngine.lineSegments(from: series.points)
         let showPoints = series.range != .days90
+        let xAxisDates = computeXAxisDates(from: series.points)
 
         return Chart {
             // Faixa de referência (baseline 30d)
@@ -361,14 +322,16 @@ struct MetricHistoryModalView: View {
         .chartYScale(domain: yBounds)
         .chartXSelection(value: $selectedDate)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: series.range == .days7 ? 7 : 5)) { value in
+            AxisMarks(values: xAxisDates) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
                     .foregroundStyle(Theme.Colors.chartGridLine)
                 if let date = value.as(Date.self) {
-                    AxisValueLabel {
+                    AxisValueLabel(centered: true) {
                         Text(Self.formatShortAxisDate(date))
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }
@@ -382,6 +345,7 @@ struct MetricHistoryModalView: View {
                         Text(formatYAxisTick(num))
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .monospacedDigit()
                     }
                 }
             }
@@ -389,30 +353,7 @@ struct MetricHistoryModalView: View {
         .frame(height: Theme.Sizes.historyChartHeight)
     }
 
-    private func inspectionBanner(for point: HistoryDataPoint) -> some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text(Self.formatDayMonth(point.date))
-                    .font(Theme.Typography.mono)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                Text(point.value == nil ? "Dia sem leitura" : request.metric.title)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-            }
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            Text(point.formattedValue)
-                .font(Theme.Typography.headline)
-                .foregroundStyle(point.value == nil ? Theme.Colors.textSecondary : metricAccentColor)
-                .monospacedDigit()
-        }
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-    }
-
-    private func chartLegend(series: MetricHistorySeries) -> some View {
+    private func minimalLegend(series: MetricHistorySeries) -> some View {
         HStack(spacing: Theme.Spacing.md) {
             if let refBand = series.stats.referenceBand {
                 HStack(spacing: Theme.Spacing.xxs) {
@@ -429,6 +370,7 @@ struct MetricHistoryModalView: View {
                     Text("Faixa 30d (\(HistoryEngine.formatValue(refBand.lowerBound, for: request.metric))–\(HistoryEngine.formatValue(refBand.upperBound, for: request.metric)))")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -442,9 +384,10 @@ struct MetricHistoryModalView: View {
                             width: Theme.Sizes.chartLegendSwatchWidth,
                             height: Theme.Sizes.chartLegendLineHeight
                         )
-                    Text("Meta: \(HistoryEngine.formatValue(goal, for: request.metric))")
+                    Text("Meta \(HistoryEngine.formatValue(goal, for: request.metric))")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -452,81 +395,59 @@ struct MetricHistoryModalView: View {
         }
     }
 
-    // MARK: - 4. Entradas do Dia Selecionado
+    // MARK: - 5. Detalhes de Hoje (Recolhido por Padrão)
 
-    private func currentDayInputsCard(inputs: [MetricInputItem]) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Entradas do Dia Selecionado (\(appState.formattedSelectedDate))")
-                .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
-
-            ForEach(inputs) { item in
-                HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                    Text(item.label)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                    Spacer(minLength: Theme.Spacing.xs)
-                    Text(item.value)
-                        .font(Theme.Typography.mono)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                        .multilineTextAlignment(.trailing)
-                }
-                .padding(.vertical, Theme.Spacing.xxs)
-            }
-        }
-        .vitalCard()
-    }
-
-    // MARK: - 5. Lista Recente
-
-    private func recentReadingsCard(series: MetricHistorySeries) -> some View {
-        let reversed = Array(series.points.reversed())
-        let visibleRows = showAllRecentRows ? reversed : Array(reversed.prefix(10))
-
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.xs) {
-                Text("Registros Recentes")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                if reversed.count > 10 {
-                    Button {
-                        showAllRecentRows.toggle()
-                    } label: {
-                        Text(showAllRecentRows ? "Mostrar 10" : "Ver todos (\(reversed.count))")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.accent)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            VStack(spacing: Theme.Spacing.xxs) {
-                ForEach(visibleRows) { point in
-                    HStack(spacing: Theme.Spacing.xs) {
-                        Text(Self.formatRowDate(point.date))
+    private func todayDetailsDisclosure(inputs: [MetricInputItem]) -> some View {
+        DisclosureGroup(isExpanded: $isTodayDetailsExpanded) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                ForEach(inputs) { item in
+                    HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                        Text(item.label)
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.textSecondary)
                         Spacer(minLength: Theme.Spacing.xs)
-                        Text(point.formattedValue)
+                        Text(item.value)
                             .font(Theme.Typography.mono)
-                            .foregroundStyle(
-                                point.value == nil
-                                    ? Theme.Colors.textSecondary
-                                    : Theme.Colors.textPrimary
-                            )
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .monospacedDigit()
+                            .multilineTextAlignment(.trailing)
                     }
-                    .padding(.horizontal, Theme.Spacing.sm)
-                    .padding(.vertical, Theme.Spacing.xs)
-                    .background(Theme.Colors.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .padding(.vertical, Theme.Spacing.xxs)
                 }
             }
+            .padding(.top, Theme.Spacing.xs)
+        } label: {
+            Text("Detalhes de hoje")
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(Theme.Colors.textPrimary)
         }
-        .vitalCard()
+        .tint(Theme.Colors.textSecondary)
+        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.card)
     }
 
     // MARK: - Helpers
+
+    private func shortRangeLabel(_ range: HistoryRange) -> String {
+        "\(range.rawValue)d"
+    }
+
+    /// Seleciona 3 a 4 datas bem espaçadas no interior da janela para evitar truncamento no eixo X.
+    private func computeXAxisDates(from points: [HistoryDataPoint]) -> [Date] {
+        let count = points.count
+        guard count > 0 else { return [] }
+        if count <= 3 {
+            return points.map(\.date)
+        }
+        if count <= 7 {
+            let indices = [1, count / 2, count - 2]
+            return Array(Set(indices)).sorted().map { points[$0].date }
+        }
+        let fractions: [Double] = [0.12, 0.38, 0.64, 0.88]
+        let indices = fractions.map { frac in
+            min(count - 1, max(0, Int((Double(count - 1) * frac).rounded())))
+        }
+        return Array(Set(indices)).sorted().map { points[$0].date }
+    }
 
     private var metricAccentColor: Color {
         switch request.metric {
@@ -541,13 +462,6 @@ struct MetricHistoryModalView: View {
         default:
             return Theme.Colors.accent
         }
-    }
-
-    private func trendColor(_ text: String?) -> Color {
-        guard let text else { return Theme.Colors.textSecondary }
-        if text.hasPrefix("+") { return Theme.Colors.batteryHigh }
-        if text.hasPrefix("-") { return Theme.Colors.batteryMedium }
-        return Theme.Colors.textPrimary
     }
 
     private func nearestPoint(to date: Date, in points: [HistoryDataPoint]) -> HistoryDataPoint? {
@@ -618,7 +532,7 @@ struct MetricHistoryModalView: View {
         return f
     }()
 
-    private static let rowDateFormatter: DateFormatter = {
+    private static let dayMonthLongFormatter: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "pt_BR")
         f.dateFormat = "dd MMM"
@@ -629,11 +543,7 @@ struct MetricHistoryModalView: View {
         shortAxisFormatter.string(from: date)
     }
 
-    private static func formatDayMonth(_ date: Date) -> String {
-        shortAxisFormatter.string(from: date)
-    }
-
-    private static func formatRowDate(_ date: Date) -> String {
-        rowDateFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+    private static func formatDayMonthLong(_ date: Date) -> String {
+        dayMonthLongFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 }

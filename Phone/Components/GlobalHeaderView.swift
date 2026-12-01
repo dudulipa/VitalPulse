@@ -1,34 +1,12 @@
 import SwiftUI
 
-struct GlobalHeaderView: View {
+/// Barra superior compacta fixa contendo apenas o seletor pílula `< Hoje >`,
+/// o botão circular de Perfil à direita e o selo discreto `"MOCK"` à esquerda quando ativo.
+struct TopNavigationBarView: View {
     @Bindable var appState: AppState
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    private var isCompactLandscape: Bool {
-        verticalSizeClass == .compact
-    }
 
     var body: some View {
         VitalGlassContainer(spacing: Theme.Spacing.sm) {
-            Group {
-                if isCompactLandscape {
-                    compactLandscapeHeader
-                } else {
-                    regularPortraitHeader
-                }
-            }
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.top, Theme.Spacing.xs)
-            .padding(.bottom, isCompactLandscape ? Theme.Spacing.xs : Theme.Spacing.sm)
-            .background(Theme.Colors.headerBackground)
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
-    }
-
-    // MARK: - Portrait Header (Liquid Glass Controls + Prominent 235° Battery Arc)
-
-    private var regularPortraitHeader: some View {
-        VStack(spacing: Theme.Spacing.xs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 leftSlot
                     .frame(minWidth: VitalTheme.Layout.glassControlSize, alignment: .leading)
@@ -41,58 +19,12 @@ struct GlobalHeaderView: View {
 
                 profileButton
             }
-
-            BodyBatteryArcView(
-                value: appState.batteryPreviewValue,
-                progress: appState.batteryProgress,
-                displayText: appState.batteryDisplayText,
-                isCompact: false,
-                onTapScore: {
-                    appState.openHistory(
-                        for: .bodyBatteryLeft,
-                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
-                    )
-                },
-                onTapReadiness: {
-                    appState.isReadinessSheetPresented = true
-                }
-            )
-            .padding(.top, Theme.Spacing.xxs)
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.top, Theme.Spacing.xs)
+            .padding(.bottom, Theme.Spacing.xs)
+            .background(Theme.Colors.headerBackground)
         }
-    }
-
-    // MARK: - Compact Landscape Header
-
-    private var compactLandscapeHeader: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-            BodyBatteryArcView(
-                value: appState.batteryPreviewValue,
-                progress: appState.batteryProgress,
-                displayText: appState.batteryDisplayText,
-                isCompact: true,
-                onTapScore: {
-                    appState.openHistory(
-                        for: .bodyBatteryLeft,
-                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
-                    )
-                },
-                onTapReadiness: {
-                    appState.isReadinessSheetPresented = true
-                }
-            )
-
-            if appState.isMockMode {
-                mockBadge
-            }
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            dateSelectorBar
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            profileButton
-        }
+        .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
     }
 
     // MARK: - Liquid Glass Controls
@@ -188,5 +120,42 @@ struct GlobalHeaderView: View {
         .padding(.horizontal, Theme.Spacing.xs)
         .padding(.vertical, Theme.Spacing.xxs)
         .vitalLiquidGlass(in: Capsule(), interactive: true)
+    }
+}
+
+/// Bloco da Bateria Corporal em arco 235° posicionado dentro do ScrollView principal
+/// para acompanhar a rolagem suavemente sem cortar os cards abaixo.
+struct BodyBatteryHeroView: View {
+    @Bindable var appState: AppState
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    private var isCompactLandscape: Bool {
+        verticalSizeClass == .compact
+    }
+
+    var body: some View {
+        HStack {
+            Spacer(minLength: 0)
+
+            BodyBatteryArcView(
+                value: appState.batteryPreviewValue,
+                progress: appState.batteryProgress,
+                displayText: appState.batteryDisplayText,
+                isCompact: isCompactLandscape,
+                onTapScore: {
+                    appState.openHistory(
+                        for: .bodyBatteryLeft,
+                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
+                    )
+                },
+                onTapReadiness: {
+                    appState.isReadinessSheetPresented = true
+                }
+            )
+
+            Spacer(minLength: 0)
+        }
+        .padding(.top, Theme.Spacing.xxs)
+        .padding(.bottom, Theme.Spacing.xs)
     }
 }

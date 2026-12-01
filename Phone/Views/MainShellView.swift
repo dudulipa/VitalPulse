@@ -6,14 +6,17 @@ struct MainShellView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 0) {
-                GlobalHeaderView(appState: appState)
+                TopNavigationBarView(appState: appState)
 
                 ScrollView {
-                    activeTabContent
-                        .padding(.horizontal, Theme.Spacing.md)
-                        .padding(.top, Theme.Spacing.sm)
-                        .padding(.bottom, VitalTheme.Layout.floatingDockBottomInset)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                        BodyBatteryHeroView(appState: appState)
+                        activeTabContent
+                    }
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.top, Theme.Spacing.xs)
+                    .padding(.bottom, Theme.Sizes.floatingDockSafeBottomPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .background(Theme.Colors.background)
                 .refreshable {

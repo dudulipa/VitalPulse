@@ -80,6 +80,27 @@ enum Theme {
         static let historyGoalLine = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.78)
         static let historyBarMuted = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.35)
 
+        // Vertical baseline gauge, semantic status & modern Journal tokens (Rodada 2)
+        static let gaugeTrack = dynamic(light: 0xE2E8F0, dark: 0x121926)
+        static let gaugeTick = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.72)
+        static let statusGood = dynamic(light: 0x059669, dark: 0x2DD4A0)
+        static let statusLow = dynamic(light: 0x0284C7, dark: 0x38BDF8)
+        static let statusHigh = dynamic(light: 0xD97706, dark: 0xFB923C)
+        static let statusAlert = dynamic(light: 0xE11D48, dark: 0xFB7185)
+        static let statusNeutral = dynamic(light: 0x64748B, dark: 0x94A3B8)
+        static let chipInactiveBackground = Color(
+            uiColor: UIColor { traits in
+                if traits.userInterfaceStyle == .dark {
+                    return UIColor(white: 1.0, alpha: 0.05)
+                } else {
+                    return UIColor(white: 1.0, alpha: 0.88)
+                }
+            }
+        )
+        static let chipInactiveBorder = VitalTheme.Palette.subtleBorder
+        static let modalCloseBackground = dynamic(light: 0xE2E8F0, dark: 0x1E293B, alpha: 0.85)
+        static let noteFieldBackground = VitalTheme.Palette.innerCardSurface
+
         static func batteryColor(for value: Int?) -> Color {
             VitalTheme.Palette.readinessColor(for: value)
         }
@@ -122,6 +143,8 @@ enum Theme {
     enum Radius {
         static let sm: CGFloat = VitalTheme.Radii.nestedTile
         static let md: CGFloat = VitalTheme.Radii.innerCard
+        static let card: CGFloat = 22
+        static let note: CGFloat = 18
         static let lg: CGFloat = VitalTheme.Radii.outerSection
         static let pill: CGFloat = VitalTheme.Radii.pill
     }
@@ -183,6 +206,33 @@ enum Theme {
         static let historyDensePointSymbolSize: CGFloat = 14
         static let historyStatMinColumnWidth: CGFloat = 136
         static let historyHintIconSize: CGFloat = 12
+        static let historyChartXAxisEdgePadding: CGFloat = 10
+
+        // Vertical baseline capsule gauge & minimalist Vitals cards (Rodada 2)
+        static let verticalGaugeWidth: CGFloat = 19
+        static let verticalGaugeHeight: CGFloat = 88
+        static let verticalGaugeFillWidth: CGFloat = 11
+        static let verticalGaugeMarkerSize: CGFloat = 11
+        static let verticalGaugeHaloSize: CGFloat = 20
+        static let verticalGaugeTickWidth: CGFloat = 9
+        static let verticalGaugeTickHeight: CGFloat = 1.5
+        static let verticalGaugeTickInset: CGFloat = 14
+        static let verticalGaugeFillInset: CGFloat = 4
+        static let verticalGaugeMinFillHeight: CGFloat = 12
+        static let verticalGaugeFillOpacity: Double = 0.32
+        static let verticalGaugeHaloOpacity: Double = 0.28
+        static let verticalGaugeGlowRadius: CGFloat = 4
+        static let vitalMinimalCardMinHeight: CGFloat = 118
+        static let vitalGridColumnMinWidth: CGFloat = 156
+
+        // Modern Journal & streamlined modal controls (Rodada 2)
+        static let goalRingDiameter: CGFloat = 44
+        static let goalRingLineWidth: CGFloat = 5
+        static let goalCardMinHeight: CGFloat = 128
+        static let chipHorizontalPadding: CGFloat = 14
+        static let chipVerticalPadding: CGFloat = 10
+        static let modalCloseButtonSize: CGFloat = 32
+        static let floatingDockSafeBottomPadding: CGFloat = 116
     }
 
     enum Shadow {

@@ -49,7 +49,7 @@ enum VitalTheme {
 
         // Floating Liquid Glass Dock
         static let floatingDockHeight: CGFloat = 64
-        static let floatingDockBottomInset: CGFloat = 92
+        static let floatingDockBottomInset: CGFloat = 116
         static let glassSpecularStrokeWidth: CGFloat = 0.75
         static let glassControlSize: CGFloat = 40
     }
