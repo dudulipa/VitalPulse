@@ -438,9 +438,11 @@ final class BiometricEnginesTests: XCTestCase {
         let sleepScore = SleepScoreResult(
             score: 95,
             durationScore: 95,
-            stagesScore: 95,
-            continuityScore: 95,
-            physiologyScore: 95,
+            architectureScore: 95,
+            efficiencyScore: 95,
+            recoveryScore: 95,
+            targetSleepMinutes: 480,
+            totalAsleepMinutes: 420,
             statusLabel: "Excelente",
             inputsBreakdown: []
         )
@@ -463,18 +465,22 @@ final class BiometricEnginesTests: XCTestCase {
                 id: idx,
                 startDate: start,
                 endDate: end,
-                state: isWorkout ? .workout : .noData,
                 value: nil,
+                state: isWorkout ? .workout : .noData,
                 avgHeartRateBpm: nil,
-                hrvAdjusted: false
+                hrvModulationDelta: nil
             )
         }
         let stress = StressDayResult(
             blocks: blocks,
             lowest: nil,
-            highest: nil,
             current: nil,
+            highest: nil,
             average: nil,
+            measuredBlockCount: 0,
+            interpolatedBlockCount: 0,
+            workoutBlockCount: 4,
+            noDataBlockCount: 32,
             hrvSamplesUsedCount: 0,
             inputsBreakdown: []
         )
