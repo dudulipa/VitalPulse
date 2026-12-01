@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MainShellView: View {
     @Bindable var appState: AppState
+    @State private var assistant = HealthAssistant()
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -32,6 +33,9 @@ struct MainShellView: View {
         }
         .sheet(isPresented: $appState.isReadinessSheetPresented) {
             ReadinessSheetView(appState: appState)
+        }
+        .sheet(isPresented: $appState.isAssistantSheetPresented) {
+            AssistantSheetView(appState: appState, assistant: assistant)
         }
         .sheet(item: $appState.activeHistoryRequest) { request in
             MetricHistoryModalView(appState: appState, request: request)

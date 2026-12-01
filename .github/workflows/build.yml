@@ -69,6 +69,8 @@ jobs:
           xcodebuild test \
             -project VitalPulse.xcodeproj \
             -scheme VitalPulse \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -108,6 +110,8 @@ jobs:
           xcodebuild archive \
             -project VitalPulse.xcodeproj \
             -scheme VitalPulse \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath build/VitalPulse.xcarchive \
@@ -208,6 +212,8 @@ jobs:
           xcodebuild build \
             -project VitalPulse.xcodeproj \
             -scheme VitalPulse \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
             -configuration Debug \
             -sdk iphonesimulator \
             -destination "id=$SIM_UDID" \

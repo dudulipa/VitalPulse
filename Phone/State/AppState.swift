@@ -70,6 +70,7 @@ final class AppState {
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
     var isReadinessSheetPresented: Bool = false
+    var isAssistantSheetPresented: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
     var selectedWorkoutForDetail: RawWorkoutSummary?
@@ -708,6 +709,37 @@ final class AppState {
             stressAverage: summary?.stress.average.map(Double.init),
             stressLowest: summary?.stress.lowest.map(Double.init),
             stressHighest: summary?.stress.highest.map(Double.init)
+        )
+    }
+
+    // MARK: - Assistente de IA local (Fase A10)
+
+    /// Junta tudo o que o assistente precisa ler: resumo do dia selecionado,
+    /// prontidão, histórico de até 90 dias (do cache), diário, metas e treinos.
+    func makeAssistantSnapshot() async -> AssistantDataSnapshot {
+        await ensureHistoryLoaded(days: HistoryRange.days90.rawValue)
+
+        var workouts = rawMetrics?.recentWorkouts ?? []
+        workouts.append(contentsOf: rawMetrics?.workouts ?? [])
+        workouts.append(contentsOf: activityWorkouts)
+
+        let readiness = ReadinessEngine.buildBreakdown(
+            summary: computedSummary,
+            rawMetrics: rawMetrics,
+            hasBiometricData: currentDayHasBiometricData
+        )
+
+        return AssistantDataSnapshot(
+            referenceDate: selectedDate,
+            isToday: isToday,
+            isMock: isMockMode,
+            todaySummary: currentDayHasBiometricData ? computedSummary : nil,
+            todayRaw: rawMetrics,
+            readiness: readiness.score == nil ? nil : readiness,
+            history: historyBaselineSamples,
+            journalEntries: activeJournalStore.entries,
+            goals: userGoals,
+            workouts: workouts
         )
     }
 

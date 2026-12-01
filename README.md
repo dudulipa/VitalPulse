@@ -20,6 +20,12 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
   2. **Aba `Journal` em linhas modernas:** lista agrupada única (`24pt` contínuo) com 4 linhas horizontais (`Sono`, `Passos`, `Calorias Ativas`, `Treino`) com anéis compactos `30pt` e divisores hairline com recuo óptico; `Check-in Rápido` em pílulas fluidas (`FlowLayout`) e `Nota do Dia` arredondada (`22pt`).
   3. **Modais de complicação simples e arredondados (`MetricHistoryModalView` & `WorkoutDetailView`):** `.presentationCornerRadius(32)`, cabeçalho ultra-limpo (título + botão circular `×`), seletor `7d | 30d | 90d` em pílula, gráfico sem corte no eixo X (`.chartPlotStyle`), resumo e baseline do esporte em **linhas simples** e `Detalhes de hoje` recolhido por padrão.
 
+- **Fase A10 (Nova): Assistente de IA local.** Botão ✨ no cabeçalho abre um chat que responde perguntas sobre os dados do app usando um modelo **open source rodando 100% no iPhone** via [Apple MLX](https://github.com/ml-explore/mlx-swift-lm) — sem servidor, sem chave de API e sem os dados saírem do aparelho.
+  - `Shared/Assistant/HealthContextBuilder.swift`: transforma `ComputedDaySummary`, `ReadinessBreakdown`, histórico (`DailyBaselineSample`, até 90 dias), Journal, metas e treinos em texto compacto. A janela (7/30/90 dias) é escolhida por palavras da pergunta, sem IA. O modelo só lê e explica — não faz contas nem chama ferramentas.
+  - `Phone/Assistant/HealthAssistant.swift`: download (Hugging Face, só na 1ª vez), carregamento e streaming da resposta. Modelos: **Qwen3 1.7B** (padrão, ~1 GB), **Qwen3 4B** (~2,3 GB, iPhones com 8 GB de RAM) e **LFM2.5 2.6B** (~1,5 GB). O modelo é liberado da memória quando o chat fecha.
+  - `Phone/Views/AssistantSheetView.swift`: escolha do modelo, progresso do download, sugestões de perguntas e chat.
+  - Não funciona no Simulador (MLX precisa da GPU de um iPhone real). O CI usa `-skipMacroValidation` por causa das macros do `MLXHuggingFace`.
+
 ### Arquitetura preparada para a Fase B (Apple Watch)
 
 - `Phone/`: arquivos exclusivos de iOS (`Theme/`, `State/`, `Utils/`, `Components/`, `Views/` — incluindo `import Charts` e `import MapKit` exclusivamente em `Phone/Views/`).

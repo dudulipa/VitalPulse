@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Barra superior compacta fixa contendo apenas o seletor pílula `< Hoje >`,
-/// o botão circular de Perfil à direita e o selo discreto `"MOCK"` à esquerda quando ativo.
+/// Barra superior compacta fixa contendo o seletor pílula `< Hoje >`, o botão do
+/// Assistente de IA à esquerda (com o selo `"MOCK"` quando ativo) e o botão de Perfil à direita.
 struct TopNavigationBarView: View {
     @Bindable var appState: AppState
 
@@ -43,15 +43,31 @@ struct TopNavigationBarView: View {
             .accessibilityLabel("Modo de dados simulados ativo")
     }
 
-    @ViewBuilder
     private var leftSlot: some View {
-        if appState.isMockMode {
-            mockBadge
-        } else {
-            Color.clear
-                .frame(width: VitalTheme.Layout.glassControlSize, height: VitalTheme.Layout.glassControlSize)
-                .accessibilityHidden(true)
+        HStack(spacing: Theme.Spacing.xs) {
+            assistantButton
+            if appState.isMockMode {
+                mockBadge
+            }
         }
+    }
+
+    private var assistantButton: some View {
+        Button {
+            appState.isAssistantSheetPresented = true
+        } label: {
+            VitalSymbol("sparkles")
+                .font(Theme.Typography.title)
+                .foregroundStyle(Theme.Colors.accent)
+                .frame(
+                    width: VitalTheme.Layout.glassControlSize,
+                    height: VitalTheme.Layout.glassControlSize
+                )
+                .vitalLiquidGlass(in: Circle(), interactive: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Assistente de IA")
+        .accessibilityHint("Abre o chat para perguntar sobre seus dados de saúde")
     }
 
     private var profileButton: some View {
