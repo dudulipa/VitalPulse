@@ -22,8 +22,9 @@ enum VitalTheme {
 
         // Body Battery Arc (235° open arc)
         static let arcWidth: CGFloat = 230
-        static let arcHeight: CGFloat = 162
+        static let arcHeight: CGFloat = 184
         static let arcLineWidth: CGFloat = 26
+        static let arcCenterYOffset: CGFloat = 28
         static let arcSweepDegrees: Double = 235
         static let arcDotDiameter: CGFloat = 14
         static let arcHaloDiameter: CGFloat = 34

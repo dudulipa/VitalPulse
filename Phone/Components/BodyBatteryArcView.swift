@@ -93,7 +93,7 @@ struct BodyBatteryArcView: View {
         let radius = circleDiameter / 2.0
 
         return ZStack {
-            // Trilha de fundo do arco (~235°)
+            // Trilha de fundo do arco (~235°) posicionada exatamente dentro do frame sem invadir o cabeçalho
             OpenBatteryArcShape(
                 startAngleDegrees: Self.startAngleDegrees,
                 endAngleDegrees: Self.endAngleDegrees
@@ -103,6 +103,7 @@ struct BodyBatteryArcView: View {
                 style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
             )
             .frame(width: circleDiameter, height: circleDiameter)
+            .offset(y: VitalTheme.Layout.arcCenterYOffset)
 
             // Indicador luminoso deslizante com halo translúcido
             if value != nil {
@@ -116,6 +117,7 @@ struct BodyBatteryArcView: View {
                     tint: dynamicColor
                 )
                 .frame(width: circleDiameter, height: circleDiameter)
+                .offset(y: VitalTheme.Layout.arcCenterYOffset)
                 .animation(
                     reduceMotion
                         ? nil
@@ -159,7 +161,7 @@ struct BodyBatteryArcView: View {
                 .accessibilityLabel("Readiness: \(value != nil ? readinessStatus.title : "Sem dados")")
                 .accessibilityHint("Toque para ver a decomposição detalhada dos pontos de Readiness")
             }
-            .offset(y: Theme.Spacing.md)
+            .offset(y: VitalTheme.Layout.arcCenterYOffset + Theme.Spacing.sm)
         }
         .frame(width: width, height: VitalTheme.Layout.arcHeight)
     }
