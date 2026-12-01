@@ -157,10 +157,15 @@ $$\text{CTL}_t = \alpha_{\text{CTL}} \cdot L_t + (1 - \alpha_{\text{CTL}}) \cdot
    - Stress moderado (`35–59`): `0,85 pts` / bloco
    - Stress leve (`25–34`): `0,25 pts` / bloco
 
-### Saldo Atual (`Left`) e Curva 24h
-$$\text{Left} = \text{clamp}(\text{startLevel} + \text{Charged} - \text{Drained},\; 0,\; 100)$$
+### Saldo Atual (`Left`) e Curva 24h (Simulação Sequencial)
+A curva `batteryTimeline` é a **fonte única de verdade** do saldo da Bateria Corporal, simulada estritamente bloco a bloco (de 30 em 30 minutos):
 
-A curva `batteryTimeline` distribui a recarga noturna pelos blocos do sono e aplica drenagens de treinos e stress bloco a bloco (de 30 em 30 min), sempre respeitando o clamping `[0, 100]`.
+$$\text{level}_t = \text{clamp}(\text{level}_{t-1} + \text{charge}_t - \text{drain}_t,\; 0,\; 100)$$
+
+- A recarga noturna potencial é distribuída nos blocos da janela de sono, mas qualquer excesso acima do teto `100` é saturado imediatamente naquele bloco (nunca compensando drenagens posteriores da tarde).
+- Fora da janela principal de sono, a recarga em repouso de um único bloco de 30 minutos é limitada ao teto máximo de `+3` pontos (`maxDaytimeRestChargePerBlock`).
+- `Charged` e `Drained` refletem os ganhos e perdas **efetivamente aplicados** após o clamping `[0, 100]` de cada bloco.
+- `Left` é **exatamente igual** ao `level` do último bloco da `batteryTimeline` (sem sobrescrita artificial ao final do dia).
 
 ---
 

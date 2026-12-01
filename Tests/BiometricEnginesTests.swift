@@ -387,6 +387,133 @@ final class BiometricEnginesTests: XCTestCase {
         XCTAssertTrue(exhaustionSummary.bodyBattery.timeline.allSatisfy { $0.level >= 0 && $0.level <= 100 })
     }
 
+    func testBodyBatterySequentialCeilingSaturationPreventsArtificialJumpTo100() throws {
+        // Regressão: dia começa em 95, sono com carga potencial de ~+52 (satura no teto 100
+        // durante a madrugada) seguido de drenagem de -35 à tarde -> deve resultar em left == 65
+        // (jamais 100) e sem salto vertical no último ponto da timeline.
+        let history = makeHistory(days: 20, hrv: 60.0, rhr: 55.0)
+        let sleepStart = fixedDay!
+        let sleepEnd = fixedDay.addingTimeInterval(7 * 3600) // 00:00–07:00 (14 blocos)
+        let workoutStart = fixedDay.addingTimeInterval(14 * 3600) // 14:00
+        let workoutEnd = fixedDay.addingTimeInterval(16 * 3600)   // 16:00 (4 blocos)
+
+        let afternoonWorkout = RawWorkoutSummary(
+            id: UUID(),
+            activityTypeCode: 37,
+            activityName: "Corrida",
+            startDate: workoutStart,
+            endDate: workoutEnd,
+            durationSeconds: 7200,
+            activeEnergyKcal: 800,
+            distanceMeters: 15000,
+            avgHeartRateBpm: 162,
+            maxHeartRateBpm: 180,
+            hasGPSRoute: true,
+            routePointCount: 100,
+            routePoints: [],
+            sourceName: "Watch"
+        )
+
+        let raw = makeRawMetrics(
+            sleepMinutes: 420,
+            remMinutes: 100,
+            coreMinutes: 240,
+            deepMinutes: 80,
+            awakeMinutes: 10,
+            rhr: 55.0,
+            sleepHR: 51.0,
+            hrvSamples: [],
+            heartRateSamples: [],
+            workouts: [afternoonWorkout],
+            activeEnergyKcal: 800.0
+        )
+
+        let baselines = BaselineEngine.compute(
+            rawMetrics: raw,
+            todayDailyLoad: 100.0,
+            history: history,
+            calendar: calendar
+        )
+        // Sleep Score 95 -> sleepCharge = 95 * 0.55 = 52.25 pts (~+52)
+        let sleepScore = SleepScoreResult(
+            score: 95,
+            durationScore: 95,
+            stagesScore: 95,
+            continuityScore: 95,
+            physiologyScore: 95,
+            statusLabel: "Excelente",
+            inputsBreakdown: []
+        )
+        // dailyLoad 100 -> workoutDrain = min(45, 100 * 0.35) = 35.0 pts (-35)
+        let fatigue = FatigueResult(
+            dailyLoad: 100.0,
+            atl7d: 55.0,
+            ctl28d: 50.0,
+            acwr: 1.1,
+            level: .high,
+            inputsBreakdown: []
+        )
+
+        // 36 blocos (00:00 até 18:00): 0..<14 sono, 28..<32 treino (-35 total), demais sem stress extra
+        let blocks: [StressBlock] = (0..<36).map { idx in
+            let start = fixedDay.addingTimeInterval(Double(idx) * 1800.0)
+            let end = start.addingTimeInterval(1800.0)
+            let isWorkout = (idx >= 28 && idx < 32)
+            return StressBlock(
+                id: idx,
+                startDate: start,
+                endDate: end,
+                state: isWorkout ? .workout : .noData,
+                value: nil,
+                avgHeartRateBpm: nil,
+                hrvAdjusted: false
+            )
+        }
+        let stress = StressDayResult(
+            blocks: blocks,
+            lowest: nil,
+            highest: nil,
+            current: nil,
+            average: nil,
+            hrvSamplesUsedCount: 0,
+            inputsBreakdown: []
+        )
+
+        let battery = BodyBatteryEngine.compute(
+            rawMetrics: raw,
+            baselines: baselines,
+            sleepScore: sleepScore,
+            fatigue: fatigue,
+            stress: stress,
+            previousDayEndingLevel: 95,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(battery.startLevel, 95)
+        XCTAssertEqual(battery.left, 65, "Saldo final deve respeitar saturação no teto 100 durante o sono e drenar -35 à tarde (100 - 35 = 65)")
+        XCTAssertNotEqual(battery.left, 100)
+        XCTAssertEqual(battery.charged, 5, "Apenas a recarga efetivamente aplicada (95 -> 100) deve ser contabilizada")
+        XCTAssertEqual(battery.drained, 35)
+
+        let lastPoint = try XCTUnwrap(battery.timeline.last)
+        let secondToLastPoint = try XCTUnwrap(battery.timeline.dropLast().last)
+        XCTAssertEqual(lastPoint.level, battery.left, "bodyBattery.left deve ser exatamente igual ao último ponto da timeline")
+        XCTAssertEqual(secondToLastPoint.level, 65)
+        XCTAssertEqual(lastPoint.level, 65, "Último bloco não pode apresentar salto vertical artificial para 100")
+
+        // Verifica saturação no teto 100 durante o sono (00:00–07:00) e queda suave durante o treino (14:00–16:00)
+        let sleepEndPoint = try XCTUnwrap(battery.timeline.first(where: { $0.id == 13 }))
+        XCTAssertEqual(sleepEndPoint.level, 100)
+        XCTAssertGreaterThanOrEqual(sleepEnd.timeIntervalSince(sleepStart), 7 * 3600)
+
+        // Verifica que nenhum bloco fora do sono excede o teto de +3 pts de recarga em repouso
+        let daytimeBlocks = battery.timeline.filter { $0.id >= 14 }
+        XCTAssertTrue(
+            daytimeBlocks.allSatisfy { $0.delta <= BodyBatteryEngine.maxDaytimeRestChargePerBlock },
+            "Nenhum bloco diurno de 30 min pode recarregar acima de +\(BodyBatteryEngine.maxDaytimeRestChargePerBlock) pts"
+        )
+    }
+
     // MARK: - 6. DailySummaryCache Tests
 
     func testDailySummaryCachePersistenceModeIsolationAndClear() {
