@@ -115,7 +115,7 @@ struct TimelineView: View {
         Button {
             appState.openHistory(for: historyMetric, inputs: inputs)
         } label: {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(icon)
                         .font(Theme.Typography.caption)
@@ -125,10 +125,6 @@ struct TimelineView: View {
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                    Spacer(minLength: 0)
-                    VitalSymbol("chart.xyaxis.line")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
 
                 Text(value)
@@ -146,7 +142,8 @@ struct TimelineView: View {
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalCardStyle(padding: Theme.Spacing.sm)
+            .vitalCardStyle(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -371,7 +368,7 @@ struct TimelineView: View {
         }
     }
 
-    // MARK: - 3. Eventos do Dia
+    // MARK: - 3. Eventos do Dia (Linhas Agrupadas Modernas)
 
     private func eventsCard(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
         let hasSleep = raw.sleepSummary.totalAsleepMinutes > 0
@@ -387,30 +384,39 @@ struct TimelineView: View {
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
             } else {
-                if hasSleep {
-                    eventRow(
-                        icon: "bed.double.fill",
-                        accent: Theme.Colors.batteryHigh,
-                        title: "Sono • \(raw.sleepSummary.formattedTotalAsleep)",
-                        subtitle: sleepWindowText(raw.sleepSummary),
-                        trailing: "+\(summary.bodyBattery.charged)"
-                    )
-                }
+                VStack(spacing: 0) {
+                    if hasSleep {
+                        eventRow(
+                            icon: "bed.double.fill",
+                            accent: Theme.Colors.statusGood,
+                            title: "Sono • \(raw.sleepSummary.formattedTotalAsleep)",
+                            subtitle: sleepWindowText(raw.sleepSummary),
+                            trailing: "+\(summary.bodyBattery.charged)"
+                        )
+                        if hasWorkouts {
+                            VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+                        }
+                    }
 
-                ForEach(raw.workouts) { workout in
-                    let kcalText = workout.activeEnergyKcal.map { "\(Int($0.rounded())) kcal" } ?? "-- kcal"
-                    eventRow(
-                        icon: "figure.run",
-                        accent: Theme.Colors.batteryLow,
-                        title: "\(workout.activityName) • \(workout.formattedDuration)",
-                        subtitle: "\(Self.formatTime(workout.startDate)) – \(Self.formatTime(workout.endDate)) • \(kcalText)",
-                        trailing: workout.hasGPSRoute ? "GPS" : "Indoor"
-                    )
+                    ForEach(Array(raw.workouts.enumerated()), id: \.element.id) { index, workout in
+                        let kcalText = workout.activeEnergyKcal.map { "\(Int($0.rounded())) kcal" } ?? "-- kcal"
+                        eventRow(
+                            icon: workout.sportSymbolName,
+                            accent: Theme.Colors.statusAlert,
+                            title: "\(workout.activityName) • \(workout.formattedDuration)",
+                            subtitle: "\(Self.formatTime(workout.startDate)) – \(Self.formatTime(workout.endDate)) • \(kcalText)",
+                            trailing: workout.hasGPSRoute ? "GPS" : "Indoor"
+                        )
+                        if index < raw.workouts.count - 1 {
+                            VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+                        }
+                    }
                 }
+                .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
             }
         }
-        .vitalCard()
     }
 
     private func eventRow(
@@ -428,16 +434,18 @@ struct TimelineView: View {
                     width: Theme.Sizes.dateNavButtonSize,
                     height: Theme.Sizes.dateNavButtonSize
                 )
-                .background(Theme.Colors.surface)
+                .background(Theme.Colors.surfaceElevated)
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(title)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                 Text(subtitle)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
 
             Spacer(minLength: Theme.Spacing.xs)
@@ -445,10 +453,10 @@ struct TimelineView: View {
             Text(trailing)
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(accent)
+                .monospacedDigit()
         }
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .padding(.horizontal, Theme.Spacing.cardHorizontal)
+        .padding(.vertical, Theme.Spacing.rowVertical)
     }
 
     private func sleepWindowText(_ sleep: RawSleepSummary) -> String {

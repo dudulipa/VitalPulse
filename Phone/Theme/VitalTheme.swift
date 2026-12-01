@@ -7,7 +7,7 @@ import UIKit
 enum VitalTheme {
     enum Radii {
         static let outerSection: CGFloat = 28
-        static let innerCard: CGFloat = 20
+        static let innerCard: CGFloat = 22
         static let nestedTile: CGFloat = 14
         static let pill: CGFloat = 999
     }

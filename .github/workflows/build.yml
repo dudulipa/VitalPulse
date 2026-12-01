@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A8 - Rodada 2)
+name: Build VitalPulse (Fase A8 - Rodada 3)
 
 on:
   push:
@@ -78,7 +78,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-A8-R2
+          name: unit-tests-log-A8-R3
           path: build/unit-tests.log
           if-no-files-found: warn
 
@@ -119,7 +119,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A8-R2
+          name: xcodebuild-log-A8-R3
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -136,17 +136,17 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A8-R2.ipa Payload
+        run: zip -qr VitalPulse-A8-R3.ipa Payload
 
-      - name: Upload VitalPulse-A8-R2 IPA artifact
+      - name: Upload VitalPulse-A8-R3 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A8-R2
-          path: VitalPulse-A8-R2.ipa
+          name: VitalPulse-A8-R3
+          path: VitalPulse-A8-R3.ipa
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (Light & Dark A8-R2)
+    name: Simulator Screenshots (Light & Dark A8-R3)
     needs: unit-tests
     runs-on: macos-26
 
@@ -216,7 +216,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Boot simulator, install app, and capture A8-R2 screenshots
+      - name: Boot simulator, install app, and capture A8-R3 screenshots
         run: |
           set -o pipefail
           {
@@ -267,30 +267,28 @@ jobs:
               done
             }
 
-            echo "=== 1. Light Mode (Vitals, Journal, History Sleep) ==="
+            echo "=== 1. Light Mode (Vitals & Journal) ==="
             xcrun simctl ui "$SIM_UDID" appearance light
             xcrun simctl ui "$SIM_UDID" content_size large || true
             capture_screen "screenshots/light_vitals.png" "vitals" 5
             capture_screen "screenshots/light_journal.png" "journal" 5
-            capture_screen "screenshots/light_history_sleep.png" "vitals" 6 -openHistoryMetric sleepDuration
 
-            echo "=== 2. Dark Mode (Vitals, Journal, History Sleep, Timeline, Stress, Activity) ==="
+            echo "=== 2. Dark Mode (Vitals, Journal, History Sleep, History Fatigue, Activity Detail) ==="
             xcrun simctl ui "$SIM_UDID" appearance dark
             capture_screen "screenshots/dark_vitals.png" "vitals" 5
             capture_screen "screenshots/dark_journal.png" "journal" 5
             capture_screen "screenshots/dark_history_sleep.png" "vitals" 6 -openHistoryMetric sleepDuration
-            capture_screen "screenshots/dark_timeline.png" "timeline" 5
-            capture_screen "screenshots/dark_stress.png" "stress" 5
-            capture_screen "screenshots/dark_activity.png" "activity" 5
+            capture_screen "screenshots/dark_history_fatigue.png" "vitals" 6 -openHistoryMetric fatigueATL
+            capture_screen "screenshots/dark_activity_detail.png" "activity" 6 -openFirstWorkoutDetail
 
             echo "=== Screenshots summary ==="
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-A8-R2-Screenshots artifact
+      - name: Upload VitalPulse-A8-R3-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A8-R2-Screenshots
+          name: VitalPulse-A8-R3-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -298,6 +296,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-A8-R2
+          name: simulator-log-A8-R3
           path: build/sim/simulator.log
           if-no-files-found: warn

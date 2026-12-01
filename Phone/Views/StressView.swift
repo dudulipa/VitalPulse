@@ -217,7 +217,8 @@ struct StressView: View {
                 }
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalInnerCard(padding: Theme.Spacing.sm)
+            .vitalInnerCard(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

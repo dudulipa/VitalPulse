@@ -133,19 +133,26 @@ enum Theme {
 
     enum Spacing {
         static let xxs: CGFloat = 4
+        static let tight: CGFloat = 6
         static let xs: CGFloat = 8
         static let sm: CGFloat = 12
+        static let cardVertical: CGFloat = 12
+        static let rowVertical: CGFloat = 13
+        static let cardHorizontal: CGFloat = 14
         static let md: CGFloat = 16
         static let lg: CGFloat = 24
         static let xl: CGFloat = 32
+        static let dividerLeadingInset: CGFloat = 56
     }
 
     enum Radius {
         static let sm: CGFloat = VitalTheme.Radii.nestedTile
         static let md: CGFloat = VitalTheme.Radii.innerCard
         static let card: CGFloat = 22
-        static let note: CGFloat = 18
+        static let note: CGFloat = 22
+        static let grouped: CGFloat = 24
         static let lg: CGFloat = VitalTheme.Radii.outerSection
+        static let sheet: CGFloat = 32
         static let pill: CGFloat = VitalTheme.Radii.pill
     }
 
@@ -206,26 +213,30 @@ enum Theme {
         static let historyDensePointSymbolSize: CGFloat = 14
         static let historyStatMinColumnWidth: CGFloat = 136
         static let historyHintIconSize: CGFloat = 12
-        static let historyChartXAxisEdgePadding: CGFloat = 10
+        static let historyChartXAxisEdgePadding: CGFloat = 6
+        static let chartTrailingPlotPadding: CGFloat = 12
+        static let hairlineDividerHeight: CGFloat = 0.75
 
-        // Vertical baseline capsule gauge & minimalist Vitals cards (Rodada 2)
-        static let verticalGaugeWidth: CGFloat = 19
-        static let verticalGaugeHeight: CGFloat = 88
-        static let verticalGaugeFillWidth: CGFloat = 11
-        static let verticalGaugeMarkerSize: CGFloat = 11
-        static let verticalGaugeHaloSize: CGFloat = 20
-        static let verticalGaugeTickWidth: CGFloat = 9
+        // Vertical baseline capsule gauge & compact Vitals cards (Rodada 3)
+        static let verticalGaugeWidth: CGFloat = 17
+        static let verticalGaugeHeight: CGFloat = 70
+        static let verticalGaugeFillWidth: CGFloat = 9
+        static let verticalGaugeMarkerSize: CGFloat = 10
+        static let verticalGaugeHaloSize: CGFloat = 18
+        static let verticalGaugeTickWidth: CGFloat = 8
         static let verticalGaugeTickHeight: CGFloat = 1.5
-        static let verticalGaugeTickInset: CGFloat = 14
-        static let verticalGaugeFillInset: CGFloat = 4
-        static let verticalGaugeMinFillHeight: CGFloat = 12
+        static let verticalGaugeTickInset: CGFloat = 11
+        static let verticalGaugeFillInset: CGFloat = 3.5
+        static let verticalGaugeMinFillHeight: CGFloat = 10
         static let verticalGaugeFillOpacity: Double = 0.32
         static let verticalGaugeHaloOpacity: Double = 0.28
         static let verticalGaugeGlowRadius: CGFloat = 4
-        static let vitalMinimalCardMinHeight: CGFloat = 118
+        static let vitalMinimalCardMinHeight: CGFloat = 94
         static let vitalGridColumnMinWidth: CGFloat = 156
 
-        // Modern Journal & streamlined modal controls (Rodada 2)
+        // Modern Journal grouped rows & streamlined modal controls (Rodada 3)
+        static let goalRowRingDiameter: CGFloat = 30
+        static let goalRowRingLineWidth: CGFloat = 3.5
         static let goalRingDiameter: CGFloat = 44
         static let goalRingLineWidth: CGFloat = 5
         static let goalCardMinHeight: CGFloat = 128
@@ -265,13 +276,15 @@ enum Theme {
 
 private struct VitalCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
-    let padding: CGFloat
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
         let shadow = Theme.Shadow.card(for: colorScheme)
         content
-            .padding(padding)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.Colors.surface)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -283,17 +296,73 @@ private struct VitalCardModifier: ViewModifier {
     }
 }
 
+private struct VitalGroupedContainerModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shadow = Theme.Shadow.card(for: colorScheme)
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Colors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+            )
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+}
+
+struct VitalHairlineDivider: View {
+    var leadingInset: CGFloat = 0
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.Colors.border)
+            .frame(height: Theme.Sizes.hairlineDividerHeight)
+            .padding(.leading, leadingInset)
+            .accessibilityHidden(true)
+    }
+}
+
 extension View {
     func vitalCardStyle(
         padding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.md
+        cornerRadius: CGFloat = Theme.Radius.card
     ) -> some View {
-        modifier(VitalCardModifier(padding: padding, cornerRadius: cornerRadius))
+        modifier(
+            VitalCardModifier(
+                horizontalPadding: padding,
+                verticalPadding: padding,
+                cornerRadius: cornerRadius
+            )
+        )
+    }
+
+    func vitalCardStyle(
+        horizontalPadding: CGFloat,
+        verticalPadding: CGFloat,
+        cornerRadius: CGFloat = Theme.Radius.card
+    ) -> some View {
+        modifier(
+            VitalCardModifier(
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding,
+                cornerRadius: cornerRadius
+            )
+        )
+    }
+
+    func vitalGroupedContainer(
+        cornerRadius: CGFloat = Theme.Radius.grouped
+    ) -> some View {
+        modifier(VitalGroupedContainerModifier(cornerRadius: cornerRadius))
     }
 
     func vitalCard(
         padding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.md
+        cornerRadius: CGFloat = Theme.Radius.card
     ) -> some View {
         vitalCardStyle(padding: padding, cornerRadius: cornerRadius)
     }

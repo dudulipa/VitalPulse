@@ -14,11 +14,11 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 - **Fase A7 (Concluída):** **Histórico Universal de 7, 30 e 90 dias** ao tocar em qualquer card de todas as abas (`Vitals`, `Journal`, `Timeline`, `Stress`, `Activity` e Bateria Corporal no cabeçalho global), leitura em lote de 90 dias com cache v2 e modal interativo `MetricHistoryModalView`.
 - **Fase A8 — Rodada 1 (Concluída):** Polimento visual, estados unificados (`VitalSkeletonCard`, `VitalEmptyStateView`, `CalibrationBannerView`, `VitalErrorBannerView`), acessibilidade (Dynamic Type + VoiceOver + Landscape), cancelamento de tarefas concorrentes, I/O fora da Main Thread e pull-to-refresh universal.
 - **Fase A9 (Concluída):** Sistema híbrido de Liquid Glass (`Phone/Theme/LiquidGlassModifiers.swift`), Arco da Bateria Corporal (~235°) com Sheet de Readiness (`ReadinessSheetView` + `ReadinessEngine`) e reformulação da aba `Stress` (4 personagens vetoriais, matriz semanal `7×12`, rosca `SectorMark` e horários mais estressantes).
-- **Fase A8 — Rodada 2 (Atual):** Refinamento visual cirúrgico baseado nos testes em dispositivo físico:
-  1. **Bateria Corporal acompanhando o scroll:** barra superior fixa enxuta (`TopNavigationBarView`) e arco 235° (`BodyBatteryHeroView`) integrado ao `ScrollView` com folga inferior segura acima do dock flutuante em todas as 5 abas.
-  2. **Cards `Vitals` minimalistas com cápsula vertical:** componente `VerticalBaselineGaugeView` com trilha vertical, marcas de limite e marcador luminoso semântico; cards limpos com ícone monocromático, valor + unidade e status em 1 palavra.
-  3. **Modal universal de histórico enxuto (`MetricHistoryModalView`):** topo limpo com título e botão circular `xmark`, seletor `7d | 30d | 90d`, faixa única de resumo reativa ao toque, eixo X sem truncamento e `DisclosureGroup("Detalhes de hoje")` recolhido por padrão.
-  4. **Aba `Journal` moderna:** grid 2×2 de anéis circulares em `Metas do Dia`, chips fluidos em `Capsule` via `FlowLayout` nativo no `Check-in Rápido`, campo minimalista em `Nota do Dia` e atalho discreto de backup JSON no rodapé.
+- **Fase A8 — Rodada 2 (Concluída):** Bateria Corporal acompanhando o scroll (`TopNavigationBarView` + `BodyBatteryHeroView`), cards `Vitals` minimalistas com cápsula vertical (`VerticalBaselineGaugeView`), `FlowLayout` nativo no `Journal` e eixo X corrigido.
+- **Fase A8 — Rodada 3 (Atual):** Ajuste fino de proporção e linguagem nativa Apple em linhas modernas:
+  1. **Cards `Vitals` compactos:** altura enxuta (padding `12pt` V / `14pt` H, `6pt` entre linhas, cápsula vertical `70×17pt`) exibindo toda a grade 2×3 em proporção horizontal equilibrada.
+  2. **Aba `Journal` em linhas modernas:** lista agrupada única (`24pt` contínuo) com 4 linhas horizontais (`Sono`, `Passos`, `Calorias Ativas`, `Treino`) com anéis compactos `30pt` e divisores hairline com recuo óptico; `Check-in Rápido` em pílulas fluidas (`FlowLayout`) e `Nota do Dia` arredondada (`22pt`).
+  3. **Modais de complicação simples e arredondados (`MetricHistoryModalView` & `WorkoutDetailView`):** `.presentationCornerRadius(32)`, cabeçalho ultra-limpo (título + botão circular `×`), seletor `7d | 30d | 90d` em pílula, gráfico sem corte no eixo X (`.chartPlotStyle`), resumo e baseline do esporte em **linhas simples** e `Detalhes de hoje` recolhido por padrão.
 
 ### Arquitetura preparada para a Fase B (Apple Watch)
 
@@ -32,6 +32,6 @@ Aplicativo iOS (Swift / SwiftUI) focado em leitura local de métricas de ativida
 
 ## Artefatos do CI (GitHub Actions)
 
-1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A8-R2` em falha).
-2. **`VitalPulse-A8-R2`:** contém `VitalPulse-A8-R2.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
-3. **`VitalPulse-A8-R2-Screenshots`:** contém 9 capturas automáticas em `-useMockData` (`dark_vitals.png`, `light_vitals.png`, `dark_journal.png`, `light_journal.png`, `dark_history_sleep.png`, `light_history_sleep.png`, `dark_timeline.png`, `dark_stress.png`, `dark_activity.png`).
+1. **`unit-tests`:** executa toda a suíte `VitalPulseTests` no Simulador iOS (log `unit-tests-log-A8-R3` em falha).
+2. **`VitalPulse-A8-R3`:** contém `VitalPulse-A8-R3.ipa` compilado em Release sem assinatura com entitlement `com.apple.developer.healthkit` injetado e auditado via `ldid -e`.
+3. **`VitalPulse-A8-R3-Screenshots`:** contém 7 capturas automáticas em `-useMockData` (`dark_vitals.png`, `light_vitals.png`, `dark_journal.png`, `light_journal.png`, `dark_history_sleep.png`, `dark_history_fatigue.png`, `dark_activity_detail.png`).

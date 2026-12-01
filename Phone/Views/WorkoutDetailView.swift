@@ -7,7 +7,20 @@ struct WorkoutDetailView: View {
     let workout: RawWorkoutSummary
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private struct MetricLineItem: Identifiable {
+        let id: String
+        let label: String
+        let value: String
+    }
+
+    private struct BaselineLineItem: Identifiable {
+        let id: String
+        let title: String
+        let baselineText: String
+        let deltaText: String
+        let deltaColor: Color
+    }
 
     private var activeDetail: WorkoutDetailData? {
         guard let loaded = appState.activeWorkoutDetail, loaded.summary.id == workout.id else {
@@ -20,143 +33,160 @@ struct WorkoutDetailView: View {
         activeDetail?.summary ?? workout
     }
 
-    private var statColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
-        }
-        return [GridItem(.adaptive(minimum: Theme.Sizes.minWorkoutStatColumnWidth), spacing: Theme.Spacing.xs)]
-    }
-
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    workoutHeaderCard
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                topBar
+                metricsRowsSection
 
-                    if let detail = activeDetail {
-                        sportBaselineCard(detail.sportBaseline, sportName: detail.summary.activityName)
-                        mapCard(coordinates: detail.routeCoordinates)
-                        heartRateZonesCard(detail: detail)
-                        heartRateCurveAndRecoveryCard(detail: detail)
+                if let detail = activeDetail {
+                    sportBaselineSection(detail.sportBaseline, sportName: detail.summary.activityName)
+                    mapSection(coordinates: detail.routeCoordinates)
+                    heartRateZonesSection(detail: detail)
+                    heartRateCurveAndRecoverySection(detail: detail)
 
-                        if !detail.detailErrors.isEmpty {
-                            detailErrorsCard(detail.detailErrors)
-                        }
-                    } else {
-                        loadingCard
+                    if !detail.detailErrors.isEmpty {
+                        detailErrorsCard(detail.detailErrors)
                     }
-                }
-                .padding(Theme.Spacing.md)
-            }
-            .background(Theme.Colors.background)
-            .navigationTitle(displaySummary.activityName)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") {
-                        dismiss()
-                    }
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.accent)
+                } else {
+                    loadingCard
                 }
             }
-            .task(id: "\(workout.id.uuidString)-\(appState.userGoals.maxHeartRateBpm)") {
-                await appState.loadWorkoutDetail(for: workout)
-            }
+            .padding(Theme.Spacing.md)
+        }
+        .background(Theme.Colors.background.ignoresSafeArea())
+        .presentationCornerRadius(Theme.Radius.sheet)
+        .presentationDragIndicator(.visible)
+        .task(id: "\(workout.id.uuidString)-\(appState.userGoals.maxHeartRateBpm)") {
+            await appState.loadWorkoutDetail(for: workout)
         }
     }
 
-    // MARK: - 1. Cabeçalho do Treino
+    // MARK: - 1. Cabeçalho Ultra-Limpo
 
-    private var workoutHeaderCard: some View {
+    private var topBar: some View {
         let s = displaySummary
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.sm) {
-                VitalSymbol(s.sportSymbolName)
-                    .font(Theme.Typography.title)
-                    .foregroundStyle(Theme.Colors.accent)
+        return HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text(s.activityName)
+                        .font(Theme.Typography.title)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
+                    Text(s.hasGPSRoute ? "GPS" : "Indoor")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(
+                            s.hasGPSRoute ? Theme.Colors.liveBadgeForeground : Theme.Colors.textSecondary
+                        )
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(
+                            s.hasGPSRoute ? Theme.Colors.liveBadgeBackground : Theme.Colors.surfaceElevated
+                        )
+                        .clipShape(Capsule())
+                }
+
+                Text("\(Self.formatFullDate(s.startDate)) • \(s.sourceName)")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            Button {
+                dismiss()
+            } label: {
+                VitalSymbol("xmark")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
                     .frame(
-                        width: Theme.Sizes.buttonMinHeight,
-                        height: Theme.Sizes.buttonMinHeight
+                        width: Theme.Sizes.modalCloseButtonSize,
+                        height: Theme.Sizes.modalCloseButtonSize
                     )
-                    .background(Theme.Colors.accentSoft)
+                    .background(Theme.Colors.modalCloseBackground)
                     .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Fechar detalhes do treino")
+        }
+    }
 
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        Text(s.activityName)
-                            .font(Theme.Typography.title)
-                            .foregroundStyle(Theme.Colors.textPrimary)
-                        Text(s.hasGPSRoute ? "GPS" : "Indoor")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(
-                                s.hasGPSRoute ? Theme.Colors.liveBadgeForeground : Theme.Colors.textSecondary
-                            )
-                            .padding(.horizontal, Theme.Spacing.xs)
-                            .padding(.vertical, Theme.Spacing.xxs)
-                            .background(
-                                s.hasGPSRoute ? Theme.Colors.liveBadgeBackground : Theme.Colors.surfaceElevated
-                            )
-                            .clipShape(Capsule())
-                    }
+    // MARK: - 2. Resumo do Treino em Linhas Simples
 
-                    Text("\(Self.formatFullDate(s.startDate)) • \(s.sourceName)")
-                        .font(Theme.Typography.caption)
+    private var metricsRowsSection: some View {
+        let rows = buildMetricLines(from: displaySummary)
+
+        return VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                    Text(row.label)
+                        .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textSecondary)
+
+                    Spacer(minLength: Theme.Spacing.xs)
+
+                    Text(row.value)
+                        .font(Theme.Typography.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, Theme.Spacing.rowVertical)
+                .accessibilityElement(children: .combine)
+
+                if index < rows.count - 1 {
+                    VitalHairlineDivider(leadingInset: Theme.Spacing.md)
                 }
             }
-
-            LazyVGrid(columns: statColumns, spacing: Theme.Spacing.xs) {
-                kpiTile(title: "Duração", value: s.formattedDuration)
-                kpiTile(
-                    title: "Calorias",
-                    value: s.activeEnergyKcal.map { "\(Self.formatInt(Int($0.rounded()))) kcal" } ?? "--"
-                )
-                if let dist = s.distanceMeters, dist > 0 {
-                    kpiTile(title: "Distância", value: Self.formatDistance(dist))
-                }
-                if let pace = s.formattedPaceMinPerKm {
-                    kpiTile(title: "Ritmo Médio", value: pace)
-                }
-                kpiTile(
-                    title: "FC Média",
-                    value: s.avgHeartRateBpm.map { "\(Int($0.rounded())) bpm" } ?? "--"
-                )
-                kpiTile(
-                    title: "FC Máxima",
-                    value: s.maxHeartRateBpm.map { "\(Int($0.rounded())) bpm" } ?? "--"
-                )
-            }
         }
-        .vitalCard()
+        .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
     }
 
-    private func kpiTile(title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            Text(title)
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .lineLimit(1)
-            Text(value)
-                .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+    private func buildMetricLines(from summary: RawWorkoutSummary) -> [MetricLineItem] {
+        var rows: [MetricLineItem] = [
+            MetricLineItem(id: "duration", label: "Duração", value: summary.formattedDuration),
+            MetricLineItem(
+                id: "energy",
+                label: "Calorias Ativas",
+                value: summary.activeEnergyKcal.map { "\(Self.formatInt(Int($0.rounded()))) kcal" } ?? "--"
+            )
+        ]
+
+        if let dist = summary.distanceMeters, dist > 0 {
+            rows.append(MetricLineItem(id: "distance", label: "Distância", value: Self.formatDistance(dist)))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-        .accessibilityElement(children: .combine)
+        if let pace = summary.formattedPaceMinPerKm {
+            rows.append(MetricLineItem(id: "pace", label: "Ritmo Médio", value: pace))
+        }
+
+        rows.append(
+            MetricLineItem(
+                id: "avg_hr",
+                label: "FC Média",
+                value: summary.avgHeartRateBpm.map { "\(Int($0.rounded())) bpm" } ?? "--"
+            )
+        )
+        rows.append(
+            MetricLineItem(
+                id: "max_hr",
+                label: "FC Máxima",
+                value: summary.maxHeartRateBpm.map { "\(Int($0.rounded())) bpm" } ?? "--"
+            )
+        )
+        return rows
     }
 
-    // MARK: - 2. Baseline por Esporte
+    // MARK: - 3. Baseline por Esporte em Linhas Simples
 
-    private func sportBaselineCard(_ baseline: SportBaselineComparison, sportName: String) -> some View {
+    private func sportBaselineSection(_ baseline: SportBaselineComparison, sportName: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.xs) {
-                Label("Baseline do Esporte", vitalSymbol: "chart.line.uptrend.xyaxis")
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Text("Baseline do Esporte")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
 
@@ -176,120 +206,115 @@ struct WorkoutDetailView: View {
             }
 
             if baseline.hasBaseline {
-                Text("Comparado à média dos últimos \(baseline.sampleWorkoutCount) treinos anteriores de \(sportName) nos últimos 90 dias.")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                let rows = buildBaselineLines(from: baseline)
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                Text(row.title)
+                                    .font(Theme.Typography.subheadline)
+                                    .foregroundStyle(Theme.Colors.textPrimary)
+                                Text(row.baselineText)
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(Theme.Colors.textSecondary)
+                                    .monospacedDigit()
+                            }
 
-                VStack(spacing: Theme.Spacing.xs) {
-                    if let avgDur = baseline.avgDurationSeconds {
-                        baselineRow(
-                            title: "Duração",
-                            baselineText: "Média \(RawSleepSummary.formatDuration(minutes: Int((avgDur / 60.0).rounded())))",
-                            deltaText: Self.formatPercentDelta(baseline.durationDeltaPercent),
-                            isPositiveGood: true,
-                            rawDelta: baseline.durationDeltaPercent
-                        )
-                    }
+                            Spacer(minLength: Theme.Spacing.xs)
 
-                    if let avgEnergy = baseline.avgActiveEnergyKcal {
-                        baselineRow(
-                            title: "Calorias Ativas",
-                            baselineText: "Média \(Self.formatInt(Int(avgEnergy.rounded()))) kcal",
-                            deltaText: Self.formatPercentDelta(baseline.energyDeltaPercent),
-                            isPositiveGood: true,
-                            rawDelta: baseline.energyDeltaPercent
-                        )
-                    }
+                            Text(row.deltaText)
+                                .font(Theme.Typography.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(row.deltaColor)
+                                .monospacedDigit()
+                        }
+                        .padding(.horizontal, Theme.Spacing.md)
+                        .padding(.vertical, Theme.Spacing.rowVertical)
+                        .accessibilityElement(children: .combine)
 
-                    if let avgHR = baseline.avgHeartRateBpm {
-                        baselineRow(
-                            title: "FC Média",
-                            baselineText: "Média \(Int(avgHR.rounded())) bpm",
-                            deltaText: Self.formatBpmDelta(baseline.heartRateDeltaBpm),
-                            isPositiveGood: false,
-                            rawDelta: baseline.heartRateDeltaBpm
-                        )
-                    }
-
-                    if let avgDist = baseline.avgDistanceMeters, avgDist > 0 {
-                        baselineRow(
-                            title: "Distância",
-                            baselineText: "Média \(Self.formatDistance(avgDist))",
-                            deltaText: Self.formatPercentDelta(baseline.distanceDeltaPercent),
-                            isPositiveGood: true,
-                            rawDelta: baseline.distanceDeltaPercent
-                        )
+                        if index < rows.count - 1 {
+                            VitalHairlineDivider(leadingInset: Theme.Spacing.md)
+                        }
                     }
                 }
+                .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
             } else {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Sem baseline")
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.warningForeground)
-
-                    Text("\(baseline.sampleWorkoutCount) de \(baseline.minimumRequiredCount) treinos anteriores de \(sportName) necessários nos últimos 90 dias para calcular comparações confiáveis.")
+                    Text("\(baseline.sampleWorkoutCount) de \(baseline.minimumRequiredCount) treinos anteriores de \(sportName) nos últimos 90 dias.")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.Spacing.sm)
-                .background(Theme.Colors.warningSoft)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
             }
         }
-        .vitalCard()
     }
 
-    private func baselineRow(
-        title: String,
-        baselineText: String,
-        deltaText: String,
-        isPositiveGood: Bool,
-        rawDelta: Double?
-    ) -> some View {
-        let deltaColor: Color = {
-            guard let delta = rawDelta else { return Theme.Colors.textSecondary }
-            if abs(delta) < 1.0 { return Theme.Colors.textSecondary }
-            if isPositiveGood {
-                return delta > 0 ? Theme.Colors.batteryHigh : Theme.Colors.batteryMedium
-            } else {
-                return delta > 0 ? Theme.Colors.batteryMedium : Theme.Colors.batteryHigh
-            }
-        }()
+    private func buildBaselineLines(from baseline: SportBaselineComparison) -> [BaselineLineItem] {
+        var rows: [BaselineLineItem] = []
 
-        return HStack(spacing: Theme.Spacing.xs) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text(title)
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                Text(baselineText)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-            }
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            Text(deltaText)
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(deltaColor)
-                .padding(.horizontal, Theme.Spacing.xs)
-                .padding(.vertical, Theme.Spacing.xxs)
-                .background(Theme.Colors.surface)
-                .clipShape(Capsule())
+        if let avgDur = baseline.avgDurationSeconds {
+            rows.append(
+                BaselineLineItem(
+                    id: "dur",
+                    title: "Duração",
+                    baselineText: "Média 90d: \(DurationFormatter.formatHoursMinutes(totalMinutes: Int((avgDur / 60.0).rounded())))",
+                    deltaText: Self.formatPercentDelta(baseline.durationDeltaPercent),
+                    deltaColor: deltaColor(for: baseline.durationDeltaPercent, isPositiveGood: true)
+                )
+            )
         }
-        .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        if let avgEnergy = baseline.avgActiveEnergyKcal {
+            rows.append(
+                BaselineLineItem(
+                    id: "energy",
+                    title: "Calorias Ativas",
+                    baselineText: "Média 90d: \(Self.formatInt(Int(avgEnergy.rounded()))) kcal",
+                    deltaText: Self.formatPercentDelta(baseline.energyDeltaPercent),
+                    deltaColor: deltaColor(for: baseline.energyDeltaPercent, isPositiveGood: true)
+                )
+            )
+        }
+        if let avgHR = baseline.avgHeartRateBpm {
+            rows.append(
+                BaselineLineItem(
+                    id: "hr",
+                    title: "FC Média",
+                    baselineText: "Média 90d: \(Int(avgHR.rounded())) bpm",
+                    deltaText: Self.formatBpmDelta(baseline.heartRateDeltaBpm),
+                    deltaColor: deltaColor(for: baseline.heartRateDeltaBpm, isPositiveGood: false)
+                )
+            )
+        }
+        if let avgDist = baseline.avgDistanceMeters, avgDist > 0 {
+            rows.append(
+                BaselineLineItem(
+                    id: "dist",
+                    title: "Distância",
+                    baselineText: "Média 90d: \(Self.formatDistance(avgDist))",
+                    deltaText: Self.formatPercentDelta(baseline.distanceDeltaPercent),
+                    deltaColor: deltaColor(for: baseline.distanceDeltaPercent, isPositiveGood: true)
+                )
+            )
+        }
+        return rows
     }
 
-    // MARK: - 3. Mapa GPS (ou estado indoor)
+    private func deltaColor(for rawDelta: Double?, isPositiveGood: Bool) -> Color {
+        guard let delta = rawDelta, abs(delta) >= 1.0 else { return Theme.Colors.textSecondary }
+        if isPositiveGood {
+            return delta > 0 ? Theme.Colors.statusGood : Theme.Colors.statusHigh
+        } else {
+            return delta > 0 ? Theme.Colors.statusHigh : Theme.Colors.statusGood
+        }
+    }
 
-    private func mapCard(coordinates: [GeoCoordinate]) -> some View {
+    // MARK: - 4. Mapa GPS
+
+    private func mapSection(coordinates: [GeoCoordinate]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Mapa GPS", vitalSymbol: "map.fill")
+                Text("Mapa GPS")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -297,6 +322,7 @@ struct WorkoutDetailView: View {
                     Text("\(coordinates.count) pontos")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
                 }
             }
 
@@ -327,33 +353,29 @@ struct WorkoutDetailView: View {
                 }
                 .mapStyle(.standard)
                 .frame(height: Theme.Sizes.mapPreviewHeight)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous)
                         .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
                 )
             } else {
                 HStack(spacing: Theme.Spacing.sm) {
                     VitalSymbol("location.slash.fill")
-                        .font(Theme.Typography.title)
+                        .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textSecondary)
+
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text("Treino indoor / Sem rota GPS registrada")
+                        Text("Treino indoor")
                             .font(Theme.Typography.subheadline)
                             .foregroundStyle(Theme.Colors.textPrimary)
-                        Text("Este treino não possui coordenadas de trajeto gravadas no Apple Saúde.")
+                        Text("Sem rota GPS registrada no Apple Saúde.")
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.Spacing.md)
-                .background(Theme.Colors.surfaceElevated)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
             }
         }
-        .vitalCard()
     }
 
     private func mapPin(systemImage: String, tint: Color) -> some View {
@@ -369,37 +391,34 @@ struct WorkoutDetailView: View {
             )
     }
 
-    // MARK: - 4. Zonas Cardíacas (Z1 a Z5)
+    // MARK: - 5. Zonas Cardíacas (Z1–Z5) em Barras Pílula
 
-    private func heartRateZonesCard(detail: WorkoutDetailData) -> some View {
+    private func heartRateZonesSection(detail: WorkoutDetailData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Zonas Cardíacas (Z1–Z5)", vitalSymbol: "heart.circle.fill")
+                Text("Zonas Cardíacas")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("FC Máx \(appState.userGoals.maxHeartRateBpm) bpm")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
 
-            if detail.heartRateSamples.isEmpty {
-                Text("Sem amostras de frequência cardíaca neste treino")
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Theme.Spacing.md)
-                    .background(Theme.Colors.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-            } else {
-                VStack(spacing: Theme.Spacing.sm) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                if detail.heartRateSamples.isEmpty {
+                    Text("Sem amostras de frequência cardíaca neste treino.")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                } else {
                     ForEach(detail.zones) { slice in
                         zoneBarRow(slice)
                     }
                 }
             }
+            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
         }
-        .vitalCard()
     }
 
     private func zoneBarRow(_ slice: HeartRateZoneSlice) -> some View {
@@ -414,13 +433,16 @@ struct WorkoutDetailView: View {
                 Text(slice.bpmRangeLabel)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(slice.formattedDuration)
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                 Text(String(format: "%.0f%%", slice.percentage))
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
 
             GeometryReader { geo in
@@ -440,69 +462,51 @@ struct WorkoutDetailView: View {
         }
     }
 
-    // MARK: - 5. Curva de FC do Treino & Recuperação Cardíaca
+    // MARK: - 6. Curva de FC & Recuperação Pós-Treino
 
-    private func heartRateCurveAndRecoveryCard(detail: WorkoutDetailData) -> some View {
+    private func heartRateCurveAndRecoverySection(detail: WorkoutDetailData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Label("Curva de FC & Recuperação Pós-Treino", vitalSymbol: "waveform.path.ecg")
+            Text("Frequência Cardíaca")
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 
-            if detail.heartRateSamples.count >= 2 {
-                workoutHeartRateChart(samples: detail.heartRateSamples, startDate: detail.summary.startDate)
-            } else {
-                Text("Amostras insuficientes para desenhar a curva contínua de FC.")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-            }
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(spacing: Theme.Spacing.xs) {
-                    Text("Recuperação Cardíaca (1 min)")
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
-                    Spacer(minLength: Theme.Spacing.xs)
-                    Text(detail.heartRateRecoverySource)
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(
-                            detail.heartRateRecoveryBpm != nil
-                                ? Theme.Colors.liveBadgeForeground
-                                : Theme.Colors.textSecondary
-                        )
-                        .padding(.horizontal, Theme.Spacing.xs)
-                        .padding(.vertical, Theme.Spacing.xxs)
-                        .background(
-                            detail.heartRateRecoveryBpm != nil
-                                ? Theme.Colors.liveBadgeBackground
-                                : Theme.Colors.surfaceElevated
-                        )
-                        .clipShape(Capsule())
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                if detail.heartRateSamples.count >= 2 {
+                    workoutHeartRateChart(samples: detail.heartRateSamples, startDate: detail.summary.startDate)
+                } else {
+                    Text("Amostras insuficientes para desenhar a curva contínua de FC.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
 
-                if let recovery = detail.heartRateRecoveryBpm {
-                    HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-                        Text(String(format: "-%.0f bpm", recovery))
-                            .font(Theme.Typography.metricValue)
-                            .foregroundStyle(Theme.Colors.batteryHigh)
-                        Text("em 1 min após o encerramento")
+                VitalHairlineDivider()
+
+                HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("Recuperação (1 min)")
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                        Text(detail.heartRateRecoverySource)
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.textSecondary)
                     }
-                } else {
-                    Text("Sem leitura pós-treino disponível no Apple Saúde para este treino.")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: Theme.Spacing.xs)
+
+                    if let recovery = detail.heartRateRecoveryBpm {
+                        Text(String(format: "-%.0f bpm", recovery))
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(Theme.Colors.statusGood)
+                            .monospacedDigit()
+                    } else {
+                        Text("Indisponível")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                    }
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Colors.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
         }
-        .vitalCard()
     }
 
     private func workoutHeartRateChart(samples: [TimedMetricSample], startDate: Date) -> some View {
@@ -540,6 +544,9 @@ struct WorkoutDetailView: View {
         }
         .chartXScale(domain: 0...totalMinutes)
         .chartYScale(domain: minVal...maxVal)
+        .chartPlotStyle { plotArea in
+            plotArea.padding(.trailing, Theme.Sizes.chartTrailingPlotPadding)
+        }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
@@ -549,6 +556,8 @@ struct WorkoutDetailView: View {
                         Text("\(Int(minDouble.rounded()))m")
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .monospacedDigit()
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }
@@ -562,6 +571,7 @@ struct WorkoutDetailView: View {
                         Text("\(Int(bpmDouble.rounded()))")
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .monospacedDigit()
                     }
                 }
             }

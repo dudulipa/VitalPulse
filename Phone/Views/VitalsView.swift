@@ -198,13 +198,13 @@ struct VitalsView: View {
         }
     }
 
-    // MARK: - Minimalist Vitals Card with Vertical Baseline Capsule Gauge
+    // MARK: - Compact Minimalist Vitals Card with Vertical Baseline Capsule Gauge
 
     private func minimalGridCard(_ item: VitalCardItem) -> some View {
         HStack(alignment: .center, spacing: Theme.Spacing.xs) {
             // Coluna esquerda: Título (ícone monocromático + rótulo), Valor + Unidade, Status (ícone + 1 palavra)
-            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                HStack(spacing: Theme.Spacing.xs) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(item.icon)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
@@ -247,14 +247,18 @@ struct VitalsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Coluna direita: Cápsula vertical de baseline
+            // Coluna direita: Cápsula vertical compacta alinhada do topo do título à base do status
             VerticalBaselineGaugeView(
                 normalizedPosition: item.baselineProgress,
                 tint: item.statusStyle.color
             )
         }
-        .frame(minHeight: Theme.Sizes.vitalMinimalCardMinHeight, maxHeight: .infinity, alignment: .center)
-        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.card)
+        .vitalCardStyle(
+            horizontalPadding: Theme.Spacing.cardHorizontal,
+            verticalPadding: Theme.Spacing.cardVertical,
+            cornerRadius: Theme.Radius.card
+        )
+        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 
     private func compactRow(_ item: VitalCardItem) -> some View {

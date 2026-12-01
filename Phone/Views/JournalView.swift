@@ -3,7 +3,6 @@ import UniformTypeIdentifiers
 
 struct JournalView: View {
     let appState: AppState
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var noteDraft: String = ""
@@ -15,14 +14,17 @@ struct JournalView: View {
     @State private var backupFeedbackMessage: String?
     @State private var backupFeedbackIsError: Bool = false
 
-    private var goalGridColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
-        }
-        return [
-            GridItem(.flexible(), spacing: Theme.Spacing.sm),
-            GridItem(.flexible(), spacing: Theme.Spacing.sm)
-        ]
+    private struct GoalRowItem: Identifiable {
+        let id: String
+        let title: String
+        let icon: String
+        let subtitle: String
+        let currentValue: String
+        let progress: Double
+        let achieved: Bool
+        let ringTint: Color
+        let historyMetric: HistoryMetricKind
+        let inputs: [MetricInputItem]
     }
 
     var body: some View {
@@ -32,10 +34,10 @@ struct JournalView: View {
             if appState.rawMetrics == nil && appState.isLoadingRawMetrics {
                 LoadingStateView(
                     message: "Carregando metas do dia \(appState.formattedSelectedDate)...",
-                    cardCount: 2
+                    cardCount: 1
                 )
             } else {
-                goalsGridSection
+                goalsGroupedListSection
             }
 
             quickCheckInSection
@@ -109,16 +111,10 @@ struct JournalView: View {
         }
     }
 
-    // MARK: - 1. Metas do Dia (Grid 2×2 com Anéis Circulares)
+    // MARK: - 1. Metas do Dia (Lista Agrupada em Linhas Modernas)
 
-    private var goalsGridSection: some View {
-        let goals = appState.userGoals
-        let raw = appState.rawMetrics
-        let sleepMinutes = raw?.sleepSummary.totalAsleepMinutes ?? 0
-        let steps = raw?.steps ?? 0
-        let activeKcal = Int((raw?.activeEnergyKcal ?? 0).rounded())
-        let dayWorkouts = raw?.workouts ?? []
-        let workoutMinutes = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+    private var goalsGroupedListSection: some View {
+        let rows = buildGoalRows()
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
@@ -136,161 +132,177 @@ struct JournalView: View {
                         .foregroundStyle(Theme.Colors.accent)
                         .padding(.horizontal, Theme.Spacing.sm)
                         .padding(.vertical, Theme.Spacing.xxs)
-                        .contentShape(Capsule())
+                        .background(Theme.Colors.accentSoft)
+                        .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar metas diárias")
             }
 
-            LazyVGrid(columns: goalGridColumns, spacing: Theme.Spacing.sm) {
-                goalRingCard(
-                    title: "Sono",
-                    icon: "bed.double.fill",
-                    currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
-                    targetText: "Meta \(goals.formattedSleepTarget)",
-                    progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
-                    achieved: sleepMinutes >= goals.sleepTargetMinutes,
-                    ringTint: Theme.Colors.accent,
-                    historyMetric: .sleepDuration,
-                    inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
-                )
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    goalListRow(row)
 
-                goalRingCard(
-                    title: "Passos",
-                    icon: "figure.walk",
-                    currentValue: Self.formatInt(steps),
-                    targetText: "Meta \(Self.formatInt(goals.stepsTarget))",
-                    progress: Double(steps) / Double(max(1, goals.stepsTarget)),
-                    achieved: steps >= goals.stepsTarget,
-                    ringTint: Theme.Colors.stressCalm,
-                    historyMetric: .steps,
-                    inputs: []
-                )
-
-                goalRingCard(
-                    title: "Calorias",
-                    icon: "flame.fill",
-                    currentValue: "\(Self.formatInt(activeKcal)) kcal",
-                    targetText: "Meta \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
-                    progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
-                    achieved: activeKcal >= goals.activeEnergyTargetKcal,
-                    ringTint: Theme.Colors.statusHigh,
-                    historyMetric: .activeEnergy,
-                    inputs: []
-                )
-
-                goalRingCard(
-                    title: "Treino",
-                    icon: "figure.run",
-                    currentValue: dayWorkouts.isEmpty
-                        ? DurationFormatter.formatHoursMinutes(totalMinutes: 0)
-                        : DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
-                    targetText: dayWorkouts.isEmpty
-                        ? "Sem treino hoje"
-                        : "\(dayWorkouts.count) \(dayWorkouts.count == 1 ? "sessão" : "sessões")",
-                    progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
-                    achieved: !dayWorkouts.isEmpty,
-                    ringTint: Theme.Colors.statusGood,
-                    historyMetric: .workoutDuration,
-                    inputs: []
-                )
+                    if index < rows.count - 1 {
+                        VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+                    }
+                }
             }
+            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
         }
     }
 
-    private func goalRingCard(
-        title: String,
-        icon: String,
-        currentValue: String,
-        targetText: String,
-        progress: Double,
-        achieved: Bool,
-        ringTint: Color,
-        historyMetric: HistoryMetricKind,
-        inputs: [MetricInputItem]
-    ) -> some View {
-        let clamped = min(max(progress, 0.0), 1.0)
-        let activeColor = achieved ? Theme.Colors.statusGood : ringTint
+    private func buildGoalRows() -> [GoalRowItem] {
+        let goals = appState.userGoals
+        let raw = appState.rawMetrics
+        let sleepMinutes = raw?.sleepSummary.totalAsleepMinutes ?? 0
+        let steps = raw?.steps ?? 0
+        let activeKcal = Int((raw?.activeEnergyKcal ?? 0).rounded())
+        let dayWorkouts = raw?.workouts ?? []
+        let workoutMinutes = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+
+        return [
+            GoalRowItem(
+                id: "sleep",
+                title: "Sono",
+                icon: "bed.double.fill",
+                subtitle: "Meta \(goals.formattedSleepTarget)",
+                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
+                progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
+                achieved: sleepMinutes >= goals.sleepTargetMinutes,
+                ringTint: Theme.Colors.accent,
+                historyMetric: .sleepDuration,
+                inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
+            ),
+            GoalRowItem(
+                id: "steps",
+                title: "Passos",
+                icon: "figure.walk",
+                subtitle: "Meta \(Self.formatInt(goals.stepsTarget))",
+                currentValue: Self.formatInt(steps),
+                progress: Double(steps) / Double(max(1, goals.stepsTarget)),
+                achieved: steps >= goals.stepsTarget,
+                ringTint: Theme.Colors.stressCalm,
+                historyMetric: .steps,
+                inputs: []
+            ),
+            GoalRowItem(
+                id: "active_energy",
+                title: "Calorias Ativas",
+                icon: "flame.fill",
+                subtitle: "Meta \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
+                currentValue: "\(Self.formatInt(activeKcal)) kcal",
+                progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
+                achieved: activeKcal >= goals.activeEnergyTargetKcal,
+                ringTint: Theme.Colors.statusHigh,
+                historyMetric: .activeEnergy,
+                inputs: []
+            ),
+            GoalRowItem(
+                id: "workout",
+                title: "Treino",
+                icon: "figure.run",
+                subtitle: dayWorkouts.isEmpty
+                    ? "Sem treino hoje"
+                    : "\(dayWorkouts.count) \(dayWorkouts.count == 1 ? "treino" : "treinos")",
+                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
+                progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
+                achieved: !dayWorkouts.isEmpty,
+                ringTint: Theme.Colors.statusGood,
+                historyMetric: .workoutDuration,
+                inputs: []
+            )
+        ]
+    }
+
+    private func goalListRow(_ item: GoalRowItem) -> some View {
+        let clamped = min(max(item.progress, 0.0), 1.0)
+        let activeColor = item.achieved ? Theme.Colors.statusGood : item.ringTint
 
         return Button {
-            appState.openHistory(for: historyMetric, inputs: inputs)
+            appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                    ZStack {
-                        Circle()
-                            .stroke(Theme.Colors.ringTrack, lineWidth: Theme.Sizes.goalRingLineWidth)
+            HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                ZStack {
+                    Circle()
+                        .stroke(Theme.Colors.ringTrack, lineWidth: Theme.Sizes.goalRowRingLineWidth)
 
-                        Circle()
-                            .trim(from: 0, to: clamped)
-                            .stroke(
-                                activeColor,
-                                style: StrokeStyle(
-                                    lineWidth: Theme.Sizes.goalRingLineWidth,
-                                    lineCap: .round
-                                )
+                    Circle()
+                        .trim(from: 0, to: clamped)
+                        .stroke(
+                            activeColor,
+                            style: StrokeStyle(
+                                lineWidth: Theme.Sizes.goalRowRingLineWidth,
+                                lineCap: .round
                             )
-                            .rotationEffect(.degrees(Theme.Sizes.ringStartAngleDegrees))
-                            .animation(
-                                reduceMotion
-                                    ? nil
-                                    : .spring(
-                                        response: Theme.Sizes.ringSpringResponse,
-                                        dampingFraction: Theme.Sizes.ringSpringDamping
-                                    ),
-                                value: clamped
-                            )
+                        )
+                        .rotationEffect(.degrees(Theme.Sizes.ringStartAngleDegrees))
+                        .animation(
+                            reduceMotion
+                                ? nil
+                                : .spring(
+                                    response: Theme.Sizes.ringSpringResponse,
+                                    dampingFraction: Theme.Sizes.ringSpringDamping
+                                ),
+                            value: clamped
+                        )
 
-                        VitalSymbol(icon)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(activeColor)
-                    }
-                    .frame(
-                        width: Theme.Sizes.goalRingDiameter,
-                        height: Theme.Sizes.goalRingDiameter
-                    )
-
-                    Spacer(minLength: 0)
-
-                    if achieved {
-                        VitalSymbol("checkmark.circle.fill")
-                            .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.statusGood)
-                    }
+                    VitalSymbol(item.icon)
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(activeColor)
                 }
+                .frame(
+                    width: Theme.Sizes.goalRowRingDiameter,
+                    height: Theme.Sizes.goalRowRingDiameter
+                )
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text(title)
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                    Text(item.title)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
                         .lineLimit(1)
 
-                    Text(currentValue)
-                        .font(Theme.Typography.metricValue)
+                    Text(item.subtitle)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text(item.currentValue)
+                        .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
-                    Text(targetText)
+                    if item.achieved {
+                        VitalSymbol("checkmark.circle.fill")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(Theme.Colors.statusGood)
+                    }
+
+                    VitalSymbol("chevron.right")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(achieved ? Theme.Colors.statusGood : Theme.Colors.textSecondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                        .foregroundStyle(Theme.Colors.textSecondary)
                 }
             }
-            .frame(minHeight: Theme.Sizes.goalCardMinHeight, maxHeight: .infinity, alignment: .topLeading)
-            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.card)
+            .padding(.horizontal, Theme.Spacing.cardHorizontal)
+            .padding(.vertical, Theme.Spacing.rowVertical)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Meta de \(title)")
-        .accessibilityValue("\(currentValue), \(targetText), \(achieved ? "meta atingida" : "em andamento")")
+        .accessibilityLabel("Meta de \(item.title)")
+        .accessibilityValue("\(item.currentValue), \(item.subtitle), \(item.achieved ? "meta atingida" : "em andamento")")
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
-    // MARK: - 2. Check-in Rápido (Pílulas Fluidas com FlowLayout)
+    // MARK: - 2. Check-in Rápido (Pílulas Fluidas em FlowLayout)
 
     private var quickCheckInSection: some View {
         let selectedSet = Set(appState.currentJournalEntry.selectedTagIDs)
@@ -331,22 +343,20 @@ struct JournalView: View {
     }
 
     private func pillTagChip(_ tag: HabitTagDefinition, isSelected: Bool) -> some View {
-        let selectedFg: Color
-        let selectedBg: Color
-        let selectedBorder: Color
-        switch tag.category {
-        case .positivo:
-            selectedFg = Theme.Colors.liveBadgeForeground
-            selectedBg = Theme.Colors.liveBadgeBackground
-            selectedBorder = Theme.Colors.statusGood
-        case .atencao:
-            selectedFg = Theme.Colors.warningForeground
-            selectedBg = Theme.Colors.warningSoft
-            selectedBorder = Theme.Colors.statusHigh
-        case .neutro:
-            selectedFg = Theme.Colors.accent
-            selectedBg = Theme.Colors.accentSoft
-            selectedBorder = Theme.Colors.accent
+        let selectedFg: Color = switch tag.category {
+        case .positivo: Theme.Colors.liveBadgeForeground
+        case .atencao: Theme.Colors.warningForeground
+        case .neutro: Theme.Colors.accent
+        }
+        let selectedBg: Color = switch tag.category {
+        case .positivo: Theme.Colors.liveBadgeBackground
+        case .atencao: Theme.Colors.warningSoft
+        case .neutro: Theme.Colors.accentSoft
+        }
+        let selectedBorder: Color = switch tag.category {
+        case .positivo: Theme.Colors.statusGood
+        case .atencao: Theme.Colors.statusHigh
+        case .neutro: Theme.Colors.accent
         }
 
         return Button {

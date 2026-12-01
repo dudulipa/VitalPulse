@@ -99,7 +99,7 @@ struct ActivityView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Resumo (\(appState.selectedActivityPeriod.rawValue))", vitalSymbol: "chart.bar.fill")
+                Text("Resumo (\(appState.selectedActivityPeriod.rawValue))")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -120,7 +120,7 @@ struct ActivityView: View {
                     .clipShape(Capsule())
             }
 
-            LazyVGrid(columns: summaryColumns, spacing: Theme.Spacing.xs) {
+            LazyVGrid(columns: summaryColumns, spacing: Theme.Spacing.sm) {
                 summaryTile(
                     title: "Treinos",
                     value: "\(workouts.count)",
@@ -130,21 +130,20 @@ struct ActivityView: View {
                 )
                 summaryTile(
                     title: "Tempo",
-                    value: RawSleepSummary.formatDuration(minutes: totalDurationMinutes),
+                    value: DurationFormatter.formatHoursMinutes(totalMinutes: totalDurationMinutes),
                     icon: "clock.fill",
-                    tint: Theme.Colors.batteryHigh,
+                    tint: Theme.Colors.statusGood,
                     historyMetric: .workoutDuration
                 )
                 summaryTile(
                     title: "Calorias",
                     value: "\(Self.formatInt(totalKcal)) kcal",
                     icon: "flame.fill",
-                    tint: Theme.Colors.batteryMedium,
+                    tint: Theme.Colors.statusHigh,
                     historyMetric: .workoutActiveCalories
                 )
             }
         }
-        .vitalCard()
     }
 
     private func summaryTile(
@@ -157,19 +156,16 @@ struct ActivityView: View {
         Button {
             appState.openHistory(for: historyMetric)
         } label: {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(icon)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(tint)
                     Text(title)
-                        .font(Theme.Typography.caption)
+                        .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .lineLimit(1)
-                    Spacer(minLength: 0)
-                    VitalSymbol("chart.xyaxis.line")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
 
                 Text(value)
@@ -179,10 +175,12 @@ struct ActivityView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Theme.Spacing.sm)
-            .background(Theme.Colors.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalCardStyle(
+                horizontalPadding: Theme.Spacing.sm,
+                verticalPadding: Theme.Spacing.cardVertical,
+                cornerRadius: Theme.Radius.card
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -191,7 +189,7 @@ struct ActivityView: View {
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
-    // MARK: - Lista de Treinos
+    // MARK: - Lista de Treinos (Linhas Agrupadas Modernas)
 
     private var workoutsListCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -203,6 +201,7 @@ struct ActivityView: View {
                 Text("\(appState.activityWorkouts.count) registro(s)")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
 
             if appState.isLoadingActivityWorkouts && appState.activityWorkouts.isEmpty {
@@ -226,14 +225,17 @@ struct ActivityView: View {
                     }
                 )
             } else {
-                VStack(spacing: Theme.Spacing.xs) {
-                    ForEach(appState.activityWorkouts) { workout in
+                VStack(spacing: 0) {
+                    ForEach(Array(appState.activityWorkouts.enumerated()), id: \.element.id) { index, workout in
                         workoutRowButton(workout)
+                        if index < appState.activityWorkouts.count - 1 {
+                            VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+                        }
                     }
                 }
+                .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
             }
         }
-        .vitalCardStyle()
     }
 
     private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
@@ -264,18 +266,21 @@ struct ActivityView: View {
                     Text(Self.formatWorkoutDate(workout.startDate))
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
 
                     HStack(spacing: Theme.Spacing.sm) {
                         if let dist = workout.distanceMeters, dist > 0 {
                             Label(Self.formatDistance(dist), vitalSymbol: "point.topleft.down.curvedto.point.bottomright.up")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(Theme.Colors.textSecondary)
+                                .monospacedDigit()
                         }
 
                         if let avgHR = workout.avgHeartRateBpm {
                             Label("\(Int(avgHR.rounded())) bpm", vitalSymbol: "heart.fill")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(Theme.Colors.textSecondary)
+                                .monospacedDigit()
                         }
                     }
                 }
@@ -303,13 +308,13 @@ struct ActivityView: View {
                 }
 
                 VitalSymbol("chevron.right")
-                    .font(Theme.Typography.captionBold)
+                    .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }
-            .padding(Theme.Spacing.sm)
+            .padding(.horizontal, Theme.Spacing.cardHorizontal)
+            .padding(.vertical, Theme.Spacing.rowVertical)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Colors.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
