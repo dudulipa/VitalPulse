@@ -93,33 +93,34 @@ struct MetricHistoryModalView: View {
                 }
             }
 
-            HStack(spacing: Theme.Spacing.xs) {
-                ForEach(HistoryRange.allCases) { range in
-                    let isSelected = range == appState.selectedHistoryRange
-                    Button {
-                        appState.selectedHistoryRange = range
-                    } label: {
-                        Text(range.label)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(
-                                isSelected ? Theme.Colors.onAccent : Theme.Colors.textSecondary
-                            )
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Theme.Spacing.xs)
-                            .background(
-                                isSelected ? Theme.Colors.accent : Theme.Colors.surface
-                            )
-                            .clipShape(Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(
-                                        isSelected ? Theme.Colors.accent : Theme.Colors.border,
-                                        lineWidth: Theme.Sizes.borderWidth
-                                    )
-                            )
+            VitalGlassContainer {
+                HStack(spacing: Theme.Spacing.xxs) {
+                    ForEach(HistoryRange.allCases) { range in
+                        let isSelected = range == appState.selectedHistoryRange
+                        Button {
+                            appState.selectedHistoryRange = range
+                        } label: {
+                            Text(range.label)
+                                .font(Theme.Typography.captionBold)
+                                .foregroundStyle(
+                                    isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                                )
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(VitalTheme.Palette.dockActivePillFill)
+                                    }
+                                }
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
                 }
+                .padding(Theme.Spacing.xxs)
+                .vitalLiquidGlass(in: Capsule(), interactive: true)
             }
         }
     }

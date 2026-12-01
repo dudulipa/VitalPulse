@@ -8,13 +8,14 @@ struct VitalsView: View {
         let id: String
         let title: String
         let icon: String
+        let badgeColor: Color
         let primaryValue: String
         let unit: String
         let subtitle: String
         let baselineRange: String
         let statusText: String
         let statusStyle: BadgeStyle
-        let accent: Color
+        let baselineProgress: Double? // 0...1 posição da leitura de hoje na faixa de 30d
         let historyMetric: HistoryMetricKind
         let inputs: [MetricInputItem]
     }
@@ -25,6 +26,24 @@ struct VitalsView: View {
         case warning
         case alert
         case neutral
+
+        var symbolName: String {
+            switch self {
+            case .optimal, .normal: return "checkmark.circle.fill"
+            case .warning: return "exclamationmark.circle.fill"
+            case .alert: return "exclamationmark.triangle.fill"
+            case .neutral: return "minus.circle.fill"
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .optimal, .normal: return VitalTheme.Palette.readinessReady
+            case .warning: return VitalTheme.Palette.readinessModerate
+            case .alert: return VitalTheme.Palette.readinessRecover
+            case .neutral: return Theme.Colors.textSecondary
+            }
+        }
     }
 
     private var gridColumns: [GridItem] {
@@ -69,37 +88,41 @@ struct VitalsView: View {
 
                     let items = buildCards(summary: summary, raw: raw)
 
-                    if appState.vitalsLayoutMode == .grid {
-                        LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.sm) {
-                            ForEach(items) { item in
-                                Button {
-                                    appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-                                } label: {
-                                    gridCard(item)
+                    // Container concêntrico externo (raio 28pt, padding 12pt) com cards internos de 20pt
+                    Group {
+                        if appState.vitalsLayoutMode == .grid {
+                            LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.sm) {
+                                ForEach(items) { item in
+                                    Button {
+                                        appState.openHistory(for: item.historyMetric, inputs: item.inputs)
+                                    } label: {
+                                        gridCard(item)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel(item.title)
+                                    .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
+                                    .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityElement(children: .combine)
-                                .accessibilityLabel(item.title)
-                                .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
-                                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
                             }
-                        }
-                    } else {
-                        VStack(spacing: Theme.Spacing.sm) {
-                            ForEach(items) { item in
-                                Button {
-                                    appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-                                } label: {
-                                    compactRow(item)
+                        } else {
+                            VStack(spacing: Theme.Spacing.sm) {
+                                ForEach(items) { item in
+                                    Button {
+                                        appState.openHistory(for: item.historyMetric, inputs: item.inputs)
+                                    } label: {
+                                        compactRow(item)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityLabel(item.title)
+                                    .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
+                                    .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityElement(children: .combine)
-                                .accessibilityLabel(item.title)
-                                .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
-                                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
                             }
                         }
                     }
+                    .vitalOuterSection()
                 }
             } else {
                 LoadingStateView(
@@ -140,15 +163,10 @@ struct VitalsView: View {
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .frame(
-                        width: Theme.Sizes.iconButtonDiameter,
-                        height: Theme.Sizes.iconButtonDiameter
+                        width: VitalTheme.Layout.glassControlSize,
+                        height: VitalTheme.Layout.glassControlSize
                     )
-                    .background(Theme.Colors.surface)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .vitalLiquidGlass(in: Circle(), interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(appState.vitalsLayoutMode.toggleAccessibilityLabel)
@@ -163,18 +181,12 @@ struct VitalsView: View {
                 Text("Calibrando \(days)/\(target)d • Faixas iniciais")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.warningForeground)
-                    .padding(.horizontal, Theme.Spacing.xs)
-                    .padding(.vertical, Theme.Spacing.xxs)
-                    .background(Theme.Colors.warningSoft)
-                    .clipShape(Capsule())
+                    .monospacedDigit()
             case .provisional(let days, let target):
                 Text("Baseline provisório (\(days)/\(target)d)")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.accent)
-                    .padding(.horizontal, Theme.Spacing.xs)
-                    .padding(.vertical, Theme.Spacing.xxs)
-                    .background(Theme.Colors.accentSoft)
-                    .clipShape(Capsule())
+                    .monospacedDigit()
             case .calibrated:
                 Text("Baselines de 30 dias • \(appState.formattedSelectedDate)")
                     .font(Theme.Typography.caption)
@@ -187,72 +199,94 @@ struct VitalsView: View {
         }
     }
 
-    // MARK: - Grid & Compact Cards
+    // MARK: - Grid & Compact Squircle Cards (20pt radius, 28x28 circular badge, status icon, range capsule)
 
     private func gridCard(_ item: VitalCardItem) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(spacing: Theme.Spacing.xxs) {
+            // Topo: badge circular 28x28 + título + chevron discreto
+            HStack(spacing: Theme.Spacing.xs) {
                 Image(systemName: item.icon)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(item.accent)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(VitalTheme.Palette.badgeForeground)
+                    .frame(
+                        width: VitalTheme.Layout.vitalBadgeSize,
+                        height: VitalTheme.Layout.vitalBadgeSize
+                    )
+                    .background(item.badgeColor)
+                    .clipShape(Circle())
+
                 Text(item.title)
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
                 Spacer(minLength: 0)
-                Image(systemName: "chart.xyaxis.line")
+
+                Image(systemName: "chevron.right")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
-                Text(item.primaryValue)
-                    .font(Theme.Typography.metricValue)
-                    .foregroundStyle(Theme.Colors.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                if !item.unit.isEmpty {
-                    Text(item.unit)
-                        .font(Theme.Typography.metricUnit)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+            // Valor principal arredondado + ícone circular compacto de status
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
+                    Text(item.primaryValue)
+                        .font(Theme.Typography.metricValue)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .monospacedDigit()
                         .lineLimit(1)
+                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
+                    if !item.unit.isEmpty {
+                        Text(item.unit)
+                            .font(Theme.Typography.metricUnit)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
+
+                Spacer(minLength: 0)
+
+                Image(systemName: item.statusStyle.symbolName)
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(item.statusStyle.color)
+                    .accessibilityLabel(item.statusText)
             }
-
-            statusBadge(item.statusText, style: item.statusStyle)
-
-            Spacer(minLength: Theme.Spacing.xxs)
 
             Text(item.subtitle)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .monospacedDigit()
-                .lineLimit(2)
+                .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
+            Spacer(minLength: Theme.Spacing.xxs)
+
+            // Barra de faixa em cápsula com marcador circular + texto baseline
+            baselineRangeCapsule(progress: item.baselineProgress, tint: item.badgeColor)
+
             Text(item.baselineRange)
-                .font(Theme.Typography.captionBold)
+                .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
         .frame(minHeight: Theme.Sizes.vitalCardMinHeight, maxHeight: .infinity, alignment: .topLeading)
-        .vitalCardStyle(padding: Theme.Spacing.sm)
+        .vitalInnerCard(padding: VitalTheme.Layout.innerCardPadding)
     }
 
     private func compactRow(_ item: VitalCardItem) -> some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             Image(systemName: item.icon)
-                .font(Theme.Typography.headline)
-                .foregroundStyle(item.accent)
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(VitalTheme.Palette.badgeForeground)
                 .frame(
-                    width: Theme.Sizes.iconButtonDiameter,
-                    height: Theme.Sizes.iconButtonDiameter
+                    width: VitalTheme.Layout.vitalBadgeSize,
+                    height: VitalTheme.Layout.vitalBadgeSize
                 )
-                .background(Theme.Colors.surfaceElevated)
+                .background(item.badgeColor)
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -260,12 +294,15 @@ struct VitalsView: View {
                     Text(item.title)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
-                    statusBadge(item.statusText, style: item.statusStyle)
+                    Image(systemName: item.statusStyle.symbolName)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(item.statusStyle.color)
                 }
 
                 Text("\(item.subtitle) • \(item.baselineRange)")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
                     .lineLimit(2)
             }
 
@@ -287,39 +324,42 @@ struct VitalsView: View {
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
-        .vitalCardStyle(padding: Theme.Spacing.sm)
+        .vitalInnerCard(padding: Theme.Spacing.sm)
     }
 
-    private func statusBadge(_ text: String, style: BadgeStyle) -> some View {
-        let fg: Color
-        let bg: Color
-        switch style {
-        case .optimal:
-            fg = Theme.Colors.liveBadgeForeground
-            bg = Theme.Colors.liveBadgeBackground
-        case .normal:
-            fg = Theme.Colors.accent
-            bg = Theme.Colors.accentSoft
-        case .warning:
-            fg = Theme.Colors.warningForeground
-            bg = Theme.Colors.warningSoft
-        case .alert:
-            fg = Theme.Colors.errorForeground
-            bg = Theme.Colors.errorSoft
-        case .neutral:
-            fg = Theme.Colors.textSecondary
-            bg = Theme.Colors.surfaceElevated
-        }
+    private func baselineRangeCapsule(progress: Double?, tint: Color) -> some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let dotSize = VitalTheme.Layout.rangeDotSize
+            ZStack(alignment: .leading) {
+                // Trilha de fundo completa
+                Capsule()
+                    .fill(Theme.Colors.ringTrack)
+                    .frame(height: VitalTheme.Layout.rangeBarHeight)
 
-        return Text(text)
-            .font(Theme.Typography.captionBold)
-            .foregroundStyle(fg)
-            .padding(.horizontal, Theme.Spacing.xs)
-            .padding(.vertical, Theme.Spacing.xxs)
-            .background(bg)
-            .clipShape(Capsule())
-            .lineLimit(1)
-            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                // Faixa central de baseline (25% a 75% da barra representa [lowerBound, upperBound])
+                Capsule()
+                    .fill(tint.opacity(0.32))
+                    .frame(width: w * 0.50, height: VitalTheme.Layout.rangeBarHeight)
+                    .offset(x: w * 0.25)
+
+                // Marcador circular da leitura de hoje
+                if let p = progress {
+                    let clamped = min(max(p, 0.04), 0.96)
+                    let xOffset = max(0, min(w - dotSize, w * clamped - dotSize / 2.0))
+                    Circle()
+                        .fill(tint)
+                        .frame(width: dotSize, height: dotSize)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(VitalTheme.Palette.badgeForeground, lineWidth: 1.5)
+                        )
+                        .offset(x: xOffset)
+                }
+            }
+            .frame(height: dotSize)
+        }
+        .frame(height: VitalTheme.Layout.rangeDotSize)
     }
 
     // MARK: - Build 6 Vitals Cards
@@ -336,13 +376,17 @@ struct VitalsView: View {
             id: "sleep",
             title: "Sleep",
             icon: "bed.double.fill",
+            badgeColor: VitalTheme.Palette.badgeSleep,
             primaryValue: hasSleep ? raw.sleepSummary.formattedTotalAsleep : "Sem dados",
             unit: "",
             subtitle: sleepScoreText,
             baselineRange: "30d: \(formatSleepRange(sleepBaseline))",
             statusText: sleepBadge.text,
             statusStyle: sleepBadge.style,
-            accent: Theme.Colors.accent,
+            baselineProgress: normalizedPosition(
+                value: hasSleep ? Double(raw.sleepSummary.totalAsleepMinutes) : nil,
+                baseline: sleepBaseline
+            ),
             historyMetric: .sleepDuration,
             inputs: summary.sleepScore.inputsBreakdown
         )
@@ -360,18 +404,19 @@ struct VitalsView: View {
             id: "fatigue",
             title: "Fatigue (ATL)",
             icon: "flame.fill",
+            badgeColor: VitalTheme.Palette.badgeFatigue,
             primaryValue: Self.formatDecimal(fatigue.atl7d, digits: 1),
             unit: "ATL",
             subtitle: "Hoje: \(Self.formatDecimal(fatigue.dailyLoad, digits: 1)) u.a.",
             baselineRange: "CTL 28d: \(Self.formatDecimal(fatigue.ctl28d, digits: 1))",
             statusText: fatigue.level.label,
             statusStyle: fatigueStyle,
-            accent: Theme.Colors.batteryMedium,
+            baselineProgress: min(max(fatigue.atl7d / 100.0, 0.05), 0.95),
             historyMetric: .fatigueATL,
             inputs: fatigue.inputsBreakdown
         )
 
-        // 3. Sleep HRV — sempre rotulado como "VFC (SDNN)"
+        // 3. VFC (SDNN)
         let hrvBaseline = summary.baselines.hrvSdnnMs
         let hrvBadge = badgeForMetric(hrvBaseline, isCalibrating: isCalibrating)
         let hrvInputs: [MetricInputItem] = [
@@ -385,18 +430,19 @@ struct VitalsView: View {
             id: "hrv",
             title: "VFC (SDNN)",
             icon: "waveform.path.ecg",
+            badgeColor: VitalTheme.Palette.badgeHRV,
             primaryValue: raw.hrvAverageMs.map { Self.formatDecimal($0, digits: 0) } ?? "Sem dados",
             unit: raw.hrvAverageMs != nil ? "ms" : "",
             subtitle: "\(raw.hrvSamples.count) amostras no dia",
             baselineRange: "30d: \(formatDecimalRange(hrvBaseline, digits: 0))",
             statusText: hrvBadge.text,
             statusStyle: hrvBadge.style,
-            accent: Theme.Colors.batteryHigh,
+            baselineProgress: normalizedPosition(value: raw.hrvAverageMs, baseline: hrvBaseline),
             historyMetric: .hrvSdnn,
             inputs: hrvInputs
         )
 
-        // 4. Sleep HR (FC média no sono ou FCR como fallback)
+        // 4. Sleep HR
         let usingSleepHR = raw.sleepHeartRateAvgBpm != nil
         let effectiveHR = raw.sleepHeartRateAvgBpm ?? raw.restingHeartRateBpm
         let hrBaseline = usingSleepHR ? summary.baselines.sleepHeartRateBpm : summary.baselines.restingHeartRateBpm
@@ -411,13 +457,14 @@ struct VitalsView: View {
             id: "sleep_hr",
             title: "Sleep HR",
             icon: "heart.fill",
+            badgeColor: VitalTheme.Palette.badgeSleepHR,
             primaryValue: effectiveHR.map { Self.formatDecimal($0, digits: 0) } ?? "Sem dados",
             unit: effectiveHR != nil ? "bpm" : "",
             subtitle: usingSleepHR ? "Média durante o sono" : "Fallback: FC repouso",
             baselineRange: "30d: \(formatDecimalRange(hrBaseline, digits: 0))",
             statusText: hrBadge.text,
             statusStyle: hrBadge.style,
-            accent: Theme.Colors.batteryLow,
+            baselineProgress: normalizedPosition(value: effectiveHR, baseline: hrBaseline),
             historyMetric: .sleepHeartRate,
             inputs: hrInputs
         )
@@ -435,13 +482,14 @@ struct VitalsView: View {
             id: "resp_rate",
             title: "Resp Rate",
             icon: "wind",
+            badgeColor: VitalTheme.Palette.badgeRespRate,
             primaryValue: raw.respiratoryRateSummary.avg.map { Self.formatDecimal($0, digits: 1) } ?? "Sem dados",
             unit: raw.respiratoryRateSummary.avg != nil ? "resp/min" : "",
             subtitle: "\(raw.respiratoryRateSummary.sampleCount) amostras noturnas",
             baselineRange: "30d: \(formatDecimalRange(respBaseline, digits: 1))",
             statusText: respBadge.text,
             statusStyle: respBadge.style,
-            accent: Theme.Colors.stressCalm,
+            baselineProgress: normalizedPosition(value: raw.respiratoryRateSummary.avg, baseline: respBaseline),
             historyMetric: .respiratoryRate,
             inputs: respInputs
         )
@@ -457,7 +505,7 @@ struct VitalsView: View {
         } else if raw.wristTemperatureCelsius != nil {
             tempSubtitle = "Leitura noturna do pulso"
         } else {
-            tempSubtitle = "Requer Foco Sono no Watch"
+            tempSubtitle = "Requer Foco Sono"
         }
         let tempInputs: [MetricInputItem] = [
             MetricInputItem(label: "Temperatura hoje", value: raw.wristTemperatureCelsius.map { "\(Self.formatDecimal($0, digits: 2)) °C" } ?? "Sem dados"),
@@ -469,18 +517,34 @@ struct VitalsView: View {
             id: "wrist_temp",
             title: "Wrist Temp",
             icon: "thermometer.medium",
+            badgeColor: VitalTheme.Palette.badgeWristTemp,
             primaryValue: raw.wristTemperatureCelsius.map { Self.formatDecimal($0, digits: 2) } ?? "Sem dados",
             unit: raw.wristTemperatureCelsius != nil ? "°C" : "",
             subtitle: tempSubtitle,
             baselineRange: "30d: \(formatDecimalRange(tempBaseline, digits: 2))",
             statusText: tempBadge.text,
             statusStyle: tempBadge.style,
-            accent: Theme.Colors.stressModerate,
+            baselineProgress: normalizedPosition(value: raw.wristTemperatureCelsius, baseline: tempBaseline),
             historyMetric: .wristTemperature,
             inputs: tempInputs
         )
 
         return [sleepCard, fatigueCard, hrvCard, sleepHRCard, respCard, tempCard]
+    }
+
+    /// Mapeia o valor atual para [0...1] onde [0.25...0.75] corresponde à faixa [lowerBound...upperBound] do baseline 30d.
+    private func normalizedPosition(value: Double?, baseline: MetricBaseline) -> Double? {
+        guard let value,
+              let low = baseline.lowerBound,
+              let high = baseline.upperBound,
+              high > low else {
+            return nil
+        }
+        let span = high - low
+        let expandedLow = low - span * 0.5
+        let expandedHigh = high + span * 0.5
+        let pos = (value - expandedLow) / max(0.0001, expandedHigh - expandedLow)
+        return min(max(pos, 0.04), 0.96)
     }
 
     private func badgeForMetric(_ baseline: MetricBaseline, isCalibrating: Bool) -> (text: String, style: BadgeStyle) {
@@ -501,7 +565,7 @@ struct VitalsView: View {
 
     private func formatSleepRange(_ baseline: MetricBaseline) -> String {
         guard let low = baseline.lowerBound, let high = baseline.upperBound else { return "--" }
-        return "\(RawSleepSummary.formatDuration(minutes: Int(low.rounded())))–\(RawSleepSummary.formatDuration(minutes: Int(high.rounded())))"
+        return "\(DurationFormatter.formatHoursMinutes(totalMinutes: Int(low.rounded())))–\(DurationFormatter.formatHoursMinutes(totalMinutes: Int(high.rounded())))"
     }
 
     private func formatDecimalRange(_ baseline: MetricBaseline, digits: Int) -> String {

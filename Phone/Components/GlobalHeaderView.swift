@@ -9,48 +9,77 @@ struct GlobalHeaderView: View {
     }
 
     var body: some View {
-        Group {
-            if isCompactLandscape {
-                compactLandscapeHeader
-            } else {
-                regularPortraitHeader
+        VitalGlassContainer(spacing: Theme.Spacing.sm) {
+            Group {
+                if isCompactLandscape {
+                    compactLandscapeHeader
+                } else {
+                    regularPortraitHeader
+                }
             }
-        }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.top, Theme.Spacing.xs)
-        .padding(.bottom, isCompactLandscape ? Theme.Spacing.xs : Theme.Spacing.sm)
-        .background(Theme.Colors.headerBackground)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Theme.Colors.border)
-                .frame(height: Theme.Sizes.borderWidth)
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.top, Theme.Spacing.xs)
+            .padding(.bottom, isCompactLandscape ? Theme.Spacing.xs : Theme.Spacing.sm)
+            .background(Theme.Colors.headerBackground)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
     }
 
+    // MARK: - Portrait Header (Liquid Glass Controls + Prominent 235° Battery Arc)
+
     private var regularPortraitHeader: some View {
-        VStack(spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+        VStack(spacing: Theme.Spacing.xs) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 leftSlot
-                    .frame(width: Theme.Sizes.headerSideSlotWidth, alignment: .leading)
+                    .frame(minWidth: VitalTheme.Layout.glassControlSize, alignment: .leading)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
-                batteryRingButton(isCompact: false)
+                dateSelectorBar
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 profileButton
-                    .frame(width: Theme.Sizes.headerSideSlotWidth, alignment: .trailing)
             }
 
-            dateSelectorBar
+            BodyBatteryArcView(
+                value: appState.batteryPreviewValue,
+                progress: appState.batteryProgress,
+                displayText: appState.batteryDisplayText,
+                isCompact: false,
+                onTapScore: {
+                    appState.openHistory(
+                        for: .bodyBatteryLeft,
+                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
+                    )
+                },
+                onTapReadiness: {
+                    appState.isReadinessSheetPresented = true
+                }
+            )
+            .padding(.top, Theme.Spacing.xxs)
         }
     }
 
+    // MARK: - Compact Landscape Header
+
     private var compactLandscapeHeader: some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-            batteryRingButton(isCompact: true)
+            BodyBatteryArcView(
+                value: appState.batteryPreviewValue,
+                progress: appState.batteryProgress,
+                displayText: appState.batteryDisplayText,
+                isCompact: true,
+                onTapScore: {
+                    appState.openHistory(
+                        for: .bodyBatteryLeft,
+                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
+                    )
+                },
+                onTapReadiness: {
+                    appState.isReadinessSheetPresented = true
+                }
+            )
 
             if appState.isMockMode {
                 mockBadge
@@ -66,30 +95,15 @@ struct GlobalHeaderView: View {
         }
     }
 
-    private func batteryRingButton(isCompact: Bool) -> some View {
-        Button {
-            appState.openHistory(
-                for: .bodyBatteryLeft,
-                inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
-            )
-        } label: {
-            BodyBatteryRingView(
-                value: appState.batteryPreviewValue,
-                progress: appState.batteryProgress,
-                displayText: appState.batteryDisplayText,
-                isCompact: isCompact
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Bateria Corporal")
-        .accessibilityValue(appState.batteryPreviewValue.map { "\($0) de 100" } ?? "Indisponível")
-        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias da Bateria Corporal")
-    }
+    // MARK: - Liquid Glass Controls
 
     private var mockBadge: some View {
         Text("MOCK")
             .font(Theme.Typography.captionBold)
             .foregroundStyle(Theme.Colors.mockBadgeForeground)
+            .lineLimit(1)
+            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(Theme.Colors.mockBadgeBackground)
@@ -103,7 +117,7 @@ struct GlobalHeaderView: View {
             mockBadge
         } else {
             Color.clear
-                .frame(height: Theme.Sizes.iconButtonDiameter)
+                .frame(width: VitalTheme.Layout.glassControlSize, height: VitalTheme.Layout.glassControlSize)
                 .accessibilityHidden(true)
         }
     }
@@ -116,15 +130,10 @@ struct GlobalHeaderView: View {
                 .font(Theme.Typography.title)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .frame(
-                    width: Theme.Sizes.iconButtonDiameter,
-                    height: Theme.Sizes.iconButtonDiameter
+                    width: VitalTheme.Layout.glassControlSize,
+                    height: VitalTheme.Layout.glassControlSize
                 )
-                .background(Theme.Colors.surface)
-                .clipShape(Circle())
-                .overlay(
-                    Circle()
-                        .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
-                )
+                .vitalLiquidGlass(in: Circle(), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Perfil, Metas e Backup")
@@ -132,30 +141,25 @@ struct GlobalHeaderView: View {
     }
 
     private var dateSelectorBar: some View {
-        HStack(spacing: Theme.Spacing.md) {
+        HStack(spacing: Theme.Spacing.xs) {
             Button {
                 appState.goToPreviousDay()
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(Theme.Typography.subheadline)
+                    .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .frame(
                         width: Theme.Sizes.dateNavButtonSize,
                         height: Theme.Sizes.dateNavButtonSize
                     )
-                    .background(Theme.Colors.surface)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dia anterior")
             .accessibilityHint("Retrocede um dia na data selecionada")
 
             Text(appState.formattedSelectedDate)
-                .font(Theme.Typography.headline)
+                .font(Theme.Typography.subheadline)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -167,24 +171,22 @@ struct GlobalHeaderView: View {
                 appState.goToNextDay()
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(Theme.Typography.subheadline)
+                    .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .opacity(appState.isToday ? Theme.Sizes.disabledOpacity : 1)
                     .frame(
                         width: Theme.Sizes.dateNavButtonSize,
                         height: Theme.Sizes.dateNavButtonSize
                     )
-                    .background(Theme.Colors.surface)
-                    .clipShape(Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .disabled(appState.isToday)
             .accessibilityLabel("Próximo dia")
             .accessibilityHint(appState.isToday ? "Você já está no dia de hoje" : "Avança um dia na data selecionada")
         }
+        .padding(.horizontal, Theme.Spacing.xs)
+        .padding(.vertical, Theme.Spacing.xxs)
+        .vitalLiquidGlass(in: Capsule(), interactive: true)
     }
 }

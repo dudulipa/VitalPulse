@@ -69,6 +69,8 @@ final class AppState {
     var selectedDate: Date
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
+    var isReadinessSheetPresented: Bool = false
+    var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
     var selectedWorkoutForDetail: RawWorkoutSummary?
     var activeHistoryRequest: HistoryModalRequest?
@@ -100,6 +102,7 @@ final class AppState {
     private(set) var isLoadingHistory: Bool = false
 
     private var shouldAutoOpenFirstWorkoutDetail: Bool
+    private var shouldAutoOpenReadinessSheet: Bool
     private var pendingLaunchHistoryMetric: HistoryMetricKind?
     private var loadedHistoryAnchorKey: String?
 
@@ -156,6 +159,7 @@ final class AppState {
         self.isMockMode = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
         self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
+        self.shouldAutoOpenReadinessSheet = arguments.contains("-openReadinessSheet")
         self.pendingLaunchHistoryMetric = Self.parseOpenHistoryMetric(from: arguments)
         self.persistenceSnapshot = persistence.snapshot()
 
@@ -644,6 +648,30 @@ final class AppState {
         )
     }
 
+    func buildStressPatternSummary() -> StressPatternSummary {
+        var combinedHistory = historyBaselineSamples
+        var combinedSummaries = historyDailySummaries
+
+        if let summary = computedSummary {
+            combinedSummaries[summary.dayKey] = summary
+        }
+        if let raw = rawMetrics {
+            let currentSample = makeBaselineSample(from: raw, summary: computedSummary)
+            combinedHistory.removeAll { $0.dayKey == currentSample.dayKey }
+            combinedHistory.append(currentSample)
+        }
+
+        return StressAnalyticsEngine.buildPatternSummary(
+            range: selectedStressPatternRange,
+            referenceDate: selectedDate,
+            todayStress: computedSummary?.stress,
+            baselineHistory: combinedHistory,
+            dailySummaries: combinedSummaries,
+            now: Date(),
+            calendar: calendar
+        )
+    }
+
     private func makeBaselineSample(
         from raw: RawDayMetrics,
         summary: ComputedDaySummary?
@@ -684,6 +712,11 @@ final class AppState {
     }
 
     private func maybeOpenPendingLaunchHistory() async {
+        if shouldAutoOpenReadinessSheet {
+            shouldAutoOpenReadinessSheet = false
+            isReadinessSheetPresented = true
+            return
+        }
         guard let metric = pendingLaunchHistoryMetric else { return }
         pendingLaunchHistoryMetric = nil
         let defaultInputs: [MetricInputItem]

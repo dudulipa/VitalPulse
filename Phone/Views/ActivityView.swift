@@ -52,36 +52,37 @@ struct ActivityView: View {
     // MARK: - Filtro de Período
 
     private var periodSelector: some View {
-        HStack(spacing: Theme.Spacing.xs) {
-            ForEach(ActivityPeriodFilter.allCases) { period in
-                let isSelected = period == appState.selectedActivityPeriod
-                Button {
-                    appState.selectedActivityPeriod = period
-                } label: {
-                    Text(period.rawValue)
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(
-                            isSelected ? Theme.Colors.onAccent : Theme.Colors.textSecondary
-                        )
-                        .lineLimit(1)
-                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.Spacing.xs)
-                        .padding(.horizontal, Theme.Spacing.xxs)
-                        .background(
-                            isSelected ? Theme.Colors.accent : Theme.Colors.surface
-                        )
-                        .clipShape(Capsule())
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(
-                                    isSelected ? Theme.Colors.accent : Theme.Colors.border,
-                                    lineWidth: Theme.Sizes.borderWidth
-                                )
-                        )
+        VitalGlassContainer {
+            HStack(spacing: Theme.Spacing.xxs) {
+                ForEach(ActivityPeriodFilter.allCases) { period in
+                    let isSelected = period == appState.selectedActivityPeriod
+                    Button {
+                        appState.selectedActivityPeriod = period
+                    } label: {
+                        Text(period.rawValue)
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(
+                                isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                            )
+                            .lineLimit(1)
+                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .padding(.horizontal, Theme.Spacing.xxs)
+                            .background {
+                                if isSelected {
+                                    Capsule()
+                                        .fill(VitalTheme.Palette.dockActivePillFill)
+                                }
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
             }
+            .padding(Theme.Spacing.xxs)
+            .vitalLiquidGlass(in: Capsule(), interactive: true)
         }
     }
 

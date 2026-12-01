@@ -4,18 +4,21 @@ struct MainShellView: View {
     @Bindable var appState: AppState
 
     var body: some View {
-        VStack(spacing: 0) {
-            GlobalHeaderView(appState: appState)
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 0) {
+                GlobalHeaderView(appState: appState)
 
-            ScrollView {
-                activeTabContent
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.vertical, Theme.Spacing.md)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(Theme.Colors.background)
-            .refreshable {
-                await appState.refreshCurrentTab()
+                ScrollView {
+                    activeTabContent
+                        .padding(.horizontal, Theme.Spacing.md)
+                        .padding(.top, Theme.Spacing.sm)
+                        .padding(.bottom, VitalTheme.Layout.floatingDockBottomInset)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .background(Theme.Colors.background)
+                .refreshable {
+                    await appState.refreshCurrentTab()
+                }
             }
 
             BottomDockView(selectedTab: $appState.selectedTab)
@@ -23,6 +26,9 @@ struct MainShellView: View {
         .background(Theme.Colors.background.ignoresSafeArea())
         .sheet(isPresented: $appState.isProfileSheetPresented) {
             ProfileSheetView(appState: appState)
+        }
+        .sheet(isPresented: $appState.isReadinessSheetPresented) {
+            ReadinessSheetView(appState: appState)
         }
         .sheet(item: $appState.activeHistoryRequest) { request in
             MetricHistoryModalView(appState: appState, request: request)

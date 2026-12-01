@@ -15,12 +15,12 @@ enum Theme {
             )
         }
 
-        static let background = dynamic(light: 0xF3F6FA, dark: 0x090D16)
-        static let surface = dynamic(light: 0xFFFFFF, dark: 0x131A28)
-        static let surfaceElevated = dynamic(light: 0xEAF0F7, dark: 0x1B2538)
+        static let background = VitalTheme.Palette.canvasBackground
+        static let surface = VitalTheme.Palette.innerCardSurface
+        static let surfaceElevated = VitalTheme.Palette.nestedTileSurface
         static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
         static let textSecondary = dynamic(light: 0x475569, dark: 0xA3B3C8)
-        static let border = dynamic(light: 0xD5DFEC, dark: 0x26354D)
+        static let border = VitalTheme.Palette.subtleBorder
         static let accent = dynamic(light: 0x0369A1, dark: 0x38BDF8)
         static let accentSoft = dynamic(light: 0x0369A1, dark: 0x38BDF8, alpha: 0.14)
         static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x06101B)
@@ -43,7 +43,7 @@ enum Theme {
         static let warningSoft = dynamic(light: 0xB45309, dark: 0xFBBF24, alpha: 0.14)
         static let warningForeground = dynamic(light: 0x92400E, dark: 0xFDE68A)
         static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
-        static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)
+        static let headerBackground = dynamic(light: 0xF2F5FA, dark: 0x070A12, alpha: 0.96)
         static let skeletonFill = dynamic(light: 0xD8E2EE, dark: 0x26344B)
 
         // Chart semantic tokens
@@ -81,10 +81,7 @@ enum Theme {
         static let historyBarMuted = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.35)
 
         static func batteryColor(for value: Int?) -> Color {
-            guard let value else { return textSecondary }
-            if value >= 70 { return batteryHigh }
-            if value >= 35 { return batteryMedium }
-            return batteryLow
+            VitalTheme.Palette.readinessColor(for: value)
         }
 
         static func zoneColor(for level: HeartRateZoneLevel) -> Color {
@@ -123,10 +120,10 @@ enum Theme {
     }
 
     enum Radius {
-        static let sm: CGFloat = 10
-        static let md: CGFloat = 16
-        static let lg: CGFloat = 22
-        static let pill: CGFloat = 999
+        static let sm: CGFloat = VitalTheme.Radii.nestedTile
+        static let md: CGFloat = VitalTheme.Radii.innerCard
+        static let lg: CGFloat = VitalTheme.Radii.outerSection
+        static let pill: CGFloat = VitalTheme.Radii.pill
     }
 
     enum Sizes {
