@@ -159,7 +159,7 @@ struct VitalsView: View {
             Button {
                 appState.toggleVitalsLayoutMode()
             } label: {
-                Image(systemName: appState.vitalsLayoutMode.toggleIconName)
+                VitalSymbol(appState.vitalsLayoutMode.toggleIconName)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .frame(
@@ -205,7 +205,7 @@ struct VitalsView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             // Topo: badge circular 28x28 + título + chevron discreto
             HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: item.icon)
+                VitalSymbol(item.icon)
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(VitalTheme.Palette.badgeForeground)
                     .frame(
@@ -223,7 +223,7 @@ struct VitalsView: View {
 
                 Spacer(minLength: 0)
 
-                Image(systemName: "chevron.right")
+                VitalSymbol("chevron.right")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }
@@ -248,7 +248,7 @@ struct VitalsView: View {
 
                 Spacer(minLength: 0)
 
-                Image(systemName: item.statusStyle.symbolName)
+                VitalSymbol(item.statusStyle.symbolName)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(item.statusStyle.color)
                     .accessibilityLabel(item.statusText)
@@ -279,7 +279,7 @@ struct VitalsView: View {
 
     private func compactRow(_ item: VitalCardItem) -> some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-            Image(systemName: item.icon)
+            VitalSymbol(item.icon)
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(VitalTheme.Palette.badgeForeground)
                 .frame(
@@ -294,7 +294,7 @@ struct VitalsView: View {
                     Text(item.title)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
-                    Image(systemName: item.statusStyle.symbolName)
+                    VitalSymbol(item.statusStyle.symbolName)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(item.statusStyle.color)
                 }
@@ -320,7 +320,7 @@ struct VitalsView: View {
                 }
             }
 
-            Image(systemName: "chevron.right")
+            VitalSymbol("chevron.right")
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }

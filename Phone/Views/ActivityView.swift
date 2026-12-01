@@ -99,7 +99,7 @@ struct ActivityView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Resumo (\(appState.selectedActivityPeriod.rawValue))", systemImage: "chart.bar.fill")
+                Label("Resumo (\(appState.selectedActivityPeriod.rawValue))", vitalSymbol: "chart.bar.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -159,7 +159,7 @@ struct ActivityView: View {
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 HStack(spacing: Theme.Spacing.xxs) {
-                    Image(systemName: icon)
+                    VitalSymbol(icon)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(tint)
                     Text(title)
@@ -167,7 +167,7 @@ struct ActivityView: View {
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    Image(systemName: "chart.xyaxis.line")
+                    VitalSymbol("chart.xyaxis.line")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
@@ -241,7 +241,7 @@ struct ActivityView: View {
             appState.selectedWorkoutForDetail = workout
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
-                Image(systemName: workout.sportSymbolName)
+                VitalSymbol(workout.sportSymbolName)
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.accent)
                     .frame(
@@ -267,13 +267,13 @@ struct ActivityView: View {
 
                     HStack(spacing: Theme.Spacing.sm) {
                         if let dist = workout.distanceMeters, dist > 0 {
-                            Label(Self.formatDistance(dist), systemImage: "point.topleft.down.curvedto.point.bottomright.up")
+                            Label(Self.formatDistance(dist), vitalSymbol: "point.topleft.down.curvedto.point.bottomright.up")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(Theme.Colors.textSecondary)
                         }
 
                         if let avgHR = workout.avgHeartRateBpm {
-                            Label("\(Int(avgHR.rounded())) bpm", systemImage: "heart.fill")
+                            Label("\(Int(avgHR.rounded())) bpm", vitalSymbol: "heart.fill")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(Theme.Colors.textSecondary)
                         }
@@ -302,7 +302,7 @@ struct ActivityView: View {
                     }
                 }
 
-                Image(systemName: "chevron.right")
+                VitalSymbol("chevron.right")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textSecondary)
             }

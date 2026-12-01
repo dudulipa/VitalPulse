@@ -95,7 +95,7 @@ struct RawMetricsAuditView: View {
                 }
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: "heart.text.square.fill")
+                    VitalSymbol("heart.text.square.fill")
                     Text("Atualizar Permissões Saúde")
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -117,7 +117,7 @@ struct RawMetricsAuditView: View {
                 appState.triggerManualReload()
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: "arrow.clockwise")
+                    VitalSymbol("arrow.clockwise")
                     Text("Recarregar Dados")
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -207,7 +207,7 @@ struct RawMetricsAuditView: View {
             // Frequência Cardíaca resumo
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 HStack {
-                    Label("Frequência Cardíaca", systemImage: "waveform.path.ecg")
+                    Label("Frequência Cardíaca", vitalSymbol: "waveform.path.ecg")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
@@ -248,7 +248,7 @@ struct RawMetricsAuditView: View {
             // VFC (SDNN)
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 HStack {
-                    Label("VFC (SDNN)", systemImage: "heart.circle.fill")
+                    Label("VFC (SDNN)", vitalSymbol: "heart.circle.fill")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
@@ -314,7 +314,7 @@ struct RawMetricsAuditView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                        Label("Total Dormido", systemImage: "bed.double.fill")
+                        Label("Total Dormido", vitalSymbol: "bed.double.fill")
                             .font(Theme.Typography.headline)
                             .foregroundStyle(Theme.Colors.textPrimary)
                         Spacer(minLength: Theme.Spacing.xs)
@@ -322,7 +322,7 @@ struct RawMetricsAuditView: View {
                     }
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Label("Total Dormido", systemImage: "bed.double.fill")
+                        Label("Total Dormido", vitalSymbol: "bed.double.fill")
                             .font(Theme.Typography.headline)
                             .foregroundStyle(Theme.Colors.textPrimary)
                         sleepSourceBadge(sleep.selectedSourceDescription)
@@ -400,7 +400,7 @@ struct RawMetricsAuditView: View {
 
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 HStack {
-                    Label("Frequência Respiratória", systemImage: "wind")
+                    Label("Frequência Respiratória", vitalSymbol: "wind")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
@@ -428,7 +428,7 @@ struct RawMetricsAuditView: View {
 
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 HStack {
-                    Label("Temperatura do Pulso", systemImage: "thermometer.medium")
+                    Label("Temperatura do Pulso", vitalSymbol: "thermometer.medium")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
@@ -587,7 +587,7 @@ struct RawMetricsAuditView: View {
                             .font(Theme.Typography.subheadline)
                             .foregroundStyle(Theme.Colors.textPrimary)
                     } icon: {
-                        Image(systemName: "checkmark.seal.fill")
+                        VitalSymbol("checkmark.seal.fill")
                             .foregroundStyle(Theme.Colors.batteryHigh)
                     }
                 } else {
@@ -636,7 +636,7 @@ struct RawMetricsAuditView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(spacing: Theme.Spacing.xxs) {
-                Image(systemName: icon)
+                VitalSymbol(icon)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(accent)
                 Text(title)

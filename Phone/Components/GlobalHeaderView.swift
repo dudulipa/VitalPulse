@@ -126,7 +126,7 @@ struct GlobalHeaderView: View {
         Button {
             appState.isProfileSheetPresented = true
         } label: {
-            Image(systemName: "person.crop.circle")
+            VitalSymbol("person.crop.circle")
                 .font(Theme.Typography.title)
                 .foregroundStyle(Theme.Colors.textPrimary)
                 .frame(
@@ -145,7 +145,7 @@ struct GlobalHeaderView: View {
             Button {
                 appState.goToPreviousDay()
             } label: {
-                Image(systemName: "chevron.left")
+                VitalSymbol("chevron.left")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .frame(
@@ -170,7 +170,7 @@ struct GlobalHeaderView: View {
             Button {
                 appState.goToNextDay()
             } label: {
-                Image(systemName: "chevron.right")
+                VitalSymbol("chevron.right")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textPrimary)
                     .opacity(appState.isToday ? Theme.Sizes.disabledOpacity : 1)

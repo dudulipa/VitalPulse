@@ -1,0 +1,235 @@
+{
+  "heart": [
+    "heart.fill"
+  ],
+  "hrv": [
+    "waveform.path.ecg"
+  ],
+  "sleep": [
+    "bed.double.fill"
+  ],
+  "flame": [
+    "flame.fill"
+  ],
+  "temperature": [
+    "thermometer.medium"
+  ],
+  "drop": [
+    "drop.fill"
+  ],
+  "heart-circle": [
+    "heart.circle.fill"
+  ],
+  "heart-down": [
+    "arrow.down.heart.fill"
+  ],
+  "respiration": [
+    "wind"
+  ],
+  "battery": [
+    "bolt.circle.fill"
+  ],
+  "bolt": [
+    "bolt.fill"
+  ],
+  "bolt-off": [
+    "bolt.slash.fill"
+  ],
+  "charge": [
+    "arrow.up.right.circle.fill"
+  ],
+  "drain": [
+    "arrow.down.right.circle.fill"
+  ],
+  "clock": [
+    "clock.fill"
+  ],
+  "gauge": [
+    "gauge.with.dots.needle.33percent"
+  ],
+  "weight": [
+    "scalemass.fill"
+  ],
+  "route": [
+    "point.topleft.down.curvedto.point.bottomright.up"
+  ],
+  "map": [
+    "map.fill"
+  ],
+  "gps-off": [
+    "location.slash.fill"
+  ],
+  "vitals": [
+    "heart.text.square.fill",
+    "heart.text.square"
+  ],
+  "journal": [
+    "book.closed.fill"
+  ],
+  "timeline": [
+    "bolt.horizontal.fill"
+  ],
+  "stress": [],
+  "run": [
+    "figure.run"
+  ],
+  "run-circle": [
+    "figure.run.circle"
+  ],
+  "walk": [
+    "figure.walk"
+  ],
+  "hiking": [
+    "figure.hiking"
+  ],
+  "strength": [
+    "figure.strengthtraining.traditional"
+  ],
+  "dumbbell": [
+    "dumbbell.fill"
+  ],
+  "cycling": [
+    "figure.outdoor.cycle"
+  ],
+  "swimming": [
+    "figure.pool.swim"
+  ],
+  "yoga": [
+    "figure.yoga"
+  ],
+  "pilates": [
+    "figure.pilates"
+  ],
+  "core": [
+    "figure.core.training"
+  ],
+  "elliptical": [
+    "figure.elliptical"
+  ],
+  "rower": [
+    "figure.rower"
+  ],
+  "soccer": [
+    "figure.soccer"
+  ],
+  "tennis": [
+    "figure.tennis"
+  ],
+  "stairs": [
+    "figure.stair.stepper"
+  ],
+  "stretch": [
+    "figure.cooldown"
+  ],
+  "cardio": [
+    "figure.mixed.cardio"
+  ],
+  "coffee": [
+    "cup.and.saucer.fill"
+  ],
+  "wine": [
+    "wineglass.fill"
+  ],
+  "brain": [
+    "brain.head.profile"
+  ],
+  "meal": [
+    "fork.knife"
+  ],
+  "check-circle": [
+    "checkmark.circle.fill"
+  ],
+  "circle": [
+    "circle"
+  ],
+  "alert-circle": [
+    "exclamationmark.circle.fill"
+  ],
+  "warning": [
+    "exclamationmark.triangle.fill"
+  ],
+  "minus-circle": [
+    "minus.circle.fill"
+  ],
+  "info": [
+    "info.circle.fill"
+  ],
+  "seal-check": [
+    "checkmark.seal.fill"
+  ],
+  "profile": [
+    "person.crop.circle"
+  ],
+  "target": [
+    "target"
+  ],
+  "formula": [
+    "function"
+  ],
+  "clipboard": [
+    "list.bullet.clipboard"
+  ],
+  "stethoscope": [
+    "stethoscope"
+  ],
+  "storage": [
+    "internaldrive.fill"
+  ],
+  "backup-check": [
+    "externaldrive.badge.checkmark"
+  ],
+  "doc-export": [
+    "doc.badge.arrow.up.fill"
+  ],
+  "report": [
+    "chart.bar.doc.horizontal"
+  ],
+  "history": [
+    "chart.xyaxis.line"
+  ],
+  "trend": [
+    "chart.line.uptrend.xyaxis"
+  ],
+  "bars": [
+    "chart.bar.fill"
+  ],
+  "calendar": [
+    "calendar"
+  ],
+  "watch-off": [
+    "applewatch.slash"
+  ],
+  "sync": [
+    "arrow.triangle.2.circlepath"
+  ],
+  "chevron-left": [
+    "chevron.left"
+  ],
+  "chevron-right": [
+    "chevron.right"
+  ],
+  "check": [
+    "checkmark"
+  ],
+  "refresh": [
+    "arrow.clockwise"
+  ],
+  "share": [
+    "square.and.arrow.up"
+  ],
+  "import": [
+    "square.and.arrow.down"
+  ],
+  "list": [
+    "list.bullet"
+  ],
+  "grid": [
+    "square.grid.2x2"
+  ],
+  "play": [
+    "play.fill"
+  ],
+  "flag": [
+    "flag.fill"
+  ]
+}

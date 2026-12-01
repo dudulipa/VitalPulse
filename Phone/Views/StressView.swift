@@ -191,7 +191,7 @@ struct StressView: View {
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    VitalSymbol("chevron.right")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
@@ -361,7 +361,7 @@ struct StressView: View {
                 .padding(.top, Theme.Spacing.xs)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Label("Curva 24h Detalhada (Hoje)", systemImage: "waveform.path.ecg")
+                    Label("Curva 24h Detalhada (Hoje)", vitalSymbol: "waveform.path.ecg")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
@@ -625,7 +625,7 @@ struct MostStressfulHoursView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Label("Horários mais estressantes", systemImage: "scalemass.fill")
+            Label("Horários mais estressantes", vitalSymbol: "scalemass.fill")
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
 

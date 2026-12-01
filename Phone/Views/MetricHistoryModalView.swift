@@ -65,7 +65,7 @@ struct MetricHistoryModalView: View {
     private func headerAndRangeSection(series: MetricHistorySeries) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Image(systemName: request.metric.systemImage)
+                VitalSymbol(request.metric.systemImage)
                     .font(Theme.Typography.headline)
                     .foregroundStyle(metricAccentColor)
                     .frame(

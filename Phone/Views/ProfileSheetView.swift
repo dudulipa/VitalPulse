@@ -118,7 +118,7 @@ struct ProfileSheetView: View {
         )
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Label("Metas Pessoais", systemImage: "target")
+            Label("Metas Pessoais", vitalSymbol: "target")
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 
@@ -206,7 +206,7 @@ struct ProfileSheetView: View {
 
     private var backupAndRestoreCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Label("Backup e Restauração (JSON)", systemImage: "doc.badge.arrow.up.fill")
+            Label("Backup e Restauração (JSON)", vitalSymbol: "doc.badge.arrow.up.fill")
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 
@@ -219,7 +219,7 @@ struct ProfileSheetView: View {
                 prepareExport()
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: "square.and.arrow.up")
+                    VitalSymbol("square.and.arrow.up")
                     Text("Exportar Journal e Metas (JSON)")
                     Spacer(minLength: 0)
                 }
@@ -236,7 +236,7 @@ struct ProfileSheetView: View {
                 isImportingJSON = true
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: "square.and.arrow.down")
+                    VitalSymbol("square.and.arrow.down")
                     Text("Importar Backup (JSON)")
                     Spacer(minLength: 0)
                 }
@@ -409,7 +409,7 @@ struct ProfileSheetView: View {
 
     private func auditNavRow(title: String, subtitle: String, icon: String) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
-            Image(systemName: icon)
+            VitalSymbol(icon)
                 .font(Theme.Typography.subheadline)
                 .foregroundStyle(Theme.Colors.accent)
                 .frame(
@@ -430,7 +430,7 @@ struct ProfileSheetView: View {
 
             Spacer(minLength: Theme.Spacing.xs)
 
-            Image(systemName: "chevron.right")
+            VitalSymbol("chevron.right")
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }

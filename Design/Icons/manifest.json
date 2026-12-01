@@ -1,0 +1,776 @@
+{
+  "name": "vitalpulse-icons",
+  "style": "vitalpulse-solid",
+  "framework": "svg",
+  "grid": 24,
+  "icons": [
+    {
+      "name": "heart",
+      "label": "Heart rate",
+      "group": "metrics",
+      "tags": [
+        "bpm",
+        "pulse",
+        "fc"
+      ],
+      "component": "HeartIcon"
+    },
+    {
+      "name": "hrv",
+      "label": "HRV",
+      "group": "metrics",
+      "tags": [
+        "vfc",
+        "sdnn",
+        "ecg"
+      ],
+      "component": "HrvIcon"
+    },
+    {
+      "name": "sleep",
+      "label": "Sleep",
+      "group": "metrics",
+      "tags": [
+        "bed",
+        "sono"
+      ],
+      "component": "SleepIcon"
+    },
+    {
+      "name": "flame",
+      "label": "Calories / fatigue",
+      "group": "metrics",
+      "tags": [
+        "kcal",
+        "atl"
+      ],
+      "component": "FlameIcon"
+    },
+    {
+      "name": "temperature",
+      "label": "Temperature",
+      "group": "metrics",
+      "tags": [
+        "febre",
+        "sick"
+      ],
+      "component": "TemperatureIcon"
+    },
+    {
+      "name": "drop",
+      "label": "Hydration",
+      "group": "journal",
+      "tags": [
+        "agua",
+        "water"
+      ],
+      "component": "DropIcon"
+    },
+    {
+      "name": "heart-circle",
+      "label": "Heart rate (workout)",
+      "group": "metrics",
+      "tags": [
+        "bpm",
+        "zones"
+      ],
+      "component": "HeartCircleIcon"
+    },
+    {
+      "name": "heart-down",
+      "label": "Resting heart rate",
+      "group": "metrics",
+      "tags": [
+        "rhr",
+        "repouso"
+      ],
+      "component": "HeartDownIcon"
+    },
+    {
+      "name": "respiration",
+      "label": "Respiration",
+      "group": "metrics",
+      "tags": [
+        "lungs",
+        "resp/min"
+      ],
+      "component": "RespirationIcon"
+    },
+    {
+      "name": "battery",
+      "label": "Body Battery",
+      "group": "metrics",
+      "tags": [
+        "energia",
+        "readiness"
+      ],
+      "component": "BatteryIcon"
+    },
+    {
+      "name": "bolt",
+      "label": "Active energy",
+      "group": "metrics",
+      "tags": [
+        "energia ativa"
+      ],
+      "component": "BoltIcon"
+    },
+    {
+      "name": "bolt-off",
+      "label": "No battery data",
+      "group": "metrics",
+      "tags": [
+        "sem dados"
+      ],
+      "component": "BoltOffIcon"
+    },
+    {
+      "name": "charge",
+      "label": "Charged",
+      "group": "metrics",
+      "tags": [
+        "carga",
+        "up"
+      ],
+      "component": "ChargeIcon"
+    },
+    {
+      "name": "drain",
+      "label": "Drained",
+      "group": "metrics",
+      "tags": [
+        "descarga",
+        "down"
+      ],
+      "component": "DrainIcon"
+    },
+    {
+      "name": "clock",
+      "label": "Duration",
+      "group": "metrics",
+      "tags": [
+        "tempo",
+        "time"
+      ],
+      "component": "ClockIcon"
+    },
+    {
+      "name": "gauge",
+      "label": "Readiness",
+      "group": "metrics",
+      "tags": [
+        "calibration",
+        "score"
+      ],
+      "component": "GaugeIcon"
+    },
+    {
+      "name": "weight",
+      "label": "Weight",
+      "group": "metrics",
+      "tags": [
+        "peso",
+        "kg"
+      ],
+      "component": "WeightIcon"
+    },
+    {
+      "name": "route",
+      "label": "Distance",
+      "group": "metrics",
+      "tags": [
+        "distancia",
+        "km"
+      ],
+      "component": "RouteIcon"
+    },
+    {
+      "name": "map",
+      "label": "Map",
+      "group": "metrics",
+      "tags": [
+        "gps",
+        "mapa"
+      ],
+      "component": "MapIcon"
+    },
+    {
+      "name": "gps-off",
+      "label": "No GPS route",
+      "group": "metrics",
+      "tags": [
+        "sem gps"
+      ],
+      "component": "GpsOffIcon"
+    },
+    {
+      "name": "vitals",
+      "label": "Vitals",
+      "group": "navigation",
+      "tags": [
+        "tab",
+        "saude"
+      ],
+      "component": "VitalsIcon"
+    },
+    {
+      "name": "journal",
+      "label": "Journal",
+      "group": "navigation",
+      "tags": [
+        "diario",
+        "tab"
+      ],
+      "component": "JournalIcon"
+    },
+    {
+      "name": "timeline",
+      "label": "Timeline",
+      "group": "navigation",
+      "tags": [
+        "tab",
+        "24h"
+      ],
+      "component": "TimelineIcon"
+    },
+    {
+      "name": "stress",
+      "label": "Stress",
+      "group": "navigation",
+      "tags": [
+        "tab",
+        "estresse"
+      ],
+      "component": "StressIcon"
+    },
+    {
+      "name": "run",
+      "label": "Running",
+      "group": "sports",
+      "tags": [
+        "corrida",
+        "activity",
+        "tab"
+      ],
+      "component": "RunIcon"
+    },
+    {
+      "name": "run-circle",
+      "label": "Workouts",
+      "group": "sports",
+      "tags": [
+        "treinos"
+      ],
+      "component": "RunCircleIcon"
+    },
+    {
+      "name": "walk",
+      "label": "Walking",
+      "group": "sports",
+      "tags": [
+        "caminhada",
+        "passos",
+        "steps"
+      ],
+      "component": "WalkIcon"
+    },
+    {
+      "name": "hiking",
+      "label": "Hiking",
+      "group": "sports",
+      "tags": [
+        "trilha"
+      ],
+      "component": "HikingIcon"
+    },
+    {
+      "name": "strength",
+      "label": "Strength",
+      "group": "sports",
+      "tags": [
+        "musculacao",
+        "dor muscular"
+      ],
+      "component": "StrengthIcon"
+    },
+    {
+      "name": "dumbbell",
+      "label": "Weights",
+      "group": "sports",
+      "tags": [
+        "halter",
+        "forca"
+      ],
+      "component": "DumbbellIcon"
+    },
+    {
+      "name": "cycling",
+      "label": "Cycling",
+      "group": "sports",
+      "tags": [
+        "ciclismo",
+        "bike"
+      ],
+      "component": "CyclingIcon"
+    },
+    {
+      "name": "swimming",
+      "label": "Swimming",
+      "group": "sports",
+      "tags": [
+        "natacao",
+        "swim"
+      ],
+      "component": "SwimmingIcon"
+    },
+    {
+      "name": "yoga",
+      "label": "Yoga",
+      "group": "sports",
+      "tags": [
+        "ioga",
+        "tree"
+      ],
+      "component": "YogaIcon"
+    },
+    {
+      "name": "pilates",
+      "label": "Pilates",
+      "group": "sports",
+      "tags": [
+        "solo",
+        "mat"
+      ],
+      "component": "PilatesIcon"
+    },
+    {
+      "name": "core",
+      "label": "Core training",
+      "group": "sports",
+      "tags": [
+        "prancha",
+        "plank"
+      ],
+      "component": "CoreIcon"
+    },
+    {
+      "name": "elliptical",
+      "label": "Elliptical",
+      "group": "sports",
+      "tags": [
+        "eliptico"
+      ],
+      "component": "EllipticalIcon"
+    },
+    {
+      "name": "rower",
+      "label": "Rowing",
+      "group": "sports",
+      "tags": [
+        "remo"
+      ],
+      "component": "RowerIcon"
+    },
+    {
+      "name": "soccer",
+      "label": "Soccer",
+      "group": "sports",
+      "tags": [
+        "futebol"
+      ],
+      "component": "SoccerIcon"
+    },
+    {
+      "name": "tennis",
+      "label": "Tennis",
+      "group": "sports",
+      "tags": [
+        "tenis"
+      ],
+      "component": "TennisIcon"
+    },
+    {
+      "name": "stairs",
+      "label": "Stair stepper",
+      "group": "sports",
+      "tags": [
+        "escada"
+      ],
+      "component": "StairsIcon"
+    },
+    {
+      "name": "stretch",
+      "label": "Stretching",
+      "group": "sports",
+      "tags": [
+        "alongamento",
+        "mobilidade"
+      ],
+      "component": "StretchIcon"
+    },
+    {
+      "name": "cardio",
+      "label": "Mixed cardio",
+      "group": "sports",
+      "tags": [
+        "cardio",
+        "hiit"
+      ],
+      "component": "CardioIcon"
+    },
+    {
+      "name": "coffee",
+      "label": "Late caffeine",
+      "group": "journal",
+      "tags": [
+        "cafe",
+        "cafeina"
+      ],
+      "component": "CoffeeIcon"
+    },
+    {
+      "name": "wine",
+      "label": "Alcohol",
+      "group": "journal",
+      "tags": [
+        "alcool",
+        "vinho"
+      ],
+      "component": "WineIcon"
+    },
+    {
+      "name": "brain",
+      "label": "Mental stress",
+      "group": "journal",
+      "tags": [
+        "mente",
+        "estresse mental"
+      ],
+      "component": "BrainIcon"
+    },
+    {
+      "name": "meal",
+      "label": "Late meal",
+      "group": "journal",
+      "tags": [
+        "refeicao",
+        "comida"
+      ],
+      "component": "MealIcon"
+    },
+    {
+      "name": "check-circle",
+      "label": "OK",
+      "group": "status",
+      "tags": [
+        "ok",
+        "meta atingida"
+      ],
+      "component": "CheckCircleIcon"
+    },
+    {
+      "name": "circle",
+      "label": "Not reached",
+      "group": "status",
+      "tags": [
+        "meta",
+        "pendente"
+      ],
+      "component": "CircleIcon"
+    },
+    {
+      "name": "alert-circle",
+      "label": "Attention",
+      "group": "status",
+      "tags": [
+        "atencao"
+      ],
+      "component": "AlertCircleIcon"
+    },
+    {
+      "name": "warning",
+      "label": "Warning",
+      "group": "status",
+      "tags": [
+        "erro",
+        "alerta"
+      ],
+      "component": "WarningIcon"
+    },
+    {
+      "name": "minus-circle",
+      "label": "No data",
+      "group": "status",
+      "tags": [
+        "neutro"
+      ],
+      "component": "MinusCircleIcon"
+    },
+    {
+      "name": "info",
+      "label": "Info",
+      "group": "status",
+      "tags": [
+        "informacao"
+      ],
+      "component": "InfoIcon"
+    },
+    {
+      "name": "seal-check",
+      "label": "Verified",
+      "group": "status",
+      "tags": [
+        "verificado"
+      ],
+      "component": "SealCheckIcon"
+    },
+    {
+      "name": "profile",
+      "label": "Profile",
+      "group": "app",
+      "tags": [
+        "perfil",
+        "conta"
+      ],
+      "component": "ProfileIcon"
+    },
+    {
+      "name": "target",
+      "label": "Goals",
+      "group": "app",
+      "tags": [
+        "metas",
+        "alvo"
+      ],
+      "component": "TargetIcon"
+    },
+    {
+      "name": "formula",
+      "label": "Formulas",
+      "group": "app",
+      "tags": [
+        "calculo",
+        "f(x)"
+      ],
+      "component": "FormulaIcon"
+    },
+    {
+      "name": "clipboard",
+      "label": "Raw audit",
+      "group": "app",
+      "tags": [
+        "auditoria",
+        "lista"
+      ],
+      "component": "ClipboardIcon"
+    },
+    {
+      "name": "stethoscope",
+      "label": "Diagnostics",
+      "group": "app",
+      "tags": [
+        "diagnostico"
+      ],
+      "component": "StethoscopeIcon"
+    },
+    {
+      "name": "storage",
+      "label": "Local cache",
+      "group": "app",
+      "tags": [
+        "armazenamento",
+        "cache"
+      ],
+      "component": "StorageIcon"
+    },
+    {
+      "name": "backup-check",
+      "label": "Backup OK",
+      "group": "app",
+      "tags": [
+        "backup",
+        "salvo"
+      ],
+      "component": "BackupCheckIcon"
+    },
+    {
+      "name": "doc-export",
+      "label": "Export backup",
+      "group": "app",
+      "tags": [
+        "exportar",
+        "json"
+      ],
+      "component": "DocExportIcon"
+    },
+    {
+      "name": "report",
+      "label": "Calculations",
+      "group": "app",
+      "tags": [
+        "relatorio",
+        "calculos"
+      ],
+      "component": "ReportIcon"
+    },
+    {
+      "name": "history",
+      "label": "History",
+      "group": "app",
+      "tags": [
+        "historico",
+        "grafico"
+      ],
+      "component": "HistoryIcon"
+    },
+    {
+      "name": "trend",
+      "label": "Trend",
+      "group": "app",
+      "tags": [
+        "tendencia",
+        "evolucao"
+      ],
+      "component": "TrendIcon"
+    },
+    {
+      "name": "bars",
+      "label": "Summary",
+      "group": "app",
+      "tags": [
+        "resumo",
+        "barras"
+      ],
+      "component": "BarsIcon"
+    },
+    {
+      "name": "calendar",
+      "label": "Calendar",
+      "group": "app",
+      "tags": [
+        "data",
+        "dia"
+      ],
+      "component": "CalendarIcon"
+    },
+    {
+      "name": "watch-off",
+      "label": "No Apple Watch data",
+      "group": "app",
+      "tags": [
+        "sem relogio",
+        "calibrando"
+      ],
+      "component": "WatchOffIcon"
+    },
+    {
+      "name": "sync",
+      "label": "Sync",
+      "group": "actions",
+      "tags": [
+        "sincronizar",
+        "atualizar"
+      ],
+      "component": "SyncIcon"
+    },
+    {
+      "name": "chevron-left",
+      "label": "Back",
+      "group": "actions",
+      "tags": [
+        "anterior"
+      ],
+      "component": "ChevronLeftIcon"
+    },
+    {
+      "name": "chevron-right",
+      "label": "Forward",
+      "group": "actions",
+      "tags": [
+        "proximo",
+        "abrir"
+      ],
+      "component": "ChevronRightIcon"
+    },
+    {
+      "name": "check",
+      "label": "Check",
+      "group": "actions",
+      "tags": [
+        "ok",
+        "selecionado"
+      ],
+      "component": "CheckIcon"
+    },
+    {
+      "name": "refresh",
+      "label": "Refresh",
+      "group": "actions",
+      "tags": [
+        "recarregar",
+        "tentar novamente"
+      ],
+      "component": "RefreshIcon"
+    },
+    {
+      "name": "share",
+      "label": "Export",
+      "group": "actions",
+      "tags": [
+        "compartilhar",
+        "exportar"
+      ],
+      "component": "ShareIcon"
+    },
+    {
+      "name": "import",
+      "label": "Import",
+      "group": "actions",
+      "tags": [
+        "importar",
+        "restaurar"
+      ],
+      "component": "ImportIcon"
+    },
+    {
+      "name": "list",
+      "label": "List view",
+      "group": "actions",
+      "tags": [
+        "compacto",
+        "lista"
+      ],
+      "component": "ListIcon"
+    },
+    {
+      "name": "grid",
+      "label": "Grid view",
+      "group": "actions",
+      "tags": [
+        "grade",
+        "cards"
+      ],
+      "component": "GridIcon"
+    },
+    {
+      "name": "play",
+      "label": "Start",
+      "group": "actions",
+      "tags": [
+        "inicio",
+        "start"
+      ],
+      "component": "PlayIcon"
+    },
+    {
+      "name": "flag",
+      "label": "Finish",
+      "group": "actions",
+      "tags": [
+        "fim",
+        "chegada"
+      ],
+      "component": "FlagIcon"
+    }
+  ]
+}

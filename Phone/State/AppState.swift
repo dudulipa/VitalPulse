@@ -25,7 +25,7 @@ enum VitalTab: String, CaseIterable, Identifiable, Sendable {
         case .vitals: return "heart.text.square.fill"
         case .journal: return "book.closed.fill"
         case .timeline: return "bolt.horizontal.fill"
-        case .stress: return "waveform.path.ecg"
+        case .stress: return VitalIcon.stress.rawValue
         case .activity: return "figure.run"
         }
     }

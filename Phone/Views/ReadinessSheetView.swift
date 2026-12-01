@@ -187,7 +187,7 @@ struct ReadinessSheetView: View {
         let deltaText = item.pointsDelta > 0 ? "+\(item.pointsDelta) pts" : "\(item.pointsDelta) pts"
 
         return HStack(spacing: Theme.Spacing.sm) {
-            Image(systemName: item.symbolName)
+            VitalSymbol(item.symbolName)
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(VitalTheme.Palette.badgeForeground)
                 .frame(width: VitalTheme.Layout.vitalBadgeSize, height: VitalTheme.Layout.vitalBadgeSize)

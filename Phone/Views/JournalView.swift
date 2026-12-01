@@ -201,7 +201,7 @@ struct JournalView: View {
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: icon)
+                    VitalSymbol(icon)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.accent)
 
@@ -218,11 +218,11 @@ struct JournalView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
-                    Image(systemName: achieved ? "checkmark.circle.fill" : "circle")
+                    VitalSymbol(achieved ? "checkmark.circle.fill" : "circle")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(achieved ? Theme.Colors.batteryHigh : Theme.Colors.border)
 
-                    Image(systemName: "chart.xyaxis.line")
+                    VitalSymbol("chart.xyaxis.line")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
@@ -278,7 +278,7 @@ struct JournalView: View {
                             Button {
                                 appState.openHistory(for: .habitTag(id: tag.id, title: tag.title))
                             } label: {
-                                Label("Ver histórico 7/30/90d", systemImage: "chart.xyaxis.line")
+                                Label("Ver histórico 7/30/90d", vitalSymbol: "chart.xyaxis.line")
                             }
                         }
                 }
@@ -311,7 +311,7 @@ struct JournalView: View {
                 appState.toggleJournalTag(tag.id)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: tag.symbolName)
+                    VitalSymbol(tag.symbolName)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
 
@@ -325,7 +325,7 @@ struct JournalView: View {
                     Spacer(minLength: 0)
 
                     if isSelected {
-                        Image(systemName: "checkmark")
+                        VitalSymbol("checkmark")
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(selectedFg)
                     }
@@ -339,7 +339,7 @@ struct JournalView: View {
             Button {
                 appState.openHistory(for: .habitTag(id: tag.id, title: tag.title))
             } label: {
-                Image(systemName: "chart.xyaxis.line")
+                VitalSymbol("chart.xyaxis.line")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
                     .padding(Theme.Spacing.xxs)
@@ -437,7 +437,7 @@ struct JournalView: View {
                     prepareExport()
                 } label: {
                     HStack(spacing: Theme.Spacing.xs) {
-                        Image(systemName: "square.and.arrow.up")
+                        VitalSymbol("square.and.arrow.up")
                         Text("Exportar Journal (JSON)")
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
@@ -456,7 +456,7 @@ struct JournalView: View {
                     isImportingJSON = true
                 } label: {
                     HStack(spacing: Theme.Spacing.xs) {
-                        Image(systemName: "square.and.arrow.down")
+                        VitalSymbol("square.and.arrow.down")
                         Text("Importar JSON")
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)

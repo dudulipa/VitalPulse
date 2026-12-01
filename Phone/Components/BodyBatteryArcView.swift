@@ -149,7 +149,7 @@ struct BodyBatteryArcView: View {
                     HStack(spacing: Theme.Spacing.xxs) {
                         Text(value != nil ? readinessStatus.title : "Sem dados")
                             .font(Theme.Typography.headline)
-                        Image(systemName: "chevron.right")
+                        VitalSymbol("chevron.right")
                             .font(Theme.Typography.captionBold)
                     }
                     .foregroundStyle(dynamicColor)

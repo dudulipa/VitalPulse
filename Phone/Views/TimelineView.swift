@@ -117,7 +117,7 @@ struct TimelineView: View {
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack(spacing: Theme.Spacing.xxs) {
-                    Image(systemName: icon)
+                    VitalSymbol(icon)
                         .font(Theme.Typography.caption)
                         .foregroundStyle(accent)
                     Text(title)
@@ -126,7 +126,7 @@ struct TimelineView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                     Spacer(minLength: 0)
-                    Image(systemName: "chart.xyaxis.line")
+                    VitalSymbol("chart.xyaxis.line")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(Theme.Colors.textSecondary)
                 }
@@ -320,7 +320,7 @@ struct TimelineView: View {
 
     private var emptyChartPlaceholder: some View {
         VStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            Image(systemName: "chart.xyaxis.line")
+            VitalSymbol("chart.xyaxis.line")
                 .font(Theme.Typography.title)
                 .foregroundStyle(Theme.Colors.textSecondary)
             Text("Sem registros suficientes para traçar a curva de 24h neste dia.")
@@ -421,7 +421,7 @@ struct TimelineView: View {
         trailing: String
     ) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
-            Image(systemName: icon)
+            VitalSymbol(icon)
                 .font(Theme.Typography.subheadline)
                 .foregroundStyle(accent)
                 .frame(

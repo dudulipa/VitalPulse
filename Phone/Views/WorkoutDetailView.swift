@@ -72,7 +72,7 @@ struct WorkoutDetailView: View {
         let s = displaySummary
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.sm) {
-                Image(systemName: s.sportSymbolName)
+                VitalSymbol(s.sportSymbolName)
                     .font(Theme.Typography.title)
                     .foregroundStyle(Theme.Colors.accent)
                     .frame(
@@ -156,7 +156,7 @@ struct WorkoutDetailView: View {
     private func sportBaselineCard(_ baseline: SportBaselineComparison, sportName: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Baseline do Esporte", systemImage: "chart.line.uptrend.xyaxis")
+                Label("Baseline do Esporte", vitalSymbol: "chart.line.uptrend.xyaxis")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
 
@@ -289,7 +289,7 @@ struct WorkoutDetailView: View {
     private func mapCard(coordinates: [GeoCoordinate]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Mapa GPS", systemImage: "map.fill")
+                Label("Mapa GPS", vitalSymbol: "map.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -334,7 +334,7 @@ struct WorkoutDetailView: View {
                 )
             } else {
                 HStack(spacing: Theme.Spacing.sm) {
-                    Image(systemName: "location.slash.fill")
+                    VitalSymbol("location.slash.fill")
                         .font(Theme.Typography.title)
                         .foregroundStyle(Theme.Colors.textSecondary)
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -357,7 +357,7 @@ struct WorkoutDetailView: View {
     }
 
     private func mapPin(systemImage: String, tint: Color) -> some View {
-        Image(systemName: systemImage)
+        VitalSymbol(systemImage)
             .font(Theme.Typography.captionBold)
             .foregroundStyle(Theme.Colors.onAccent)
             .frame(width: Theme.Sizes.mapPinSize, height: Theme.Sizes.mapPinSize)
@@ -374,7 +374,7 @@ struct WorkoutDetailView: View {
     private func heartRateZonesCard(detail: WorkoutDetailData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                Label("Zonas Cardíacas (Z1–Z5)", systemImage: "heart.circle.fill")
+                Label("Zonas Cardíacas (Z1–Z5)", vitalSymbol: "heart.circle.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -444,7 +444,7 @@ struct WorkoutDetailView: View {
 
     private func heartRateCurveAndRecoveryCard(detail: WorkoutDetailData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Label("Curva de FC & Recuperação Pós-Treino", systemImage: "waveform.path.ecg")
+            Label("Curva de FC & Recuperação Pós-Treino", vitalSymbol: "waveform.path.ecg")
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 

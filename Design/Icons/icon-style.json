@@ -1,0 +1,44 @@
+{
+  "name": "vitalpulse-solid",
+  "grid": 24,
+  "live": 20,
+  "paint": "fill",
+  "minBar": 1.8,
+  "stroke": { "width": 2.4, "linecap": "round", "linejoin": "round" },
+  "radius": { "outer": 3, "inner": 1.2 },
+  "prefix": "vp",
+  "tones": { "glyph": { "fallbackOpacity": 1 } },
+  "palette": {
+    "light": {
+      "default":  { "glyph": { "hex": "#475569", "token": "Theme.Colors.textSecondary" } },
+      "hover":    { "glyph": { "hex": "#0F172A", "token": "Theme.Colors.textPrimary" } },
+      "active":   { "glyph": { "hex": "#0369A1", "token": "Theme.Colors.accent" } },
+      "disabled": { "glyph": "#94A3B8" }
+    },
+    "dark": {
+      "default":  { "glyph": { "hex": "#A3B3C8", "token": "Theme.Colors.textSecondary" } },
+      "hover":    { "glyph": { "hex": "#F8FAFC", "token": "Theme.Colors.textPrimary" } },
+      "active":   { "glyph": { "hex": "#38BDF8", "token": "Theme.Colors.accent" } },
+      "disabled": { "glyph": "#475569" }
+    }
+  },
+  "sizes": [12, 16, 20, 24],
+  "darkMode": "class",
+  "darkSelector": [".dark"],
+  "rendering": "geometricPrecision",
+  "primaryCheck": true,
+  "context": {
+    "font": "ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif",
+    "radius": 20,
+    "brand": "#0369A1", "onBrand": "#FFFFFF",
+    "surface": "#FFFFFF", "sidebar": "#F2F5FA", "text": "#0F172A", "border": "#E2E8F0",
+    "surfaceDark": "#151B27", "sidebarDark": "#070A12", "textDark": "#F8FAFC", "borderDark": "#233046"
+  },
+  "rationale": [
+    { "decision": "solid, one tone (currentColor)", "because": "the app uses filled SF Symbols (.fill variants) tinted with foregroundStyle, often white inside colored 28pt badges", "source": "Phone/Views/VitalsView.swift:208" },
+    { "decision": "24 grid, 20 live area", "because": "icons render at 12-20pt (statusIconSize 18, dockIconHeight 20, historyHintIconSize 12)", "source": "Phone/Theme/VitalTheme.swift:19" },
+    { "decision": "outer radius 3, inner 1.2, round caps", "because": "squircle geometry (28/20/14pt continuous corners) and SF Rounded type throughout", "source": "Phone/Theme/VitalTheme.swift:9" },
+    { "decision": "palette from Theme.Colors", "because": "textSecondary for idle, textPrimary for pressed, accent for selected (dock)", "source": "Phone/Theme/Theme.swift:22" },
+    { "decision": "light + dark", "because": "every token is dynamic(light:dark:)", "source": "Phone/Theme/Theme.swift:6" }
+  ]
+}

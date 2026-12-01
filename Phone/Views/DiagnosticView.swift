@@ -79,7 +79,7 @@ struct DiagnosticView: View {
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "info.circle.fill")
+                VitalSymbol("info.circle.fill")
                     .foregroundStyle(Theme.Colors.batteryMedium)
             }
         }
@@ -162,7 +162,7 @@ struct DiagnosticView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: systemImage)
+                VitalSymbol(systemImage)
                 Text(title)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -259,7 +259,7 @@ struct DiagnosticView: View {
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "exclamationmark.triangle.fill")
+                VitalSymbol("exclamationmark.triangle.fill")
                     .foregroundStyle(Theme.Colors.batteryMedium)
             }
         }

@@ -49,14 +49,14 @@ struct VitalsCalculationsView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Label("Calibração & Cache (30d)", systemImage: "gauge.with.dots.needle.33percent")
+                    Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     calibrationBadge(status)
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Label("Calibração & Cache (30d)", systemImage: "gauge.with.dots.needle.33percent")
+                    Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                     calibrationBadge(status)
@@ -69,7 +69,7 @@ struct VitalsCalculationsView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: "internaldrive.fill")
+                VitalSymbol("internaldrive.fill")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.accent)
                 Text(
@@ -111,7 +111,7 @@ struct VitalsCalculationsView: View {
     private func bodyBatteryCard(_ battery: BodyBatteryResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Bateria Corporal", systemImage: "bolt.circle.fill")
+                Label("Bateria Corporal", vitalSymbol: "bolt.circle.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -152,7 +152,7 @@ struct VitalsCalculationsView: View {
     private func sleepScoreCard(_ sleep: SleepScoreResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Sleep Score", systemImage: "bed.double.fill")
+                Label("Sleep Score", vitalSymbol: "bed.double.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -215,7 +215,7 @@ struct VitalsCalculationsView: View {
     private func fatigueCard(_ fatigue: FatigueResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Fatigue (ATL)", systemImage: "flame.fill")
+                Label("Fatigue (ATL)", vitalSymbol: "flame.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -274,7 +274,7 @@ struct VitalsCalculationsView: View {
     private func stressCard(_ stress: StressDayResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Stress 24h", systemImage: "waveform.path.ecg")
+                Label("Stress 24h", vitalSymbol: "waveform.path.ecg")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -373,7 +373,7 @@ struct VitalsCalculationsView: View {
     private func baselinesCard(_ report: BaselineReport) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Baselines de 30 Dias", systemImage: "chart.bar.doc.horizontal")
+                Label("Baselines de 30 Dias", vitalSymbol: "chart.bar.doc.horizontal")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)

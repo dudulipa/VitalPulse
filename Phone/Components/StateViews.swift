@@ -116,7 +116,7 @@ struct VitalEmptyStateView: View {
 
     var body: some View {
         VStack(alignment: .center, spacing: Theme.Spacing.sm) {
-            Image(systemName: icon)
+            VitalSymbol(icon)
                 .font(Theme.Typography.title)
                 .foregroundStyle(Theme.Colors.accent)
                 .frame(
@@ -142,7 +142,7 @@ struct VitalEmptyStateView: View {
                 Button(action: action) {
                     HStack(spacing: Theme.Spacing.xs) {
                         if let actionIcon {
-                            Image(systemName: actionIcon)
+                            VitalSymbol(actionIcon)
                         }
                         Text(actionTitle)
                     }
@@ -203,7 +203,7 @@ struct CalibrationBannerView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Label(title, systemImage: "gauge.with.dots.needle.33percent")
+                    Label(title, vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                         .monospacedDigit()
@@ -212,7 +212,7 @@ struct CalibrationBannerView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Label(title, systemImage: "gauge.with.dots.needle.33percent")
+                    Label(title, vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
                         .monospacedDigit()
@@ -274,7 +274,7 @@ struct VitalErrorBannerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                Image(systemName: "exclamationmark.triangle.fill")
+                VitalSymbol("exclamationmark.triangle.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.errorForeground)
 
@@ -291,7 +291,7 @@ struct VitalErrorBannerView: View {
 
             HStack(spacing: Theme.Spacing.xs) {
                 Button(action: onRetry) {
-                    Label("Tentar Novamente", systemImage: "arrow.clockwise")
+                    Label("Tentar Novamente", vitalSymbol: "arrow.clockwise")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.onAccent)
                         .padding(.horizontal, Theme.Spacing.sm)
@@ -303,7 +303,7 @@ struct VitalErrorBannerView: View {
 
                 if let onOpenProfile {
                     Button(action: onOpenProfile) {
-                        Label("Saúde / Perfil", systemImage: "heart.text.square")
+                        Label("Saúde / Perfil", vitalSymbol: "heart.text.square")
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(Theme.Colors.textPrimary)
                             .padding(.horizontal, Theme.Spacing.sm)

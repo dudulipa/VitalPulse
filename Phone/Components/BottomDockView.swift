@@ -20,7 +20,7 @@ struct BottomDockView: View {
                         }
                     } label: {
                         VStack(spacing: Theme.Spacing.xxs) {
-                            Image(systemName: tab.systemImage)
+                            VitalSymbol(tab.systemImage)
                                 .font(Theme.Typography.subheadline)
                                 .frame(height: Theme.Sizes.dockIconHeight)
 
