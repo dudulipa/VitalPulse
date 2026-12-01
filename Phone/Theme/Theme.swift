@@ -19,32 +19,32 @@ enum Theme {
         static let surface = dynamic(light: 0xFFFFFF, dark: 0x131A28)
         static let surfaceElevated = dynamic(light: 0xEAF0F7, dark: 0x1B2538)
         static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
-        static let textSecondary = dynamic(light: 0x64748B, dark: 0x94A3B8)
-        static let border = dynamic(light: 0xDFE6F0, dark: 0x253249)
-        static let accent = dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        static let accentSoft = dynamic(light: 0x0284C7, dark: 0x38BDF8, alpha: 0.14)
+        static let textSecondary = dynamic(light: 0x475569, dark: 0xA3B3C8)
+        static let border = dynamic(light: 0xD5DFEC, dark: 0x26354D)
+        static let accent = dynamic(light: 0x0369A1, dark: 0x38BDF8)
+        static let accentSoft = dynamic(light: 0x0369A1, dark: 0x38BDF8, alpha: 0.14)
         static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x06101B)
 
-        static let batteryHigh = dynamic(light: 0x059669, dark: 0x34D399)
-        static let batteryMedium = dynamic(light: 0xD97706, dark: 0xFBBF24)
-        static let batteryLow = dynamic(light: 0xE11D48, dark: 0xFB7185)
+        static let batteryHigh = dynamic(light: 0x047857, dark: 0x34D399)
+        static let batteryMedium = dynamic(light: 0xB45309, dark: 0xFBBF24)
+        static let batteryLow = dynamic(light: 0xBE123C, dark: 0xFB7185)
 
-        static let stressCalm = dynamic(light: 0x0891B2, dark: 0x22D3EE)
-        static let stressModerate = dynamic(light: 0xD97706, dark: 0xFBBF24)
-        static let stressHigh = dynamic(light: 0xDC2626, dark: 0xF87171)
+        static let stressCalm = dynamic(light: 0x0E7490, dark: 0x22D3EE)
+        static let stressModerate = dynamic(light: 0xB45309, dark: 0xFBBF24)
+        static let stressHigh = dynamic(light: 0xB91C1C, dark: 0xF87171)
 
-        static let ringTrack = dynamic(light: 0xE2E8F0, dark: 0x233046)
-        static let mockBadgeBackground = dynamic(light: 0x7C3AED, dark: 0xA78BFA, alpha: 0.16)
-        static let mockBadgeForeground = dynamic(light: 0x6D28D9, dark: 0xC4B5FD)
-        static let liveBadgeBackground = dynamic(light: 0x059669, dark: 0x34D399, alpha: 0.16)
-        static let liveBadgeForeground = dynamic(light: 0x047857, dark: 0x6EE7B7)
-        static let errorSoft = dynamic(light: 0xE11D48, dark: 0xFB7185, alpha: 0.14)
-        static let errorForeground = dynamic(light: 0xBE123C, dark: 0xFDA4AF)
-        static let warningSoft = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.14)
-        static let warningForeground = dynamic(light: 0xB45309, dark: 0xFCD34D)
+        static let ringTrack = dynamic(light: 0xDCE5F0, dark: 0x233046)
+        static let mockBadgeBackground = dynamic(light: 0x6D28D9, dark: 0xA78BFA, alpha: 0.16)
+        static let mockBadgeForeground = dynamic(light: 0x5B21B6, dark: 0xDDD6FE)
+        static let liveBadgeBackground = dynamic(light: 0x047857, dark: 0x34D399, alpha: 0.16)
+        static let liveBadgeForeground = dynamic(light: 0x065F46, dark: 0x6EE7B7)
+        static let errorSoft = dynamic(light: 0xBE123C, dark: 0xFB7185, alpha: 0.14)
+        static let errorForeground = dynamic(light: 0x9F1239, dark: 0xFDA4AF)
+        static let warningSoft = dynamic(light: 0xB45309, dark: 0xFBBF24, alpha: 0.14)
+        static let warningForeground = dynamic(light: 0x92400E, dark: 0xFDE68A)
         static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
         static let headerBackground = dynamic(light: 0xF3F6FA, dark: 0x090D16, alpha: 0.96)
-        static let skeletonFill = dynamic(light: 0xDCE4EE, dark: 0x26344B)
+        static let skeletonFill = dynamic(light: 0xD8E2EE, dark: 0x26344B)
 
         // Chart semantic tokens
         static let chartGridLine = dynamic(light: 0xCBD5E1, dark: 0x334155, alpha: 0.55)
@@ -133,11 +133,16 @@ enum Theme {
         static let borderWidth: CGFloat = 1
         static let ringDiameter: CGFloat = 76
         static let ringLineWidth: CGFloat = 7
+        static let compactRingDiameter: CGFloat = 46
+        static let compactRingLineWidth: CGFloat = 5
         static let ringStartAngleDegrees: Double = -90
+        static let ringSpringResponse: Double = 0.45
+        static let ringSpringDamping: Double = 0.8
         static let headerSideSlotWidth: CGFloat = 72
         static let iconButtonDiameter: CGFloat = 38
         static let dateNavButtonSize: CGFloat = 34
         static let dockIconHeight: CGFloat = 20
+        static let dockMinScaleFactor: CGFloat = 0.55
         static let chartPlaceholderHeight: CGFloat = 152
         static let vitalCardMinHeight: CGFloat = 112
         static let minGridColumnWidth: CGFloat = 152
@@ -145,7 +150,13 @@ enum Theme {
         static let minActionColumnWidth: CGFloat = 220
         static let minScaleFactor: CGFloat = 0.65
         static let accentDotSize: CGFloat = 8
-        static let skeletonBarHeight: CGFloat = 8
+        static let skeletonBarHeight: CGFloat = 10
+        static let skeletonTitleHeight: CGFloat = 14
+        static let skeletonValueHeight: CGFloat = 24
+        static let skeletonSecondaryWidthFactor: CGFloat = 0.68
+        static let skeletonTitleWidthFactor: CGFloat = 0.48
+        static let skeletonPulseDuration: Double = 1.0
+        static let emptyStateIconCircleSize: CGFloat = 56
         static let buttonMinHeight: CGFloat = 44
         static let disabledOpacity: Double = 0.35
         static let subtleFillOpacity: Double = 0.22
@@ -226,10 +237,17 @@ private struct VitalCardModifier: ViewModifier {
 }
 
 extension View {
-    func vitalCard(
+    func vitalCardStyle(
         padding: CGFloat = Theme.Spacing.md,
         cornerRadius: CGFloat = Theme.Radius.md
     ) -> some View {
         modifier(VitalCardModifier(padding: padding, cornerRadius: cornerRadius))
+    }
+
+    func vitalCard(
+        padding: CGFloat = Theme.Spacing.md,
+        cornerRadius: CGFloat = Theme.Radius.md
+    ) -> some View {
+        vitalCardStyle(padding: padding, cornerRadius: cornerRadius)
     }
 }

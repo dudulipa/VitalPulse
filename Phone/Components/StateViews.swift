@@ -1,0 +1,327 @@
+import SwiftUI
+
+struct VitalSkeletonCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let showValueBlock: Bool
+    let lineCount: Int
+
+    @State private var isPulsing: Bool = false
+
+    init(showValueBlock: Bool = true, lineCount: Int = 2) {
+        self.showValueBlock = showValueBlock
+        self.lineCount = max(1, lineCount)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            GeometryReader { geo in
+                RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
+                    .fill(Theme.Colors.skeletonFill)
+                    .frame(
+                        width: geo.size.width * Theme.Sizes.skeletonTitleWidthFactor,
+                        height: Theme.Sizes.skeletonTitleHeight
+                    )
+            }
+            .frame(height: Theme.Sizes.skeletonTitleHeight)
+
+            if showValueBlock {
+                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    .fill(Theme.Colors.skeletonFill)
+                    .frame(height: Theme.Sizes.skeletonValueHeight)
+            }
+
+            ForEach(0..<lineCount, id: \.self) { idx in
+                GeometryReader { geo in
+                    let factor: CGFloat = idx.isMultiple(of: 2) ? 1.0 : Theme.Sizes.skeletonSecondaryWidthFactor
+                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
+                        .fill(Theme.Colors.skeletonFill)
+                        .frame(
+                            width: geo.size.width * factor,
+                            height: Theme.Sizes.skeletonBarHeight
+                        )
+                }
+                .frame(height: Theme.Sizes.skeletonBarHeight)
+            }
+        }
+        .opacity(isPulsing ? Theme.Sizes.mediumFillOpacity : 1.0)
+        .vitalCardStyle()
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(
+                .easeInOut(duration: Theme.Sizes.skeletonPulseDuration)
+                    .repeatForever(autoreverses: true)
+            ) {
+                isPulsing = true
+            }
+        }
+    }
+}
+
+struct LoadingStateView: View {
+    let message: String
+    let cardCount: Int
+
+    init(message: String, cardCount: Int = 2) {
+        self.message = message
+        self.cardCount = max(1, cardCount)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(spacing: Theme.Spacing.xs) {
+                ProgressView()
+                    .tint(Theme.Colors.accent)
+                Text(message)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+
+            ForEach(0..<cardCount, id: \.self) { index in
+                VitalSkeletonCard(
+                    showValueBlock: index == 0,
+                    lineCount: index == 0 ? 3 : 2
+                )
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(message)
+    }
+}
+
+struct VitalEmptyStateView: View {
+    let icon: String
+    let title: String
+    let message: String
+    let actionTitle: String?
+    let actionIcon: String?
+    let action: (() -> Void)?
+
+    init(
+        icon: String,
+        title: String,
+        message: String,
+        actionTitle: String? = nil,
+        actionIcon: String? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.icon = icon
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.actionIcon = actionIcon
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(alignment: .center, spacing: Theme.Spacing.sm) {
+            Image(systemName: icon)
+                .font(Theme.Typography.title)
+                .foregroundStyle(Theme.Colors.accent)
+                .frame(
+                    width: Theme.Sizes.emptyStateIconCircleSize,
+                    height: Theme.Sizes.emptyStateIconCircleSize
+                )
+                .background(Theme.Colors.accentSoft)
+                .clipShape(Circle())
+
+            Text(title)
+                .font(Theme.Typography.headline)
+                .foregroundStyle(Theme.Colors.textPrimary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(message)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let actionTitle, let action {
+                Button(action: action) {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        if let actionIcon {
+                            Image(systemName: actionIcon)
+                        }
+                        Text(actionTitle)
+                    }
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.onAccent)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .frame(minHeight: Theme.Sizes.buttonMinHeight)
+                    .background(Theme.Colors.accent)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, Theme.Spacing.xxs)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .vitalCardStyle(padding: Theme.Spacing.lg)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+struct CalibrationBannerView: View {
+    let status: CalibrationStatus
+
+    var body: some View {
+        switch status {
+        case .calibrating(let days, let target):
+            bannerBody(
+                title: "Calibrando baselines (\(days)/\(target) dias)",
+                message: "Coletando histórico inicial. Faixas de referência de 30 dias serão personalizadas automaticamente após 7 dias válidos.",
+                progress: Double(days) / Double(max(1, target)),
+                badge: status.badgeText,
+                tint: Theme.Colors.warningForeground,
+                softBackground: Theme.Colors.warningSoft
+            )
+        case .provisional(let days, let target):
+            bannerBody(
+                title: "Baseline provisório (\(days)/\(target) dias)",
+                message: "Baseline pessoal já ativo e em ajuste contínuo conforme novos dias entram na janela de 30 dias.",
+                progress: Double(days) / Double(max(1, target)),
+                badge: status.badgeText,
+                tint: Theme.Colors.accent,
+                softBackground: Theme.Colors.accentSoft
+            )
+        case .calibrated:
+            EmptyView()
+        }
+    }
+
+    private func bannerBody(
+        title: String,
+        message: String,
+        progress: Double,
+        badge: String,
+        tint: Color,
+        softBackground: Color
+    ) -> some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Label(title, systemImage: "gauge.with.dots.needle.33percent")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .monospacedDigit()
+                    Spacer(minLength: Theme.Spacing.xs)
+                    badgePill(badge, tint: tint, background: softBackground)
+                }
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Label(title, systemImage: "gauge.with.dots.needle.33percent")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .monospacedDigit()
+                    badgePill(badge, tint: tint, background: softBackground)
+                }
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Theme.Colors.ringTrack)
+                    Capsule()
+                        .fill(tint)
+                        .frame(width: geo.size.width * clamped)
+                }
+            }
+            .frame(height: Theme.Sizes.progressBarHeight)
+
+            Text(message)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .vitalCardStyle(padding: Theme.Spacing.sm)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title). \(message)")
+    }
+
+    private func badgePill(_ text: String, tint: Color, background: Color) -> some View {
+        Text(text)
+            .font(Theme.Typography.captionBold)
+            .foregroundStyle(tint)
+            .monospacedDigit()
+            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.vertical, Theme.Spacing.xxs)
+            .background(background)
+            .clipShape(Capsule())
+    }
+}
+
+struct VitalErrorBannerView: View {
+    let title: String
+    let message: String
+    let onRetry: () -> Void
+    let onOpenProfile: (() -> Void)?
+
+    init(
+        title: String = "Não foi possível ler algumas métricas",
+        message: String,
+        onRetry: @escaping () -> Void,
+        onOpenProfile: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.message = message
+        self.onRetry = onRetry
+        self.onOpenProfile = onOpenProfile
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.errorForeground)
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text(title)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.errorForeground)
+                    Text(message)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            HStack(spacing: Theme.Spacing.xs) {
+                Button(action: onRetry) {
+                    Label("Tentar Novamente", systemImage: "arrow.clockwise")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.onAccent)
+                        .padding(.horizontal, Theme.Spacing.sm)
+                        .frame(minHeight: Theme.Sizes.buttonMinHeight)
+                        .background(Theme.Colors.errorForeground)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+
+                if let onOpenProfile {
+                    Button(action: onOpenProfile) {
+                        Label("Saúde / Perfil", systemImage: "heart.text.square")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .padding(.horizontal, Theme.Spacing.sm)
+                            .frame(minHeight: Theme.Sizes.buttonMinHeight)
+                            .background(Theme.Colors.surface)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(Theme.Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.errorSoft)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+                .strokeBorder(Theme.Colors.errorForeground, lineWidth: Theme.Sizes.borderWidth)
+        )
+    }
+}

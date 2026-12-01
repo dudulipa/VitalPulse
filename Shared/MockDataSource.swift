@@ -1,7 +1,28 @@
 import Foundation
 
+enum MockDataScenario: String, Sendable {
+    case normal
+    case empty
+    case calibrating
+
+    static func parse(from arguments: [String]) -> MockDataScenario {
+        guard let flagIndex = arguments.firstIndex(of: "-mockScenario") else {
+            return .normal
+        }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return .normal }
+        let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return MockDataScenario(rawValue: raw) ?? .normal
+    }
+}
+
 struct MockDataSource: HealthDataSource {
     let isMock: Bool = true
+    let scenario: MockDataScenario
+
+    init(scenario: MockDataScenario = .normal) {
+        self.scenario = scenario
+    }
 
     func requestAuthorization() async -> HealthAuthResult {
         HealthAuthResult(
@@ -16,6 +37,16 @@ struct MockDataSource: HealthDataSource {
         let endDate = Date()
         let startDate = Calendar.current.startOfDay(for: endDate)
 
+        if scenario == .empty {
+            return StepsReadResult(
+                steps: 0,
+                startDate: startDate,
+                endDate: endDate,
+                errorDescription: nil,
+                sourceLabel: "Mock (vazio)"
+            )
+        }
+
         return StepsReadResult(
             steps: 6420,
             startDate: startDate,
@@ -28,6 +59,31 @@ struct MockDataSource: HealthDataSource {
     func fetchRawMetrics(for date: Date) async -> RawDayMetrics {
         let calendar = Calendar.current
         let dayStart = calendar.startOfDay(for: date)
+
+        if scenario == .empty {
+            return RawDayMetrics(
+                date: dayStart,
+                steps: nil,
+                activeEnergyKcal: nil,
+                basalEnergyKcal: nil,
+                restingHeartRateBpm: nil,
+                heartRateSummary: .empty,
+                heartRateSamples: [],
+                sleepHeartRateAvgBpm: nil,
+                hrvSamples: [],
+                sleepSummary: .empty,
+                respiratoryRateSummary: .empty,
+                wristTemperatureCelsius: nil,
+                wristTemperatureDate: nil,
+                heartRateRecoveryBpm: nil,
+                heartRateRecoveryDate: nil,
+                workouts: [],
+                recentWorkouts: [],
+                metricErrors: [:],
+                fetchedAt: Date()
+            )
+        }
+
         let todayStart = calendar.startOfDay(for: Date())
         let offset = max(0, calendar.dateComponents([.day], from: dayStart, to: todayStart).day ?? 0)
         let seed = offset % 7
@@ -265,11 +321,16 @@ struct MockDataSource: HealthDataSource {
 
     func fetchBaselineHistory(endingAt date: Date, days: Int) async -> [DailyBaselineSample] {
         guard days > 0 else { return [] }
+        if scenario == .empty {
+            return []
+        }
+
+        let effectiveDays = scenario == .calibrating ? min(days, 4) : days
         let calendar = Calendar.current
         let targetDayStart = calendar.startOfDay(for: date)
 
         // 3 dias intencionalmente sem leitura fisiológica (relógio fora do pulso) para validar lacunas "Sem dados"
-        let intentionalGapOffsets: Set<Int> = [4, 19, 52]
+        let intentionalGapOffsets: Set<Int> = scenario == .calibrating ? [] : [4, 19, 52]
 
         let sleepPattern = [458, 486, 418, 472, 498, 434, 466]
         let remPattern = [94, 108, 82, 95, 112, 86, 100]
@@ -288,13 +349,13 @@ struct MockDataSource: HealthDataSource {
         let stressAvgPattern = [31.0, 27.0, 44.0, 34.0, 24.0, 48.0, 29.0]
 
         var samples: [DailyBaselineSample] = []
-        samples.reserveCapacity(days)
+        samples.reserveCapacity(effectiveDays)
 
         let atlAlpha = 2.0 / 8.0
         var rollingATL = 44.0
         var rollingBattery = 64
 
-        for offset in stride(from: days, through: 1, by: -1) {
+        for offset in stride(from: effectiveDays, through: 1, by: -1) {
             guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
                 continue
             }
@@ -394,6 +455,9 @@ struct MockDataSource: HealthDataSource {
     // MARK: - Activity Tab Synthetic Catalog (7 workouts across 90 days — zero personal data)
 
     func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary] {
+        if scenario == .empty {
+            return []
+        }
         let catalog = Self.buildSyntheticCatalog(referenceDate: referenceDate)
         guard let days = period.dayWindow else {
             return catalog

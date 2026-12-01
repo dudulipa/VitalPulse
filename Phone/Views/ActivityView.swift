@@ -2,9 +2,13 @@ import SwiftUI
 
 struct ActivityView: View {
     @Bindable var appState: AppState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var summaryColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.xs)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.xs)]
     }
 
     var body: some View {
@@ -14,6 +18,7 @@ struct ActivityView: View {
             periodSummaryCard
             workoutsListCard
         }
+        .sensoryFeedback(.selection, trigger: appState.selectedActivityPeriod)
         .task(id: appState.activityReloadKey) {
             await appState.loadActivityWorkouts()
         }
@@ -169,6 +174,7 @@ struct ActivityView: View {
                 Text(value)
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
@@ -178,6 +184,10 @@ struct ActivityView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title) no período")
+        .accessibilityValue(value)
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - Lista de Treinos
@@ -195,19 +205,25 @@ struct ActivityView: View {
             }
 
             if appState.isLoadingActivityWorkouts && appState.activityWorkouts.isEmpty {
-                HStack(spacing: Theme.Spacing.sm) {
-                    ProgressView()
-                        .tint(Theme.Colors.accent)
-                    Text("Carregando treinos do período...")
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Theme.Spacing.md)
-                .background(Theme.Colors.surfaceElevated)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                LoadingStateView(
+                    message: "Carregando treinos do período...",
+                    cardCount: 2
+                )
             } else if appState.activityWorkouts.isEmpty {
-                emptyWorkoutsState
+                VitalEmptyStateView(
+                    icon: "figure.run.circle",
+                    title: "Nenhum treino em \(appState.selectedActivityPeriod.rawValue)",
+                    message: "Nenhum treino foi registrado no Apple Saúde durante esta janela. Tente ampliar o filtro ou verifique as permissões.",
+                    actionTitle: appState.selectedActivityPeriod == .all ? "Recarregar" : "Ver Tudo",
+                    actionIcon: appState.selectedActivityPeriod == .all ? "arrow.clockwise" : "calendar",
+                    action: {
+                        if appState.selectedActivityPeriod == .all {
+                            Task { await appState.refreshCurrentTab() }
+                        } else {
+                            appState.selectedActivityPeriod = .all
+                        }
+                    }
+                )
             } else {
                 VStack(spacing: Theme.Spacing.xs) {
                     ForEach(appState.activityWorkouts) { workout in
@@ -216,24 +232,7 @@ struct ActivityView: View {
                 }
             }
         }
-        .vitalCard()
-    }
-
-    private var emptyWorkoutsState: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Label("Nenhum treino encontrado neste período", systemImage: "figure.run.circle")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
-
-            Text("Tente ampliar o filtro para \"90 dias\" ou \"Tudo\", ou verifique as permissões do app Saúde no Perfil.")
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.md)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .vitalCardStyle()
     }
 
     private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
@@ -286,12 +285,14 @@ struct ActivityView: View {
                     Text(workout.formattedDuration)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(Theme.Colors.textPrimary)
+                        .monospacedDigit()
                         .lineLimit(1)
 
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
                             .font(Theme.Typography.caption)
                             .foregroundStyle(Theme.Colors.textSecondary)
+                            .monospacedDigit()
                             .lineLimit(1)
                     } else {
                         Text("-- kcal")
@@ -310,6 +311,10 @@ struct ActivityView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(workout.activityName), \(Self.formatWorkoutDate(workout.startDate))")
+        .accessibilityValue("Duração \(workout.formattedDuration), \(workout.hasGPSRoute ? "com GPS" : "treino indoor")")
+        .accessibilityHint("Toque para ver mapa GPS, zonas cardíacas e baseline do esporte")
     }
 
     private func gpsBadge(hasGPS: Bool) -> some View {

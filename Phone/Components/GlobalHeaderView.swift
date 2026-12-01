@@ -2,8 +2,33 @@ import SwiftUI
 
 struct GlobalHeaderView: View {
     @Bindable var appState: AppState
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    private var isCompactLandscape: Bool {
+        verticalSizeClass == .compact
+    }
 
     var body: some View {
+        Group {
+            if isCompactLandscape {
+                compactLandscapeHeader
+            } else {
+                regularPortraitHeader
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.top, Theme.Spacing.xs)
+        .padding(.bottom, isCompactLandscape ? Theme.Spacing.xs : Theme.Spacing.sm)
+        .background(Theme.Colors.headerBackground)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Theme.Colors.border)
+                .frame(height: Theme.Sizes.borderWidth)
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
+    }
+
+    private var regularPortraitHeader: some View {
         VStack(spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                 leftSlot
@@ -11,20 +36,7 @@ struct GlobalHeaderView: View {
 
                 Spacer(minLength: Theme.Spacing.xs)
 
-                Button {
-                    appState.openHistory(
-                        for: .bodyBatteryLeft,
-                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
-                    )
-                } label: {
-                    BodyBatteryRingView(
-                        value: appState.batteryPreviewValue,
-                        progress: appState.batteryProgress,
-                        displayText: appState.batteryDisplayText
-                    )
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias da Bateria Corporal")
+                batteryRingButton(isCompact: false)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -34,28 +46,61 @@ struct GlobalHeaderView: View {
 
             dateSelectorBar
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.top, Theme.Spacing.xs)
-        .padding(.bottom, Theme.Spacing.sm)
-        .background(Theme.Colors.headerBackground)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(Theme.Colors.border)
-                .frame(height: Theme.Sizes.borderWidth)
+    }
+
+    private var compactLandscapeHeader: some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+            batteryRingButton(isCompact: true)
+
+            if appState.isMockMode {
+                mockBadge
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            dateSelectorBar
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            profileButton
         }
+    }
+
+    private func batteryRingButton(isCompact: Bool) -> some View {
+        Button {
+            appState.openHistory(
+                for: .bodyBatteryLeft,
+                inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
+            )
+        } label: {
+            BodyBatteryRingView(
+                value: appState.batteryPreviewValue,
+                progress: appState.batteryProgress,
+                displayText: appState.batteryDisplayText,
+                isCompact: isCompact
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Bateria Corporal")
+        .accessibilityValue(appState.batteryPreviewValue.map { "\($0) de 100" } ?? "Indisponível")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias da Bateria Corporal")
+    }
+
+    private var mockBadge: some View {
+        Text("MOCK")
+            .font(Theme.Typography.captionBold)
+            .foregroundStyle(Theme.Colors.mockBadgeForeground)
+            .padding(.horizontal, Theme.Spacing.xs)
+            .padding(.vertical, Theme.Spacing.xxs)
+            .background(Theme.Colors.mockBadgeBackground)
+            .clipShape(Capsule())
+            .accessibilityLabel("Modo de dados simulados ativo")
     }
 
     @ViewBuilder
     private var leftSlot: some View {
         if appState.isMockMode {
-            Text("MOCK")
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.mockBadgeForeground)
-                .padding(.horizontal, Theme.Spacing.xs)
-                .padding(.vertical, Theme.Spacing.xxs)
-                .background(Theme.Colors.mockBadgeBackground)
-                .clipShape(Capsule())
-                .accessibilityLabel("Modo de dados simulados ativo")
+            mockBadge
         } else {
             Color.clear
                 .frame(height: Theme.Sizes.iconButtonDiameter)
@@ -82,7 +127,8 @@ struct GlobalHeaderView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Perfil, Metas e Diagnóstico")
+        .accessibilityLabel("Perfil, Metas e Backup")
+        .accessibilityHint("Abre metas pessoais, exportação JSON e ferramentas de diagnóstico")
     }
 
     private var dateSelectorBar: some View {
@@ -106,13 +152,16 @@ struct GlobalHeaderView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Dia anterior")
+            .accessibilityHint("Retrocede um dia na data selecionada")
 
             Text(appState.formattedSelectedDate)
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 .frame(minWidth: Theme.Sizes.headerSideSlotWidth)
+                .accessibilityLabel("Data selecionada: \(appState.formattedSelectedDate)")
 
             Button {
                 appState.goToNextDay()
@@ -135,6 +184,7 @@ struct GlobalHeaderView: View {
             .buttonStyle(.plain)
             .disabled(appState.isToday)
             .accessibilityLabel("Próximo dia")
+            .accessibilityHint(appState.isToday ? "Você já está no dia de hoje" : "Avança um dia na data selecionada")
         }
     }
 }

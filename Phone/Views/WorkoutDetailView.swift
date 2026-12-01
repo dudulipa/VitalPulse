@@ -7,6 +7,7 @@ struct WorkoutDetailView: View {
     let workout: RawWorkoutSummary
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var activeDetail: WorkoutDetailData? {
         guard let loaded = appState.activeWorkoutDetail, loaded.summary.id == workout.id else {
@@ -20,7 +21,10 @@ struct WorkoutDetailView: View {
     }
 
     private var statColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minWorkoutStatColumnWidth), spacing: Theme.Spacing.xs)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minWorkoutStatColumnWidth), spacing: Theme.Spacing.xs)]
     }
 
     var body: some View {
@@ -136,6 +140,7 @@ struct WorkoutDetailView: View {
             Text(value)
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
@@ -143,6 +148,7 @@ struct WorkoutDetailView: View {
         .padding(Theme.Spacing.sm)
         .background(Theme.Colors.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 2. Baseline por Esporte
@@ -561,35 +567,28 @@ struct WorkoutDetailView: View {
             }
         }
         .frame(height: Theme.Sizes.miniChartHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Curva de frequência cardíaca do treino")
+        .accessibilityValue("\(samples.count) amostras registradas durante \(displaySummary.formattedDuration)")
     }
 
     // MARK: - Loading & Error Cards
 
     private var loadingCard: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            ProgressView()
-                .tint(Theme.Colors.accent)
-            Text("Carregando rota GPS, zonas Z1–Z5 e baseline do esporte...")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .vitalCard()
+        LoadingStateView(
+            message: "Carregando rota GPS, zonas Z1–Z5 e baseline do esporte...",
+            cardCount: 2
+        )
     }
 
     private func detailErrorsCard(_ errors: [String]) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Label("Observações de Leitura", systemImage: "exclamationmark.triangle.fill")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.warningForeground)
-            ForEach(errors, id: \.self) { err in
-                Text("• \(err)")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+        VitalErrorBannerView(
+            title: "Observações de Leitura",
+            message: errors.joined(separator: " • "),
+            onRetry: {
+                Task { await appState.loadWorkoutDetail(for: workout) }
             }
-        }
-        .vitalCard()
+        )
     }
 
     // MARK: - Map & Formatting Helpers

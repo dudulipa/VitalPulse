@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct JournalView: View {
     let appState: AppState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var noteDraft: String = ""
     @State private var isExportingJSON: Bool = false
@@ -14,21 +15,35 @@ struct JournalView: View {
     @State private var backupFeedbackIsError: Bool = false
 
     private var tagColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.xs)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.xs)]
     }
 
     private var actionColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.sm)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.sm)]
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             headerSection
-            automaticGoalsCard
+            if appState.rawMetrics == nil && appState.isLoadingRawMetrics {
+                LoadingStateView(
+                    message: "Carregando metas do dia \(appState.formattedSelectedDate)...",
+                    cardCount: 1
+                )
+            } else {
+                automaticGoalsCard
+            }
             habitTagsCard
             dailyNoteCard
             backupCard
         }
+        .sensoryFeedback(.selection, trigger: appState.journalRevision)
         .onAppear {
             noteDraft = appState.currentJournalEntry.note
         }
@@ -199,6 +214,7 @@ struct JournalView: View {
                     Text(valueText)
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
@@ -227,6 +243,10 @@ struct JournalView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Meta de \(title)")
+        .accessibilityValue("\(valueText), \(achieved ? "meta atingida" : "em andamento")")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - 2. Check-in Rápido (Tags Manuais)

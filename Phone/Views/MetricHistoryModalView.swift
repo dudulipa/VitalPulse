@@ -6,11 +6,15 @@ struct MetricHistoryModalView: View {
     let request: HistoryModalRequest
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedDate: Date?
     @State private var showAllRecentRows: Bool = false
 
     private var statColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.historyStatMinColumnWidth), spacing: Theme.Spacing.xs)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.historyStatMinColumnWidth), spacing: Theme.Spacing.xs)]
     }
 
     var body: some View {
@@ -46,6 +50,7 @@ struct MetricHistoryModalView: View {
                     .foregroundStyle(Theme.Colors.accent)
                 }
             }
+            .sensoryFeedback(.selection, trigger: appState.selectedHistoryRange)
             .onChange(of: appState.selectedHistoryRange) { _, _ in
                 selectedDate = nil
             }
@@ -177,6 +182,7 @@ struct MetricHistoryModalView: View {
             Text(value)
                 .font(Theme.Typography.headline)
                 .foregroundStyle(tint)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
@@ -184,6 +190,7 @@ struct MetricHistoryModalView: View {
         .padding(Theme.Spacing.sm)
         .background(Theme.Colors.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - 3. Gráfico Interativo (Swift Charts)
@@ -218,9 +225,18 @@ struct MetricHistoryModalView: View {
             }
 
             if !hasValidPoints || (request.metric.isBinaryHabit == false && series.stats.validDaysCount == 0) {
-                emptyChartPlaceholder
+                VitalEmptyStateView(
+                    icon: "chart.xyaxis.line",
+                    title: "Sem leituras neste período",
+                    message: "Não há dados suficientes de \(request.metric.title) nos últimos \(series.range.rawValue) dias para traçar o gráfico."
+                )
             } else {
                 historyChart(series: series, inspectedPoint: inspectedPoint)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Gráfico histórico de \(request.metric.title) em \(series.range.label)")
+                    .accessibilityValue(
+                        "Média \(series.stats.formattedAverage), mínimo \(series.stats.formattedMin), máximo \(series.stats.formattedMax). \(series.stats.validDaysCount) de \(series.stats.totalDaysCount) dias com dados."
+                    )
             }
 
             chartLegend(series: series)
@@ -388,24 +404,9 @@ struct MetricHistoryModalView: View {
             Text(point.formattedValue)
                 .font(Theme.Typography.headline)
                 .foregroundStyle(point.value == nil ? Theme.Colors.textSecondary : metricAccentColor)
+                .monospacedDigit()
         }
         .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-    }
-
-    private var emptyChartPlaceholder: some View {
-        VStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            Image(systemName: "chart.xyaxis.line")
-                .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.textSecondary)
-            Text("Sem leituras suficientes neste período para traçar o gráfico.")
-                .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, minHeight: Theme.Sizes.chartPlaceholderHeight)
-        .padding(Theme.Spacing.md)
         .background(Theme.Colors.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }

@@ -106,11 +106,18 @@ final class AppState {
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
     private let mockSource: MockDataSource
+    private let mockScenario: MockDataScenario
     private let summaryCache: DailySummaryCache
     private let realJournalStore: JournalStore
     private let mockJournalStore: JournalStore
     private let defaults: UserDefaults
     private let calendar: Calendar
+
+    private var loadDayTask: Task<Void, Never>?
+    private var loadedDayKey: String?
+    private var loadedDayMockMode: Bool?
+    private var loadedDaySleepTarget: Int?
+    private var loadedActivityKey: String?
 
     private static let ptBRDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -127,16 +134,24 @@ final class AppState {
         arguments: [String] = ProcessInfo.processInfo.arguments,
         calendar: Calendar = .current
     ) {
+        let mockEnabled = arguments.contains("-useMockData")
+        let parsedScenario = mockEnabled ? MockDataScenario.parse(from: arguments) : .normal
+
         self.persistence = persistence
         self.healthKitSource = HealthKitDataSource()
-        self.mockSource = MockDataSource()
+        self.mockScenario = parsedScenario
+        self.mockSource = MockDataSource(scenario: parsedScenario)
         self.summaryCache = summaryCache
         self.realJournalStore = journalStore
-        self.mockJournalStore = JournalStore.makeMockDemoStore(for: Date(), calendar: calendar)
+        self.mockJournalStore = parsedScenario == .empty
+            ? JournalStore(
+                baseURL: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("VitalPulseMockEmptyJournal-\(UUID().uuidString)", isDirectory: true)
+            )
+            : JournalStore.makeMockDemoStore(for: Date(), calendar: calendar)
         self.defaults = defaults
         self.calendar = calendar
 
-        let mockEnabled = arguments.contains("-useMockData")
         self.selectedDate = calendar.startOfDay(for: Date())
         self.isMockMode = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
@@ -166,6 +181,24 @@ final class AppState {
 
     var modeLabel: String {
         activeSource.isMock ? "Mock" : "Real / HealthKit"
+    }
+
+    private var shouldUseDiskCache: Bool {
+        !(isMockMode && mockScenario != .normal)
+    }
+
+    var currentDayHasBiometricData: Bool {
+        guard let raw = rawMetrics else { return false }
+        return raw.sleepSummary.totalAsleepMinutes > 0
+            || raw.restingHeartRateBpm != nil
+            || raw.sleepHeartRateAvgBpm != nil
+            || !raw.hrvSamples.isEmpty
+            || raw.heartRateSummary.sampleCount > 0
+            || raw.respiratoryRateSummary.sampleCount > 0
+            || raw.wristTemperatureCelsius != nil
+            || (raw.steps ?? 0) > 0
+            || (raw.activeEnergyKcal ?? 0) > 0
+            || !raw.workouts.isEmpty
     }
 
     var selectedDayKey: String {
@@ -208,7 +241,8 @@ final class AppState {
     }
 
     var batteryPreviewValue: Int? {
-        computedSummary?.bodyBattery.left
+        guard currentDayHasBiometricData else { return nil }
+        return computedSummary?.bodyBattery.left
     }
 
     var batteryProgress: Double {
@@ -297,17 +331,62 @@ final class AppState {
         return report
     }
 
-    // MARK: - HealthKit & Pipeline Loading
+    // MARK: - HealthKit & Pipeline Loading (with Task Cancellation & Off-Main-Thread Cache I/O)
 
-    func loadRawMetrics() async {
+    func triggerDayLoad(force: Bool = false) {
+        if !force,
+           loadedDayKey == selectedDayKey,
+           loadedDayMockMode == isMockMode,
+           loadedDaySleepTarget == userGoals.sleepTargetMinutes,
+           rawMetrics != nil,
+           computedSummary != nil {
+            return
+        }
+
+        loadDayTask?.cancel()
+        loadDayTask = Task { [weak self] in
+            guard let self else { return }
+            await self.loadRawMetrics(force: force)
+        }
+    }
+
+    func refreshCurrentTab() async {
+        loadDayTask?.cancel()
+        loadedDayKey = nil
+        loadedHistoryAnchorKey = nil
+        await loadRawMetrics(force: true)
+        if selectedTab == .activity {
+            loadedActivityKey = nil
+            await loadActivityWorkouts(force: true)
+        }
+    }
+
+    func loadRawMetrics(force: Bool = false) async {
         let targetDate = selectedDate
+        let targetDayKey = DayKey.string(for: targetDate, calendar: calendar)
         let targetMock = isMockMode
         let targetSleep = userGoals.sleepTargetMinutes
+        let useDiskCache = shouldUseDiskCache
         let source = activeSource
+        let cache = summaryCache
+        let cal = calendar
         let now = Date()
 
+        if !force,
+           loadedDayKey == targetDayKey,
+           loadedDayMockMode == targetMock,
+           loadedDaySleepTarget == targetSleep,
+           rawMetrics != nil,
+           computedSummary != nil {
+            return
+        }
+
         isLoadingRawMetrics = true
-        defer { isLoadingRawMetrics = false }
+        defer {
+            if selectedDate == targetDate && isMockMode == targetMock {
+                isLoadingRawMetrics = false
+            }
+        }
 
         let fetchedRaw = await source.fetchRawMetrics(for: targetDate)
         guard !Task.isCancelled else { return }
@@ -315,37 +394,58 @@ final class AppState {
 
         rawMetrics = fetchedRaw
 
-        if calendar.isDateInToday(targetDate), let steps = fetchedRaw.steps {
+        if cal.isDateInToday(targetDate), let steps = fetchedRaw.steps {
             stepsResult = StepsReadResult(
                 steps: steps,
-                startDate: calendar.startOfDay(for: targetDate),
+                startDate: cal.startOfDay(for: targetDate),
                 endDate: fetchedRaw.fetchedAt,
                 errorDescription: fetchedRaw.metricErrors["Passos"],
                 sourceLabel: targetMock ? "Mock (dados sintéticos)" : "HealthKit (.cumulativeSum)"
             )
         }
 
-        if let cachedSummary = summaryCache.loadComputedSummary(
-            for: targetDate,
-            isMock: targetMock,
-            referenceNow: now,
-            calendar: calendar
-        ), cachedSummary.sleepScore.targetSleepMinutes == targetSleep {
-            computedSummary = cachedSummary
-            await maybeOpenPendingLaunchHistory()
-            return
+        if useDiskCache && !force {
+            let cachedSummary: ComputedDaySummary? = await Task.detached(priority: .userInitiated) {
+                cache.loadComputedSummary(
+                    for: targetDate,
+                    isMock: targetMock,
+                    referenceNow: now,
+                    calendar: cal
+                )
+            }.value
+            guard !Task.isCancelled else { return }
+            guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
+            if let cachedSummary, cachedSummary.sleepScore.targetSleepMinutes == targetSleep {
+                computedSummary = cachedSummary
+                loadedDayKey = targetDayKey
+                loadedDayMockMode = targetMock
+                loadedDaySleepTarget = targetSleep
+                await maybeOpenPendingLaunchHistory()
+                return
+            }
         }
 
         let historyDays = 30
-        let targetDayStart = calendar.startOfDay(for: targetDate)
+        let targetDayStart = cal.startOfDay(for: targetDate)
         let expectedKeys: [String] = stride(from: historyDays, through: 1, by: -1).compactMap { offset in
-            guard let d = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
+            guard let d = cal.date(byAdding: .day, value: -offset, to: targetDayStart) else {
                 return nil
             }
-            return DayKey.string(for: d, calendar: calendar)
+            return DayKey.string(for: d, calendar: cal)
         }
 
-        let cachedBaselines = summaryCache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+        let cachedBaselines: [String: DailyBaselineSample]
+        if useDiskCache && !force {
+            cachedBaselines = await Task.detached(priority: .userInitiated) {
+                cache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+            }.value
+        } else {
+            cachedBaselines = [:]
+        }
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
         var mergedByKey = cachedBaselines
         var fetchedCount = 0
 
@@ -362,36 +462,68 @@ final class AppState {
                 }
             }
             fetchedCount = newlyFetched.count
-            summaryCache.saveBaselineSamples(
-                newlyFetched,
-                isMock: targetMock,
-                referenceNow: now,
-                calendar: calendar
-            )
+            if useDiskCache && !newlyFetched.isEmpty {
+                let toSave = newlyFetched
+                await Task.detached(priority: .utility) {
+                    cache.saveBaselineSamples(
+                        toSave,
+                        isMock: targetMock,
+                        referenceNow: now,
+                        calendar: cal
+                    )
+                }.value
+            }
         }
 
-        let orderedHistory = expectedKeys.compactMap { mergedByKey[$0] }
-        let previousBattery = summaryCache.loadPreviousDayEndingBattery(
-            before: targetDate,
-            isMock: targetMock,
-            referenceNow: now,
-            calendar: calendar
-        )
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
-        let summary = BiometricPipeline.compute(
-            rawMetrics: fetchedRaw,
-            history: orderedHistory,
-            previousDayEndingBattery: previousBattery,
-            isMock: targetMock,
-            targetSleepMinutes: targetSleep,
-            cachedHistoryDaysCount: cachedBaselines.count,
-            fetchedHistoryDaysCount: fetchedCount,
-            now: now,
-            calendar: calendar
-        )
+        let orderedHistory = expectedKeys.compactMap { mergedByKey[$0] }
+        let previousBattery: Int?
+        if useDiskCache {
+            previousBattery = await Task.detached(priority: .userInitiated) {
+                cache.loadPreviousDayEndingBattery(
+                    before: targetDate,
+                    isMock: targetMock,
+                    referenceNow: now,
+                    calendar: cal
+                )
+            }.value
+        } else {
+            previousBattery = nil
+        }
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
+        let cachedCountSnapshot = cachedBaselines.count
+        let fetchedCountSnapshot = fetchedCount
+        let summary: ComputedDaySummary = await Task.detached(priority: .userInitiated) {
+            BiometricPipeline.compute(
+                rawMetrics: fetchedRaw,
+                history: orderedHistory,
+                previousDayEndingBattery: previousBattery,
+                isMock: targetMock,
+                targetSleepMinutes: targetSleep,
+                cachedHistoryDaysCount: cachedCountSnapshot,
+                fetchedHistoryDaysCount: fetchedCountSnapshot,
+                now: now,
+                calendar: cal
+            )
+        }.value
+
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
         computedSummary = summary
-        summaryCache.saveComputedSummary(summary, referenceNow: now, calendar: calendar)
+        loadedDayKey = targetDayKey
+        loadedDayMockMode = targetMock
+        loadedDaySleepTarget = targetSleep
+
+        if useDiskCache {
+            Task.detached(priority: .utility) {
+                cache.saveComputedSummary(summary, referenceNow: now, calendar: cal)
+            }
+        }
         await maybeOpenPendingLaunchHistory()
     }
 
@@ -407,24 +539,37 @@ final class AppState {
     func ensureHistoryLoaded(days: Int = HistoryRange.days90.rawValue) async {
         let targetDate = selectedDate
         let targetMock = isMockMode
-        let anchorKey = "\(DayKey.string(for: targetDate, calendar: calendar))-\(targetMock)-\(manualReloadNonce)"
-        if loadedHistoryAnchorKey == anchorKey && historyBaselineSamples.count >= days {
+        let useDiskCache = shouldUseDiskCache
+        let cache = summaryCache
+        let cal = calendar
+        let anchorKey = "\(DayKey.string(for: targetDate, calendar: cal))-\(targetMock)-\(manualReloadNonce)"
+        if loadedHistoryAnchorKey == anchorKey && (!historyBaselineSamples.isEmpty || !useDiskCache) {
             return
         }
 
         isLoadingHistory = true
         defer { isLoadingHistory = false }
 
-        let targetDayStart = calendar.startOfDay(for: targetDate)
+        let targetDayStart = cal.startOfDay(for: targetDate)
         let now = Date()
         let expectedKeys: [String] = stride(from: days, through: 1, by: -1).compactMap { offset in
-            guard let d = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
+            guard let d = cal.date(byAdding: .day, value: -offset, to: targetDayStart) else {
                 return nil
             }
-            return DayKey.string(for: d, calendar: calendar)
+            return DayKey.string(for: d, calendar: cal)
         }
 
-        let cachedBaselines = summaryCache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+        let cachedBaselines: [String: DailyBaselineSample]
+        if useDiskCache {
+            cachedBaselines = await Task.detached(priority: .userInitiated) {
+                cache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
+            }.value
+        } else {
+            cachedBaselines = [:]
+        }
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
         var mergedByKey = cachedBaselines
 
         if cachedBaselines.count < expectedKeys.count {
@@ -440,15 +585,30 @@ final class AppState {
                     newlyFetched.append(sample)
                 }
             }
-            summaryCache.saveBaselineSamples(
-                newlyFetched,
-                isMock: targetMock,
-                referenceNow: now,
-                calendar: calendar
-            )
+            if useDiskCache && !newlyFetched.isEmpty {
+                let toSave = newlyFetched
+                await Task.detached(priority: .utility) {
+                    cache.saveBaselineSamples(
+                        toSave,
+                        isMock: targetMock,
+                        referenceNow: now,
+                        calendar: cal
+                    )
+                }.value
+            }
         }
 
-        let cachedSummaries = summaryCache.loadComputedSummaries(for: expectedKeys, isMock: targetMock)
+        let cachedSummaries: [String: ComputedDaySummary]
+        if useDiskCache {
+            cachedSummaries = await Task.detached(priority: .userInitiated) {
+                cache.loadComputedSummaries(for: expectedKeys, isMock: targetMock)
+            }.value
+        } else {
+            cachedSummaries = [:]
+        }
+        guard !Task.isCancelled else { return }
+        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+
         historyBaselineSamples = expectedKeys.compactMap { mergedByKey[$0] }
         historyDailySummaries = cachedSummaries
         loadedHistoryAnchorKey = anchorKey
@@ -545,9 +705,13 @@ final class AppState {
 
     // MARK: - Activity Tab & On-Demand Workout Detail (Fase A6)
 
-    func loadActivityWorkouts() async {
+    func loadActivityWorkouts(force: Bool = false) async {
         let targetPeriod = selectedActivityPeriod
         let targetMock = isMockMode
+        let key = activityReloadKey
+        if !force && loadedActivityKey == key && !activityWorkouts.isEmpty {
+            return
+        }
         let source = activeSource
 
         isLoadingActivityWorkouts = true
@@ -558,6 +722,7 @@ final class AppState {
         guard selectedActivityPeriod == targetPeriod && isMockMode == targetMock else { return }
 
         activityWorkouts = fetched
+        loadedActivityKey = key
 
         if shouldAutoOpenFirstWorkoutDetail, let first = fetched.first {
             shouldAutoOpenFirstWorkoutDetail = false
@@ -613,6 +778,7 @@ final class AppState {
     }
 
     func toggleMode() {
+        loadDayTask?.cancel()
         isMockMode.toggle()
         authResult = nil
         stepsResult = nil
@@ -625,18 +791,24 @@ final class AppState {
         historyBaselineSamples = []
         historyDailySummaries = [:]
         loadedHistoryAnchorKey = nil
+        loadedDayKey = nil
+        loadedDayMockMode = nil
+        loadedActivityKey = nil
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
     }
 
     func clearAllCache() {
+        loadDayTask?.cancel()
         summaryCache.clearAll()
         lastCacheClearDate = Date()
         computedSummary = nil
         historyBaselineSamples = []
         historyDailySummaries = [:]
         loadedHistoryAnchorKey = nil
+        loadedDayKey = nil
+        loadedActivityKey = nil
         triggerManualReload()
     }
 

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VitalsView: View {
     let appState: AppState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private struct VitalCardItem: Identifiable {
         let id: String
@@ -27,7 +28,10 @@ struct VitalsView: View {
     }
 
     private var gridColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.sm)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minGridColumnWidth), spacing: Theme.Spacing.sm)]
     }
 
     var body: some View {
@@ -35,35 +39,76 @@ struct VitalsView: View {
             sectionTopBar
 
             if let summary = appState.computedSummary, let raw = appState.rawMetrics {
-                let items = buildCards(summary: summary, raw: raw)
-
-                if appState.vitalsLayoutMode == .grid {
-                    LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.sm) {
-                        ForEach(items) { item in
-                            Button {
-                                appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-                            } label: {
-                                gridCard(item)
-                            }
-                            .buttonStyle(.plain)
+                if !raw.metricErrors.isEmpty {
+                    VitalErrorBannerView(
+                        message: raw.metricErrors.values.sorted().first ?? "Erro ao consultar o Apple Saúde.",
+                        onRetry: {
+                            Task { await appState.refreshCurrentTab() }
+                        },
+                        onOpenProfile: {
+                            appState.isProfileSheetPresented = true
                         }
-                    }
+                    )
+                }
+
+                if !appState.currentDayHasBiometricData {
+                    VitalEmptyStateView(
+                        icon: "applewatch.slash",
+                        title: "Sem leituras em \(appState.formattedSelectedDate)",
+                        message: "Nenhum dado de sono, frequência cardíaca ou VFC (SDNN) foi encontrado para este dia. Verifique se o Apple Watch registrou leituras ou ajuste as permissões no app Saúde.",
+                        actionTitle: "Recarregar Dados",
+                        actionIcon: "arrow.clockwise",
+                        action: {
+                            Task { await appState.refreshCurrentTab() }
+                        }
+                    )
                 } else {
-                    VStack(spacing: Theme.Spacing.sm) {
-                        ForEach(items) { item in
-                            Button {
-                                appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-                            } label: {
-                                compactRow(item)
+                    if summary.baselines.calibrationStatus != .calibrated(daysCollected: summary.baselines.validHistoryDays) {
+                        CalibrationBannerView(status: summary.baselines.calibrationStatus)
+                    }
+
+                    let items = buildCards(summary: summary, raw: raw)
+
+                    if appState.vitalsLayoutMode == .grid {
+                        LazyVGrid(columns: gridColumns, spacing: Theme.Spacing.sm) {
+                            ForEach(items) { item in
+                                Button {
+                                    appState.openHistory(for: item.historyMetric, inputs: item.inputs)
+                                } label: {
+                                    gridCard(item)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(item.title)
+                                .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
+                                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
                             }
-                            .buttonStyle(.plain)
+                        }
+                    } else {
+                        VStack(spacing: Theme.Spacing.sm) {
+                            ForEach(items) { item in
+                                Button {
+                                    appState.openHistory(for: item.historyMetric, inputs: item.inputs)
+                                } label: {
+                                    compactRow(item)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel(item.title)
+                                .accessibilityValue("\(item.primaryValue)\(item.unit.isEmpty ? "" : " \(item.unit)"), \(item.statusText). \(item.subtitle)")
+                                .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+                            }
                         }
                     }
                 }
             } else {
-                loadingCard
+                LoadingStateView(
+                    message: "Carregando sinais vitais de \(appState.formattedSelectedDate)...",
+                    cardCount: 3
+                )
             }
         }
+        .sensoryFeedback(.selection, trigger: appState.vitalsLayoutMode)
     }
 
     // MARK: - Top Bar
@@ -142,17 +187,6 @@ struct VitalsView: View {
         }
     }
 
-    private var loadingCard: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            ProgressView()
-                .tint(Theme.Colors.accent)
-            Text("Carregando sinais vitais de \(appState.formattedSelectedDate)...")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
-        }
-        .vitalCard()
-    }
-
     // MARK: - Grid & Compact Cards
 
     private func gridCard(_ item: VitalCardItem) -> some View {
@@ -176,6 +210,7 @@ struct VitalsView: View {
                 Text(item.primaryValue)
                     .font(Theme.Typography.metricValue)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 if !item.unit.isEmpty {
@@ -193,17 +228,19 @@ struct VitalsView: View {
             Text(item.subtitle)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(Theme.Colors.textSecondary)
+                .monospacedDigit()
                 .lineLimit(2)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
             Text(item.baselineRange)
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
+                .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
         .frame(minHeight: Theme.Sizes.vitalCardMinHeight, maxHeight: .infinity, alignment: .topLeading)
-        .vitalCard(padding: Theme.Spacing.sm)
+        .vitalCardStyle(padding: Theme.Spacing.sm)
     }
 
     private func compactRow(_ item: VitalCardItem) -> some View {
@@ -238,6 +275,7 @@ struct VitalsView: View {
                 Text(item.primaryValue)
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                 if !item.unit.isEmpty {
                     Text(item.unit)
                         .font(Theme.Typography.metricUnit)
@@ -249,7 +287,7 @@ struct VitalsView: View {
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
-        .vitalCard(padding: Theme.Spacing.sm)
+        .vitalCardStyle(padding: Theme.Spacing.sm)
     }
 
     private func statusBadge(_ text: String, style: BadgeStyle) -> some View {

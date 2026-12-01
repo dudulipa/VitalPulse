@@ -18,23 +18,27 @@ struct BottomDockView: View {
                         Text(tab.title)
                             .font(Theme.Typography.captionBold)
                             .lineLimit(1)
-                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                            .minimumScaleFactor(Theme.Sizes.dockMinScaleFactor)
+                            .allowsTightening(true)
                     }
                     .foregroundStyle(
                         isSelected ? Theme.Colors.accent : Theme.Colors.textSecondary
                     )
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Spacing.xs)
+                    .padding(.horizontal, Theme.Spacing.xxs)
                     .background(
                         isSelected ? Theme.Colors.accentSoft : Color.clear
                     )
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(tab.title)
+                .accessibilityLabel("Aba \(tab.title)")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityHint(isSelected ? "Aba selecionada" : "Toque para abrir \(tab.title)")
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, Theme.Spacing.sm)
         .padding(.vertical, Theme.Spacing.xs)
         .background(Theme.Colors.dockBackground)
@@ -43,5 +47,6 @@ struct BottomDockView: View {
                 .fill(Theme.Colors.border)
                 .frame(height: Theme.Sizes.borderWidth)
         }
+        .sensoryFeedback(.selection, trigger: selectedTab)
     }
 }

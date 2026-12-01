@@ -14,6 +14,9 @@ struct MainShellView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Theme.Colors.background)
+            .refreshable {
+                await appState.refreshCurrentTab()
+            }
 
             BottomDockView(selectedTab: $appState.selectedTab)
         }
@@ -24,8 +27,11 @@ struct MainShellView: View {
         .sheet(item: $appState.activeHistoryRequest) { request in
             MetricHistoryModalView(appState: appState, request: request)
         }
-        .task(id: appState.reloadKey) {
-            await appState.loadRawMetrics()
+        .onChange(of: appState.reloadKey) { _, _ in
+            appState.triggerDayLoad()
+        }
+        .task {
+            appState.triggerDayLoad()
         }
     }
 

@@ -3,11 +3,15 @@ import SwiftUI
 
 struct TimelineView: View {
     let appState: AppState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var selectedHour: Double?
 
     private var summaryColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.sm)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.sm)]
     }
 
     var body: some View {
@@ -15,12 +19,28 @@ struct TimelineView: View {
             headerSection
 
             if let summary = appState.computedSummary, let raw = appState.rawMetrics {
-                let series = ChartSeriesBuilder.buildTimeline(summary: summary, rawMetrics: raw)
-                balanceCards(summary.bodyBattery)
-                chartCard(summary: summary, series: series)
-                eventsCard(summary: summary, raw: raw)
+                if !appState.currentDayHasBiometricData {
+                    VitalEmptyStateView(
+                        icon: "bolt.slash.fill",
+                        title: "Sem dados de Bateria em \(appState.formattedSelectedDate)",
+                        message: "A curva de 24 horas da Bateria Corporal precisa de registros de sono, frequência cardíaca ou atividade física neste dia.",
+                        actionTitle: "Recarregar",
+                        actionIcon: "arrow.clockwise",
+                        action: {
+                            Task { await appState.refreshCurrentTab() }
+                        }
+                    )
+                } else {
+                    let series = ChartSeriesBuilder.buildTimeline(summary: summary, rawMetrics: raw)
+                    balanceCards(summary.bodyBattery)
+                    chartCard(summary: summary, series: series)
+                    eventsCard(summary: summary, raw: raw)
+                }
             } else {
-                loadingCard
+                LoadingStateView(
+                    message: "Carregando curva da Bateria Corporal...",
+                    cardCount: 2
+                )
             }
         }
         .onChange(of: appState.selectedDayKey) { _, _ in
@@ -47,17 +67,6 @@ struct TimelineView: View {
                     .accessibilityLabel("Atualizando timeline")
             }
         }
-    }
-
-    private var loadingCard: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            ProgressView()
-                .tint(Theme.Colors.accent)
-            Text("Carregando curva da Bateria Corporal...")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
-        }
-        .vitalCard()
     }
 
     // MARK: - 1. Balance Cards
@@ -125,6 +134,7 @@ struct TimelineView: View {
                 Text(value)
                     .font(Theme.Typography.metricValue)
                     .foregroundStyle(accent)
+                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                     .contentTransition(.numericText())
@@ -136,9 +146,13 @@ struct TimelineView: View {
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalCard(padding: Theme.Spacing.sm)
+            .vitalCardStyle(padding: Theme.Spacing.sm)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Bateria \(title)")
+        .accessibilityValue("\(value), \(subtitle)")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - 2. 24h Battery Chart Card
@@ -262,11 +276,16 @@ struct TimelineView: View {
                     }
                 }
                 .frame(height: Theme.Sizes.chartHeight)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Gráfico de 24 horas da Bateria Corporal")
+                .accessibilityValue(
+                    "Saldo atual \(summary.bodyBattery.left) de 100. Recarga \(summary.bodyBattery.charged), drenagem \(summary.bodyBattery.drained)."
+                )
             }
 
             timelineLegend(series)
         }
-        .vitalCard()
+        .vitalCardStyle()
     }
 
     private func inspectionBanner(for point: TimelineChartPoint) -> some View {
@@ -286,10 +305,12 @@ struct TimelineView: View {
                 Text("\(point.batteryValue)%")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(Theme.Colors.batteryColor(for: point.batteryValue))
+                    .monospacedDigit()
                 let sign = point.deltaFromStart >= 0 ? "+" : ""
                 Text("\(sign)\(point.deltaFromStart) vs início")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
         }
         .padding(Theme.Spacing.sm)

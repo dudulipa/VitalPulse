@@ -3,11 +3,15 @@ import SwiftUI
 
 struct StressView: View {
     let appState: AppState
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var selectedHour: Double?
 
     private var summaryColumns: [GridItem] {
-        [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.sm)]
+        if dynamicTypeSize.isAccessibilitySize {
+            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
+        }
+        return [GridItem(.adaptive(minimum: Theme.Sizes.minCompactColumnWidth), spacing: Theme.Spacing.sm)]
     }
 
     private var legendColumns: [GridItem] {
@@ -20,11 +24,27 @@ struct StressView: View {
 
             if let summary = appState.computedSummary, let raw = appState.rawMetrics {
                 let series = ChartSeriesBuilder.buildStress(stress: summary.stress, rawMetrics: raw)
-                summaryCards(stress: summary.stress, series: series)
-                chartCard(stress: summary.stress, series: series)
-                distributionCard(stress: summary.stress, series: series)
+                if series.segments.isEmpty && series.workoutBands.isEmpty {
+                    VitalEmptyStateView(
+                        icon: "waveform.path.ecg",
+                        title: "Sem leituras de Stress em \(appState.formattedSelectedDate)",
+                        message: "A curva de Stress 24h utiliza amostras de frequência cardíaca fora de treinos e VFC (SDNN). Nenhuma amostra suficiente foi encontrada neste dia.",
+                        actionTitle: "Recarregar",
+                        actionIcon: "arrow.clockwise",
+                        action: {
+                            Task { await appState.refreshCurrentTab() }
+                        }
+                    )
+                } else {
+                    summaryCards(stress: summary.stress, series: series)
+                    chartCard(stress: summary.stress, series: series)
+                    distributionCard(stress: summary.stress, series: series)
+                }
             } else {
-                loadingCard
+                LoadingStateView(
+                    message: "Carregando curva de Stress 24h...",
+                    cardCount: 2
+                )
             }
         }
         .onChange(of: appState.selectedDayKey) { _, _ in
@@ -51,17 +71,6 @@ struct StressView: View {
                     .accessibilityLabel("Atualizando curva de stress")
             }
         }
-    }
-
-    private var loadingCard: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            ProgressView()
-                .tint(Theme.Colors.accent)
-            Text("Carregando curva de Stress 24h...")
-                .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
-        }
-        .vitalCard()
     }
 
     // MARK: - 1. Summary Cards (Lowest / Atual / Highest)
@@ -121,6 +130,7 @@ struct StressView: View {
                 Text(value)
                     .font(Theme.Typography.metricValue)
                     .foregroundStyle(Theme.Colors.textPrimary)
+                    .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                     .contentTransition(.numericText())
@@ -132,14 +142,19 @@ struct StressView: View {
                     Text(badge)
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(Theme.Colors.textSecondary)
+                        .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalCard(padding: Theme.Spacing.sm)
+            .vitalCardStyle(padding: Theme.Spacing.sm)
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Stress \(title)")
+        .accessibilityValue("\(value), \(badge)")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - 2. 24h Stress Chart Card
@@ -319,11 +334,16 @@ struct StressView: View {
                     }
                 }
                 .frame(height: Theme.Sizes.chartHeight)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Gráfico de 24 horas de Stress fisiológico")
+                .accessibilityValue(
+                    "Mínimo \(stress.lowest.map(String.init) ?? "indisponível"), atual \(stress.current.map(String.init) ?? "indisponível"), máximo \(stress.highest.map(String.init) ?? "indisponível")."
+                )
             }
 
             stressLegend
         }
-        .vitalCard()
+        .vitalCardStyle()
     }
 
     private func inspectionCard(for slot: StressInspectionSlot) -> some View {
@@ -480,6 +500,7 @@ struct StressView: View {
                 Text(RawSleepSummary.formatDuration(minutes: minutes))
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(Theme.Colors.textSecondary)
+                    .monospacedDigit()
             }
 
             GeometryReader { geo in

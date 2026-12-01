@@ -187,7 +187,7 @@ struct DiagnosticView: View {
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 
-            diagnosticRow(title: "Etapa", value: "Fase A7 (Histórico Universal 7/30/90d em todas as abas)")
+            diagnosticRow(title: "Etapa", value: "Fase A8 — Rodada 1 (Polimento, Estados, Acessibilidade e Desempenho)")
             diagnosticRow(title: "Bundle ID", value: Bundle.main.bundleIdentifier ?? "Indisponível")
             diagnosticRow(title: "Versão do iOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
             diagnosticRow(
