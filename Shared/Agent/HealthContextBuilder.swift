@@ -8,15 +8,15 @@ enum AssistantContextScope: Int, Sendable, Equatable {
 
     var label: String {
         switch self {
-        case .week: return "últimos 7 dias"
-        case .month: return "últimos 30 dias"
-        case .quarter: return "últimos 90 dias"
+        case .week: "últimos 7 dias"
+        case .month: "últimos 30 dias"
+        case .quarter: "últimos 90 dias"
         }
     }
 }
 
-/// Fotografia dos dados do app no momento da pergunta (montada pelo `AppState`).
-struct AssistantDataSnapshot {
+/// Fotografia dos dados agregados do app no momento da pergunta (sem coordenadas GPS nem dados pessoais).
+struct AssistantDataSnapshot: Sendable {
     let referenceDate: Date
     let isToday: Bool
     let isMock: Bool
@@ -30,24 +30,25 @@ struct AssistantDataSnapshot {
     let workouts: [RawWorkoutSummary]
 }
 
-/// Converte os resultados dos motores em texto compacto para o modelo local.
+/// Construtor puro de contexto biométrico anonimizado para agentes locais (Qwen) e em nuvem (OpenAI-compatible).
 ///
-/// O modelo NÃO faz contas nem chama ferramentas: ele só lê este texto e explica.
-/// Isso é bem mais confiável com modelos pequenos (1–4B parâmetros).
+/// Inclui apenas métricas agregadas (Bateria Corporal, Sono em `Xh YYm`, Sleep Score, `VFC (SDNN)`,
+/// FC de sono/repouso, Fadiga ATL, treinos resumidos sem coordenadas GPS e tags do Journal).
 enum HealthContextBuilder {
 
     static let systemInstructions = """
     Você é o assistente de saúde do app VitalPulse. Responda sempre em português do Brasil, \
-    de forma curta e direta (no máximo 6 frases ou uma lista curta), com tom amigável.
+    de forma prática, objetiva e transparente (curto e direto, sem enrolação).
 
     Regras:
-    - Use APENAS os DADOS abaixo. Cite os números ao explicar.
-    - Se a informação não estiver nos dados, diga que o app não tem esse dado. Nunca invente valores.
+    - Use APENAS os DADOS biométricos agregados abaixo. Cite os números exatos ao explicar.
+    - Formate durações no padrão "Xh YYm" e rotule variabilidade cardíaca como "VFC (SDNN)".
+    - Se a informação não estiver nos dados, diga claramente que o app não tem esse registro. Nunca invente valores.
     - Compare com a faixa pessoal (baseline) quando ela existir.
-    - Explique termos técnicos (HRV, ACWR, baseline, carga) em linguagem simples.
-    - Você não é médico: não faça diagnósticos e não fale de remédios. Se algo parecer fora do \
-    normal por vários dias (ex.: FC de repouso muito acima do normal, temperatura alta, mal-estar), \
-    sugira procurar um profissional de saúde.
+    - Deixe transparente que os índices (Bateria Corporal, Prontidão, Sleep Score, Stress, Fadiga ATL) \
+    são estimativas calculadas pelo VitalPulse e NÃO constituem diagnóstico médico.
+    - Você não é médico: não faça diagnósticos nem prescreva medicamentos. Se algum sinal ficar fora do \
+    normal por vários dias seguidos, sugira consultar um profissional de saúde.
     """
 
     // MARK: - Escolha da janela
@@ -71,7 +72,40 @@ enum HealthContextBuilder {
         text.range(of: pattern, options: .regularExpression) != nil
     }
 
-    // MARK: - Montagem do texto
+    // MARK: - Montagem do Contexto Compacto e Anonimizado
+
+    /// Sobrecarga direta para montar o contexto com o resumo do dia, últimos 7 dias de histórico, metas e entrada do Journal.
+    static func build(
+        summary: ComputedDaySummary?,
+        last7Days: [DailyBaselineSample],
+        goals: UserGoals,
+        journalEntry: DailyJournalEntry?,
+        workouts: [RawWorkoutSummary] = [],
+        referenceDate: Date = Date(),
+        isToday: Bool = true,
+        isMock: Bool = false,
+        calendar: Calendar = .current
+    ) -> String {
+        let refKey = DayKey.string(for: referenceDate, calendar: calendar)
+        let journalMap: [String: DailyJournalEntry] = if let journalEntry {
+            [journalEntry.dayKey.isEmpty ? refKey : journalEntry.dayKey: journalEntry]
+        } else {
+            [:]
+        }
+        let snapshot = AssistantDataSnapshot(
+            referenceDate: referenceDate,
+            isToday: isToday,
+            isMock: isMock,
+            todaySummary: summary,
+            todayRaw: nil,
+            readiness: nil,
+            history: Array(last7Days.suffix(AssistantContextScope.week.rawValue)),
+            journalEntries: journalMap,
+            goals: goals,
+            workouts: workouts
+        )
+        return build(snapshot: snapshot, scope: .week, calendar: calendar)
+    }
 
     static func build(
         snapshot: AssistantDataSnapshot,
@@ -94,7 +128,7 @@ enum HealthContextBuilder {
         let workouts = workoutLines(snapshot: snapshot, scope: scope, calendar: calendar)
         if !workouts.isEmpty {
             lines.append("")
-            lines.append("TREINOS (\(scope.label), mais recentes primeiro):")
+            lines.append("TREINOS (\(scope.label), sem coordenadas GPS, mais recentes primeiro):")
             lines.append(contentsOf: workouts)
         }
 
@@ -108,6 +142,9 @@ enum HealthContextBuilder {
 
         guard let summary = snapshot.todaySummary else {
             lines.append("Sem resumo calculado para este dia (ainda carregando ou sem dados do Apple Watch).")
+            if let journal = journalText(snapshot.journalEntries[dayKey]) {
+                lines.append("DIÁRIO: \(journal)")
+            }
             return lines
         }
 
@@ -125,7 +162,7 @@ enum HealthContextBuilder {
         let sleep = summary.sleepScore
         var sleepLine = "SONO: \(duration(sleep.totalAsleepMinutes)) (meta \(duration(sleep.targetSleepMinutes)))"
         if let score = sleep.score {
-            sleepLine += ", nota \(score)/100 – \(sleep.statusLabel)"
+            sleepLine += ", Sleep Score \(score)/100 – \(sleep.statusLabel)"
         }
         let parts = [
             sleep.durationScore.map { "duração \($0)" },
@@ -138,7 +175,7 @@ enum HealthContextBuilder {
 
         if let raw = snapshot.todayRaw, raw.sleepSummary.totalAsleepMinutes > 0 {
             let s = raw.sleepSummary
-            var stages = "  fases: REM \(s.remMinutes)min, profundo \(s.deepMinutes)min, leve \(s.coreMinutes)min, acordado \(s.awakeMinutes)min"
+            var stages = "  fases: REM \(duration(s.remMinutes)), profundo \(duration(s.deepMinutes)), leve \(duration(s.coreMinutes)), acordado \(duration(s.awakeMinutes))"
             if let bed = s.bedtimeStart, let wake = s.wakeTimeEnd {
                 stages += "; deitou \(clock(bed)), acordou \(clock(wake))"
             }
@@ -146,7 +183,7 @@ enum HealthContextBuilder {
         }
 
         let b = summary.baselines
-        lines.append(baselineLine("HRV (SDNN)", b.hrvSdnnMs, decimals: 0))
+        lines.append(baselineLine("VFC (SDNN)", b.hrvSdnnMs, decimals: 0))
         lines.append(baselineLine("FC de repouso", b.restingHeartRateBpm, decimals: 0))
         lines.append(baselineLine("FC no sono", b.sleepHeartRateBpm, decimals: 0))
         lines.append(baselineLine("Respiração", b.respiratoryRate, decimals: 1))
@@ -188,7 +225,7 @@ enum HealthContextBuilder {
 
         var lines: [String] = []
         lines.append("MÉDIAS DOS \(scope.label.uppercased()) (\(days.count) dias com dados): \(averagesLine(days))")
-        lines.append("Legenda: sono | HRV ms | FCr = FC repouso bpm | passos | treino min | bat = bateria final | est = estresse médio")
+        lines.append("Legenda: sono | VFC (SDNN) ms | FCr = FC repouso bpm | passos | treino | bat = bateria final | est = estresse médio")
 
         if scope == .quarter {
             lines.append("POR SEMANA (mais antiga primeiro):")
@@ -212,10 +249,10 @@ enum HealthContextBuilder {
     private static func dayRow(_ d: DailyBaselineSample, journal: DailyJournalEntry?) -> String {
         var cols: [String] = [d.dayKey]
         cols.append(d.totalSleepMinutes > 0 ? "sono \(duration(d.totalSleepMinutes))" : "sono -")
-        cols.append("HRV \(d.hrvSdnAvgMs.map { fmt($0, 0) } ?? "-")")
+        cols.append("VFC (SDNN) \(d.hrvSdnAvgMs.map { fmt($0, 0) } ?? "-")")
         cols.append("FCr \(d.restingHeartRateBpm.map { fmt($0, 0) } ?? "-")")
         cols.append("passos \(d.steps.map(String.init) ?? "-")")
-        cols.append(d.workoutCount > 0 ? "treino \(d.workoutMinutes)min" : "treino 0")
+        cols.append(d.workoutCount > 0 ? "treino \(duration(d.workoutMinutes))" : "treino 0h 00m")
         cols.append("bat \(d.bodyBatteryLeft.map(String.init) ?? "-")")
         cols.append("est \(d.stressAverage.map { fmt($0, 0) } ?? "-")")
         if let j = journalText(journal) { cols.append("diário: \(j)") }
@@ -234,16 +271,16 @@ enum HealthContextBuilder {
 
         return [
             "sono \(sleep.map { duration(Int($0.rounded())) } ?? "-")",
-            "HRV \(hrv.map { fmt($0, 0) } ?? "-")",
+            "VFC (SDNN) \(hrv.map { fmt($0, 0) } ?? "-")",
             "FCr \(rhr.map { fmt($0, 0) } ?? "-")",
             "passos/dia \(steps.map { fmt($0, 0) } ?? "-")",
-            "treinos \(workouts) (\(workoutMinutes) min)",
+            "treinos \(workouts) (\(duration(workoutMinutes)))",
             "bat \(battery.map { fmt($0, 0) } ?? "-")",
             "est \(stress.map { fmt($0, 0) } ?? "-")"
         ].joined(separator: ", ")
     }
 
-    // MARK: - Treinos
+    // MARK: - Treinos (estritamente sem coordenadas GPS)
 
     private static func workoutLines(
         snapshot: AssistantDataSnapshot,
@@ -264,8 +301,8 @@ enum HealthContextBuilder {
         return filtered.map { w in
             var parts = ["\(DayKey.string(for: w.startDate, calendar: calendar)) \(w.activityName)", w.formattedDuration]
             if let d = w.distanceMeters, d > 0 { parts.append("\(fmt(d / 1000, 1)) km") }
-            if let avg = w.avgHeartRateBpm { parts.append("FC média \(fmt(avg, 0))") }
-            if let max = w.maxHeartRateBpm { parts.append("FC máx \(fmt(max, 0))") }
+            if let avg = w.avgHeartRateBpm { parts.append("FC média \(fmt(avg, 0)) bpm") }
+            if let max = w.maxHeartRateBpm { parts.append("FC máx \(fmt(max, 0)) bpm") }
             if let kcal = w.activeEnergyKcal { parts.append("\(fmt(kcal, 0)) kcal") }
             return "- " + parts.joined(separator: ", ")
         }
@@ -274,7 +311,7 @@ enum HealthContextBuilder {
     // MARK: - Helpers
 
     private static func baselineLine(_ name: String, _ m: MetricBaseline, decimals: Int) -> String {
-        var line = "\(name.uppercased()): "
+        var line = "\(name): "
         if let today = m.todayValue {
             line += "\(fmt(today, decimals)) \(m.unit)"
         } else {
@@ -305,9 +342,7 @@ enum HealthContextBuilder {
     }
 
     static func duration(_ minutes: Int) -> String {
-        let h = minutes / 60
-        let m = minutes % 60
-        return String(format: "%dh%02d", h, m)
+        DurationFormatter.formatHoursMinutes(totalMinutes: minutes)
     }
 
     private static func fmt(_ value: Double, _ decimals: Int) -> String {

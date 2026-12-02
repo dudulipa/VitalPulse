@@ -29,7 +29,7 @@ struct MainShellView: View {
         }
         .background(Theme.Colors.background.ignoresSafeArea())
         .sheet(isPresented: $appState.isProfileSheetPresented) {
-            ProfileSheetView(appState: appState)
+            ProfileSheetView(appState: appState, assistant: assistant)
         }
         .sheet(isPresented: $appState.isReadinessSheetPresented) {
             ReadinessSheetView(appState: appState)

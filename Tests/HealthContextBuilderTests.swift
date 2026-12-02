@@ -88,7 +88,7 @@ final class HealthContextBuilderTests: XCTestCase {
         let weekLines = text.split(separator: "\n").filter { $0.hasPrefix("semana de ") }
 
         XCTAssertEqual(weekLines.count, 13)
-        XCTAssertTrue(text.contains("sono 7h30"))
+        XCTAssertTrue(text.contains("sono 7h 30m"))
     }
 
     func testCleanedRemovesThinkingBlocks() {

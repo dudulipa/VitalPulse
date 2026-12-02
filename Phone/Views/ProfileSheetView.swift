@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ProfileSheetView: View {
     @Bindable var appState: AppState
+    @Bindable var assistant: HealthAssistant
     @Environment(\.dismiss) private var dismiss
 
     @State private var isExportingJSON: Bool = false
@@ -13,11 +14,20 @@ struct ProfileSheetView: View {
     @State private var backupMessage: String?
     @State private var backupIsError: Bool = false
 
+    // Estado local da configuração do Assistente IA (chave nunca persiste em UserDefaults)
+    @State private var apiKeyDraft: String = ""
+    @State private var keyFeedbackMessage: String?
+    @State private var keyFeedbackIsError: Bool = false
+    @State private var isTestingConnection: Bool = false
+    @State private var connectionTestMessage: String?
+    @State private var connectionTestSucceeded: Bool = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                     goalsCard
+                    aiAssistantSettingsCard
                     backupAndRestoreCard
                     dataModeAndCacheCard
                     auditNavigationCard
@@ -200,6 +210,395 @@ struct ProfileSheetView: View {
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
         }
         .vitalCard()
+    }
+
+    // MARK: - 1B. Assistente IA (Local & Nuvem)
+
+    private var aiAssistantSettingsCard: some View {
+        let modeBinding = Binding<AgentMode>(
+            get: { assistant.agentSettings.mode },
+            set: { newMode in
+                assistant.agentSettings.mode = newMode
+                connectionTestMessage = nil
+            }
+        )
+        let baseURLBinding = Binding<String>(
+            get: { assistant.agentSettings.baseURL },
+            set: { assistant.agentSettings.baseURL = $0 }
+        )
+        let modelIDBinding = Binding<String>(
+            get: { assistant.agentSettings.modelID },
+            set: { assistant.agentSettings.modelID = $0 }
+        )
+        let fallbackBinding = Binding<Bool>(
+            get: { assistant.agentSettings.autoFallbackToLocalWhenOffline },
+            set: { assistant.agentSettings.autoFallbackToLocalWhenOffline = $0 }
+        )
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Label("Assistente IA (Local & Nuvem)", vitalSymbol: "sparkles")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                Text(assistant.activeProviderBadge)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxs)
+                    .background(Theme.Colors.accentSoft)
+                    .clipShape(Capsule())
+            }
+
+            Text("Escolha entre o modelo offline no iPhone (Qwen 1.7B) ou uma API compatível com OpenAI. Apenas métricas agregadas são enviadas — nunca coordenadas GPS.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(Theme.Colors.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Seletor Local vs Nuvem
+            HStack(spacing: Theme.Spacing.xxs) {
+                ForEach(AgentMode.allCases) { mode in
+                    let isSelected = modeBinding.wrappedValue == mode
+                    Button {
+                        modeBinding.wrappedValue = mode
+                    } label: {
+                        Text(mode.title)
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(
+                                isSelected ? Theme.Colors.onAccent : Theme.Colors.textSecondary
+                            )
+                            .lineLimit(1)
+                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .padding(.horizontal, Theme.Spacing.xs)
+                            .background(
+                                isSelected ? Theme.Colors.accent : Theme.Colors.surfaceElevated,
+                                in: Capsule()
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+            .padding(Theme.Spacing.xxs)
+            .background(Theme.Colors.surfaceElevated, in: Capsule())
+
+            if assistant.agentSettings.mode == .cloud {
+                cloudSettingsContent(
+                    baseURLBinding: baseURLBinding,
+                    modelIDBinding: modelIDBinding,
+                    fallbackBinding: fallbackBinding
+                )
+            } else {
+                localSettingsContent
+            }
+        }
+        .vitalCard()
+    }
+
+    private var localSettingsContent: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Modelo Offline (MLX)")
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(Theme.Colors.textSecondary)
+
+            ForEach(LocalModelOption.allCases) { option in
+                let isSelected = assistant.selectedModel == option
+                Button {
+                    assistant.selectedModel = option
+                } label: {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        VitalSymbol(isSelected ? "checkmark.circle.fill" : "circle")
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(isSelected ? Theme.Colors.statusGood : Theme.Colors.textSecondary)
+
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                            Text(option.title)
+                                .font(Theme.Typography.subheadline)
+                                .foregroundStyle(Theme.Colors.textPrimary)
+                            Text(option.detail)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .multilineTextAlignment(.leading)
+                        }
+
+                        Spacer(minLength: Theme.Spacing.xs)
+
+                        Text(option.approxSize)
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .monospacedDigit()
+                    }
+                    .padding(Theme.Spacing.sm)
+                    .background(Theme.Colors.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func cloudSettingsContent(
+        baseURLBinding: Binding<String>,
+        modelIDBinding: Binding<String>,
+        fallbackBinding: Binding<Bool>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            // Presets rápidos
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text("Presets de Endpoint")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+
+                HStack(spacing: Theme.Spacing.xs) {
+                    ForEach(CloudProviderPreset.allCases) { preset in
+                        let isActive = assistant.agentSettings.activePreset == preset
+                        Button {
+                            assistant.applyPreset(preset)
+                            connectionTestMessage = nil
+                        } label: {
+                            Text(preset.title)
+                                .font(Theme.Typography.captionBold)
+                                .foregroundStyle(
+                                    isActive ? Theme.Colors.onAccent : Theme.Colors.textPrimary
+                                )
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background(
+                                    isActive ? Theme.Colors.accent : Theme.Colors.surfaceElevated,
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            isActive ? Theme.Colors.accent : Theme.Colors.border,
+                                            lineWidth: Theme.Sizes.borderWidth
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            // Base URL
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("URL Base (compatível com OpenAI)")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+
+                TextField("https://integrate.api.nvidia.com/v1", text: baseURLBinding)
+                    .font(Theme.Typography.mono)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .padding(Theme.Spacing.sm)
+                    .background(Theme.Colors.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    )
+            }
+
+            // Model ID
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("ID do Modelo")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+
+                TextField("nvidia/nemotron-3-ultra-550b-a55b", text: modelIDBinding)
+                    .font(Theme.Typography.mono)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(Theme.Spacing.sm)
+                    .background(Theme.Colors.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    )
+            }
+
+            // API Key (Keychain)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text("API Key (Keychain do iOS)")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+
+                    Spacer(minLength: Theme.Spacing.xs)
+
+                    Text(assistant.hasStoredAPIKey ? "Salva no Keychain" : "Não configurada")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(
+                            assistant.hasStoredAPIKey
+                                ? Theme.Colors.liveBadgeForeground
+                                : Theme.Colors.warningForeground
+                        )
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(
+                            assistant.hasStoredAPIKey
+                                ? Theme.Colors.liveBadgeBackground
+                                : Theme.Colors.warningSoft
+                        )
+                        .clipShape(Capsule())
+                }
+
+                SecureField("Cole sua API Key aqui…", text: $apiKeyDraft)
+                    .font(Theme.Typography.mono)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(Theme.Spacing.sm)
+                    .background(Theme.Colors.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    )
+
+                HStack(spacing: Theme.Spacing.xs) {
+                    Button {
+                        saveDraftAPIKey()
+                    } label: {
+                        Text("Salvar Chave")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(Theme.Colors.onAccent)
+                            .padding(.horizontal, Theme.Spacing.sm)
+                            .padding(.vertical, Theme.Spacing.xs)
+                            .background(Theme.Colors.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Theme.Sizes.disabledOpacity : 1)
+
+                    if assistant.hasStoredAPIKey {
+                        Button {
+                            removeStoredAPIKey()
+                        } label: {
+                            Text("Apagar Chave")
+                                .font(Theme.Typography.captionBold)
+                                .foregroundStyle(Theme.Colors.errorForeground)
+                                .padding(.horizontal, Theme.Spacing.sm)
+                                .padding(.vertical, Theme.Spacing.xs)
+                                .background(Theme.Colors.errorSoft, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                if let keyFeedbackMessage {
+                    Text(keyFeedbackMessage)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(
+                            keyFeedbackIsError ? Theme.Colors.errorForeground : Theme.Colors.liveBadgeForeground
+                        )
+                }
+            }
+
+            // Toggle Fallback Offline
+            Toggle(isOn: fallbackBinding) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("Fallback automático para Qwen 1.7B sem internet")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(Theme.Colors.textPrimary)
+                    Text("Redireciona para o modelo local se a nuvem falhar por falta de conexão ou timeout.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+            }
+            .tint(Theme.Colors.accent)
+            .padding(Theme.Spacing.sm)
+            .background(Theme.Colors.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            // Botão Testar Conexão
+            Button {
+                Task { await runConnectionTest() }
+            } label: {
+                HStack(spacing: Theme.Spacing.xs) {
+                    if isTestingConnection {
+                        ProgressView()
+                            .tint(Theme.Colors.onAccent)
+                    } else {
+                        VitalSymbol("bolt.horizontal.fill")
+                    }
+                    Text(isTestingConnection ? "Testando conexão…" : "Testar Conexão")
+                    Spacer(minLength: 0)
+                }
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(Theme.Colors.onAccent)
+                .frame(maxWidth: .infinity, minHeight: Theme.Sizes.buttonMinHeight)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .background(Theme.Colors.accent)
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(isTestingConnection)
+
+            if let connectionTestMessage {
+                Text(connectionTestMessage)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(
+                        connectionTestSucceeded ? Theme.Colors.liveBadgeForeground : Theme.Colors.errorForeground
+                    )
+                    .padding(Theme.Spacing.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        connectionTestSucceeded ? Theme.Colors.liveBadgeBackground : Theme.Colors.errorSoft
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            }
+        }
+    }
+
+    private func saveDraftAPIKey() {
+        do {
+            try assistant.saveCloudAPIKey(apiKeyDraft)
+            apiKeyDraft = ""
+            keyFeedbackIsError = false
+            keyFeedbackMessage = "API Key salva com segurança no Keychain."
+            connectionTestMessage = nil
+        } catch {
+            keyFeedbackIsError = true
+            keyFeedbackMessage = error.localizedDescription
+        }
+    }
+
+    private func removeStoredAPIKey() {
+        do {
+            try assistant.clearCloudAPIKey()
+            apiKeyDraft = ""
+            keyFeedbackIsError = false
+            keyFeedbackMessage = "API Key removida do Keychain."
+            connectionTestMessage = nil
+        } catch {
+            keyFeedbackIsError = true
+            keyFeedbackMessage = error.localizedDescription
+        }
+    }
+
+    private func runConnectionTest() async {
+        isTestingConnection = true
+        defer { isTestingConnection = false }
+
+        if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            try? assistant.saveCloudAPIKey(apiKeyDraft)
+            apiKeyDraft = ""
+        }
+
+        let result = await assistant.testCloudConnection()
+        connectionTestSucceeded = result.success
+        connectionTestMessage = result.message
     }
 
     // MARK: - 2. Backup e Restauração (JSON)

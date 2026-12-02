@@ -17,41 +17,49 @@ enum LocalModelOption: String, CaseIterable, Identifiable, Sendable {
 
     var configuration: ModelConfiguration {
         switch self {
-        case .qwen3_1_7b: return LLMRegistry.qwen3_1_7b_4bit
-        case .qwen3_4b: return LLMRegistry.qwen3_4b_4bit
-        case .lfm25_2_6b: return LLMRegistry.lfm25_2_6b_4bit
+        case .qwen3_1_7b: LLMRegistry.qwen3_1_7b_4bit
+        case .qwen3_4b: LLMRegistry.qwen3_4b_4bit
+        case .lfm25_2_6b: LLMRegistry.lfm25_2_6b_4bit
         }
     }
 
     var title: String {
         switch self {
-        case .qwen3_1_7b: return "Qwen3 1.7B"
-        case .qwen3_4b: return "Qwen3 4B"
-        case .lfm25_2_6b: return "LFM2.5 2.6B"
+        case .qwen3_1_7b: "Qwen3 1.7B"
+        case .qwen3_4b: "Qwen3 4B"
+        case .lfm25_2_6b: "LFM2.5 2.6B"
+        }
+    }
+
+    var localBadgeTitle: String {
+        switch self {
+        case .qwen3_1_7b: "Qwen 1.7B Local"
+        case .qwen3_4b: "Qwen 4B Local"
+        case .lfm25_2_6b: "LFM2.5 2.6B Local"
         }
     }
 
     var detail: String {
         switch self {
-        case .qwen3_1_7b: return "Leve e rápido. Roda na maioria dos iPhones recentes."
-        case .qwen3_4b: return "Mais inteligente. Precisa de iPhone com 8 GB de RAM (15 Pro ou mais novo)."
-        case .lfm25_2_6b: return "Cuidadoso, inventa pouco. Pensa antes de responder (mais lento)."
+        case .qwen3_1_7b: "Leve e rápido. Roda na maioria dos iPhones recentes."
+        case .qwen3_4b: "Mais inteligente. Precisa de iPhone com 8 GB de RAM (15 Pro ou mais novo)."
+        case .lfm25_2_6b: "Cuidadoso, inventa pouco. Pensa antes de responder (mais lento)."
         }
     }
 
     var approxSize: String {
         switch self {
-        case .qwen3_1_7b: return "~1 GB"
-        case .qwen3_4b: return "~2,3 GB"
-        case .lfm25_2_6b: return "~1,5 GB"
+        case .qwen3_1_7b: "~1 GB"
+        case .qwen3_4b: "~2,3 GB"
+        case .lfm25_2_6b: "~1,5 GB"
         }
     }
 
     /// Qwen3 tem modo "thinking" ligado por padrão; desligamos para responder mais rápido.
     var additionalContext: [String: any Sendable]? {
         switch self {
-        case .qwen3_1_7b, .qwen3_4b: return ["enable_thinking": false]
-        case .lfm25_2_6b: return nil
+        case .qwen3_1_7b, .qwen3_4b: ["enable_thinking": false]
+        case .lfm25_2_6b: nil
         }
     }
 }
@@ -61,6 +69,34 @@ struct AssistantMessage: Identifiable, Equatable {
     let id = UUID()
     let role: Role
     var text: String
+    var modelBadge: String?
+    var notice: String?
+
+    init(role: Role, text: String, modelBadge: String? = nil, notice: String? = nil) {
+        self.role = role
+        self.text = text
+        self.modelBadge = modelBadge
+        self.notice = notice
+    }
+}
+
+/// Adaptador do motor local MLX (Qwen 1.7B / Qwen3 4B / LFM2.5) ao protocolo `VitalAgentProvider`.
+/// Permite usar o modelo local tanto diretamente quanto como fallback offline da nuvem.
+struct LocalMLXAgentProvider: VitalAgentProvider {
+    private let runner: @Sendable ([AgentChatMessage], String) async throws -> String
+    let displayName: String
+
+    init(
+        displayName: String,
+        runner: @escaping @Sendable ([AgentChatMessage], String) async throws -> String
+    ) {
+        self.displayName = displayName
+        self.runner = runner
+    }
+
+    func send(messages: [AgentChatMessage], systemContext: String) async throws -> String {
+        try await runner(messages, systemContext)
+    }
 }
 
 @Observable
@@ -76,12 +112,21 @@ final class HealthAssistant {
 
     private static let modelKey = "vitalpulse.assistant.model"
     private static let downloadedKeyPrefix = "vitalpulse.assistant.downloaded."
+    private static let settingsKey = "vitalpulse.agent.settings.v1"
     private static let maxHistoryTurns = 6
 
     private(set) var phase: Phase = .idle
     private(set) var messages: [AssistantMessage] = []
     private(set) var isGenerating = false
     private(set) var lastScope: AssistantContextScope?
+    private(set) var hasStoredAPIKey: Bool
+
+    var agentSettings: AgentSettings {
+        didSet {
+            guard oldValue != agentSettings else { return }
+            persistAgentSettings()
+        }
+    }
 
     var selectedModel: LocalModelOption {
         didSet {
@@ -101,15 +146,74 @@ final class HealthAssistant {
         self.defaults = defaults
         self.selectedModel = defaults.string(forKey: Self.modelKey)
             .flatMap(LocalModelOption.init(rawValue:)) ?? .qwen3_1_7b
+        self.agentSettings = Self.loadAgentSettings(from: defaults)
+        self.hasStoredAPIKey = KeychainHelper.hasAPIKey
     }
 
     var isSelectedModelDownloaded: Bool {
         defaults.bool(forKey: Self.downloadedKeyPrefix + selectedModel.rawValue)
     }
 
-    // MARK: - Modelo
+    var activeProviderBadge: String {
+        switch agentSettings.mode {
+        case .local: selectedModel.localBadgeTitle
+        case .cloud: agentSettings.shortCloudModelBadge
+        }
+    }
 
-    /// Baixa (só na primeira vez) e carrega o modelo na memória.
+    var isReadyForInput: Bool {
+        switch agentSettings.mode {
+        case .local: phase == .ready
+        case .cloud: hasStoredAPIKey
+        }
+    }
+
+    // MARK: - Configuração & Keychain
+
+    func saveCloudAPIKey(_ key: String) throws {
+        try KeychainHelper.saveAPIKey(key)
+        hasStoredAPIKey = KeychainHelper.hasAPIKey
+    }
+
+    func clearCloudAPIKey() throws {
+        try KeychainHelper.deleteAPIKey()
+        hasStoredAPIKey = KeychainHelper.hasAPIKey
+    }
+
+    func applyPreset(_ preset: CloudProviderPreset) {
+        agentSettings.baseURL = preset.baseURL
+        if agentSettings.modelID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            agentSettings.modelID = preset.defaultModelID
+        }
+    }
+
+    func testCloudConnection(unsavedAPIKey: String? = nil) async -> (success: Bool, message: String) {
+        let candidateKey: String
+        if let unsaved = unsavedAPIKey?.trimmingCharacters(in: .whitespacesAndNewlines), !unsaved.isEmpty {
+            candidateKey = unsaved
+        } else {
+            candidateKey = KeychainHelper.readAPIKey() ?? ""
+        }
+
+        let provider = OpenAICompatibleAgentProvider(
+            baseURLString: agentSettings.baseURL,
+            apiKey: candidateKey,
+            modelID: agentSettings.modelID,
+            timeoutInterval: 20
+        )
+
+        do {
+            let reply = try await provider.testConnection()
+            let preview = String(reply.prefix(80))
+            return (true, "Conexão OK com \(provider.displayName): \"\(preview)\"")
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+
+    // MARK: - Modelo Local (MLX)
+
+    /// Baixa (só na primeira vez) e carrega o modelo local na memória.
     func loadModel() async {
         switch phase {
         case .downloading, .loading, .ready: return
@@ -117,7 +221,7 @@ final class HealthAssistant {
         }
 
         #if targetEnvironment(simulator)
-        phase = .failed("O modelo local só roda em um iPhone de verdade (MLX não funciona no Simulador).")
+        phase = .failed("O modelo local só roda em um iPhone de verdade (MLX não funciona no Simulador). Você pode usar o modo Nuvem (API) em Perfil > Assistente IA.")
         return
         #else
         let option = selectedModel
@@ -145,12 +249,12 @@ final class HealthAssistant {
             phase = .ready
         } catch {
             guard token == loadToken else { return }
-            phase = .failed("Não consegui carregar o modelo: \(error.localizedDescription)")
+            phase = .failed("Não consegui carregar o modelo local: \(error.localizedDescription)")
         }
         #endif
     }
 
-    /// Libera a memória do modelo (os arquivos baixados continuam no aparelho).
+    /// Libera a memória do modelo local (os arquivos baixados continuam no aparelho).
     func unload() {
         loadToken = UUID()
         generationTask?.cancel()
@@ -167,62 +271,215 @@ final class HealthAssistant {
         lastScope = nil
     }
 
-    // MARK: - Conversa
+    /// Constrói um `VitalAgentProvider` para o modelo local Qwen (compatível com `FallbackAgentRouter`).
+    func makeLocalProvider() -> LocalMLXAgentProvider {
+        let option = selectedModel
+        return LocalMLXAgentProvider(displayName: option.localBadgeTitle) { [weak self] messages, systemContext in
+            guard let self else {
+                throw AgentProviderError.localModelUnavailable("Assistente local indisponível.")
+            }
+            return try await self.runLocalInference(messages: messages, systemContext: systemContext)
+        }
+    }
+
+    // MARK: - Conversa (Local & Nuvem com Fallback Automático)
 
     func send(_ rawQuestion: String, appState: AppState) {
         let question = rawQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty, !isGenerating, phase == .ready, let container else { return }
+        guard !question.isEmpty, !isGenerating, isReadyForInput else { return }
 
         let previousTurns = Array(messages.suffix(Self.maxHistoryTurns))
         messages.append(AssistantMessage(role: .user, text: question))
-        messages.append(AssistantMessage(role: .assistant, text: ""))
+        messages.append(AssistantMessage(role: .assistant, text: "", modelBadge: activeProviderBadge))
         let answerIndex = messages.count - 1
         isGenerating = true
 
-        let option = selectedModel
+        let mode = agentSettings.mode
         let token = loadToken
+
         generationTask = Task { [weak self] in
             guard let self else { return }
             defer {
                 if token == self.loadToken, !Task.isCancelled { self.isGenerating = false }
             }
 
-            // 1. Monta o contexto com os dados do app (sem IA).
+            // 1. Monta o contexto biométrico anonimizado com os dados do app (sem coordenadas GPS).
             let scope = HealthContextBuilder.scope(for: question)
             self.lastScope = scope
             let snapshot = await appState.makeAssistantSnapshot()
             let context = HealthContextBuilder.build(snapshot: snapshot, scope: scope)
+            let systemContext = HealthContextBuilder.systemInstructions + "\n\nDADOS:\n" + context
 
-            // 2. Conversa = instruções + dados + turnos anteriores + pergunta.
-            var chat: [Chat.Message] = [
-                .system(HealthContextBuilder.systemInstructions + "\n\nDADOS:\n" + context)
-            ]
-            for turn in previousTurns where !turn.text.isEmpty {
-                chat.append(turn.role == .user ? .user(turn.text) : .assistant(Self.cleaned(turn.text)))
-            }
-            chat.append(.user(question))
-
-            let session = ChatSession(
-                container,
-                generateParameters: GenerateParameters(maxTokens: 500, temperature: 0.3, topP: 0.9),
-                additionalContext: option.additionalContext
-            )
-
-            // 3. Gera a resposta em streaming.
-            do {
-                var raw = ""
-                for try await chunk in session.streamResponse(to: chat) {
-                    if Task.isCancelled { break }
-                    raw += chunk
-                    self.updateAnswer(at: answerIndex, with: Self.cleaned(raw))
+            var agentHistory: [AgentChatMessage] = previousTurns
+                .filter { !$0.text.isEmpty }
+                .map { turn in
+                    AgentChatMessage(
+                        role: turn.role == .user ? .user : .assistant,
+                        content: turn.role == .user ? turn.text : Self.cleaned(turn.text)
+                    )
                 }
-                if Self.cleaned(raw).isEmpty {
-                    self.updateAnswer(at: answerIndex, with: "Não consegui gerar uma resposta. Tente perguntar de outro jeito.")
-                }
-            } catch {
-                self.updateAnswer(at: answerIndex, with: "Erro ao gerar a resposta: \(error.localizedDescription)")
+            agentHistory.append(AgentChatMessage(role: .user, content: question))
+
+            switch mode {
+            case .cloud:
+                await self.sendViaCloudWithOptionalFallback(
+                    messages: agentHistory,
+                    systemContext: systemContext,
+                    answerIndex: answerIndex
+                )
+            case .local:
+                await self.sendViaLocalStreaming(
+                    messages: agentHistory,
+                    systemContext: systemContext,
+                    answerIndex: answerIndex
+                )
             }
         }
+    }
+
+    private func sendViaCloudWithOptionalFallback(
+        messages: [AgentChatMessage],
+        systemContext: String,
+        answerIndex: Int
+    ) async {
+        let apiKey = KeychainHelper.readAPIKey() ?? ""
+        let cloudProvider = OpenAICompatibleAgentProvider(
+            baseURLString: agentSettings.baseURL,
+            apiKey: apiKey,
+            modelID: agentSettings.modelID
+        )
+        let localFallback: (any VitalAgentProvider)? = agentSettings.autoFallbackToLocalWhenOffline
+            ? makeLocalProvider()
+            : nil
+
+        let router = FallbackAgentRouter(
+            primary: cloudProvider,
+            fallback: localFallback,
+            fallbackEnabled: agentSettings.autoFallbackToLocalWhenOffline
+        )
+
+        do {
+            let response = try await router.send(messages: messages, systemContext: systemContext)
+            guard !Task.isCancelled else { return }
+            updateAnswer(
+                at: answerIndex,
+                text: response.text,
+                modelBadge: response.providerDisplayName,
+                notice: response.fallbackNotice
+            )
+        } catch {
+            guard !Task.isCancelled else { return }
+            updateAnswer(
+                at: answerIndex,
+                text: "Não foi possível responder: \(error.localizedDescription)",
+                modelBadge: cloudProvider.displayName,
+                notice: nil
+            )
+        }
+    }
+
+    private func sendViaLocalStreaming(
+        messages: [AgentChatMessage],
+        systemContext: String,
+        answerIndex: Int
+    ) async {
+        guard let container else {
+            updateAnswer(
+                at: answerIndex,
+                text: "Modelo local ainda não carregado. Aguarde ou recarregue o assistente.",
+                modelBadge: selectedModel.localBadgeTitle,
+                notice: nil
+            )
+            return
+        }
+
+        let chat = Self.buildMLXChat(messages: messages, systemContext: systemContext)
+        let session = ChatSession(
+            container,
+            generateParameters: GenerateParameters(maxTokens: 500, temperature: 0.3, topP: 0.9),
+            additionalContext: selectedModel.additionalContext
+        )
+
+        do {
+            var raw = ""
+            for try await chunk in session.streamResponse(to: chat) {
+                if Task.isCancelled { break }
+                raw += chunk
+                updateAnswer(
+                    at: answerIndex,
+                    text: Self.cleaned(raw),
+                    modelBadge: selectedModel.localBadgeTitle,
+                    notice: nil
+                )
+            }
+            if Self.cleaned(raw).isEmpty {
+                updateAnswer(
+                    at: answerIndex,
+                    text: "Não consegui gerar uma resposta. Tente perguntar de outro jeito.",
+                    modelBadge: selectedModel.localBadgeTitle,
+                    notice: nil
+                )
+            }
+        } catch {
+            updateAnswer(
+                at: answerIndex,
+                text: "Erro ao gerar a resposta: \(error.localizedDescription)",
+                modelBadge: selectedModel.localBadgeTitle,
+                notice: nil
+            )
+        }
+    }
+
+    /// Execução local não-streaming usada pelo protocolo `VitalAgentProvider` (ex.: fallback offline da nuvem).
+    private func runLocalInference(
+        messages: [AgentChatMessage],
+        systemContext: String
+    ) async throws -> String {
+        if container == nil {
+            guard isSelectedModelDownloaded else {
+                throw AgentProviderError.localModelUnavailable(
+                    "Sem conexão com a nuvem e o modelo \(selectedModel.localBadgeTitle) ainda não foi baixado para uso offline."
+                )
+            }
+            await loadModel()
+        }
+
+        guard let container else {
+            if case .failed(let msg) = phase {
+                throw AgentProviderError.localModelUnavailable(msg)
+            }
+            throw AgentProviderError.localModelUnavailable("Modelo local indisponível no momento.")
+        }
+
+        let chat = Self.buildMLXChat(messages: messages, systemContext: systemContext)
+        let session = ChatSession(
+            container,
+            generateParameters: GenerateParameters(maxTokens: 500, temperature: 0.3, topP: 0.9),
+            additionalContext: selectedModel.additionalContext
+        )
+
+        var raw = ""
+        for try await chunk in session.streamResponse(to: chat) {
+            if Task.isCancelled { break }
+            raw += chunk
+        }
+        let cleaned = Self.cleaned(raw)
+        guard !cleaned.isEmpty else {
+            throw AgentProviderError.emptyResponse
+        }
+        return cleaned
+    }
+
+    private static func buildMLXChat(messages: [AgentChatMessage], systemContext: String) -> [Chat.Message] {
+        var chat: [Chat.Message] = [.system(systemContext)]
+        for msg in messages {
+            switch msg.role {
+            case .system: chat.append(.system(msg.content))
+            case .user: chat.append(.user(msg.content))
+            case .assistant: chat.append(.assistant(msg.content))
+            }
+        }
+        return chat
     }
 
     func stopGenerating() {
@@ -231,12 +488,32 @@ final class HealthAssistant {
         isGenerating = false
     }
 
-    private func updateAnswer(at index: Int, with text: String) {
+    private func updateAnswer(at index: Int, text: String, modelBadge: String?, notice: String?) {
         guard messages.indices.contains(index) else { return }
         messages[index].text = text
+        if let modelBadge {
+            messages[index].modelBadge = modelBadge
+        }
+        messages[index].notice = notice
     }
 
     static func cleaned(_ text: String) -> String {
         HealthAssistantTextCleaner.clean(text)
+    }
+
+    // MARK: - Persistência de AgentSettings
+
+    private func persistAgentSettings() {
+        if let encoded = try? JSONEncoder().encode(agentSettings) {
+            defaults.set(encoded, forKey: Self.settingsKey)
+        }
+    }
+
+    private static func loadAgentSettings(from defaults: UserDefaults) -> AgentSettings {
+        guard let data = defaults.data(forKey: Self.settingsKey),
+              let decoded = try? JSONDecoder().decode(AgentSettings.self, from: data) else {
+            return .default
+        }
+        return decoded
     }
 }

@@ -187,7 +187,7 @@ struct DiagnosticView: View {
                 .font(Theme.Typography.headline)
                 .foregroundStyle(Theme.Colors.textPrimary)
 
-            diagnosticRow(title: "Etapa", value: "Fase A10: Assistente IA Local (MLX), Bateria sequencial e UI refinada")
+            diagnosticRow(title: "Etapa", value: "Fase A10+: Assistente IA Híbrido (OpenAI-compatible + Qwen 1.7B Local MLX + Keychain)")
             diagnosticRow(title: "Bundle ID", value: Bundle.main.bundleIdentifier ?? "Indisponível")
             diagnosticRow(title: "Versão do iOS", value: ProcessInfo.processInfo.operatingSystemVersionString)
             diagnosticRow(
