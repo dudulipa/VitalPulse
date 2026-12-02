@@ -296,7 +296,7 @@ final class AgentProviderTests: XCTestCase {
         )
         let journalEntry = DailyJournalEntry(
             dayKey: DayKey.string(for: reference, calendar: calendar),
-            selectedTagIDs: ["hydration", "late_caffeine"],
+            selectedTagIDs: ["hydration_ok", "caffeine_late"],
             note: "Energia boa após o treino"
         )
 
@@ -324,6 +324,7 @@ final class AgentProviderTests: XCTestCase {
         XCTAssertTrue(context.contains("BATERIA CORPORAL:"))
         XCTAssertTrue(context.contains("FADIGA:"))
         XCTAssertTrue(context.contains("Hidratação em dia"))
+        XCTAssertTrue(context.contains("Cafeína tarde"))
         XCTAssertTrue(context.contains("Corrida"))
         XCTAssertTrue(context.contains("6.8 km") || context.contains("6.9 km"))
 
