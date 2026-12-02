@@ -97,9 +97,9 @@ enum VitalTheme {
 
         // Body Battery Arc & Readiness Dynamic Colors
         static let arcTrack = dynamicWhiteAlpha(lightHex: 0x0F172A, lightAlpha: 0.10, darkWhiteAlpha: 0.12)
-        static let readinessReady = dynamic(light: 0x059669, dark: 0x2DD4A0)
-        static let readinessModerate = dynamic(light: 0xD97706, dark: 0xFB923C)
-        static let readinessRecover = dynamic(light: 0xE11D48, dark: 0xFB7185)
+        static let readinessReady = dynamic(light: 0x059669, dark: 0x2EE8A5)
+        static let readinessModerate = dynamic(light: 0xD97706, dark: 0xFF9F0A)
+        static let readinessRecover = dynamic(light: 0xE11D48, dark: 0xFF453A)
 
         // Vitals Circular Icon Badges (28x28pt)
         static let badgeSleep = dynamic(light: 0x4F46E5, dark: 0x6366F1)

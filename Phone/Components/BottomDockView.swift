@@ -4,12 +4,14 @@ struct BottomDockView: View {
     @Binding var selectedTab: VitalTab
     @Namespace private var dockNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         VitalGlassContainer {
             HStack(spacing: Theme.Spacing.xxs) {
                 ForEach(VitalTab.allCases) { tab in
                     let isSelected = tab == selectedTab
+                    let tabColor = Theme.Colors.tabAccent(for: tab)
                     Button {
                         if reduceMotion {
                             selectedTab = tab
@@ -31,7 +33,7 @@ struct BottomDockView: View {
                                 .allowsTightening(true)
                         }
                         .foregroundStyle(
-                            isSelected ? Theme.Colors.accent : Theme.Colors.textSecondary
+                            isSelected ? tabColor : Theme.Colors.textSecondary
                         )
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, Theme.Spacing.xs)
@@ -39,7 +41,14 @@ struct BottomDockView: View {
                         .background {
                             if isSelected {
                                 Capsule()
-                                    .fill(VitalTheme.Palette.dockActivePillFill)
+                                    .fill(Theme.Colors.tabAccentSoft(for: tab, colorScheme: colorScheme))
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(
+                                                tabColor.opacity(Theme.Sizes.dockActivePillBorderOpacity),
+                                                lineWidth: Theme.Sizes.borderWidth
+                                            )
+                                    )
                                     .matchedGeometryEffect(id: "activeTabPill", in: dockNamespace)
                             }
                         }

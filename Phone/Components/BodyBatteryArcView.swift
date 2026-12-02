@@ -44,13 +44,25 @@ private struct ArcSlidingThumbView: View, Animatable {
 
             ZStack {
                 Circle()
-                    .fill(tint.opacity(0.26))
+                    .fill(tint.opacity(Theme.Sizes.arcThumbHaloOpacity))
                     .frame(width: haloDiameter, height: haloDiameter)
 
                 Circle()
                     .fill(tint)
                     .frame(width: dotDiameter, height: dotDiameter)
-                    .shadow(color: tint.opacity(0.65), radius: 6, x: 0, y: 0)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                Theme.Colors.arcThumbRing,
+                                lineWidth: Theme.Sizes.arcThumbRingWidth
+                            )
+                    )
+                    .shadow(
+                        color: tint.opacity(Theme.Sizes.arcThumbShadowOpacity),
+                        radius: Theme.Sizes.arcThumbShadowRadius,
+                        x: 0,
+                        y: 0
+                    )
             }
             .position(x: x, y: y)
         }
@@ -59,6 +71,7 @@ private struct ArcSlidingThumbView: View, Animatable {
 
 struct BodyBatteryArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     let value: Int?
     let progress: Double
@@ -70,12 +83,25 @@ struct BodyBatteryArcView: View {
     private static let startAngleDegrees: Double = 270.0 - (VitalTheme.Layout.arcSweepDegrees / 2.0) // 152.5°
     private static let endAngleDegrees: Double = 270.0 + (VitalTheme.Layout.arcSweepDegrees / 2.0)   // 387.5°
 
+    private var clampedProgress: Double {
+        min(max(progress, 0.0), 1.0)
+    }
+
     private var dynamicColor: Color {
         VitalTheme.Palette.readinessColor(for: value)
     }
 
     private var readinessStatus: ReadinessStatus {
         ReadinessEngine.status(for: value)
+    }
+
+    private var arcSpringAnimation: Animation? {
+        reduceMotion
+            ? nil
+            : .spring(
+                response: Theme.Sizes.ringSpringResponse,
+                dampingFraction: Theme.Sizes.ringSpringDamping
+            )
     }
 
     var body: some View {
@@ -93,7 +119,20 @@ struct BodyBatteryArcView: View {
         let radius = circleDiameter / 2.0
 
         return ZStack {
-            // Trilha de fundo do arco (~235°) posicionada exatamente dentro do frame sem invadir o cabeçalho
+            // Brilho radial ambiente muito sutil atrás do arco para profundidade imediata
+            if value != nil {
+                Circle()
+                    .fill(Theme.Colors.heroAmbientGlow(for: dynamicColor, colorScheme: colorScheme))
+                    .frame(
+                        width: Theme.Sizes.arcAmbientGlowSize,
+                        height: Theme.Sizes.arcAmbientGlowSize
+                    )
+                    .offset(y: VitalTheme.Layout.arcCenterYOffset)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            // Trilha de fundo do arco (~235°)
             OpenBatteryArcShape(
                 startAngleDegrees: Self.startAngleDegrees,
                 endAngleDegrees: Self.endAngleDegrees
@@ -105,10 +144,32 @@ struct BodyBatteryArcView: View {
             .frame(width: circleDiameter, height: circleDiameter)
             .offset(y: VitalTheme.Layout.arcCenterYOffset)
 
-            // Indicador luminoso deslizante com halo translúcido
+            // Trecho ativo preenchido com gradiente luminoso e vibrante (0 até o nível atual)
+            if value != nil && clampedProgress > 0.001 {
+                OpenBatteryArcShape(
+                    startAngleDegrees: Self.startAngleDegrees,
+                    endAngleDegrees: Self.endAngleDegrees
+                )
+                .trim(from: 0, to: clampedProgress)
+                .stroke(
+                    Theme.Colors.batteryGradient(for: value),
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                )
+                .shadow(
+                    color: dynamicColor.opacity(Theme.Sizes.arcGlowShadowOpacity),
+                    radius: Theme.Sizes.arcGlowShadowRadius,
+                    x: 0,
+                    y: 0
+                )
+                .frame(width: circleDiameter, height: circleDiameter)
+                .offset(y: VitalTheme.Layout.arcCenterYOffset)
+                .animation(arcSpringAnimation, value: clampedProgress)
+            }
+
+            // Indicador luminoso deslizante na ponta do arco preenchido
             if value != nil {
                 ArcSlidingThumbView(
-                    progress: progress,
+                    progress: clampedProgress,
                     startAngleDegrees: Self.startAngleDegrees,
                     sweepDegrees: VitalTheme.Layout.arcSweepDegrees,
                     arcRadius: radius,
@@ -118,15 +179,7 @@ struct BodyBatteryArcView: View {
                 )
                 .frame(width: circleDiameter, height: circleDiameter)
                 .offset(y: VitalTheme.Layout.arcCenterYOffset)
-                .animation(
-                    reduceMotion
-                        ? nil
-                        : .spring(
-                            response: Theme.Sizes.ringSpringResponse,
-                            dampingFraction: Theme.Sizes.ringSpringDamping
-                        ),
-                    value: progress
-                )
+                .animation(arcSpringAnimation, value: clampedProgress)
             }
 
             // Número central + botão interativo de Readiness ("Ready >")
@@ -180,9 +233,23 @@ struct BodyBatteryArcView: View {
                 )
                 .frame(width: diameter, height: diameter)
 
+                if value != nil && clampedProgress > 0.001 {
+                    OpenBatteryArcShape(
+                        startAngleDegrees: Self.startAngleDegrees,
+                        endAngleDegrees: Self.endAngleDegrees
+                    )
+                    .trim(from: 0, to: clampedProgress)
+                    .stroke(
+                        Theme.Colors.batteryGradient(for: value),
+                        style: StrokeStyle(lineWidth: VitalTheme.Layout.arcCompactLineWidth, lineCap: .round)
+                    )
+                    .frame(width: diameter, height: diameter)
+                    .animation(arcSpringAnimation, value: clampedProgress)
+                }
+
                 if value != nil {
                     ArcSlidingThumbView(
-                        progress: progress,
+                        progress: clampedProgress,
                         startAngleDegrees: Self.startAngleDegrees,
                         sweepDegrees: VitalTheme.Layout.arcSweepDegrees,
                         arcRadius: diameter / 2.0,
@@ -191,6 +258,7 @@ struct BodyBatteryArcView: View {
                         tint: dynamicColor
                     )
                     .frame(width: diameter, height: diameter)
+                    .animation(arcSpringAnimation, value: clampedProgress)
                 }
 
                 Text(displayText)

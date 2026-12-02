@@ -233,6 +233,53 @@ final class ActivityEngineTests: XCTestCase {
         XCTAssertEqual(store.goals.maxHeartRateBpm, 190)
     }
 
+    // MARK: - 6. Ganho de Elevação GPS (proteção contra nil, ruído mínimo e acumulação positiva)
+
+    func testElevationGainFiltersNoiseHandlesNilAndComputesPositiveClimb() {
+        // 1. Sem coordenadas ou sem altitudes válidas -> nil
+        XCTAssertNil(ActivityEngine.computeElevationGainMeters(from: []))
+        let nilAltCoords = [
+            GeoCoordinate(latitude: -23.58, longitude: -46.65, altitudeMeters: nil, timestamp: baseDate),
+            GeoCoordinate(latitude: -23.59, longitude: -46.66, altitudeMeters: nil, timestamp: baseDate)
+        ]
+        XCTAssertNil(ActivityEngine.computeElevationGainMeters(from: nilAltCoords))
+
+        let singleValidAlt = [
+            GeoCoordinate(latitude: -23.58, longitude: -46.65, altitudeMeters: 760.0, timestamp: baseDate),
+            GeoCoordinate(latitude: -23.59, longitude: -46.66, altitudeMeters: nil, timestamp: baseDate)
+        ]
+        XCTAssertNil(ActivityEngine.computeElevationGainMeters(from: singleValidAlt))
+
+        // 2. Ruído barométrico pequeno (< 1.5 m) deve resultar em 0 m (sem inflar ganho artificial)
+        let noisyFlatAltitudes: [Double] = [760.0, 760.6, 759.8, 760.4, 760.1, 760.9, 759.9]
+        let noisyFlatCoords = noisyFlatAltitudes.enumerated().map { idx, alt in
+            GeoCoordinate(
+                latitude: -23.58 + Double(idx) * 0.0001,
+                longitude: -46.65,
+                altitudeMeters: alt,
+                timestamp: baseDate.addingTimeInterval(Double(idx) * 10)
+            )
+        }
+        let flatGain = ActivityEngine.computeElevationGainMeters(from: noisyFlatCoords)
+        XCTAssertNotNil(flatGain)
+        XCTAssertEqual(flatGain ?? -1, 0.0, accuracy: 0.001)
+
+        // 3. Subida (+12 m), micro-ruído (+0.4 m), descida (-7 m) e nova subida (+20 m) -> total 32 m
+        // Inclui pontos com altitude nil e NaN no meio para garantir sanitização segura
+        let climbAltitudes: [Double?] = [100.0, nil, 112.0, 112.4, .nan, 105.0, 125.0]
+        let climbCoords = climbAltitudes.enumerated().map { idx, alt in
+            GeoCoordinate(
+                latitude: -23.58 + Double(idx) * 0.0002,
+                longitude: -46.65,
+                altitudeMeters: alt,
+                timestamp: baseDate.addingTimeInterval(Double(idx) * 15)
+            )
+        }
+        let climbGain = ActivityEngine.computeElevationGainMeters(from: climbCoords)
+        XCTAssertNotNil(climbGain)
+        XCTAssertEqual(climbGain ?? 0, 32.0, accuracy: 0.01)
+    }
+
     // MARK: - Helpers
 
     private func makeWorkout(

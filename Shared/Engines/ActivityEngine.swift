@@ -5,6 +5,7 @@ enum ActivityEngine {
     static let sportBaselineWindowDays: Int = 90
     static let sportBaselineMinimumWorkouts: Int = 3
     static let maxMapRoutePoints: Int = 1000
+    static let elevationNoiseThresholdMeters: Double = 1.5
 
     static let recoveryWindowToleranceSeconds: Double = 15.0
     static let recoveryOneMinuteOffsetSeconds: Double = 60.0
@@ -221,5 +222,32 @@ enum ActivityEngine {
             result.append(coordinates[sourceIdx])
         }
         return result
+    }
+
+    // MARK: - 5. Ganho Positivo de Elevação a partir de Rota GPS
+
+    /// Calcula o ganho positivo acumulado de elevação (em metros) usando histerese simples
+    /// para descartar ruído barométrico/GPS abaixo de `elevationNoiseThresholdMeters`.
+    static func computeElevationGainMeters(from coordinates: [GeoCoordinate]) -> Double? {
+        let validAltitudes = coordinates.compactMap { coord -> Double? in
+            guard let alt = coord.altitudeMeters, alt.isFinite else { return nil }
+            return alt
+        }
+        guard validAltitudes.count >= 2 else { return nil }
+
+        var totalGain = 0.0
+        var anchorAltitude = validAltitudes[0]
+
+        for altitude in validAltitudes.dropFirst() {
+            let delta = altitude - anchorAltitude
+            if delta >= elevationNoiseThresholdMeters {
+                totalGain += delta
+                anchorAltitude = altitude
+            } else if delta <= -elevationNoiseThresholdMeters {
+                anchorAltitude = altitude
+            }
+        }
+
+        return totalGain.isFinite ? totalGain : nil
     }
 }

@@ -8,6 +8,7 @@ struct VitalsView: View {
         let id: String
         let title: String
         let icon: String
+        let iconColor: Color
         let primaryValue: String
         let unit: String
         let statusText: String
@@ -202,12 +203,12 @@ struct VitalsView: View {
 
     private func minimalGridCard(_ item: VitalCardItem) -> some View {
         HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            // Coluna esquerda: Título (ícone monocromático + rótulo), Valor + Unidade, Status (ícone + 1 palavra)
+            // Coluna esquerda: Título (ícone colorido temático + rótulo), Valor + Unidade, Status (ícone + 1 palavra)
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(item.icon)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(item.iconColor)
 
                     Text(item.title)
                         .font(Theme.Typography.captionBold)
@@ -253,7 +254,8 @@ struct VitalsView: View {
                 tint: item.statusStyle.color
             )
         }
-        .vitalCardStyle(
+        .vitalTintedCardStyle(
+            tint: item.iconColor,
             horizontalPadding: Theme.Spacing.cardHorizontal,
             verticalPadding: Theme.Spacing.cardVertical,
             cornerRadius: Theme.Radius.card
@@ -265,8 +267,10 @@ struct VitalsView: View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             VitalSymbol(item.icon)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .frame(width: VitalTheme.Layout.vitalBadgeSize)
+                .foregroundStyle(item.iconColor)
+                .frame(width: VitalTheme.Layout.vitalBadgeSize, height: VitalTheme.Layout.vitalBadgeSize)
+                .background(item.iconColor.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
+                .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(item.title)
@@ -298,7 +302,7 @@ struct VitalsView: View {
                 }
             }
         }
-        .vitalCardStyle(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
+        .vitalTintedCardStyle(tint: item.iconColor, padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
     }
 
     // MARK: - Build 6 Vitals Cards
@@ -314,6 +318,7 @@ struct VitalsView: View {
             id: "sleep",
             title: "Sono",
             icon: "bed.double.fill",
+            iconColor: Theme.Colors.metricSleep,
             primaryValue: hasSleep ? raw.sleepSummary.formattedTotalAsleep : "--",
             unit: "",
             statusText: sleepBadge.text,
@@ -338,6 +343,7 @@ struct VitalsView: View {
             id: "fatigue",
             title: "Fadiga",
             icon: "flame.fill",
+            iconColor: Theme.Colors.metricFatigue,
             primaryValue: Self.formatDecimal(fatigue.atl7d, digits: 1),
             unit: "ATL",
             statusText: fatigueStatus.text,
@@ -361,6 +367,7 @@ struct VitalsView: View {
             id: "hrv",
             title: "VFC (SDNN)",
             icon: "waveform.path.ecg",
+            iconColor: Theme.Colors.metricHRV,
             primaryValue: raw.hrvAverageMs.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.hrvAverageMs != nil ? "ms" : "",
             statusText: hrvBadge.text,
@@ -385,6 +392,7 @@ struct VitalsView: View {
             id: "sleep_hr",
             title: "FC Sono",
             icon: "heart.fill",
+            iconColor: Theme.Colors.metricHeartRate,
             primaryValue: effectiveHR.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: effectiveHR != nil ? "bpm" : "",
             statusText: hrBadge.text,
@@ -407,6 +415,7 @@ struct VitalsView: View {
             id: "resp_rate",
             title: "Resp.",
             icon: "wind",
+            iconColor: Theme.Colors.metricResp,
             primaryValue: raw.respiratoryRateSummary.avg.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.respiratoryRateSummary.avg != nil ? "rpm" : "",
             statusText: respBadge.text,
@@ -429,6 +438,7 @@ struct VitalsView: View {
             id: "wrist_temp",
             title: "Temp.",
             icon: "thermometer.medium",
+            iconColor: Theme.Colors.metricTemp,
             primaryValue: raw.wristTemperatureCelsius.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.wristTemperatureCelsius != nil ? "°C" : "",
             statusText: tempBadge.text,

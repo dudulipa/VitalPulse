@@ -56,7 +56,7 @@ struct VerticalBaselineGaugeView: View {
                 let fillCenterY = fillBottomY - (fillHeight / 2)
 
                 Capsule()
-                    .fill(tint.opacity(Theme.Sizes.verticalGaugeFillOpacity))
+                    .fill(Theme.Colors.verticalGaugeGradient(for: tint))
                     .frame(width: fillWidth, height: fillHeight)
                     .position(x: width / 2, y: fillCenterY)
 

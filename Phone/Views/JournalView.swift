@@ -170,7 +170,7 @@ struct JournalView: View {
                 currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
                 progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
                 achieved: sleepMinutes >= goals.sleepTargetMinutes,
-                ringTint: Theme.Colors.accent,
+                ringTint: Theme.Colors.metricSleep,
                 historyMetric: .sleepDuration,
                 inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
             ),
@@ -182,7 +182,7 @@ struct JournalView: View {
                 currentValue: Self.formatInt(steps),
                 progress: Double(steps) / Double(max(1, goals.stepsTarget)),
                 achieved: steps >= goals.stepsTarget,
-                ringTint: Theme.Colors.stressCalm,
+                ringTint: Theme.Colors.metricDistance,
                 historyMetric: .steps,
                 inputs: []
             ),
@@ -194,7 +194,7 @@ struct JournalView: View {
                 currentValue: "\(Self.formatInt(activeKcal)) kcal",
                 progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
                 achieved: activeKcal >= goals.activeEnergyTargetKcal,
-                ringTint: Theme.Colors.statusHigh,
+                ringTint: Theme.Colors.metricCalories,
                 historyMetric: .activeEnergy,
                 inputs: []
             ),
@@ -208,7 +208,7 @@ struct JournalView: View {
                 currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
                 progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
                 achieved: !dayWorkouts.isEmpty,
-                ringTint: Theme.Colors.statusGood,
+                ringTint: Theme.Colors.metricHeroLime,
                 historyMetric: .workoutDuration,
                 inputs: []
             )
@@ -217,7 +217,7 @@ struct JournalView: View {
 
     private func goalListRow(_ item: GoalRowItem) -> some View {
         let clamped = min(max(item.progress, 0.0), 1.0)
-        let activeColor = item.achieved ? Theme.Colors.statusGood : item.ringTint
+        let ringColor = item.ringTint
 
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
@@ -230,7 +230,7 @@ struct JournalView: View {
                     Circle()
                         .trim(from: 0, to: clamped)
                         .stroke(
-                            activeColor,
+                            ringColor,
                             style: StrokeStyle(
                                 lineWidth: Theme.Sizes.goalRowRingLineWidth,
                                 lineCap: .round
@@ -249,7 +249,7 @@ struct JournalView: View {
 
                     VitalSymbol(item.icon)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(activeColor)
+                        .foregroundStyle(ringColor)
                 }
                 .frame(
                     width: Theme.Sizes.goalRowRingDiameter,
@@ -274,7 +274,7 @@ struct JournalView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text(item.currentValue)
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(ringColor)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -282,7 +282,7 @@ struct JournalView: View {
                     if item.achieved {
                         VitalSymbol("checkmark.circle.fill")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.statusGood)
+                            .foregroundStyle(ringColor)
                     }
 
                     VitalSymbol("chevron.right")
@@ -343,21 +343,13 @@ struct JournalView: View {
     }
 
     private func pillTagChip(_ tag: HabitTagDefinition, isSelected: Bool) -> some View {
-        let selectedFg: Color = switch tag.category {
-        case .positivo: Theme.Colors.liveBadgeForeground
-        case .atencao: Theme.Colors.warningForeground
-        case .neutro: Theme.Colors.accent
+        let accent: Color = switch tag.category {
+        case .positivo: Theme.Colors.metricHRV
+        case .atencao: Theme.Colors.metricFatigue
+        case .neutro: Theme.Colors.metricDistance
         }
-        let selectedBg: Color = switch tag.category {
-        case .positivo: Theme.Colors.liveBadgeBackground
-        case .atencao: Theme.Colors.warningSoft
-        case .neutro: Theme.Colors.accentSoft
-        }
-        let selectedBorder: Color = switch tag.category {
-        case .positivo: Theme.Colors.statusGood
-        case .atencao: Theme.Colors.statusHigh
-        case .neutro: Theme.Colors.accent
-        }
+        let selectedBg = accent.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
+        let selectedBorder = accent.opacity(Theme.Sizes.badgeBorderOpacity)
 
         return Button {
             appState.toggleJournalTag(tag.id)
@@ -365,11 +357,11 @@ struct JournalView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 VitalSymbol(tag.symbolName)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textSecondary)
+                    .foregroundStyle(isSelected ? accent : Theme.Colors.textSecondary)
 
                 Text(tag.title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(isSelected ? selectedFg : Theme.Colors.textPrimary)
+                    .foregroundStyle(isSelected ? accent : Theme.Colors.textPrimary)
                     .lineLimit(1)
             }
             .padding(.horizontal, Theme.Sizes.chipHorizontalPadding)

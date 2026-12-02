@@ -198,7 +198,7 @@ struct StressView: View {
 
                 Text(value)
                     .font(Theme.Typography.metricValue)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(color)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -217,7 +217,7 @@ struct StressView: View {
                 }
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalInnerCard(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
+            .vitalTintedCardStyle(tint: color, padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -262,6 +262,17 @@ struct StressView: View {
 
                             ForEach(series.segments) { segment in
                                 ForEach(segment.points) { point in
+                                    if !segment.isInterpolated {
+                                        AreaMark(
+                                            x: .value("Hora", point.hourOfDay),
+                                            yStart: .value("Base", 0),
+                                            yEnd: .value("Stress", point.value),
+                                            series: .value("Segmento", segment.segmentID)
+                                        )
+                                        .interpolationMethod(.monotone)
+                                        .foregroundStyle(Theme.Colors.stressAreaGradient())
+                                    }
+
                                     LineMark(
                                         x: .value("Hora", point.hourOfDay),
                                         y: .value("Stress", point.value),
@@ -284,17 +295,7 @@ struct StressView: View {
                                     .foregroundStyle(
                                         segment.isInterpolated
                                             ? AnyShapeStyle(Theme.Colors.mockBadgeForeground)
-                                            : AnyShapeStyle(
-                                                LinearGradient(
-                                                    stops: [
-                                                        .init(color: VitalTheme.Palette.matrixLow, location: 0.0),
-                                                        .init(color: VitalTheme.Palette.matrixNormal, location: 0.5),
-                                                        .init(color: VitalTheme.Palette.matrixHigh, location: 1.0)
-                                                    ],
-                                                    startPoint: .bottom,
-                                                    endPoint: .top
-                                                )
-                                            )
+                                            : AnyShapeStyle(Theme.Colors.stressCurveGradient())
                                     )
                                 }
                             }
@@ -596,7 +597,7 @@ struct StressLevelsDonutView: View {
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
                         Text("\(item.periodCount)")
                             .font(Theme.Typography.title)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(color)
                             .monospacedDigit()
                         Text(item.periodCount == 1 ? "período" : "períodos")
                             .font(Theme.Typography.caption)

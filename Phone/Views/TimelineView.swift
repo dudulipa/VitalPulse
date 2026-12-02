@@ -78,7 +78,7 @@ struct TimelineView: View {
                 value: "+\(battery.charged)",
                 subtitle: "Sono e repouso",
                 icon: "arrow.up.right.circle.fill",
-                accent: Theme.Colors.batteryHigh,
+                accent: Theme.Colors.metricHRV,
                 historyMetric: .bodyBatteryCharged,
                 inputs: battery.inputsBreakdown
             )
@@ -87,7 +87,7 @@ struct TimelineView: View {
                 value: "-\(battery.drained)",
                 subtitle: "Treinos e stress",
                 icon: "arrow.down.right.circle.fill",
-                accent: Theme.Colors.batteryLow,
+                accent: Theme.Colors.metricCalories,
                 historyMetric: .bodyBatteryDrained,
                 inputs: battery.inputsBreakdown
             )
@@ -142,7 +142,7 @@ struct TimelineView: View {
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
-            .vitalCardStyle(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
+            .vitalTintedCardStyle(tint: accent, padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.card)
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -213,13 +213,7 @@ struct TimelineView: View {
                             yEnd: .value("Bateria", point.batteryValue)
                         )
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Theme.Colors.timelineAreaTop, Theme.Colors.timelineAreaBottom],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .foregroundStyle(Theme.Colors.timelineAreaGradient())
 
                         LineMark(
                             x: .value("Hora", point.hourOfDay),
@@ -390,7 +384,7 @@ struct TimelineView: View {
                     if hasSleep {
                         eventRow(
                             icon: "bed.double.fill",
-                            accent: Theme.Colors.statusGood,
+                            accent: Theme.Colors.metricSleep,
                             title: "Sono • \(raw.sleepSummary.formattedTotalAsleep)",
                             subtitle: sleepWindowText(raw.sleepSummary),
                             trailing: "+\(summary.bodyBattery.charged)"
@@ -404,7 +398,7 @@ struct TimelineView: View {
                         let kcalText = workout.activeEnergyKcal.map { "\(Int($0.rounded())) kcal" } ?? "-- kcal"
                         eventRow(
                             icon: workout.sportSymbolName,
-                            accent: Theme.Colors.statusAlert,
+                            accent: Theme.Colors.sportAccent(for: workout.activityTypeCode),
                             title: "\(workout.activityName) • \(workout.formattedDuration)",
                             subtitle: "\(Self.formatTime(workout.startDate)) – \(Self.formatTime(workout.endDate)) • \(kcalText)",
                             trailing: workout.hasGPSRoute ? "GPS" : "Indoor"
@@ -434,7 +428,7 @@ struct TimelineView: View {
                     width: Theme.Sizes.dateNavButtonSize,
                     height: Theme.Sizes.dateNavButtonSize
                 )
-                .background(Theme.Colors.surfaceElevated)
+                .background(accent.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {

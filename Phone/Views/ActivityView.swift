@@ -125,21 +125,21 @@ struct ActivityView: View {
                     title: "Treinos",
                     value: "\(workouts.count)",
                     icon: "figure.run",
-                    tint: Theme.Colors.accent,
+                    tint: Theme.Colors.metricDistance,
                     historyMetric: .workoutCount
                 )
                 summaryTile(
                     title: "Tempo",
                     value: DurationFormatter.formatHoursMinutes(totalMinutes: totalDurationMinutes),
                     icon: "clock.fill",
-                    tint: Theme.Colors.statusGood,
+                    tint: Theme.Colors.metricTime,
                     historyMetric: .workoutDuration
                 )
                 summaryTile(
                     title: "Calorias",
                     value: "\(Self.formatInt(totalKcal)) kcal",
                     icon: "flame.fill",
-                    tint: Theme.Colors.statusHigh,
+                    tint: Theme.Colors.metricCalories,
                     historyMetric: .workoutActiveCalories
                 )
             }
@@ -170,12 +170,13 @@ struct ActivityView: View {
 
                 Text(value)
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(tint)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
-            .vitalCardStyle(
+            .vitalTintedCardStyle(
+                tint: tint,
                 horizontalPadding: Theme.Spacing.sm,
                 verticalPadding: Theme.Spacing.cardVertical,
                 cornerRadius: Theme.Radius.card
@@ -239,18 +240,20 @@ struct ActivityView: View {
     }
 
     private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
-        Button {
+        let sportColor = Theme.Colors.sportAccent(for: workout.activityTypeCode)
+
+        return Button {
             appState.selectedWorkoutForDetail = workout
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
                 VitalSymbol(workout.sportSymbolName)
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(sportColor)
                     .frame(
                         width: Theme.Sizes.iconButtonDiameter,
                         height: Theme.Sizes.iconButtonDiameter
                     )
-                    .background(Theme.Colors.accentSoft)
+                    .background(sportColor.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
                     .clipShape(Circle())
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -260,7 +263,7 @@ struct ActivityView: View {
                             .foregroundStyle(Theme.Colors.textPrimary)
                             .lineLimit(1)
 
-                        gpsBadge(hasGPS: workout.hasGPSRoute)
+                        gpsBadge(hasGPS: workout.hasGPSRoute, sportColor: sportColor)
                     }
 
                     Text(Self.formatWorkoutDate(workout.startDate))
@@ -272,14 +275,14 @@ struct ActivityView: View {
                         if let dist = workout.distanceMeters, dist > 0 {
                             Label(Self.formatDistance(dist), vitalSymbol: "point.topleft.down.curvedto.point.bottomright.up")
                                 .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .foregroundStyle(Theme.Colors.metricDistance)
                                 .monospacedDigit()
                         }
 
                         if let avgHR = workout.avgHeartRateBpm {
                             Label("\(Int(avgHR.rounded())) bpm", vitalSymbol: "heart.fill")
                                 .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .foregroundStyle(Theme.Colors.metricHeartRate)
                                 .monospacedDigit()
                         }
                     }
@@ -296,8 +299,8 @@ struct ActivityView: View {
 
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(Theme.Colors.metricCalories)
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
@@ -323,17 +326,17 @@ struct ActivityView: View {
         .accessibilityHint("Toque para ver mapa GPS, zonas cardíacas e baseline do esporte")
     }
 
-    private func gpsBadge(hasGPS: Bool) -> some View {
-        Text(hasGPS ? "GPS" : "Indoor")
+    private func gpsBadge(hasGPS: Bool, sportColor: Color) -> some View {
+        let fgColor = hasGPS ? Theme.Colors.metricHeroLime : sportColor
+        let bgColor = hasGPS
+            ? Theme.Colors.metricHeroLime.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
+            : sportColor.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
+        return Text(hasGPS ? "GPS" : "Indoor")
             .font(Theme.Typography.captionBold)
-            .foregroundStyle(
-                hasGPS ? Theme.Colors.liveBadgeForeground : Theme.Colors.textSecondary
-            )
+            .foregroundStyle(fgColor)
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
-            .background(
-                hasGPS ? Theme.Colors.liveBadgeBackground : Theme.Colors.surface
-            )
+            .background(bgColor)
             .clipShape(Capsule())
     }
 

@@ -148,6 +148,10 @@ struct WorkoutDetailData: Sendable, Codable, Equatable {
     let heartRateRecoveryBpm: Double?
     let heartRateRecoverySource: String
     let detailErrors: [String]
+
+    var elevationGainMeters: Double? {
+        ActivityEngine.computeElevationGainMeters(from: routeCoordinates)
+    }
 }
 
 extension RawWorkoutSummary {
