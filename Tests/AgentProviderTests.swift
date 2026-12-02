@@ -223,8 +223,8 @@ final class AgentProviderTests: XCTestCase {
             hasGPSRoute: true,
             routePointCount: 2,
             routePoints: [
-                GeoCoordinate(latitude: -23.587412, longitude: -46.657634),
-                GeoCoordinate(latitude: -23.591234, longitude: -46.661234)
+                RoutePoint(latitude: -23.587412, longitude: -46.657634, altitude: 760.0, timestamp: workoutStart),
+                RoutePoint(latitude: -23.591234, longitude: -46.661234, altitude: 762.0, timestamp: workoutEnd)
             ],
             sourceName: "Apple Watch"
         )
