@@ -128,15 +128,16 @@ final class HealthAssistant {
         MLX.Memory.cacheLimit = 32 * 1024 * 1024
 
         do {
+            let progressHandlers = LoadProgressHandlers(download: { [weak self] progress in
+                let fraction = progress.fractionCompleted
+                Task { @MainActor [weak self] in
+                    guard let self, case .downloading = self.phase else { return }
+                    self.phase = fraction >= 1 ? .loading : .downloading(fraction)
+                }
+            })
             let loaded = try await #huggingFaceLoadModelContainer(
                 configuration: option.configuration,
-                progress: .download { [weak self] progress in
-                    let fraction = progress.fractionCompleted
-                    Task { @MainActor [weak self] in
-                        guard let self, case .downloading = self.phase else { return }
-                        self.phase = fraction >= 1 ? .loading : .downloading(fraction)
-                    }
-                }
+                progress: progressHandlers
             )
             guard token == loadToken, option == selectedModel else { return }
             container = loaded
