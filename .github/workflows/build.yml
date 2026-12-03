@@ -1,4 +1,4 @@
-name: Build VitalPulse (Fase A8 - Rodada 4)
+name: Build VitalPulse (Fase A8 - Rodada 5)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    name: Unit Tests (Full Phase A + A8-R4 + A10 Suite)
+    name: Unit Tests (Full Phase A + A8-R5 + A10 Suite)
     runs-on: macos-26
 
     steps:
@@ -80,12 +80,12 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-A8-R4
+          name: unit-tests-log-A8-R5
           path: build/unit-tests.log
           if-no-files-found: warn
 
   build-ipa:
-    name: Build Unsigned IPA (iOS 17.0+)
+    name: Build Unsigned IPA (iOS 17.0+ / Liquid Glass iOS 26)
     runs-on: macos-26
 
     steps:
@@ -123,7 +123,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-A8-R4
+          name: xcodebuild-log-A8-R5
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -140,17 +140,17 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-A8-R4.ipa Payload
+        run: zip -qr VitalPulse-A8-R5.ipa Payload
 
-      - name: Upload VitalPulse-A8-R4 IPA artifact
+      - name: Upload VitalPulse-A8-R5 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A8-R4
-          path: VitalPulse-A8-R4.ipa
+          name: VitalPulse-A8-R5
+          path: VitalPulse-A8-R5.ipa
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (Light & Dark A8-R4)
+    name: Simulator Screenshots (3 Themes & Liquid Glass A8-R5)
     needs: unit-tests
     runs-on: macos-26
 
@@ -221,7 +221,7 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Boot simulator, install app, and capture A8-R4 screenshots
+      - name: Boot simulator, install app, and capture A8-R5 screenshots
         run: |
           set -o pipefail
           {
@@ -240,16 +240,17 @@ jobs:
             capture_screen() {
               local out_file="$1"
               local tab_name="$2"
-              local wait_secs="$3"
-              shift 3
+              local theme_name="$3"
+              local wait_secs="$4"
+              shift 4
               local extra_args=("$@")
-              echo "--- Capturing ${out_file} (tab=${tab_name}, extra=${extra_args[*]:-none}) ---"
+              echo "--- Capturing ${out_file} (tab=${tab_name}, theme=${theme_name}, extra=${extra_args[*]:-none}) ---"
               xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
               sleep 1
               if [ "${#extra_args[@]}" -gt 0 ]; then
-                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" "${extra_args[@]}"
+                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" "${extra_args[@]}"
               else
-                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name"
+                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name"
               fi
               sleep "$wait_secs"
               xcrun simctl io "$SIM_UDID" screenshot "$out_file"
@@ -262,9 +263,9 @@ jobs:
                 fi
                 echo "Retrying screenshot ${out_file} (attempt ${attempt}, size ${fsize} bytes)..."
                 if [ "${#extra_args[@]}" -gt 0 ]; then
-                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" "${extra_args[@]}" || true
+                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" "${extra_args[@]}" || true
                 else
-                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" || true
+                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" || true
                 fi
                 sleep 4
                 xcrun simctl io "$SIM_UDID" screenshot "$out_file"
@@ -272,29 +273,30 @@ jobs:
               done
             }
 
-            echo "=== 1. Light Mode (Vitals, Activity & Activity Detail GPS) ==="
+            echo "=== 1. Tema Claro (Light) ==="
             xcrun simctl ui "$SIM_UDID" appearance light
             xcrun simctl ui "$SIM_UDID" content_size large || true
-            capture_screen "screenshots/light_vitals.png" "vitals" 5
-            capture_screen "screenshots/light_activity.png" "activity" 5
-            capture_screen "screenshots/light_activity_detail.png" "activity" 7 -openFirstWorkoutDetail
+            capture_screen "screenshots/vitals_light.png" "vitals" "light" 5
 
-            echo "=== 2. Dark Mode (Vitals, Activity, Journal, Timeline & Activity Detail GPS) ==="
+            echo "=== 2. Tema Escuro (Cinza Grafite) ==="
             xcrun simctl ui "$SIM_UDID" appearance dark
-            capture_screen "screenshots/dark_vitals.png" "vitals" 5
-            capture_screen "screenshots/dark_activity.png" "activity" 5
-            capture_screen "screenshots/dark_journal.png" "journal" 5
-            capture_screen "screenshots/dark_timeline.png" "timeline" 5
-            capture_screen "screenshots/dark_activity_detail.png" "activity" 7 -openFirstWorkoutDetail
+            capture_screen "screenshots/vitals_dark_gray.png" "vitals" "darkGray" 5
+            capture_screen "screenshots/journal_dark_gray.png" "journal" "darkGray" 5
+            capture_screen "screenshots/timeline_dark_gray.png" "timeline" "darkGray" 5
+            capture_screen "screenshots/activity_detail_dark_gray.png" "activity" "darkGray" 7 -openFirstWorkoutDetail
+
+            echo "=== 3. Tema Mega Escuro (Preto Profundo) ==="
+            capture_screen "screenshots/vitals_mega_dark.png" "vitals" "megaDark" 5
+            capture_screen "screenshots/activity_detail_mega_dark.png" "activity" "megaDark" 7 -openFirstWorkoutDetail
 
             echo "=== Screenshots summary ==="
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-A8-R4-Screenshots artifact
+      - name: Upload VitalPulse-A8-R5-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-A8-R4-Screenshots
+          name: VitalPulse-A8-R5-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -302,6 +304,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-A8-R4
+          name: simulator-log-A8-R5
           path: build/sim/simulator.log
           if-no-files-found: warn

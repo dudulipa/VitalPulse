@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BodyBatteryRingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
 
     let value: Int?
     let progress: Double
@@ -19,14 +20,14 @@ struct BodyBatteryRingView: View {
     }
 
     private var ringColor: Color {
-        Theme.Colors.batteryColor(for: value)
+        theme.batteryColor(for: value)
     }
 
     var body: some View {
         VStack(spacing: Theme.Spacing.xxs) {
             ZStack {
                 Circle()
-                    .stroke(Theme.Colors.ringTrack, lineWidth: effectiveLineWidth)
+                    .stroke(theme.ringTrack, lineWidth: effectiveLineWidth)
 
                 Circle()
                     .trim(from: 0, to: progress)
@@ -51,7 +52,7 @@ struct BodyBatteryRingView: View {
                 VStack(spacing: 0) {
                     Text(displayText)
                         .font(isCompact ? Theme.Typography.subheadline : Theme.Typography.ringValue)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                         .lineLimit(1)
@@ -64,7 +65,7 @@ struct BodyBatteryRingView: View {
             if !isCompact {
                 Text("Bateria")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
             }
         }

@@ -3,6 +3,7 @@ import SwiftUI
 struct ActivityView: View {
     @Bindable var appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.vitalTheme) private var theme
 
     private var summaryColumns: [GridItem] {
         if dynamicTypeSize.isAccessibilitySize {
@@ -24,6 +25,8 @@ struct ActivityView: View {
         }
         .sheet(item: $appState.selectedWorkoutForDetail) { workout in
             WorkoutDetailView(appState: appState, workout: workout)
+                .environment(\.vitalTheme, appState.themePalette)
+                .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
         }
     }
 
@@ -34,17 +37,17 @@ struct ActivityView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text("Activity")
                     .font(Theme.Typography.largeTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("Treinos, baseline por esporte, GPS e zonas Z1–Z5")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             Spacer(minLength: Theme.Spacing.xs)
 
             if appState.isLoadingActivityWorkouts {
                 ProgressView()
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
             }
         }
     }
@@ -62,7 +65,7 @@ struct ActivityView: View {
                         Text(period.rawValue)
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(
-                                isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                                isSelected ? theme.textPrimary : theme.textSecondary
                             )
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -72,7 +75,7 @@ struct ActivityView: View {
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(VitalTheme.Palette.dockActivePillFill)
+                                        .fill(theme.segmentedActivePillFill)
                                 }
                             }
                             .contentShape(Capsule())
@@ -82,7 +85,7 @@ struct ActivityView: View {
                 }
             }
             .padding(Theme.Spacing.xxs)
-            .vitalLiquidGlass(in: Capsule(), interactive: true)
+            .vitalGlassCapsule(interactive: true)
         }
     }
 
@@ -101,21 +104,21 @@ struct ActivityView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 Text("Resumo (\(appState.selectedActivityPeriod.rawValue))")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(appState.modeLabel)
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(
                         appState.isMockMode
-                            ? Theme.Colors.mockBadgeForeground
-                            : Theme.Colors.liveBadgeForeground
+                            ? theme.mockBadgeForeground
+                            : theme.liveBadgeForeground
                     )
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(
                         appState.isMockMode
-                            ? Theme.Colors.mockBadgeBackground
-                            : Theme.Colors.liveBadgeBackground
+                            ? theme.mockBadgeBackground
+                            : theme.liveBadgeBackground
                     )
                     .clipShape(Capsule())
             }
@@ -125,21 +128,21 @@ struct ActivityView: View {
                     title: "Treinos",
                     value: "\(workouts.count)",
                     icon: "figure.run",
-                    tint: Theme.Colors.metricDistance,
+                    tint: theme.metricDistance,
                     historyMetric: .workoutCount
                 )
                 summaryTile(
                     title: "Tempo",
                     value: DurationFormatter.formatHoursMinutes(totalMinutes: totalDurationMinutes),
                     icon: "clock.fill",
-                    tint: Theme.Colors.metricTime,
+                    tint: theme.metricTime,
                     historyMetric: .workoutDuration
                 )
                 summaryTile(
                     title: "Calorias",
                     value: "\(Self.formatInt(totalKcal)) kcal",
                     icon: "flame.fill",
-                    tint: Theme.Colors.metricCalories,
+                    tint: theme.metricCalories,
                     historyMetric: .workoutActiveCalories
                 )
             }
@@ -163,7 +166,7 @@ struct ActivityView: View {
                         .foregroundStyle(tint)
                     Text(title)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -197,11 +200,11 @@ struct ActivityView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 Text("Treinos Recentes")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("\(appState.activityWorkouts.count) registro(s)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
 
@@ -240,7 +243,7 @@ struct ActivityView: View {
     }
 
     private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
-        let sportColor = Theme.Colors.sportAccent(for: workout.activityTypeCode)
+        let sportColor = theme.sportAccent(for: workout.activityTypeCode)
 
         return Button {
             appState.selectedWorkoutForDetail = workout
@@ -260,7 +263,7 @@ struct ActivityView: View {
                     HStack(spacing: Theme.Spacing.xs) {
                         Text(workout.activityName)
                             .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
 
                         gpsBadge(hasGPS: workout.hasGPSRoute, sportColor: sportColor)
@@ -268,21 +271,21 @@ struct ActivityView: View {
 
                     Text(Self.formatWorkoutDate(workout.startDate))
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
 
                     HStack(spacing: Theme.Spacing.sm) {
                         if let dist = workout.distanceMeters, dist > 0 {
                             Label(Self.formatDistance(dist), vitalSymbol: "point.topleft.down.curvedto.point.bottomright.up")
                                 .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.metricDistance)
+                                .foregroundStyle(theme.metricDistance)
                                 .monospacedDigit()
                         }
 
                         if let avgHR = workout.avgHeartRateBpm {
                             Label("\(Int(avgHR.rounded())) bpm", vitalSymbol: "heart.fill")
                                 .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.metricHeartRate)
+                                .foregroundStyle(theme.metricHeartRate)
                                 .monospacedDigit()
                         }
                     }
@@ -293,26 +296,26 @@ struct ActivityView: View {
                 VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
                     Text(workout.formattedDuration)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
 
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.metricCalories)
+                            .foregroundStyle(theme.metricCalories)
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
                         Text("-- kcal")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                 }
 
                 VitalSymbol("chevron.right")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
             .padding(.horizontal, Theme.Spacing.cardHorizontal)
             .padding(.vertical, Theme.Spacing.rowVertical)
@@ -327,10 +330,8 @@ struct ActivityView: View {
     }
 
     private func gpsBadge(hasGPS: Bool, sportColor: Color) -> some View {
-        let fgColor = hasGPS ? Theme.Colors.metricHeroLime : sportColor
-        let bgColor = hasGPS
-            ? Theme.Colors.metricHeroLime.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
-            : sportColor.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
+        let fgColor = hasGPS ? theme.metricHeroLime : sportColor
+        let bgColor = fgColor.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
         return Text(hasGPS ? "GPS" : "Indoor")
             .font(Theme.Typography.captionBold)
             .foregroundStyle(fgColor)

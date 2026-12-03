@@ -1,0 +1,115 @@
+import Foundation
+import SwiftUI
+import XCTest
+@testable import VitalPulse
+
+final class ThemeModeTests: XCTestCase {
+
+    // MARK: - 1. Persistência de AppThemeMode e Launch Argument (-appTheme)
+
+    @MainActor
+    func testThemeModePersistenceAndLaunchArgumentOverride() {
+        let suiteName = "VitalPulse.ThemeModeTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Falha ao criar UserDefaults isolado para teste")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VitalPulseThemeTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        func makeAppState(arguments: [String] = []) -> AppState {
+            AppState(
+                persistence: AppPersistence(defaults: defaults),
+                summaryCache: DailySummaryCache(baseURL: tempDir.appendingPathComponent("cache", isDirectory: true)),
+                journalStore: JournalStore(baseURL: tempDir.appendingPathComponent("journal", isDirectory: true)),
+                defaults: defaults,
+                arguments: arguments
+            )
+        }
+
+        // 1. Instalação limpa faz fallback seguro para .megaDark
+        let initial = makeAppState()
+        XCTAssertEqual(initial.selectedTheme, .megaDark)
+
+        // 2. Persistência de cada um dos 3 temas entre instâncias de AppState
+        for mode in AppThemeMode.allCases {
+            initial.selectedTheme = mode
+            XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)
+
+            let reloaded = makeAppState()
+            XCTAssertEqual(reloaded.selectedTheme, mode, "Tema \(mode.rawValue) deve persistir após reinício")
+            XCTAssertEqual(reloaded.themePalette.mode, mode)
+        }
+
+        // 3. Valor corrompido no UserDefaults não quebra e faz fallback seguro
+        defaults.set("invalid_theme_value", forKey: AppState.themeModeDefaultsKey)
+        let recovered = makeAppState()
+        XCTAssertEqual(recovered.selectedTheme, .megaDark)
+
+        // 4. Launch argument -appTheme sobrepõe preferência salva para captura de screenshots no CI
+        defaults.set(AppThemeMode.light.rawValue, forKey: AppState.themeModeDefaultsKey)
+        let forcedDarkGray = makeAppState(arguments: ["-useMockData", "-appTheme", "darkGray"])
+        XCTAssertEqual(forcedDarkGray.selectedTheme, .darkGray)
+
+        let forcedMegaDark = makeAppState(arguments: ["-useMockData", "-appTheme", "megaDark"])
+        XCTAssertEqual(forcedMegaDark.selectedTheme, .megaDark)
+
+        let forcedLight = makeAppState(arguments: ["-useMockData", "-appTheme", "light"])
+        XCTAssertEqual(forcedLight.selectedTheme, .light)
+    }
+
+    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite) e Mega Escuro
+
+    func testThreeThemePalettesHaveDistinctBackgroundsSurfacesAndLuminanceOrder() {
+        let light = ThemePalette.forMode(.light)
+        let darkGray = ThemePalette.forMode(.darkGray)
+        let megaDark = ThemePalette.forMode(.megaDark)
+
+        // Paletas completas devem ser distintas entre si
+        XCTAssertNotEqual(light, darkGray)
+        XCTAssertNotEqual(darkGray, megaDark)
+        XCTAssertNotEqual(light, megaDark)
+
+        // ColorScheme nativo do iOS
+        XCTAssertEqual(AppThemeMode.light.preferredColorScheme, .light)
+        XCTAssertEqual(AppThemeMode.darkGray.preferredColorScheme, .dark)
+        XCTAssertEqual(AppThemeMode.megaDark.preferredColorScheme, .dark)
+
+        // Fundos e superfícies devem ser genuinamente distintos entre Escuro (grafite) e Mega Escuro (preto profundo)
+        XCTAssertNotEqual(darkGray.backgroundHex, megaDark.backgroundHex)
+        XCTAssertNotEqual(darkGray.surfaceHex, megaDark.surfaceHex)
+        XCTAssertNotEqual(darkGray.surfaceElevatedHex, megaDark.surfaceElevatedHex)
+        XCTAssertNotEqual(darkGray.outerSectionHex, megaDark.outerSectionHex)
+        XCTAssertNotEqual(darkGray.background, megaDark.background)
+        XCTAssertNotEqual(darkGray.surface, megaDark.surface)
+
+        // Diferença em relação ao Claro
+        XCTAssertNotEqual(light.backgroundHex, darkGray.backgroundHex)
+        XCTAssertNotEqual(light.surfaceHex, darkGray.surfaceHex)
+        XCTAssertNotEqual(light.background, darkGray.background)
+
+        // Ordenação física de luminância: Claro > Escuro (cinza grafite) > Mega Escuro (preto profundo)
+        XCTAssertGreaterThan(Self.relativeLuminance(light.backgroundHex), Self.relativeLuminance(darkGray.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(darkGray.backgroundHex), Self.relativeLuminance(megaDark.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(darkGray.surfaceHex), Self.relativeLuminance(megaDark.surfaceHex))
+
+        // Separação clara entre card e fundo em cada tema escuro
+        XCTAssertGreaterThan(Self.relativeLuminance(darkGray.surfaceHex), Self.relativeLuminance(darkGray.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(megaDark.surfaceHex), Self.relativeLuminance(megaDark.backgroundHex))
+
+        // Títulos oficiais em português
+        XCTAssertEqual(AppThemeMode.light.title, "Claro")
+        XCTAssertEqual(AppThemeMode.darkGray.title, "Escuro")
+        XCTAssertEqual(AppThemeMode.megaDark.title, "Mega Escuro")
+    }
+
+    private static func relativeLuminance(_ hex: UInt32) -> Double {
+        let r = Double((hex >> 16) & 0xFF) / 255.0
+        let g = Double((hex >> 8) & 0xFF) / 255.0
+        let b = Double(hex & 0xFF) / 255.0
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+}

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DiagnosticView: View {
     let appState: AppState
+    @Environment(\.vitalTheme) private var theme
 
     private var actionColumns: [GridItem] {
         [GridItem(.adaptive(minimum: Theme.Sizes.minActionColumnWidth), spacing: Theme.Spacing.sm)]
@@ -22,7 +23,7 @@ struct DiagnosticView: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                     Text("Passos de Hoje")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                     Spacer(minLength: Theme.Spacing.xs)
                     modeBadge
                 }
@@ -30,7 +31,7 @@ struct DiagnosticView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Passos de Hoje")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                     modeBadge
                 }
             }
@@ -39,24 +40,24 @@ struct DiagnosticView: View {
                 if let stepsResult = appState.stepsResult {
                     Text(stepsResult.steps, format: .number)
                         .font(Theme.Typography.metricHero)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                         .lineLimit(1)
                         .contentTransition(.numericText())
                     Text("passos")
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 } else {
                     Text("--")
                         .font(Theme.Typography.metricHero)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 if appState.isBusy {
                     ProgressView()
-                        .tint(Theme.Colors.accent)
+                        .tint(theme.accent)
                         .accessibilityLabel("Consultando dados")
                 }
             }
@@ -64,11 +65,11 @@ struct DiagnosticView: View {
             if let stepsResult = appState.stepsResult {
                 Text("Fonte: \(stepsResult.sourceLabel)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             } else {
                 Text("Toque em \"2. Ler Passos de Hoje\" para executar a consulta.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             Divider()
@@ -76,11 +77,11 @@ struct DiagnosticView: View {
             Label {
                 Text("Compare este número com o app Saúde. Se o Saúde negou a leitura, o iOS devolve 0 sem erro.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 VitalSymbol("info.circle.fill")
-                    .foregroundStyle(Theme.Colors.batteryMedium)
+                    .foregroundStyle(theme.batteryMedium)
             }
         }
         .vitalCard()
@@ -91,15 +92,15 @@ struct DiagnosticView: View {
             .font(Theme.Typography.captionBold)
             .foregroundStyle(
                 appState.isMockMode
-                    ? Theme.Colors.mockBadgeForeground
-                    : Theme.Colors.liveBadgeForeground
+                    ? theme.mockBadgeForeground
+                    : theme.liveBadgeForeground
             )
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(
                 appState.isMockMode
-                    ? Theme.Colors.mockBadgeBackground
-                    : Theme.Colors.liveBadgeBackground
+                    ? theme.mockBadgeBackground
+                    : theme.liveBadgeBackground
             )
             .clipShape(Capsule())
     }
@@ -109,8 +110,8 @@ struct DiagnosticView: View {
             actionButton(
                 title: "1. Pedir Permissão Saúde",
                 systemImage: "heart.text.square.fill",
-                background: Theme.Colors.batteryLow,
-                foreground: Theme.Colors.onAccent,
+                background: theme.batteryLow,
+                foreground: theme.onAccent,
                 disabled: appState.isBusy
             ) {
                 Task {
@@ -121,8 +122,8 @@ struct DiagnosticView: View {
             actionButton(
                 title: "2. Ler Passos de Hoje",
                 systemImage: "figure.walk",
-                background: Theme.Colors.accent,
-                foreground: Theme.Colors.onAccent,
+                background: theme.accent,
+                foreground: theme.onAccent,
                 disabled: appState.isBusy
             ) {
                 Task {
@@ -133,8 +134,8 @@ struct DiagnosticView: View {
             actionButton(
                 title: "Alternar Real / Mock",
                 systemImage: "arrow.triangle.2.circlepath",
-                background: Theme.Colors.surfaceElevated,
-                foreground: Theme.Colors.textPrimary,
+                background: theme.surfaceElevated,
+                foreground: theme.textPrimary,
                 disabled: appState.isBusy
             ) {
                 appState.toggleMode()
@@ -143,8 +144,8 @@ struct DiagnosticView: View {
             actionButton(
                 title: "Gravar Teste Local",
                 systemImage: "externaldrive.badge.checkmark",
-                background: Theme.Colors.surfaceElevated,
-                foreground: Theme.Colors.textPrimary,
+                background: theme.surfaceElevated,
+                foreground: theme.textPrimary,
                 disabled: false
             ) {
                 appState.recordManualCheck()
@@ -185,7 +186,7 @@ struct DiagnosticView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Painel de Diagnóstico")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             diagnosticRow(title: "Etapa", value: "Fase A10+: Assistente IA Híbrido (OpenAI-compatible + Qwen 1.7B Local MLX + Keychain)")
             diagnosticRow(title: "Bundle ID", value: Bundle.main.bundleIdentifier ?? "Indisponível")
@@ -199,7 +200,7 @@ struct DiagnosticView: View {
 
             Text("requestAuthorization")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             if let auth = appState.authResult {
                 diagnosticRow(title: "Status", value: auth.requestSucceeded ? "Sucesso" : "Falha")
@@ -209,14 +210,14 @@ struct DiagnosticView: View {
             } else {
                 Text("Ainda não solicitado nesta sessão.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             Divider()
 
             Text("fetchTodaySteps")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             if let steps = appState.stepsResult {
                 diagnosticRow(title: "Passos retornados", value: "\(steps.steps)")
@@ -229,14 +230,14 @@ struct DiagnosticView: View {
             } else {
                 Text("Ainda não consultado nesta sessão.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             Divider()
 
             Text("Persistência Local (UserDefaults)")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             diagnosticRow(
                 title: "firstLaunchDate",
@@ -256,11 +257,11 @@ struct DiagnosticView: View {
             Label {
                 Text("Se o app fechar ao abrir, veja Ajustes > Privacidade e Segurança > Análise e Melhorias > Dados de Análise.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
                 VitalSymbol("exclamationmark.triangle.fill")
-                    .foregroundStyle(Theme.Colors.batteryMedium)
+                    .foregroundStyle(theme.batteryMedium)
             }
         }
         .vitalCard()
@@ -270,10 +271,10 @@ struct DiagnosticView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(title)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
             Text(value)
                 .font(Theme.Typography.mono)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }

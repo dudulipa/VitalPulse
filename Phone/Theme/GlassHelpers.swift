@@ -1,0 +1,140 @@
+import SwiftUI
+
+/// Container nativo de Liquid Glass (iOS 26+) com fallback seguro para iOS 17–25.
+/// Envolve controles flutuantes próximos (barra superior, controles sobre o mapa) para
+/// morphing e refração unificada do material vítreo.
+struct VitalGlassContainer<Content: View>: View {
+    let spacing: CGFloat?
+    @ViewBuilder let content: () -> Content
+
+    init(spacing: CGFloat? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.spacing = spacing
+        self.content = content
+    }
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if let spacing {
+                GlassEffectContainer(spacing: spacing) {
+                    content()
+                }
+            } else {
+                GlassEffectContainer {
+                    content()
+                }
+            }
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+}
+
+/// Aplica Liquid Glass nativo (`.glassEffect(.regular.interactive(), in: shape)`) no iOS 26+
+/// e fallback `.ultraThinMaterial` + borda especular no iOS 17–25.
+/// Usar exclusivamente em controles flutuantes (topo, mapa e seletores em pílula).
+private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let shape: S
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content
+                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        } else {
+            fallbackGlass(content)
+        }
+        #else
+        fallbackGlass(content)
+        #endif
+    }
+
+    private func fallbackGlass(_ content: Content) -> some View {
+        let shadow = theme.cardShadow
+        return content
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(
+                shape.fill(theme.glassFallbackTint)
+                    .allowsHitTesting(false)
+            )
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            theme.glassSpecularTop,
+                            theme.glassSpecularBottom
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: VitalTheme.Layout.glassSpecularStrokeWidth
+                )
+                .allowsHitTesting(false)
+            )
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+}
+
+/// Estilo de botão nativo Liquid Glass (`.buttonStyle(.glass)` / `.buttonStyle(.glassProminent)`) no iOS 26+,
+/// com fallback elegante em cápsula para iOS 17–25.
+private struct VitalGlassActionButtonModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let prominent: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if prominent {
+                content
+                    .buttonStyle(.glassProminent)
+            } else {
+                content
+                    .buttonStyle(.glass)
+            }
+        } else {
+            fallbackStyled(content)
+        }
+        #else
+        fallbackStyled(content)
+        #endif
+    }
+
+    @ViewBuilder
+    private func fallbackStyled(_ content: Content) -> some View {
+        if prominent {
+            content
+                .buttonStyle(.borderedProminent)
+                .tint(theme.accent)
+        } else {
+            content
+                .buttonStyle(.bordered)
+                .tint(theme.accent)
+        }
+    }
+}
+
+extension View {
+    func vitalLiquidGlass<S: InsettableShape>(
+        in shape: S,
+        interactive: Bool = true
+    ) -> some View {
+        modifier(VitalLiquidGlassModifier(shape: shape, interactive: interactive))
+    }
+
+    func vitalGlassCircle(interactive: Bool = true) -> some View {
+        vitalLiquidGlass(in: Circle(), interactive: interactive)
+    }
+
+    func vitalGlassCapsule(interactive: Bool = true) -> some View {
+        vitalLiquidGlass(in: Capsule(), interactive: interactive)
+    }
+
+    func vitalGlassButtonStyle(prominent: Bool = false) -> some View {
+        modifier(VitalGlassActionButtonModifier(prominent: prominent))
+    }
+}

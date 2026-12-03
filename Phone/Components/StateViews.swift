@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VitalSkeletonCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
 
     let showValueBlock: Bool
     let lineCount: Int
@@ -17,7 +18,7 @@ struct VitalSkeletonCard: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             GeometryReader { geo in
                 RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                    .fill(Theme.Colors.skeletonFill)
+                    .fill(theme.skeletonFill)
                     .frame(
                         width: geo.size.width * Theme.Sizes.skeletonTitleWidthFactor,
                         height: Theme.Sizes.skeletonTitleHeight
@@ -27,7 +28,7 @@ struct VitalSkeletonCard: View {
 
             if showValueBlock {
                 RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                    .fill(Theme.Colors.skeletonFill)
+                    .fill(theme.skeletonFill)
                     .frame(height: Theme.Sizes.skeletonValueHeight)
             }
 
@@ -35,7 +36,7 @@ struct VitalSkeletonCard: View {
                 GeometryReader { geo in
                     let factor: CGFloat = idx.isMultiple(of: 2) ? 1.0 : Theme.Sizes.skeletonSecondaryWidthFactor
                     RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
-                        .fill(Theme.Colors.skeletonFill)
+                        .fill(theme.skeletonFill)
                         .frame(
                             width: geo.size.width * factor,
                             height: Theme.Sizes.skeletonBarHeight
@@ -60,6 +61,7 @@ struct VitalSkeletonCard: View {
 }
 
 struct LoadingStateView: View {
+    @Environment(\.vitalTheme) private var theme
     let message: String
     let cardCount: Int
 
@@ -72,10 +74,10 @@ struct LoadingStateView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
                 ProgressView()
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                 Text(message)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             ForEach(0..<cardCount, id: \.self) { index in
@@ -91,6 +93,7 @@ struct LoadingStateView: View {
 }
 
 struct VitalEmptyStateView: View {
+    @Environment(\.vitalTheme) private var theme
     let icon: String
     let title: String
     let message: String
@@ -118,23 +121,23 @@ struct VitalEmptyStateView: View {
         VStack(alignment: .center, spacing: Theme.Spacing.sm) {
             VitalSymbol(icon)
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
                 .frame(
                     width: Theme.Sizes.emptyStateIconCircleSize,
                     height: Theme.Sizes.emptyStateIconCircleSize
                 )
-                .background(Theme.Colors.accentSoft)
+                .background(theme.accentSoft)
                 .clipShape(Circle())
 
             Text(title)
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(message)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -147,10 +150,10 @@ struct VitalEmptyStateView: View {
                         Text(actionTitle)
                     }
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.onAccent)
+                    .foregroundStyle(theme.onAccent)
                     .padding(.horizontal, Theme.Spacing.md)
                     .frame(minHeight: Theme.Sizes.buttonMinHeight)
-                    .background(Theme.Colors.accent)
+                    .background(theme.accent)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -164,6 +167,7 @@ struct VitalEmptyStateView: View {
 }
 
 struct CalibrationBannerView: View {
+    @Environment(\.vitalTheme) private var theme
     let status: CalibrationStatus
 
     var body: some View {
@@ -174,8 +178,8 @@ struct CalibrationBannerView: View {
                 message: "Coletando histórico inicial. Faixas de referência de 30 dias serão personalizadas automaticamente após 7 dias válidos.",
                 progress: Double(days) / Double(max(1, target)),
                 badge: status.badgeText,
-                tint: Theme.Colors.warningForeground,
-                softBackground: Theme.Colors.warningSoft
+                tint: theme.warningForeground,
+                softBackground: theme.warningSoft
             )
         case .provisional(let days, let target):
             bannerBody(
@@ -183,8 +187,8 @@ struct CalibrationBannerView: View {
                 message: "Baseline pessoal já ativo e em ajuste contínuo conforme novos dias entram na janela de 30 dias.",
                 progress: Double(days) / Double(max(1, target)),
                 badge: status.badgeText,
-                tint: Theme.Colors.accent,
-                softBackground: Theme.Colors.accentSoft
+                tint: theme.accent,
+                softBackground: theme.accentSoft
             )
         case .calibrated:
             EmptyView()
@@ -205,7 +209,7 @@ struct CalibrationBannerView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Label(title, vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                     Spacer(minLength: Theme.Spacing.xs)
                     badgePill(badge, tint: tint, background: softBackground)
@@ -214,7 +218,7 @@ struct CalibrationBannerView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Label(title, vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                     badgePill(badge, tint: tint, background: softBackground)
                 }
@@ -223,7 +227,7 @@ struct CalibrationBannerView: View {
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Theme.Colors.ringTrack)
+                        .fill(theme.ringTrack)
                     Capsule()
                         .fill(tint)
                         .frame(width: geo.size.width * clamped)
@@ -233,7 +237,7 @@ struct CalibrationBannerView: View {
 
             Text(message)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .vitalCardStyle(padding: Theme.Spacing.sm)
@@ -254,6 +258,7 @@ struct CalibrationBannerView: View {
 }
 
 struct VitalErrorBannerView: View {
+    @Environment(\.vitalTheme) private var theme
     let title: String
     let message: String
     let onRetry: () -> Void
@@ -276,15 +281,15 @@ struct VitalErrorBannerView: View {
             HStack(alignment: .top, spacing: Theme.Spacing.xs) {
                 VitalSymbol("exclamationmark.triangle.fill")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.errorForeground)
+                    .foregroundStyle(theme.errorForeground)
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(title)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.errorForeground)
+                        .foregroundStyle(theme.errorForeground)
                     Text(message)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -293,10 +298,10 @@ struct VitalErrorBannerView: View {
                 Button(action: onRetry) {
                     Label("Tentar Novamente", vitalSymbol: "arrow.clockwise")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.onAccent)
+                        .foregroundStyle(theme.onAccent)
                         .padding(.horizontal, Theme.Spacing.sm)
                         .frame(minHeight: Theme.Sizes.buttonMinHeight)
-                        .background(Theme.Colors.errorForeground)
+                        .background(theme.errorForeground)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -305,10 +310,10 @@ struct VitalErrorBannerView: View {
                     Button(action: onOpenProfile) {
                         Label("Saúde / Perfil", vitalSymbol: "heart.text.square")
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                             .padding(.horizontal, Theme.Spacing.sm)
                             .frame(minHeight: Theme.Sizes.buttonMinHeight)
-                            .background(Theme.Colors.surface)
+                            .background(theme.surface)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -317,11 +322,11 @@ struct VitalErrorBannerView: View {
         }
         .padding(Theme.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.errorSoft)
+        .background(theme.errorSoft)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
-                .strokeBorder(Theme.Colors.errorForeground, lineWidth: Theme.Sizes.borderWidth)
+                .strokeBorder(theme.errorForeground, lineWidth: Theme.Sizes.borderWidth)
         )
     }
 }

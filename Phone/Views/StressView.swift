@@ -5,6 +5,7 @@ struct StressView: View {
     @Bindable var appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
     @Namespace private var rangeNamespace
 
     @State private var selectedHour: Double?
@@ -39,7 +40,6 @@ struct StressView: View {
                         }
                     )
                 } else {
-                    // 1. Status da Última Medição ("Bonequinhos") + resumo clicável
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         StressMoodPreviewCard(
                             latestScore: latest?.score,
@@ -51,19 +51,15 @@ struct StressView: View {
                     }
                     .vitalOuterSection()
 
-                    // 2. Matriz Semanal (7 linhas x 12 blocos de 2h)
                     StressPatternMatrixView(pattern: pattern)
 
-                    // 3. Círculo de Períodos por Nível (SectorMark) + 3 Cards de Contagem
                     StressLevelsDonutView(
                         levelCounts: pattern.levelCounts,
                         totalMeasuredPeriods: pattern.totalMeasuredPeriods
                     )
 
-                    // 4. Insight de Horários Mais Estressantes
                     MostStressfulHoursView(pattern: pattern)
 
-                    // 5. Curva Detalhada de 24h (expansível para inspeção minuto a minuto)
                     detailed24hSection(stress: summary.stress, series: series24h)
                 }
             } else {
@@ -89,15 +85,15 @@ struct StressView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text("Stress")
                     .font(Theme.Typography.largeTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("Padrões autonômicos e níveis • \(appState.formattedSelectedDate)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
             Spacer(minLength: Theme.Spacing.xs)
             if appState.isLoadingRawMetrics || appState.isLoadingHistory {
                 ProgressView()
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                     .accessibilityLabel("Atualizando padrões de estresse")
             }
         }
@@ -120,14 +116,14 @@ struct StressView: View {
                         Text(option.rawValue)
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(
-                                isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                                isSelected ? theme.textPrimary : theme.textSecondary
                             )
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Theme.Spacing.xs)
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(VitalTheme.Palette.dockActivePillFill)
+                                        .fill(theme.segmentedActivePillFill)
                                         .matchedGeometryEffect(id: "stressRangePill", in: rangeNamespace)
                                 }
                             }
@@ -138,11 +134,11 @@ struct StressView: View {
                 }
             }
             .padding(Theme.Spacing.xxs)
-            .vitalLiquidGlass(in: Capsule(), interactive: true)
+            .vitalGlassCapsule(interactive: true)
         }
     }
 
-    // MARK: - Summary Cards (Lowest / Atual / Highest -> Histórico Universal)
+    // MARK: - Summary Cards
 
     private func summaryCards(stress: StressDayResult, series: StressSeriesData) -> some View {
         let currentZone = stressZoneLabel(for: stress.current)
@@ -151,7 +147,7 @@ struct StressView: View {
                 title: "Lowest",
                 value: stress.lowest.map(String.init) ?? "--",
                 badge: series.lowestTime.map(Self.formatTime) ?? "Sem leitura",
-                color: VitalTheme.Palette.matrixLow,
+                color: theme.matrixLow,
                 historyMetric: .stressDailyLowest,
                 inputs: stress.inputsBreakdown
             )
@@ -167,7 +163,7 @@ struct StressView: View {
                 title: "Highest",
                 value: stress.highest.map(String.init) ?? "--",
                 badge: series.highestTime.map(Self.formatTime) ?? "Sem leitura",
-                color: VitalTheme.Palette.matrixHigh,
+                color: theme.matrixHigh,
                 historyMetric: .stressDailyPeak,
                 inputs: stress.inputsBreakdown
             )
@@ -189,11 +185,11 @@ struct StressView: View {
                 HStack(spacing: Theme.Spacing.xxs) {
                     Text(title)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                     Spacer(minLength: 0)
                     VitalSymbol("chevron.right")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 Text(value)
@@ -210,7 +206,7 @@ struct StressView: View {
                         .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
                     Text(badge)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -227,7 +223,7 @@ struct StressView: View {
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
-    // MARK: - 5. Curva Detalhada 24h (Preserva inspeção por toque/arrasto + VFC SDNN)
+    // MARK: - 5. Curva Detalhada 24h
 
     private func detailed24hSection(stress: StressDayResult, series: StressSeriesData) -> some View {
         let inspectedSlot = selectedHour.flatMap { series.slot(forHour: $0) }
@@ -247,7 +243,7 @@ struct StressView: View {
                                     yStart: .value("YMin", 0),
                                     yEnd: .value("YMax", 100)
                                 )
-                                .foregroundStyle(Theme.Colors.chartNoDataFill)
+                                .foregroundStyle(theme.chartNoDataFill)
                             }
 
                             ForEach(series.workoutBands) { band in
@@ -257,7 +253,7 @@ struct StressView: View {
                                     yStart: .value("YMin", 0),
                                     yEnd: .value("YMax", 100)
                                 )
-                                .foregroundStyle(Theme.Colors.chartWorkoutBandFill)
+                                .foregroundStyle(theme.chartWorkoutBandFill)
                             }
 
                             ForEach(series.segments) { segment in
@@ -270,7 +266,7 @@ struct StressView: View {
                                             series: .value("Segmento", segment.segmentID)
                                         )
                                         .interpolationMethod(.monotone)
-                                        .foregroundStyle(Theme.Colors.stressAreaGradient())
+                                        .foregroundStyle(theme.stressAreaGradient())
                                     }
 
                                     LineMark(
@@ -294,8 +290,8 @@ struct StressView: View {
                                     )
                                     .foregroundStyle(
                                         segment.isInterpolated
-                                            ? AnyShapeStyle(Theme.Colors.mockBadgeForeground)
-                                            : AnyShapeStyle(Theme.Colors.stressCurveGradient())
+                                            ? AnyShapeStyle(theme.mockBadgeForeground)
+                                            : AnyShapeStyle(theme.stressCurveGradient())
                                     )
                                 }
                             }
@@ -309,7 +305,7 @@ struct StressView: View {
                                             dash: Theme.Sizes.chartDashPattern
                                         )
                                     )
-                                    .foregroundStyle(Theme.Colors.chartSelectionLine)
+                                    .foregroundStyle(theme.chartSelectionLine)
 
                                 if let val = slot.value {
                                     PointMark(
@@ -327,12 +323,12 @@ struct StressView: View {
                         .chartXAxis {
                             AxisMarks(values: [0, 6, 12, 18, 24]) { value in
                                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                                    .foregroundStyle(Theme.Colors.chartGridLine)
+                                    .foregroundStyle(theme.chartGridLine)
                                 if let hour = value.as(Int.self) {
                                     AxisValueLabel {
                                         Text(String(format: "%02dh", hour))
                                             .font(Theme.Typography.captionBold)
-                                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                                            .foregroundStyle(theme.chartAxisLabel)
                                     }
                                 }
                             }
@@ -340,12 +336,12 @@ struct StressView: View {
                         .chartYAxis {
                             AxisMarks(position: .leading, values: [0, 33, 66, 100]) { value in
                                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                                    .foregroundStyle(Theme.Colors.chartGridLine)
+                                    .foregroundStyle(theme.chartGridLine)
                                 if let level = value.as(Int.self) {
                                     AxisValueLabel {
                                         Text("\(level)")
                                             .font(Theme.Typography.captionBold)
-                                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                                            .foregroundStyle(theme.chartAxisLabel)
                                     }
                                 }
                             }
@@ -358,21 +354,21 @@ struct StressView: View {
 
                     Text("VFC (SDNN): \(stress.hrvSamplesUsedCount) amostra(s) modulando os blocos de 30 min do dia.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
                 .padding(.top, Theme.Spacing.xs)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
                     Label("Curva 24h Detalhada (Hoje)", vitalSymbol: "waveform.path.ecg")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("VFC (SDNN)")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
-            .tint(Theme.Colors.accent)
+            .tint(theme.accent)
         }
         .vitalInnerCard()
     }
@@ -382,7 +378,7 @@ struct StressView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 Text("\(Self.formatTime(slot.startDate))–\(Self.formatTime(slot.endDate))")
                     .font(Theme.Typography.mono)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                 Spacer(minLength: Theme.Spacing.xs)
                 if let val = slot.value {
                     Text("\(val) • \(stressZoneLabel(for: val))")
@@ -392,7 +388,7 @@ struct StressView: View {
                 } else {
                     Text(slot.state.label)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
 
@@ -407,21 +403,21 @@ struct StressView: View {
                 }
             }
             .font(Theme.Typography.caption)
-            .foregroundStyle(Theme.Colors.textSecondary)
+            .foregroundStyle(theme.textSecondary)
         }
         .padding(Theme.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.nestedTile, style: .continuous))
     }
 
     // MARK: - Helpers
 
     private func stressColor(for value: Int?) -> Color {
-        guard let value else { return Theme.Colors.textSecondary }
-        if value <= 33 { return VitalTheme.Palette.matrixLow }
-        if value <= 66 { return VitalTheme.Palette.matrixNormal }
-        return VitalTheme.Palette.matrixHigh
+        guard let value else { return theme.textSecondary }
+        if value <= 33 { return theme.matrixLow }
+        if value <= 66 { return theme.matrixNormal }
+        return theme.matrixHigh
     }
 
     private func stressZoneLabel(for value: Int?) -> String {
@@ -439,6 +435,7 @@ struct StressView: View {
 // MARK: - 2. Matriz Semanal de Estresse por Dia e Horário (7x12)
 
 struct StressPatternMatrixView: View {
+    @Environment(\.vitalTheme) private var theme
     let pattern: StressPatternSummary
 
     var body: some View {
@@ -446,14 +443,13 @@ struct StressPatternMatrixView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(pattern.dateRangeLabel)
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 Text("Blocos de 2 horas • \(pattern.range.rawValue)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
-            // Cabeçalho de horas (00, 02, ..., 22)
             HStack(spacing: Theme.Spacing.xxs) {
                 Color.clear
                     .frame(width: VitalTheme.Layout.matrixWeekdayWidth, height: 1)
@@ -461,7 +457,7 @@ struct StressPatternMatrixView: View {
                 ForEach(StressAnalyticsEngine.twoHourSlots, id: \.self) { hour in
                     Text(String(format: "%02d", hour))
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.dockMinScaleFactor)
@@ -469,19 +465,18 @@ struct StressPatternMatrixView: View {
                 }
             }
 
-            // 7 linhas (dias da semana) x 12 colunas
             VStack(spacing: Theme.Spacing.sm) {
                 ForEach(pattern.rows) { row in
                     HStack(spacing: Theme.Spacing.xxs) {
                         Text(row.weekdayLabel)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                             .frame(width: VitalTheme.Layout.matrixWeekdayWidth, alignment: .leading)
                             .lineLimit(1)
 
                         ZStack {
                             Rectangle()
-                                .fill(VitalTheme.Palette.matrixConnectorLine)
+                                .fill(theme.matrixConnectorLine)
                                 .frame(height: VitalTheme.Layout.matrixRowConnectorHeight)
 
                             HStack(spacing: Theme.Spacing.xxs) {
@@ -505,18 +500,18 @@ struct StressPatternMatrixView: View {
     private func matrixCellView(_ cell: StressMatrixCell) -> some View {
         switch cell.state {
         case .measured(let level, _):
-            let color = VitalTheme.Palette.matrixColor(for: level)
+            let color = theme.matrixColor(for: level)
             Circle()
                 .fill(color)
                 .frame(width: VitalTheme.Layout.matrixDotSize, height: VitalTheme.Layout.matrixDotSize)
                 .shadow(color: color.opacity(0.60), radius: 4, x: 0, y: 0)
         case .empty:
             Circle()
-                .fill(VitalTheme.Palette.matrixEmptyDot)
+                .fill(theme.matrixEmptyDot)
                 .frame(width: VitalTheme.Layout.matrixEmptyDotSize, height: VitalTheme.Layout.matrixEmptyDotSize)
         case .future:
             Circle()
-                .stroke(VitalTheme.Palette.matrixFutureRing, lineWidth: VitalTheme.Layout.matrixFutureRingStroke)
+                .stroke(theme.matrixFutureRing, lineWidth: VitalTheme.Layout.matrixFutureRingStroke)
                 .frame(width: VitalTheme.Layout.matrixFutureRingSize, height: VitalTheme.Layout.matrixFutureRingSize)
         }
     }
@@ -526,6 +521,7 @@ struct StressPatternMatrixView: View {
 
 struct StressLevelsDonutView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.vitalTheme) private var theme
 
     let levelCounts: [StressLevelCount]
     let totalMeasuredPeriods: Int
@@ -559,14 +555,14 @@ struct StressLevelsDonutView: View {
                         angularInset: VitalTheme.Layout.donutAngularInset
                     )
                     .cornerRadius(VitalTheme.Layout.donutCornerRadius)
-                    .foregroundStyle(VitalTheme.Palette.matrixColor(for: item.level))
+                    .foregroundStyle(theme.matrixColor(for: item.level))
                 }
                 .chartLegend(.hidden)
                 .frame(width: VitalTheme.Layout.donutSize, height: VitalTheme.Layout.donutSize)
-                .shadow(color: VitalTheme.Palette.matrixNormal.opacity(0.18), radius: 10, x: 0, y: 0)
+                .shadow(color: theme.matrixNormal.opacity(0.18), radius: 10, x: 0, y: 0)
             } else {
                 Circle()
-                    .stroke(Theme.Colors.ringTrack, lineWidth: VitalTheme.Layout.arcLineWidth)
+                    .stroke(theme.ringTrack, lineWidth: VitalTheme.Layout.arcLineWidth)
                     .frame(
                         width: VitalTheme.Layout.donutSize - VitalTheme.Layout.arcLineWidth,
                         height: VitalTheme.Layout.donutSize - VitalTheme.Layout.arcLineWidth
@@ -575,7 +571,7 @@ struct StressLevelsDonutView: View {
 
             Text("Levels")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
         }
         .frame(width: VitalTheme.Layout.donutSize, height: VitalTheme.Layout.donutSize)
     }
@@ -583,7 +579,7 @@ struct StressLevelsDonutView: View {
     private var levelCardsStack: some View {
         VStack(spacing: Theme.Spacing.xs) {
             ForEach(levelCounts) { item in
-                let color = VitalTheme.Palette.matrixColor(for: item.level)
+                let color = theme.matrixColor(for: item.level)
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     HStack(spacing: Theme.Spacing.xs) {
                         Circle()
@@ -591,7 +587,7 @@ struct StressLevelsDonutView: View {
                             .frame(width: VitalTheme.Layout.matrixDotSize, height: VitalTheme.Layout.matrixDotSize)
                         Text(item.level.title)
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
@@ -601,18 +597,18 @@ struct StressLevelsDonutView: View {
                             .monospacedDigit()
                         Text(item.periodCount == 1 ? "período" : "períodos")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                     }
                 }
                 .padding(Theme.Spacing.sm)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(VitalTheme.Palette.nestedTileSurface)
+                .background(theme.surfaceElevated)
                 .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.nestedTile, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: VitalTheme.Radii.nestedTile, style: .continuous)
-                        .strokeBorder(VitalTheme.Palette.subtleBorder, lineWidth: Theme.Sizes.borderWidth)
+                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
                 )
             }
         }
@@ -623,28 +619,29 @@ struct StressLevelsDonutView: View {
 // MARK: - 4. Insight de Horários Mais Estressantes
 
 struct MostStressfulHoursView: View {
+    @Environment(\.vitalTheme) private var theme
     let pattern: StressPatternSummary
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Label("Horários mais estressantes", vitalSymbol: "scalemass.fill")
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
 
             if !pattern.mostStressfulHoursFormatted.isEmpty {
                 Text(pattern.mostStressfulHoursFormatted)
                     .font(Theme.Typography.title)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
             } else {
                 Text("Sem pico recorrente")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
             }
 
             Text(pattern.insightMessage)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .vitalInnerCard()

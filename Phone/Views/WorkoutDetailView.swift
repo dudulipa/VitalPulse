@@ -8,7 +8,7 @@ struct WorkoutDetailView: View {
     let workout: RawWorkoutSummary
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isSatelliteMap: Bool = false
@@ -18,6 +18,7 @@ struct WorkoutDetailView: View {
     private struct DetailMetricCell: Identifiable {
         let id: String
         let label: String
+        let icon: String
         let value: String
         let accent: Color
     }
@@ -50,7 +51,7 @@ struct WorkoutDetailView: View {
     }
 
     private var sportColor: Color {
-        Theme.Colors.sportAccent(for: displaySummary.activityTypeCode)
+        theme.sportAccent(for: displaySummary.activityTypeCode)
     }
 
     private var detailGridColumns: [GridItem] {
@@ -93,7 +94,7 @@ struct WorkoutDetailView: View {
             }
         }
         .ignoresSafeArea(edges: .top)
-        .background(Theme.Colors.background.ignoresSafeArea())
+        .background(theme.background.ignoresSafeArea())
         .presentationCornerRadius(Theme.Radius.sheet)
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.selection, trigger: isSatelliteMap)
@@ -109,7 +110,6 @@ struct WorkoutDetailView: View {
 
     private var workoutHeroSection: some View {
         ZStack {
-            // 1. Fundo: Mapa GPS full-bleed quando há rota, ou Hero Atmosférico para treino Indoor
             if hasGPSRouteLoaded {
                 WorkoutHeroMapView(
                     coordinates: routeCoordinates,
@@ -121,23 +121,20 @@ struct WorkoutDetailView: View {
                 indoorAtmosphericHero
             }
 
-            // 2. Proteção superior sutil para os botões translúcidos
             VStack(spacing: 0) {
-                Theme.Colors.heroTopScrim(for: colorScheme)
+                theme.heroTopScrim()
                     .frame(height: Theme.Sizes.workoutHeroTopScrimHeight)
                     .allowsHitTesting(false)
                 Spacer(minLength: 0)
             }
 
-            // 3. Degradê de fusão na metade inferior até Theme.Colors.background
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
-                Theme.Colors.heroBottomScrim()
+                theme.heroBottomScrim()
                     .frame(height: Theme.Sizes.workoutHeroBottomScrimHeight)
                     .allowsHitTesting(false)
             }
 
-            // 4. Botões flutuantes translúcidos no topo + Overlay tipográfico na base esquerda
             VStack(alignment: .leading, spacing: 0) {
                 heroTopControls
                     .padding(.horizontal, Theme.Spacing.md)
@@ -156,76 +153,57 @@ struct WorkoutDetailView: View {
     }
 
     private var heroTopControls: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            Button {
-                dismiss()
-            } label: {
-                VitalSymbol("xmark")
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.heroFloatingButtonForeground)
-                    .frame(
-                        width: Theme.Sizes.heroFloatingButtonSize,
-                        height: Theme.Sizes.heroFloatingButtonSize
-                    )
-                    .background(.ultraThinMaterial, in: Circle())
-                    .overlay(
-                        Circle()
-                            .strokeBorder(
-                                Theme.Colors.heroFloatingButtonBorder,
-                                lineWidth: Theme.Sizes.borderWidth
-                            )
-                    )
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Fechar detalhes do treino")
+        VitalGlassContainer(spacing: Theme.Spacing.xs) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Button {
+                    dismiss()
+                } label: {
+                    VitalSymbol("xmark")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.heroFloatingButtonForeground)
+                        .frame(
+                            width: Theme.Sizes.heroFloatingButtonSize,
+                            height: Theme.Sizes.heroFloatingButtonSize
+                        )
+                        .vitalGlassCircle(interactive: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Fechar detalhes do treino")
 
-            Spacer(minLength: Theme.Spacing.xs)
+                Spacer(minLength: Theme.Spacing.xs)
 
-            if hasGPSRouteLoaded {
-                HStack(spacing: Theme.Spacing.xs) {
-                    Button {
-                        mapRecenterNonce += 1
-                    } label: {
-                        VitalSymbol("scope")
-                            .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.heroFloatingButtonForeground)
-                            .frame(
-                                width: Theme.Sizes.heroFloatingButtonSize,
-                                height: Theme.Sizes.heroFloatingButtonSize
-                            )
-                            .background(.ultraThinMaterial, in: Circle())
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(
-                                        Theme.Colors.heroFloatingButtonBorder,
-                                        lineWidth: Theme.Sizes.borderWidth
-                                    )
-                            )
+                if hasGPSRouteLoaded {
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Button {
+                            mapRecenterNonce += 1
+                        } label: {
+                            VitalSymbol("scope")
+                                .font(Theme.Typography.subheadline)
+                                .foregroundStyle(theme.heroFloatingButtonForeground)
+                                .frame(
+                                    width: Theme.Sizes.heroFloatingButtonSize,
+                                    height: Theme.Sizes.heroFloatingButtonSize
+                                )
+                                .vitalGlassCircle(interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Recentralizar rota no mapa")
+
+                        Button {
+                            isSatelliteMap.toggle()
+                        } label: {
+                            VitalSymbol(isSatelliteMap ? "map.fill" : "globe.americas.fill")
+                                .font(Theme.Typography.subheadline)
+                                .foregroundStyle(theme.heroFloatingButtonForeground)
+                                .frame(
+                                    width: Theme.Sizes.heroFloatingButtonSize,
+                                    height: Theme.Sizes.heroFloatingButtonSize
+                                )
+                                .vitalGlassCircle(interactive: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isSatelliteMap ? "Alternar para mapa padrão" : "Alternar para mapa satélite")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Recentralizar rota no mapa")
-
-                    Button {
-                        isSatelliteMap.toggle()
-                    } label: {
-                        VitalSymbol(isSatelliteMap ? "map.fill" : "globe.americas.fill")
-                            .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.heroFloatingButtonForeground)
-                            .frame(
-                                width: Theme.Sizes.heroFloatingButtonSize,
-                                height: Theme.Sizes.heroFloatingButtonSize
-                            )
-                            .background(.ultraThinMaterial, in: Circle())
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(
-                                        Theme.Colors.heroFloatingButtonBorder,
-                                        lineWidth: Theme.Sizes.borderWidth
-                                    )
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isSatelliteMap ? "Alternar para mapa padrão" : "Alternar para mapa satélite")
                 }
             }
         }
@@ -233,9 +211,8 @@ struct WorkoutDetailView: View {
 
     private var indoorAtmosphericHero: some View {
         ZStack {
-            Theme.Colors.indoorHeroBackground(for: sportColor, colorScheme: colorScheme)
+            theme.indoorHeroBackground(for: sportColor)
 
-            // Anéis geométricos concêntricos sutis
             Circle()
                 .strokeBorder(
                     sportColor.opacity(Theme.Sizes.indoorHeroRingOpacityOuter),
@@ -269,16 +246,14 @@ struct WorkoutDetailView: View {
                 )
                 .offset(y: Theme.Sizes.indoorHeroEmblemOffsetY)
 
-            // Brilho ambiente suave atrás do emblema central
             Circle()
-                .fill(Theme.Colors.heroAmbientGlow(for: sportColor, colorScheme: colorScheme))
+                .fill(theme.heroAmbientGlow(for: sportColor))
                 .frame(
                     width: Theme.Sizes.indoorHeroRingMiddleSize,
                     height: Theme.Sizes.indoorHeroRingMiddleSize
                 )
                 .offset(y: Theme.Sizes.indoorHeroEmblemOffsetY)
 
-            // Emblema circular luminoso central com ícone do esporte
             ZStack {
                 Circle()
                     .fill(sportColor.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
@@ -314,70 +289,67 @@ struct WorkoutDetailView: View {
         let isOutdoor = hasGPSRouteLoaded || s.hasGPSRoute
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            // 1. Linha discreta de local/tipo
             HStack(spacing: Theme.Spacing.xxs) {
                 VitalSymbol(isOutdoor ? "location.fill" : s.sportSymbolName)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(isOutdoor ? Theme.Colors.metricHeroLime : sportColor)
+                    .foregroundStyle(isOutdoor ? theme.metricHeroLime : sportColor)
 
                 Text(isOutdoor ? (resolvedLocationLabel ?? "Treino ao ar livre") : "Treino Indoor")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.heroOverlaySecondaryText)
+                    .foregroundStyle(theme.heroOverlaySecondaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
 
-            // 2. Título do Esporte em destaque grande e negrito
             Text(s.activityName)
-                .font(Theme.Typography.largeTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .font(Theme.Typography.workoutHeroTitle)
+                .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
-            // 3. Métrica Principal Sobreposta (Distância em verde-lima OU Calorias Ativas em rosa-coral)
+            // Métrica Principal Sobreposta com proporção equilibrada (~28pt bold)
             if let dist = s.distanceMeters, dist > 0 {
                 Text(Self.formatDistance(dist))
                     .font(Theme.Typography.workoutHeroMetric)
-                    .foregroundStyle(Theme.Colors.metricHeroLime)
+                    .foregroundStyle(theme.metricHeroLime)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             } else if let kcal = s.activeEnergyKcal {
                 Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
                     .font(Theme.Typography.workoutHeroMetric)
-                    .foregroundStyle(Theme.Colors.metricCalories)
+                    .foregroundStyle(theme.metricCalories)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             } else {
                 Text(s.formattedDuration)
                     .font(Theme.Typography.workoutHeroMetric)
-                    .foregroundStyle(Theme.Colors.metricTime)
+                    .foregroundStyle(theme.metricTime)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
 
-            // 4. Data, intervalo de horário e fonte com ícone do relógio
             HStack(spacing: Theme.Spacing.xs) {
                 Text("\(Self.formatDateOnly(s.startDate)) • \(Self.formatTime(s.startDate))–\(Self.formatTime(s.endDate))")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.heroOverlaySecondaryText)
+                    .foregroundStyle(theme.heroOverlaySecondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
                 Text("•")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
 
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol("applewatch")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                     Text(s.sourceName)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.heroOverlaySecondaryText)
+                        .foregroundStyle(theme.heroOverlaySecondaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -388,56 +360,110 @@ struct WorkoutDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: - B) Quadros de Dados Totais ("Detalhes do Treino") em Grade Colorida de 2 Colunas
+    // MARK: - B) Detalhes do Treino (Cards Individuais Modernos 24pt com Emblema Circular)
 
     private var detailsGridSection: some View {
         let cells = buildDetailMetricCells()
+        let hasOddTrailing = !dynamicTypeSize.isAccessibilitySize && !cells.count.isMultiple(of: 2)
+        let gridCells = hasOddTrailing ? Array(cells.dropLast()) : cells
+        let trailingFullWidthCell = hasOddTrailing ? cells.last : nil
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Detalhes do Treino")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             LazyVGrid(columns: detailGridColumns, spacing: Theme.Spacing.sm) {
-                ForEach(cells) { cell in
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text(cell.label)
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-
-                        Text(cell.value)
-                            .font(Theme.Typography.workoutDetailValue)
-                            .foregroundStyle(cell.accent)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                    }
-                    .frame(
-                        maxWidth: .infinity,
-                        minHeight: Theme.Sizes.workoutGridTileMinHeight,
-                        alignment: .leading
-                    )
-                    .padding(.horizontal, Theme.Spacing.sm)
-                    .padding(.vertical, Theme.Spacing.xs)
-                    .background(Theme.Colors.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .strokeBorder(
-                                Theme.Colors.tintedCardBorder(for: cell.accent, colorScheme: colorScheme),
-                                lineWidth: Theme.Sizes.borderWidth
-                            )
-                    )
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(cell.label)
-                    .accessibilityValue(cell.value)
+                ForEach(gridCells) { cell in
+                    modernMetricCard(cell)
                 }
             }
-            .padding(Theme.Spacing.md)
-            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+
+            if let fullCell = trailingFullWidthCell {
+                modernFullWidthMetricCard(fullCell)
+            }
         }
+    }
+
+    private func modernMetricCard(_ cell: DetailMetricCell) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                VitalSymbol(cell.icon)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(cell.accent)
+                    .frame(
+                        width: Theme.Sizes.workoutMetricIconCircleSize,
+                        height: Theme.Sizes.workoutMetricIconCircleSize
+                    )
+                    .background(cell.accent.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
+                    .clipShape(Circle())
+
+                Text(cell.label)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+            }
+
+            Text(cell.value)
+                .font(Theme.Typography.workoutDetailValue)
+                .foregroundStyle(cell.accent)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+        }
+        .frame(
+            maxWidth: .infinity,
+            minHeight: Theme.Sizes.workoutMetricCardMinHeight,
+            alignment: .topLeading
+        )
+        .vitalSoftMetricCardStyle(
+            tint: cell.accent,
+            horizontalPadding: Theme.Spacing.cardHorizontal,
+            verticalPadding: Theme.Spacing.cardHorizontal,
+            cornerRadius: Theme.Radius.grouped
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(cell.label)
+        .accessibilityValue(cell.value)
+    }
+
+    private func modernFullWidthMetricCard(_ cell: DetailMetricCell) -> some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+            VitalSymbol(cell.icon)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(cell.accent)
+                .frame(
+                    width: Theme.Sizes.workoutMetricIconCircleSize,
+                    height: Theme.Sizes.workoutMetricIconCircleSize
+                )
+                .background(cell.accent.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
+                .clipShape(Circle())
+
+            Text(cell.label)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            Text(cell.value)
+                .font(Theme.Typography.workoutDetailValue)
+                .foregroundStyle(cell.accent)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+        }
+        .vitalSoftMetricCardStyle(
+            tint: cell.accent,
+            horizontalPadding: Theme.Spacing.md,
+            verticalPadding: Theme.Spacing.cardHorizontal,
+            cornerRadius: Theme.Radius.grouped
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(cell.label)
+        .accessibilityValue(cell.value)
     }
 
     private func buildDetailMetricCells() -> [DetailMetricCell] {
@@ -446,8 +472,9 @@ struct WorkoutDetailView: View {
             DetailMetricCell(
                 id: "duration",
                 label: "Tempo de Treino",
+                icon: "timer",
                 value: s.formattedDuration,
-                accent: Theme.Colors.metricTime
+                accent: theme.metricTime
             )
         ]
 
@@ -456,8 +483,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "distance",
                     label: "Distância",
+                    icon: "point.topleft.down.to.point.bottomright.curvepath.fill",
                     value: Self.formatDistance(dist),
-                    accent: Theme.Colors.metricDistance
+                    accent: theme.metricDistance
                 )
             )
         }
@@ -466,8 +494,9 @@ struct WorkoutDetailView: View {
             DetailMetricCell(
                 id: "calories",
                 label: "Calorias Ativas",
+                icon: "flame.fill",
                 value: s.activeEnergyKcal.map { "\(Self.formatInt(Int($0.rounded()))) kcal" } ?? "--",
-                accent: Theme.Colors.metricCalories
+                accent: theme.metricCalories
             )
         )
 
@@ -476,8 +505,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "avg_hr",
                     label: "FC Média",
+                    icon: "heart.fill",
                     value: "\(Int(avgHR.rounded())) bpm",
-                    accent: Theme.Colors.metricHeartRate
+                    accent: theme.metricHeartRate
                 )
             )
         }
@@ -487,8 +517,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "max_hr",
                     label: "FC Máxima",
+                    icon: "bolt.heart.fill",
                     value: "\(Int(maxHR.rounded())) bpm",
-                    accent: Theme.Colors.metricCalories
+                    accent: theme.metricCalories
                 )
             )
         }
@@ -498,8 +529,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "pace",
                     label: "Ritmo Médio",
+                    icon: "speedometer",
                     value: pace,
-                    accent: Theme.Colors.metricDistance
+                    accent: theme.metricDistance
                 )
             )
         }
@@ -509,8 +541,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "elevation",
                     label: "Ganho de Elevação",
+                    icon: "mountain.2.fill",
                     value: "\(Self.formatInt(Int(elevation.rounded()))) m",
-                    accent: Theme.Colors.metricHeroLime
+                    accent: theme.metricHeroLime
                 )
             )
         }
@@ -520,8 +553,9 @@ struct WorkoutDetailView: View {
                 DetailMetricCell(
                     id: "recovery",
                     label: "Recuperação (1 min)",
+                    icon: "arrow.down.heart.fill",
                     value: String(format: "-%.0f bpm", recovery),
-                    accent: Theme.Colors.metricHeroLime
+                    accent: theme.metricHeroLime
                 )
             )
         }
@@ -536,11 +570,11 @@ struct WorkoutDetailView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Baseline do Esporte")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
-                let badgeTint = baseline.hasBaseline ? Theme.Colors.metricHRV : Theme.Colors.metricFatigue
+                let badgeTint = baseline.hasBaseline ? theme.metricHRV : theme.metricFatigue
                 Text(baseline.hasBaseline ? "\(baseline.sampleWorkoutCount) treinos (90d)" : "Sem baseline")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(badgeTint)
@@ -558,10 +592,10 @@ struct WorkoutDetailView: View {
                             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                                 Text(row.title)
                                     .font(Theme.Typography.subheadline)
-                                    .foregroundStyle(Theme.Colors.textPrimary)
+                                    .foregroundStyle(theme.textPrimary)
                                 Text(row.baselineText)
                                     .font(Theme.Typography.caption)
-                                    .foregroundStyle(Theme.Colors.textSecondary)
+                                    .foregroundStyle(theme.textSecondary)
                                     .monospacedDigit()
                             }
 
@@ -590,7 +624,7 @@ struct WorkoutDetailView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("\(baseline.sampleWorkoutCount) de \(baseline.minimumRequiredCount) treinos anteriores de \(sportName) nos últimos 90 dias.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
@@ -649,11 +683,11 @@ struct WorkoutDetailView: View {
     }
 
     private func deltaColor(for rawDelta: Double?, isPositiveGood: Bool) -> Color {
-        guard let delta = rawDelta, abs(delta) >= 1.0 else { return Theme.Colors.textSecondary }
+        guard let delta = rawDelta, abs(delta) >= 1.0 else { return theme.textSecondary }
         if isPositiveGood {
-            return delta > 0 ? Theme.Colors.metricHRV : Theme.Colors.metricFatigue
+            return delta > 0 ? theme.metricHRV : theme.metricFatigue
         } else {
-            return delta > 0 ? Theme.Colors.metricFatigue : Theme.Colors.metricHRV
+            return delta > 0 ? theme.metricFatigue : theme.metricHRV
         }
     }
 
@@ -664,11 +698,11 @@ struct WorkoutDetailView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 Text("Zonas Cardíacas")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("FC Máx \(appState.userGoals.maxHeartRateBpm) bpm")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
 
@@ -676,7 +710,7 @@ struct WorkoutDetailView: View {
                 if detail.heartRateSamples.isEmpty {
                     Text("Sem amostras de frequência cardíaca neste treino.")
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 } else {
                     ForEach(detail.zones) { slice in
                         zoneBarRow(slice)
@@ -689,7 +723,7 @@ struct WorkoutDetailView: View {
 
     private func zoneBarRow(_ slice: HeartRateZoneSlice) -> some View {
         let fraction = min(max(slice.percentage / 100.0, 0.0), 1.0)
-        let color = Theme.Colors.zoneColor(for: slice.zone)
+        let color = theme.zoneColor(for: slice.zone)
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             HStack(spacing: Theme.Spacing.xs) {
@@ -699,26 +733,26 @@ struct WorkoutDetailView: View {
 
                 Text(slice.zone.title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text(slice.bpmRangeLabel)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(slice.formattedDuration)
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(fraction > 0 ? color : Theme.Colors.textSecondary)
+                    .foregroundStyle(fraction > 0 ? color : theme.textSecondary)
                     .monospacedDigit()
                 Text(String(format: "%.0f%%", slice.percentage))
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Theme.Colors.ringTrack)
+                        .fill(theme.ringTrack)
                         .frame(height: Theme.Sizes.zoneBarHeight)
                     if fraction > 0 {
                         Capsule()
@@ -746,7 +780,7 @@ struct WorkoutDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Frequência Cardíaca")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 if detail.heartRateSamples.count >= 2 {
@@ -754,7 +788,7 @@ struct WorkoutDetailView: View {
                 } else {
                     Text("Amostras insuficientes para desenhar a curva contínua de FC.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 VitalHairlineDivider()
@@ -763,10 +797,10 @@ struct WorkoutDetailView: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                         Text("Recuperação (1 min)")
                             .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                         Text(detail.heartRateRecoverySource)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
 
                     Spacer(minLength: Theme.Spacing.xs)
@@ -774,12 +808,12 @@ struct WorkoutDetailView: View {
                     if let recovery = detail.heartRateRecoveryBpm {
                         Text(String(format: "-%.0f bpm", recovery))
                             .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.metricHeroLime)
+                            .foregroundStyle(theme.metricHeroLime)
                             .monospacedDigit()
                     } else {
                         Text("Indisponível")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                 }
             }
@@ -803,7 +837,7 @@ struct WorkoutDetailView: View {
                     yEnd: .value("FC", point.bpm)
                 )
                 .interpolationMethod(.catmullRom)
-                .foregroundStyle(Theme.Colors.hrCurveAreaGradient())
+                .foregroundStyle(theme.hrCurveAreaGradient())
 
                 LineMark(
                     x: .value("Minuto", point.minute),
@@ -811,7 +845,7 @@ struct WorkoutDetailView: View {
                 )
                 .interpolationMethod(.catmullRom)
                 .lineStyle(StrokeStyle(lineWidth: Theme.Sizes.chartLineWidth, lineCap: .round, lineJoin: .round))
-                .foregroundStyle(Theme.Colors.hrCurveLine)
+                .foregroundStyle(theme.hrCurveLine)
             }
         }
         .chartXScale(domain: 0...totalMinutes)
@@ -822,12 +856,12 @@ struct WorkoutDetailView: View {
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                    .foregroundStyle(Theme.Colors.chartGridLine)
+                    .foregroundStyle(theme.chartGridLine)
                 AxisValueLabel {
                     if let minDouble = value.as(Double.self) {
                         Text("\(Int(minDouble.rounded()))m")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -837,12 +871,12 @@ struct WorkoutDetailView: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                    .foregroundStyle(Theme.Colors.chartGridLine)
+                    .foregroundStyle(theme.chartGridLine)
                 AxisValueLabel {
                     if let bpmDouble = value.as(Double.self) {
                         Text("\(Int(bpmDouble.rounded()))")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                     }
                 }
@@ -975,6 +1009,7 @@ struct WorkoutDetailView: View {
 
 private struct WorkoutHeroMapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
 
     let coordinates: [GeoCoordinate]
     let sportSymbolName: String
@@ -1007,7 +1042,7 @@ private struct WorkoutHeroMapView: View {
         Map(position: $cameraPosition) {
             MapPolyline(coordinates: clCoords)
                 .stroke(
-                    Theme.Colors.mapRouteStroke,
+                    theme.mapRouteStroke,
                     style: StrokeStyle(
                         lineWidth: Theme.Sizes.mapRouteLineWidth,
                         lineCap: .round,
@@ -1019,7 +1054,7 @@ private struct WorkoutHeroMapView: View {
                 Annotation("Início", coordinate: markerCoord) {
                     ZStack {
                         Circle()
-                            .fill(Theme.Colors.metricHeroLime)
+                            .fill(theme.metricHeroLime)
                             .frame(
                                 width: Theme.Sizes.workoutMapMarkerSize,
                                 height: Theme.Sizes.workoutMapMarkerSize
@@ -1027,12 +1062,12 @@ private struct WorkoutHeroMapView: View {
                             .overlay(
                                 Circle()
                                     .strokeBorder(
-                                        Theme.Colors.arcThumbRing,
+                                        theme.arcThumbRing,
                                         lineWidth: Theme.Sizes.workoutMapMarkerBorderWidth
                                     )
                             )
                             .shadow(
-                                color: Theme.Colors.metricHeroLime.opacity(Theme.Sizes.arcThumbShadowOpacity),
+                                color: theme.metricHeroLime.opacity(Theme.Sizes.arcThumbShadowOpacity),
                                 radius: Theme.Sizes.workoutMapMarkerGlowRadius,
                                 x: 0,
                                 y: 0
@@ -1040,7 +1075,7 @@ private struct WorkoutHeroMapView: View {
 
                         VitalSymbol(sportSymbolName)
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.onHeroLime)
+                            .foregroundStyle(theme.onHeroLime)
                     }
                 }
                 .annotationTitles(.hidden)
@@ -1059,8 +1094,6 @@ private struct WorkoutHeroMapView: View {
         }
     }
 
-    /// Calcula a região enquadrando toda a rota GPS na porção superior-central do Hero,
-    /// deslocando levemente o centro para o sul para não ficar coberta pelo texto inferior.
     private static func heroBoundingRegion(for coords: [CLLocationCoordinate2D]) -> MKCoordinateRegion {
         guard let first = coords.first else {
             return MKCoordinateRegion(

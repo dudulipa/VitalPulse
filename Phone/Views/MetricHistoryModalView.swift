@@ -6,6 +6,7 @@ struct MetricHistoryModalView: View {
     let request: HistoryModalRequest
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.vitalTheme) private var theme
     @State private var selectedDate: Date?
     @State private var isTodayDetailsExpanded: Bool = false
 
@@ -36,7 +37,7 @@ struct MetricHistoryModalView: View {
             }
             .padding(Theme.Spacing.md)
         }
-        .background(Theme.Colors.background.ignoresSafeArea())
+        .background(theme.background.ignoresSafeArea())
         .presentationCornerRadius(Theme.Radius.sheet)
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.selection, trigger: appState.selectedHistoryRange)
@@ -48,19 +49,19 @@ struct MetricHistoryModalView: View {
         }
     }
 
-    // MARK: - 1. Cabeçalho Ultra-Limpo (Apenas Título + Fechar Circular)
+    // MARK: - 1. Cabeçalho Ultra-Limpo (Título + Fechar Circular em Liquid Glass)
 
     private var topBar: some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             Text(displayTitle)
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
             if appState.isLoadingHistory {
                 ProgressView()
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                     .accessibilityLabel("Carregando histórico")
             }
 
@@ -71,13 +72,12 @@ struct MetricHistoryModalView: View {
             } label: {
                 VitalSymbol("xmark")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textPrimary)
                     .frame(
                         width: Theme.Sizes.modalCloseButtonSize,
                         height: Theme.Sizes.modalCloseButtonSize
                     )
-                    .background(Theme.Colors.modalCloseBackground)
-                    .clipShape(Circle())
+                    .vitalGlassCircle(interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Fechar histórico")
@@ -97,7 +97,7 @@ struct MetricHistoryModalView: View {
                         Text(shortRangeLabel(range))
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(
-                                isSelected ? Theme.Colors.textPrimary : Theme.Colors.textSecondary
+                                isSelected ? theme.textPrimary : theme.textSecondary
                             )
                             .monospacedDigit()
                             .frame(maxWidth: .infinity)
@@ -105,7 +105,7 @@ struct MetricHistoryModalView: View {
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(VitalTheme.Palette.dockActivePillFill)
+                                        .fill(theme.segmentedActivePillFill)
                                 }
                             }
                             .contentShape(Capsule())
@@ -116,11 +116,11 @@ struct MetricHistoryModalView: View {
                 }
             }
             .padding(Theme.Spacing.xxs)
-            .vitalLiquidGlass(in: Capsule(), interactive: true)
+            .vitalGlassCapsule(interactive: true)
         }
     }
 
-    // MARK: - 3. Card do Gráfico Arredondado (Foco Principal)
+    // MARK: - 3. Card do Gráfico Arredondado
 
     private func chartCard(
         series: MetricHistorySeries,
@@ -164,7 +164,7 @@ struct MetricHistoryModalView: View {
         if let point = inspectedPoint {
             label = Self.formatDayMonthLong(point.date)
             value = point.formattedValue
-            tint = point.value == nil ? Theme.Colors.textSecondary : metricAccentColor
+            tint = point.value == nil ? theme.textSecondary : metricAccentColor
         } else {
             label = request.metric.isBinaryHabit
                 ? "Frequência \(shortRangeLabel(series.range))"
@@ -176,7 +176,7 @@ struct MetricHistoryModalView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(label)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .monospacedDigit()
 
             Text(value)
@@ -199,7 +199,6 @@ struct MetricHistoryModalView: View {
         let xAxisDates = computeXAxisDates(from: series.points)
 
         return Chart {
-            // Faixa de referência (baseline 30d)
             if let refBand = series.stats.referenceBand,
                let firstDate = series.points.first?.date,
                let lastDate = series.points.last?.date {
@@ -209,10 +208,9 @@ struct MetricHistoryModalView: View {
                     yStart: .value("MinRef", refBand.lowerBound),
                     yEnd: .value("MaxRef", refBand.upperBound)
                 )
-                .foregroundStyle(Theme.Colors.historyReferenceBandFill)
+                .foregroundStyle(theme.historyReferenceBandFill)
             }
 
-            // Linha de meta do usuário (quando aplicável)
             if let goalVal = series.stats.goalLineValue {
                 RuleMark(y: .value("Meta", goalVal))
                     .lineStyle(
@@ -221,10 +219,9 @@ struct MetricHistoryModalView: View {
                             dash: Theme.Sizes.chartDashPattern
                         )
                     )
-                    .foregroundStyle(Theme.Colors.historyGoalLine)
+                    .foregroundStyle(theme.historyGoalLine)
             }
 
-            // Série principal: BarMark ou LineMark segmentado
             if series.chartStyle == .bar {
                 ForEach(series.points) { point in
                     if let val = point.value {
@@ -242,8 +239,8 @@ struct MetricHistoryModalView: View {
                         )
                         .foregroundStyle(
                             request.metric.isBinaryHabit
-                                ? (val >= 0.5 ? Theme.Colors.batteryHigh : Theme.Colors.historyBarMuted)
-                                : (metGoal ? Theme.Colors.batteryHigh : metricAccentColor)
+                                ? (val >= 0.5 ? theme.batteryHigh : theme.historyBarMuted)
+                                : (metGoal ? theme.batteryHigh : metricAccentColor)
                         )
                         .cornerRadius(Theme.Radius.sm)
                     }
@@ -284,7 +281,6 @@ struct MetricHistoryModalView: View {
                 }
             }
 
-            // Seleção interativa
             if let pt = inspectedPoint {
                 RuleMark(x: .value("Selecionado", pt.date, unit: .day))
                     .lineStyle(
@@ -293,7 +289,7 @@ struct MetricHistoryModalView: View {
                             dash: Theme.Sizes.chartDashPattern
                         )
                     )
-                    .foregroundStyle(Theme.Colors.chartSelectionLine)
+                    .foregroundStyle(theme.chartSelectionLine)
 
                 if let val = pt.value {
                     PointMark(
@@ -313,12 +309,12 @@ struct MetricHistoryModalView: View {
         .chartXAxis {
             AxisMarks(values: xAxisDates) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                    .foregroundStyle(Theme.Colors.chartGridLine)
+                    .foregroundStyle(theme.chartGridLine)
                 if let date = value.as(Date.self) {
                     AxisValueLabel(centered: true) {
                         Text(Self.formatShortAxisDate(date))
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                             .fixedSize(horizontal: true, vertical: false)
                     }
@@ -328,12 +324,12 @@ struct MetricHistoryModalView: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                    .foregroundStyle(Theme.Colors.chartGridLine)
+                    .foregroundStyle(theme.chartGridLine)
                 if let num = value.as(Double.self) {
                     AxisValueLabel {
                         Text(formatYAxisTick(num))
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.chartAxisLabel)
+                            .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                     }
                 }
@@ -347,18 +343,18 @@ struct MetricHistoryModalView: View {
             if let refBand = series.stats.referenceBand {
                 HStack(spacing: Theme.Spacing.xxs) {
                     RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                        .fill(Theme.Colors.historyReferenceBandFill)
+                        .fill(theme.historyReferenceBandFill)
                         .frame(
                             width: Theme.Sizes.chartLegendSwatchWidth,
                             height: Theme.Sizes.chartLegendSwatchHeight
                         )
                         .overlay(
                             RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                                .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
                         )
                     Text("Baseline 30d (\(HistoryEngine.formatValue(refBand.lowerBound, for: request.metric)) – \(HistoryEngine.formatValue(refBand.upperBound, for: request.metric)))")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -368,14 +364,14 @@ struct MetricHistoryModalView: View {
             if let goal = series.stats.goalLineValue {
                 HStack(spacing: Theme.Spacing.xxs) {
                     Capsule()
-                        .fill(Theme.Colors.historyGoalLine)
+                        .fill(theme.historyGoalLine)
                         .frame(
                             width: Theme.Sizes.chartLegendSwatchWidth,
                             height: Theme.Sizes.chartLegendLineHeight
                         )
                     Text("Meta \(HistoryEngine.formatValue(goal, for: request.metric))")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -384,7 +380,7 @@ struct MetricHistoryModalView: View {
         }
     }
 
-    // MARK: - 4. Resumo em Linhas Simples (Substitui os 4 Blocos Quadrados)
+    // MARK: - 4. Resumo em Linhas Simples
 
     private func summaryRowsCard(series: MetricHistorySeries) -> some View {
         let rows = buildSummaryRows(stats: series.stats)
@@ -394,7 +390,7 @@ struct MetricHistoryModalView: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                     Text(row.label)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
 
                     Spacer(minLength: Theme.Spacing.xs)
 
@@ -425,13 +421,13 @@ struct MetricHistoryModalView: View {
                 id: "avg",
                 label: request.metric.isBinaryHabit ? "Frequência" : "Média",
                 value: stats.formattedAverage,
-                valueColor: Theme.Colors.textPrimary
+                valueColor: theme.textPrimary
             ),
             SummaryRow(
                 id: "minmax",
                 label: "Mínimo e Máximo",
                 value: "\(stats.formattedMin) – \(stats.formattedMax)",
-                valueColor: Theme.Colors.textPrimary
+                valueColor: theme.textPrimary
             ),
             SummaryRow(
                 id: "trend",
@@ -449,7 +445,7 @@ struct MetricHistoryModalView: View {
                     id: "baseline",
                     label: "Baseline 30d",
                     value: "\(lowText) – \(highText)",
-                    valueColor: Theme.Colors.textPrimary
+                    valueColor: theme.textPrimary
                 )
             )
         } else if let goal = stats.goalLineValue {
@@ -458,7 +454,7 @@ struct MetricHistoryModalView: View {
                     id: "goal",
                     label: "Meta",
                     value: HistoryEngine.formatValue(goal, for: request.metric),
-                    valueColor: Theme.Colors.statusGood
+                    valueColor: theme.statusGood
                 )
             )
         }
@@ -469,7 +465,7 @@ struct MetricHistoryModalView: View {
                     id: "coverage",
                     label: "Cobertura",
                     value: "\(stats.validDaysCount) de \(stats.totalDaysCount) dias",
-                    valueColor: Theme.Colors.textSecondary
+                    valueColor: theme.textSecondary
                 )
             )
         }
@@ -477,7 +473,7 @@ struct MetricHistoryModalView: View {
         return rows
     }
 
-    // MARK: - 5. Detalhes de Hoje (Recolhido por Padrão, em Linhas Limpas)
+    // MARK: - 5. Detalhes de Hoje
 
     private func todayDetailsDisclosure(inputs: [MetricInputItem]) -> some View {
         DisclosureGroup(isExpanded: $isTodayDetailsExpanded) {
@@ -489,13 +485,13 @@ struct MetricHistoryModalView: View {
                     HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                         Text(item.label)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
 
                         Spacer(minLength: Theme.Spacing.xs)
 
                         Text(item.value)
                             .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
                             .multilineTextAlignment(.trailing)
                     }
@@ -510,9 +506,9 @@ struct MetricHistoryModalView: View {
         } label: {
             Text("Detalhes de hoje")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
         }
-        .tint(Theme.Colors.textSecondary)
+        .tint(theme.textSecondary)
         .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
     }
 
@@ -529,7 +525,6 @@ struct MetricHistoryModalView: View {
         "\(range.rawValue)d"
     }
 
-    /// Seleciona 3 a 4 datas bem espaçadas no interior da janela (nunca encostando na borda direita).
     private func computeXAxisDates(from points: [HistoryDataPoint]) -> [Date] {
         let count = points.count
         guard count > 0 else { return [] }
@@ -550,23 +545,31 @@ struct MetricHistoryModalView: View {
     private var metricAccentColor: Color {
         switch request.metric {
         case .bodyBatteryLeft, .bodyBatteryCharged, .hrvSdnn:
-            Theme.Colors.statusGood
+            theme.metricHRV
         case .bodyBatteryDrained, .sleepHeartRate, .stressDailyPeak:
-            Theme.Colors.statusAlert
-        case .fatigueATL, .wristTemperature, .activeEnergy, .workoutActiveCalories, .stressDailyAverage:
-            Theme.Colors.statusHigh
-        case .respiratoryRate, .stressDailyLowest:
-            Theme.Colors.stressCalm
+            theme.metricHeartRate
+        case .sleepDuration:
+            theme.metricSleep
+        case .fatigueATL, .stressDailyAverage:
+            theme.metricFatigue
+        case .wristTemperature:
+            theme.metricTemp
+        case .activeEnergy, .workoutActiveCalories:
+            theme.metricCalories
+        case .workoutDuration:
+            theme.metricTime
+        case .respiratoryRate, .stressDailyLowest, .steps, .workoutCount:
+            theme.metricDistance
         default:
-            Theme.Colors.accent
+            theme.accent
         }
     }
 
     private func trendColor(_ text: String?) -> Color {
-        guard let text else { return Theme.Colors.textSecondary }
-        if text.hasPrefix("+") { return Theme.Colors.statusGood }
-        if text.hasPrefix("-") { return Theme.Colors.statusHigh }
-        return Theme.Colors.textSecondary
+        guard let text else { return theme.textSecondary }
+        if text.hasPrefix("+") { return theme.statusGood }
+        if text.hasPrefix("-") { return theme.statusHigh }
+        return theme.textSecondary
     }
 
     private func nearestPoint(to date: Date, in points: [HistoryDataPoint]) -> HistoryDataPoint? {

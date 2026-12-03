@@ -2,6 +2,7 @@ import SwiftUI
 
 struct VitalsCalculationsView: View {
     let appState: AppState
+    @Environment(\.vitalTheme) private var theme
 
     @State private var showBatteryInputs: Bool = false
     @State private var showSleepInputs: Bool = false
@@ -34,10 +35,10 @@ struct VitalsCalculationsView: View {
     private var loadingCard: some View {
         HStack(spacing: Theme.Spacing.sm) {
             ProgressView()
-                .tint(Theme.Colors.accent)
+                .tint(theme.accent)
             Text("Calculando motores biométricos para \(appState.formattedSelectedDate)...")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
         .vitalCard()
     }
@@ -51,32 +52,32 @@ struct VitalsCalculationsView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     calibrationBadge(status)
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     calibrationBadge(status)
                 }
             }
 
             Text(status.descriptionText)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: Theme.Spacing.xs) {
                 VitalSymbol("internaldrive.fill")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(theme.accent)
                 Text(
                     "Histórico 30d: \(summary.cachedHistoryDaysCount) dias do cache • \(summary.fetchedHistoryDaysCount) consultados (\(summary.isMock ? "Mock" : "HealthKit"))"
                 )
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -88,14 +89,14 @@ struct VitalsCalculationsView: View {
         let bg: Color
         switch status {
         case .calibrating:
-            fg = Theme.Colors.warningForeground
-            bg = Theme.Colors.warningSoft
+            fg = theme.warningForeground
+            bg = theme.warningSoft
         case .provisional:
-            fg = Theme.Colors.accent
-            bg = Theme.Colors.accentSoft
+            fg = theme.accent
+            bg = theme.accentSoft
         case .calibrated:
-            fg = Theme.Colors.liveBadgeForeground
-            bg = Theme.Colors.liveBadgeBackground
+            fg = theme.liveBadgeForeground
+            bg = theme.liveBadgeBackground
         }
         return Text(status.badgeText)
             .font(Theme.Typography.captionBold)
@@ -113,28 +114,28 @@ struct VitalsCalculationsView: View {
             HStack {
                 Label("Bateria Corporal", vitalSymbol: "bolt.circle.fill")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("0–100")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
                 statPill(
                     label: "Charged",
                     value: "+\(battery.charged)",
-                    accent: Theme.Colors.batteryHigh
+                    accent: theme.batteryHigh
                 )
                 statPill(
                     label: "Drained",
                     value: "-\(battery.drained)",
-                    accent: Theme.Colors.batteryLow
+                    accent: theme.batteryLow
                 )
                 statPill(
                     label: "Left",
                     value: "\(battery.left)%",
-                    accent: Theme.Colors.batteryColor(for: battery.left)
+                    accent: theme.batteryColor(for: battery.left)
                 )
             }
 
@@ -154,50 +155,50 @@ struct VitalsCalculationsView: View {
             HStack {
                 Label("Sleep Score", vitalSymbol: "bed.double.fill")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(sleep.statusLabel)
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(theme.accent)
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
-                    .background(Theme.Colors.accentSoft)
+                    .background(theme.accentSoft)
                     .clipShape(Capsule())
             }
 
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                 Text(sleep.score.map(String.init) ?? "--")
                     .font(Theme.Typography.metricHero)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("/ 100")
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(RawSleepSummary.formatDuration(minutes: sleep.totalAsleepMinutes))
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             LazyVGrid(columns: twoColumns, spacing: Theme.Spacing.xs) {
                 statPill(
                     label: "Duração (45%)",
                     value: sleep.durationScore.map { "\($0)/100" } ?? "--",
-                    accent: Theme.Colors.accent
+                    accent: theme.accent
                 )
                 statPill(
                     label: "Estágios (25%)",
                     value: sleep.architectureScore.map { "\($0)/100" } ?? "Redistribuído",
-                    accent: Theme.Colors.batteryHigh
+                    accent: theme.batteryHigh
                 )
                 statPill(
                     label: "Eficiência (15%)",
                     value: sleep.efficiencyScore.map { "\($0)/100" } ?? "--",
-                    accent: Theme.Colors.stressCalm
+                    accent: theme.stressCalm
                 )
                 statPill(
                     label: "Recuperação (15%)",
                     value: sleep.recoveryScore.map { "\($0)/100" } ?? "Redistribuído",
-                    accent: Theme.Colors.batteryMedium
+                    accent: theme.batteryMedium
                 )
             }
 
@@ -217,7 +218,7 @@ struct VitalsCalculationsView: View {
             HStack {
                 Label("Fatigue (ATL)", vitalSymbol: "flame.fill")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 fatigueBadge(fatigue.level)
             }
@@ -231,12 +232,12 @@ struct VitalsCalculationsView: View {
                 statPill(
                     label: "Carga Hoje",
                     value: Self.formatDecimal(fatigue.dailyLoad, digits: 1),
-                    accent: Theme.Colors.accent
+                    accent: theme.accent
                 )
                 statPill(
                     label: "CTL (28d)",
                     value: Self.formatDecimal(fatigue.ctl28d, digits: 1),
-                    accent: Theme.Colors.textSecondary
+                    accent: theme.textSecondary
                 )
             }
 
@@ -251,10 +252,10 @@ struct VitalsCalculationsView: View {
 
     private func fatigueColor(_ level: FatigueLevel) -> Color {
         switch level {
-        case .light: return Theme.Colors.batteryHigh
-        case .moderate: return Theme.Colors.accent
-        case .high: return Theme.Colors.batteryMedium
-        case .overload: return Theme.Colors.batteryLow
+        case .light: return theme.batteryHigh
+        case .moderate: return theme.accent
+        case .high: return theme.batteryMedium
+        case .overload: return theme.batteryLow
         }
     }
 
@@ -265,7 +266,7 @@ struct VitalsCalculationsView: View {
             .foregroundStyle(color)
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
-            .background(Theme.Colors.surfaceElevated)
+            .background(theme.surfaceElevated)
             .clipShape(Capsule())
     }
 
@@ -276,28 +277,28 @@ struct VitalsCalculationsView: View {
             HStack {
                 Label("Stress 24h", vitalSymbol: "waveform.path.ecg")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("VFC (SDNN): \(stress.hrvSamplesUsedCount) amostras")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
                 statPill(
                     label: "Lowest",
                     value: stress.lowest.map(String.init) ?? "--",
-                    accent: Theme.Colors.stressCalm
+                    accent: theme.stressCalm
                 )
                 statPill(
                     label: "Atual",
                     value: stress.current.map(String.init) ?? "--",
-                    accent: Theme.Colors.stressModerate
+                    accent: theme.stressModerate
                 )
                 statPill(
                     label: "Highest",
                     value: stress.highest.map(String.init) ?? "--",
-                    accent: Theme.Colors.stressHigh
+                    accent: theme.stressHigh
                 )
             }
 
@@ -305,12 +306,12 @@ struct VitalsCalculationsView: View {
                 statPill(
                     label: "Medidos / Interp.",
                     value: "\(stress.measuredBlockCount) / \(stress.interpolatedBlockCount)",
-                    accent: Theme.Colors.textPrimary
+                    accent: theme.textPrimary
                 )
                 statPill(
                     label: "Treino / Sem dados",
                     value: "\(stress.workoutBlockCount) / \(stress.noDataBlockCount)",
-                    accent: Theme.Colors.textSecondary
+                    accent: theme.textSecondary
                 )
             }
 
@@ -320,7 +321,7 @@ struct VitalsCalculationsView: View {
                         HStack(spacing: Theme.Spacing.xs) {
                             Text(Self.formatTime(block.startDate))
                                 .font(Theme.Typography.mono)
-                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .foregroundStyle(theme.textSecondary)
 
                             Text(block.state.label)
                                 .font(Theme.Typography.captionBold)
@@ -331,11 +332,11 @@ struct VitalsCalculationsView: View {
                             if let val = block.value {
                                 Text("\(val)")
                                     .font(Theme.Typography.subheadline)
-                                    .foregroundStyle(Theme.Colors.textPrimary)
+                                    .foregroundStyle(theme.textPrimary)
                             } else {
                                 Text(block.state == .workout ? "Treino" : "Sem dados")
                                     .font(Theme.Typography.caption)
-                                    .foregroundStyle(Theme.Colors.textSecondary)
+                                    .foregroundStyle(theme.textSecondary)
                             }
                         }
                         .padding(.vertical, Theme.Spacing.xxs)
@@ -345,9 +346,9 @@ struct VitalsCalculationsView: View {
             } label: {
                 Text("Ver blocos de 30 min (\(stress.blocks.count))")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(theme.accent)
             }
-            .tint(Theme.Colors.accent)
+            .tint(theme.accent)
         }
         .vitalCard()
     }
@@ -355,16 +356,16 @@ struct VitalsCalculationsView: View {
     private func stressBlockColor(_ block: StressBlock) -> Color {
         switch block.state {
         case .workout:
-            return Theme.Colors.accent
+            return theme.accent
         case .noData:
-            return Theme.Colors.textSecondary
+            return theme.textSecondary
         case .interpolated:
-            return Theme.Colors.mockBadgeForeground
+            return theme.mockBadgeForeground
         case .measured:
-            guard let val = block.value else { return Theme.Colors.textSecondary }
-            if val >= 60 { return Theme.Colors.stressHigh }
-            if val >= 35 { return Theme.Colors.stressModerate }
-            return Theme.Colors.stressCalm
+            guard let val = block.value else { return theme.textSecondary }
+            if val >= 60 { return theme.stressHigh }
+            if val >= 35 { return theme.stressModerate }
+            return theme.stressCalm
         }
     }
 
@@ -375,11 +376,11 @@ struct VitalsCalculationsView: View {
             HStack {
                 Label("Baselines de 30 Dias", vitalSymbol: "chart.bar.doc.horizontal")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text("\(report.validHistoryDays)d válidos")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             ForEach(report.vitalBaselines) { baseline in
@@ -395,14 +396,14 @@ struct VitalsCalculationsView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text(baseline.metricName)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     baselineStatusBadge(baseline, isCalibrating: isCalibrating)
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(baseline.metricName)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     baselineStatusBadge(baseline, isCalibrating: isCalibrating)
                 }
             }
@@ -410,19 +411,19 @@ struct VitalsCalculationsView: View {
             HStack(spacing: Theme.Spacing.sm) {
                 Text("Hoje: \(formatMetricValue(baseline.todayValue, baseline: baseline))")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 Text("Faixa: \(formatRange(baseline))")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
         }
         .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 
@@ -435,17 +436,17 @@ struct VitalsCalculationsView: View {
         let bg: Color
         switch baseline.status {
         case .optimal:
-            fg = Theme.Colors.liveBadgeForeground
-            bg = Theme.Colors.liveBadgeBackground
+            fg = theme.liveBadgeForeground
+            bg = theme.liveBadgeBackground
         case .normal:
-            fg = Theme.Colors.accent
-            bg = Theme.Colors.accentSoft
+            fg = theme.accent
+            bg = theme.accentSoft
         case .low, .high:
-            fg = Theme.Colors.warningForeground
-            bg = Theme.Colors.warningSoft
+            fg = theme.warningForeground
+            bg = theme.warningSoft
         case .insufficientData:
-            fg = Theme.Colors.textSecondary
-            bg = Theme.Colors.surface
+            fg = theme.textSecondary
+            bg = theme.surface
         }
 
         return Text(text)
@@ -463,7 +464,7 @@ struct VitalsCalculationsView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(label)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
@@ -475,7 +476,7 @@ struct VitalsCalculationsView: View {
         }
         .padding(Theme.Spacing.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 
@@ -490,11 +491,11 @@ struct VitalsCalculationsView: View {
                     HStack(alignment: .top, spacing: Theme.Spacing.xs) {
                         Text(item.label)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                         Spacer(minLength: Theme.Spacing.xs)
                         Text(item.value)
                             .font(Theme.Typography.mono)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                             .multilineTextAlignment(.trailing)
                     }
                     .padding(.vertical, Theme.Spacing.xxs)
@@ -504,9 +505,9 @@ struct VitalsCalculationsView: View {
         } label: {
             Text(title)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
         }
-        .tint(Theme.Colors.accent)
+        .tint(theme.accent)
     }
 
     private func formatMetricValue(_ value: Double?, baseline: MetricBaseline) -> String {

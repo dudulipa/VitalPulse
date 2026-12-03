@@ -3,12 +3,13 @@ import SwiftUI
 /// Ícone vetorial 100% em código (Canvas/Path) dos 4 "bonequinhos" de nível de estresse.
 /// Nitidez infinita em Light e Dark mode, zero risco de assets quebrados no XcodeGen.
 struct StressMoodCharacterView: View {
+    @Environment(\.vitalTheme) private var theme
     let mood: StressMoodLevel
     var size: CGFloat = VitalTheme.Layout.moodCharacterSize
     var isActive: Bool = true
 
     private var baseColor: Color {
-        VitalTheme.Palette.moodColor(for: mood)
+        theme.moodColor(for: mood)
     }
 
     var body: some View {
@@ -31,10 +32,10 @@ struct StressMoodCharacterView: View {
                 height: heartSize
             )
             let heartPath = Self.heartPath(in: heartRect)
-            context.fill(heartPath, with: .color(VitalTheme.Palette.moodHeartHighlight))
+            context.fill(heartPath, with: .color(theme.moodHeartHighlight))
 
             // 3. Expressão facial específica do estado
-            let ink = VitalTheme.Palette.moodFeatureInk
+            let ink = theme.moodFeatureInk
             switch mood {
             case .great:
                 drawGreatFace(in: &context, rect: rect, ink: ink)
@@ -82,7 +83,7 @@ struct StressMoodCharacterView: View {
         // Brilho estrelinha na lente esquerda
         let starCenter = CGPoint(x: rect.minX + s * 0.18, y: rect.minY + s * 0.31)
         let starPath = Self.sparklePath(center: starCenter, radius: s * 0.065)
-        context.fill(starPath, with: .color(VitalTheme.Palette.moodGlassesGlint))
+        context.fill(starPath, with: .color(theme.moodGlassesGlint))
 
         // Sorriso confiante
         var smile = Path()
@@ -230,6 +231,7 @@ struct StressMoodCharacterView: View {
 
 /// Card principal de Status da Última Medição com os 4 personagens comparativos.
 struct StressMoodPreviewCard: View {
+    @Environment(\.vitalTheme) private var theme
     let latestScore: Int?
     let latestDate: Date?
     let activeMood: StressMoodLevel?
@@ -240,14 +242,14 @@ struct StressMoodPreviewCard: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                     Text("Última Medição")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     measurementBadge
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Última Medição")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     measurementBadge
                 }
             }
@@ -265,7 +267,7 @@ struct StressMoodPreviewCard: View {
                         .overlay(
                             Circle()
                                 .strokeBorder(
-                                    isSelected ? VitalTheme.Palette.moodColor(for: mood) : Color.clear,
+                                    isSelected ? theme.moodColor(for: mood) : Color.clear,
                                     lineWidth: Theme.Sizes.mapPinBorderWidth
                                 )
                         )
@@ -274,8 +276,8 @@ struct StressMoodPreviewCard: View {
                             .font(isSelected ? Theme.Typography.captionBold : Theme.Typography.caption)
                             .foregroundStyle(
                                 isSelected
-                                    ? VitalTheme.Palette.moodColor(for: mood)
-                                    : Theme.Colors.textSecondary
+                                    ? theme.moodColor(for: mood)
+                                    : theme.textSecondary
                             )
                             .multilineTextAlignment(.center)
                             .lineLimit(2)
@@ -289,7 +291,7 @@ struct StressMoodPreviewCard: View {
             if let mood = activeMood {
                 Text(mood.shortCaption)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
         }
         .vitalInnerCard()
@@ -306,7 +308,7 @@ struct StressMoodPreviewCard: View {
     @ViewBuilder
     private var measurementBadge: some View {
         if let score = latestScore, let mood = activeMood {
-            let color = VitalTheme.Palette.moodColor(for: mood)
+            let color = theme.moodColor(for: mood)
             let timeStr = latestDate.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)) } ?? ""
             Text(timeStr.isEmpty ? "\(score) • \(mood.title)" : "\(score) • \(timeStr)")
                 .font(Theme.Typography.captionBold)
@@ -314,15 +316,15 @@ struct StressMoodPreviewCard: View {
                 .monospacedDigit()
                 .padding(.horizontal, Theme.Spacing.xs)
                 .padding(.vertical, Theme.Spacing.xxs)
-                .background(color.opacity(0.15))
+                .background(color.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
                 .clipShape(Capsule())
         } else {
             Text("Sem leitura")
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .padding(.horizontal, Theme.Spacing.xs)
                 .padding(.vertical, Theme.Spacing.xxs)
-                .background(Theme.Colors.surfaceElevated)
+                .background(theme.surfaceElevated)
                 .clipShape(Capsule())
         }
     }

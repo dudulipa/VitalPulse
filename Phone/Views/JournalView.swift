@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct JournalView: View {
     let appState: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
 
     @State private var noteDraft: String = ""
     @State private var isExportingJSON: Bool = false
@@ -104,10 +105,10 @@ struct JournalView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text("Journal")
                 .font(Theme.Typography.largeTitle)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
             Text(appState.formattedSelectedDate)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
     }
 
@@ -120,7 +121,7 @@ struct JournalView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Metas do Dia")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -129,10 +130,10 @@ struct JournalView: View {
                 } label: {
                     Text("Editar")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.accent)
+                        .foregroundStyle(theme.accent)
                         .padding(.horizontal, Theme.Spacing.sm)
                         .padding(.vertical, Theme.Spacing.xxs)
-                        .background(Theme.Colors.accentSoft)
+                        .background(theme.accentSoft)
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -170,7 +171,7 @@ struct JournalView: View {
                 currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
                 progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
                 achieved: sleepMinutes >= goals.sleepTargetMinutes,
-                ringTint: Theme.Colors.metricSleep,
+                ringTint: theme.metricSleep,
                 historyMetric: .sleepDuration,
                 inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
             ),
@@ -182,7 +183,7 @@ struct JournalView: View {
                 currentValue: Self.formatInt(steps),
                 progress: Double(steps) / Double(max(1, goals.stepsTarget)),
                 achieved: steps >= goals.stepsTarget,
-                ringTint: Theme.Colors.metricDistance,
+                ringTint: theme.metricDistance,
                 historyMetric: .steps,
                 inputs: []
             ),
@@ -194,7 +195,7 @@ struct JournalView: View {
                 currentValue: "\(Self.formatInt(activeKcal)) kcal",
                 progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
                 achieved: activeKcal >= goals.activeEnergyTargetKcal,
-                ringTint: Theme.Colors.metricCalories,
+                ringTint: theme.metricCalories,
                 historyMetric: .activeEnergy,
                 inputs: []
             ),
@@ -208,7 +209,7 @@ struct JournalView: View {
                 currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
                 progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
                 achieved: !dayWorkouts.isEmpty,
-                ringTint: Theme.Colors.metricHeroLime,
+                ringTint: theme.metricHeroLime,
                 historyMetric: .workoutDuration,
                 inputs: []
             )
@@ -225,7 +226,7 @@ struct JournalView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                 ZStack {
                     Circle()
-                        .stroke(Theme.Colors.ringTrack, lineWidth: Theme.Sizes.goalRowRingLineWidth)
+                        .stroke(theme.ringTrack, lineWidth: Theme.Sizes.goalRowRingLineWidth)
 
                     Circle()
                         .trim(from: 0, to: clamped)
@@ -259,12 +260,12 @@ struct JournalView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(item.title)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
 
                     Text(item.subtitle)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -287,7 +288,7 @@ struct JournalView: View {
 
                     VitalSymbol("chevron.right")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
             .padding(.horizontal, Theme.Spacing.cardHorizontal)
@@ -311,14 +312,14 @@ struct JournalView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Check-in Rápido")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 if !selectedSet.isEmpty {
                     Text("\(selectedSet.count) \(selectedSet.count == 1 ? "ativa" : "ativas")")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                 }
             }
@@ -344,9 +345,9 @@ struct JournalView: View {
 
     private func pillTagChip(_ tag: HabitTagDefinition, isSelected: Bool) -> some View {
         let accent: Color = switch tag.category {
-        case .positivo: Theme.Colors.metricHRV
-        case .atencao: Theme.Colors.metricFatigue
-        case .neutro: Theme.Colors.metricDistance
+        case .positivo: theme.metricHRV
+        case .atencao: theme.metricFatigue
+        case .neutro: theme.metricDistance
         }
         let selectedBg = accent.opacity(Theme.Sizes.badgeSoftBackgroundOpacity)
         let selectedBorder = accent.opacity(Theme.Sizes.badgeBorderOpacity)
@@ -357,21 +358,21 @@ struct JournalView: View {
             HStack(spacing: Theme.Spacing.xs) {
                 VitalSymbol(tag.symbolName)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(isSelected ? accent : Theme.Colors.textSecondary)
+                    .foregroundStyle(isSelected ? accent : theme.textSecondary)
 
                 Text(tag.title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(isSelected ? accent : Theme.Colors.textPrimary)
+                    .foregroundStyle(isSelected ? accent : theme.textPrimary)
                     .lineLimit(1)
             }
             .padding(.horizontal, Theme.Sizes.chipHorizontalPadding)
             .padding(.vertical, Theme.Sizes.chipVerticalPadding)
-            .background(isSelected ? selectedBg : Theme.Colors.chipInactiveBackground)
+            .background(isSelected ? selectedBg : theme.chipInactiveBackground)
             .clipShape(Capsule())
             .overlay(
                 Capsule()
                     .strokeBorder(
-                        isSelected ? selectedBorder : Theme.Colors.chipInactiveBorder,
+                        isSelected ? selectedBorder : theme.chipInactiveBorder,
                         lineWidth: Theme.Sizes.borderWidth
                     )
             )
@@ -390,13 +391,13 @@ struct JournalView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Nota do Dia")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 Text("Auto-salvo")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
 
             TextField(
@@ -405,15 +406,15 @@ struct JournalView: View {
                 axis: .vertical
             )
             .font(Theme.Typography.body)
-            .foregroundStyle(Theme.Colors.textPrimary)
+            .foregroundStyle(theme.textPrimary)
             .lineLimit(3...6)
             .padding(Theme.Spacing.md)
             .frame(minHeight: Theme.Sizes.noteMinHeight, alignment: .topLeading)
-            .background(Theme.Colors.noteFieldBackground)
+            .background(theme.noteFieldBackground)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.note, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.Radius.note, style: .continuous)
-                    .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
             )
             .onChange(of: noteDraft) { _, newValue in
                 appState.updateJournalNote(newValue)
@@ -429,13 +430,13 @@ struct JournalView: View {
                 Text(msg)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(
-                        backupFeedbackIsError ? Theme.Colors.errorForeground : Theme.Colors.liveBadgeForeground
+                        backupFeedbackIsError ? theme.errorForeground : theme.liveBadgeForeground
                     )
                     .padding(.horizontal, Theme.Spacing.sm)
                     .padding(.vertical, Theme.Spacing.xs)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(
-                        backupFeedbackIsError ? Theme.Colors.errorSoft : Theme.Colors.liveBadgeBackground
+                        backupFeedbackIsError ? theme.errorSoft : theme.liveBadgeBackground
                     )
                     .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
             }
@@ -459,7 +460,7 @@ struct JournalView: View {
                     Text("Exportar ou importar backup JSON")
                         .font(Theme.Typography.caption)
                 }
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .padding(.vertical, Theme.Spacing.xs)
                 .padding(.horizontal, Theme.Spacing.sm)
                 .contentShape(Capsule())

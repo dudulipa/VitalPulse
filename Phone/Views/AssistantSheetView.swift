@@ -5,6 +5,7 @@ struct AssistantSheetView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.vitalTheme) private var theme
     @State private var draft: String = ""
     @FocusState private var isInputFocused: Bool
 
@@ -24,7 +25,7 @@ struct AssistantSheetView: View {
                     inputBar
                 }
             }
-            .background(VitalTheme.Palette.canvasBackground)
+            .background(theme.background)
             .navigationTitle("Assistente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -42,7 +43,7 @@ struct AssistantSheetView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Fechar") { dismiss() }
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.accent)
+                        .vitalGlassButtonStyle()
                 }
             }
         }
@@ -55,7 +56,6 @@ struct AssistantSheetView: View {
             }
         }
         .onDisappear {
-            // Libera ~1–2 GB de RAM quando o chat fecha (modelo local MLX). A conversa fica guardada.
             assistant.unload()
         }
     }
@@ -99,14 +99,14 @@ struct AssistantSheetView: View {
                 HStack(alignment: .top, spacing: Theme.Spacing.sm) {
                     VitalSymbol("sparkles")
                         .font(Theme.Typography.title)
-                        .foregroundStyle(Theme.Colors.accent)
+                        .foregroundStyle(theme.accent)
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                         Text("Modo Nuvem sem API Key")
                             .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                         Text("Adicione sua API Key (NVIDIA NIM ou OpenRouter) com segurança no Keychain do iOS em Perfil > Assistente IA, ou volte para o modelo local Qwen 1.7B.")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -118,28 +118,21 @@ struct AssistantSheetView: View {
                 } label: {
                     Text("Configurar API no Perfil")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.onAccent)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.Spacing.sm)
-                        .background(Theme.Colors.accent, in: Capsule())
+                        .padding(.vertical, Theme.Spacing.xs)
                 }
-                .buttonStyle(.plain)
+                .vitalGlassButtonStyle(prominent: true)
+                .tint(theme.accent)
 
                 Button {
                     assistant.agentSettings.mode = .local
                 } label: {
                     Text("Usar Qwen 1.7B Local (Offline)")
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.Spacing.sm)
-                        .background(Theme.Colors.surface, in: Capsule())
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
-                        )
+                        .padding(.vertical, Theme.Spacing.xs)
                 }
-                .buttonStyle(.plain)
+                .vitalGlassButtonStyle()
             }
             .padding(Theme.Spacing.md)
         }
@@ -152,7 +145,7 @@ struct AssistantSheetView: View {
 
                 Text("Escolha o modelo local")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 VStack(spacing: Theme.Spacing.xs) {
                     ForEach(LocalModelOption.allCases) { option in
@@ -165,12 +158,11 @@ struct AssistantSheetView: View {
                 } label: {
                     Text("Baixar modelo (\(assistant.selectedModel.approxSize))")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.onAccent)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.Spacing.sm)
-                        .background(Theme.Colors.accent, in: Capsule())
+                        .padding(.vertical, Theme.Spacing.xs)
                 }
-                .buttonStyle(.plain)
+                .vitalGlassButtonStyle(prominent: true)
+                .tint(theme.accent)
 
                 Button {
                     dismiss()
@@ -178,7 +170,7 @@ struct AssistantSheetView: View {
                 } label: {
                     Text("Prefere usar um modelo na nuvem (API)? Configurar no Perfil")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.accent)
+                        .foregroundStyle(theme.accent)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, Theme.Spacing.xs)
                 }
@@ -186,7 +178,7 @@ struct AssistantSheetView: View {
 
                 Text("O download acontece só uma vez. Use Wi-Fi e deixe o app aberto até terminar.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
             .padding(Theme.Spacing.md)
         }
@@ -196,14 +188,14 @@ struct AssistantSheetView: View {
         HStack(alignment: .top, spacing: Theme.Spacing.sm) {
             VitalSymbol("lock.shield.fill")
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text("IA 100% no seu iPhone")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("O modelo é open source e roda localmente. Seus dados de saúde não saem do aparelho, e funciona sem internet depois do download.")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
         }
         .vitalCard()
@@ -217,20 +209,20 @@ struct AssistantSheetView: View {
             HStack(spacing: Theme.Spacing.sm) {
                 VitalSymbol(isSelected ? "largecircle.fill.circle" : "circle")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(isSelected ? Theme.Colors.accent : Theme.Colors.textSecondary)
+                    .foregroundStyle(isSelected ? theme.accent : theme.textSecondary)
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     HStack {
                         Text(option.title)
                             .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                         Spacer()
                         Text(option.approxSize)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                     Text(option.detail)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
             }
@@ -245,17 +237,17 @@ struct AssistantSheetView: View {
             Spacer()
             if let progress {
                 ProgressView(value: progress)
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                 Text("\(Int((progress * 100).rounded()))%")
                     .font(Theme.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             } else {
                 ProgressView()
             }
             Text(title)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
             Spacer()
         }
@@ -268,26 +260,28 @@ struct AssistantSheetView: View {
             Spacer()
             VitalSymbol("exclamationmark.triangle.fill")
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.warningForeground)
+                .foregroundStyle(theme.warningForeground)
             Text(message)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
             Text("Se o app fechar sozinho ao carregar, escolha um modelo menor ou use o modo Nuvem (API).")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
             HStack(spacing: Theme.Spacing.sm) {
                 Button("Tentar de novo") {
                     Task { await assistant.loadModel() }
                 }
+                .vitalGlassButtonStyle(prominent: true)
+
                 Button("Configurar Nuvem") {
                     dismiss()
                     appState.isProfileSheetPresented = true
                 }
+                .vitalGlassButtonStyle()
             }
             .font(Theme.Typography.subheadline)
-            .foregroundStyle(Theme.Colors.accent)
             Spacer()
         }
         .padding(Theme.Spacing.lg)
@@ -311,7 +305,7 @@ struct AssistantSheetView: View {
                     }
                     Text("Estimativas do VitalPulse geradas por IA — não substituem orientação ou diagnóstico médico. Dados de \(appState.formattedSelectedDate).")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .multilineTextAlignment(.center)
                         .padding(.top, Theme.Spacing.xs)
@@ -330,16 +324,16 @@ struct AssistantSheetView: View {
         HStack(spacing: Theme.Spacing.xs) {
             VitalSymbol("sparkles")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
 
             Text(assistant.activeProviderBadge)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             if assistant.agentSettings.mode == .cloud && assistant.agentSettings.autoFallbackToLocalWhenOffline {
                 Text("• Fallback offline ativo")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
@@ -352,16 +346,16 @@ struct AssistantSheetView: View {
             } label: {
                 Text("Configurar")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(theme.accent)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, Theme.Spacing.sm)
         .padding(.vertical, Theme.Spacing.xs)
-        .background(Theme.Colors.surface, in: Capsule())
+        .background(theme.surface, in: Capsule())
         .overlay(
             Capsule()
-                .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
         )
     }
 
@@ -369,10 +363,10 @@ struct AssistantSheetView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Pergunte sobre seus dados")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
             Text("O assistente lê o dia selecionado (\(appState.formattedSelectedDate)) e o seu histórico agregado (sem coordenadas GPS).")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
             FlowLayout {
                 ForEach(suggestions, id: \.self) { suggestion in
                     Button {
@@ -380,11 +374,11 @@ struct AssistantSheetView: View {
                     } label: {
                         Text(suggestion)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                             .padding(.horizontal, Theme.Spacing.sm)
                             .padding(.vertical, Theme.Spacing.xs)
-                            .background(Theme.Colors.chipInactiveBackground, in: Capsule())
-                            .overlay(Capsule().stroke(Theme.Colors.chipInactiveBorder, lineWidth: Theme.Sizes.borderWidth))
+                            .background(theme.chipInactiveBackground, in: Capsule())
+                            .overlay(Capsule().stroke(theme.chipInactiveBorder, lineWidth: Theme.Sizes.borderWidth))
                     }
                     .buttonStyle(.plain)
                 }
@@ -403,10 +397,10 @@ struct AssistantSheetView: View {
                 if !isUser, let badge = message.modelBadge, !badge.isEmpty {
                     Text(badge)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .padding(.horizontal, Theme.Spacing.xs)
                         .padding(.vertical, Theme.Spacing.xxs)
-                        .background(Theme.Colors.surfaceElevated, in: Capsule())
+                        .background(theme.surfaceElevated, in: Capsule())
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -415,23 +409,23 @@ struct AssistantSheetView: View {
                             ProgressView()
                             Text("Analisando seus dados…")
                                 .font(Theme.Typography.caption)
-                                .foregroundStyle(Theme.Colors.textSecondary)
+                                .foregroundStyle(theme.textSecondary)
                         }
                     } else {
                         Text(LocalizedStringKey(message.text))
                             .font(Theme.Typography.body)
-                            .foregroundStyle(isUser ? Theme.Colors.onAccent : Theme.Colors.textPrimary)
+                            .foregroundStyle(isUser ? theme.onAccent : theme.textPrimary)
                             .textSelection(.enabled)
                     }
 
                     if let notice = message.notice, !notice.isEmpty {
                         Text(notice)
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(Theme.Colors.warningForeground)
+                            .foregroundStyle(theme.warningForeground)
                             .padding(.horizontal, Theme.Spacing.xs)
                             .padding(.vertical, Theme.Spacing.xxs)
                             .background(
-                                Theme.Colors.warningSoft,
+                                theme.warningSoft,
                                 in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
                             )
                     }
@@ -439,7 +433,7 @@ struct AssistantSheetView: View {
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, Theme.Spacing.xs)
                 .background(
-                    isUser ? Theme.Colors.accent : Theme.Colors.surface,
+                    isUser ? theme.accent : theme.surface,
                     in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
                 )
             }
@@ -451,36 +445,38 @@ struct AssistantSheetView: View {
     }
 
     private var inputBar: some View {
-        HStack(spacing: Theme.Spacing.xs) {
-            TextField("Pergunte sobre sono, VFC (SDNN), treinos…", text: $draft, axis: .vertical)
-                .lineLimit(1...4)
-                .font(Theme.Typography.body)
-                .focused($isInputFocused)
-                .submitLabel(.send)
-                .onSubmit(sendDraft)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, Theme.Spacing.xs)
-                .vitalLiquidGlass(in: Capsule(), interactive: true)
+        VitalGlassContainer(spacing: Theme.Spacing.xs) {
+            HStack(spacing: Theme.Spacing.xs) {
+                TextField("Pergunte sobre sono, VFC (SDNN), treinos…", text: $draft, axis: .vertical)
+                    .lineLimit(1...4)
+                    .font(Theme.Typography.body)
+                    .focused($isInputFocused)
+                    .submitLabel(.send)
+                    .onSubmit(sendDraft)
+                    .padding(.horizontal, Theme.Spacing.sm)
+                    .padding(.vertical, Theme.Spacing.xs)
+                    .vitalGlassCapsule(interactive: true)
 
-            Button {
-                if assistant.isGenerating {
-                    assistant.stopGenerating()
-                } else {
-                    sendDraft()
+                Button {
+                    if assistant.isGenerating {
+                        assistant.stopGenerating()
+                    } else {
+                        sendDraft()
+                    }
+                } label: {
+                    VitalSymbol(assistant.isGenerating ? "stop.fill" : "arrow.up")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(theme.onAccent)
+                        .frame(width: Theme.Sizes.iconButtonDiameter, height: Theme.Sizes.iconButtonDiameter)
+                        .background(theme.accent, in: Circle())
                 }
-            } label: {
-                VitalSymbol(assistant.isGenerating ? "stop.fill" : "arrow.up")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.onAccent)
-                    .frame(width: Theme.Sizes.iconButtonDiameter, height: Theme.Sizes.iconButtonDiameter)
-                    .background(Theme.Colors.accent, in: Circle())
+                .buttonStyle(.plain)
+                .disabled(!assistant.isGenerating && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel(assistant.isGenerating ? "Parar resposta" : "Enviar pergunta")
             }
-            .buttonStyle(.plain)
-            .disabled(!assistant.isGenerating && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityLabel(assistant.isGenerating ? "Parar resposta" : "Enviar pergunta")
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.vertical, Theme.Spacing.xs)
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.vertical, Theme.Spacing.xs)
     }
 
     private func sendDraft() {

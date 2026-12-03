@@ -27,6 +27,7 @@ private struct ArcSlidingThumbView: View, Animatable {
     let dotDiameter: CGFloat
     let haloDiameter: CGFloat
     let tint: Color
+    let ringColor: Color
 
     var animatableData: Double {
         get { progress }
@@ -53,7 +54,7 @@ private struct ArcSlidingThumbView: View, Animatable {
                     .overlay(
                         Circle()
                             .strokeBorder(
-                                Theme.Colors.arcThumbRing,
+                                ringColor,
                                 lineWidth: Theme.Sizes.arcThumbRingWidth
                             )
                     )
@@ -71,7 +72,7 @@ private struct ArcSlidingThumbView: View, Animatable {
 
 struct BodyBatteryArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.vitalTheme) private var theme
 
     let value: Int?
     let progress: Double
@@ -88,7 +89,7 @@ struct BodyBatteryArcView: View {
     }
 
     private var dynamicColor: Color {
-        VitalTheme.Palette.readinessColor(for: value)
+        theme.readinessColor(for: value)
     }
 
     private var readinessStatus: ReadinessStatus {
@@ -122,7 +123,7 @@ struct BodyBatteryArcView: View {
             // Brilho radial ambiente muito sutil atrás do arco para profundidade imediata
             if value != nil {
                 Circle()
-                    .fill(Theme.Colors.heroAmbientGlow(for: dynamicColor, colorScheme: colorScheme))
+                    .fill(theme.heroAmbientGlow(for: dynamicColor))
                     .frame(
                         width: Theme.Sizes.arcAmbientGlowSize,
                         height: Theme.Sizes.arcAmbientGlowSize
@@ -138,7 +139,7 @@ struct BodyBatteryArcView: View {
                 endAngleDegrees: Self.endAngleDegrees
             )
             .stroke(
-                VitalTheme.Palette.arcTrack,
+                theme.arcTrack,
                 style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
             )
             .frame(width: circleDiameter, height: circleDiameter)
@@ -152,7 +153,7 @@ struct BodyBatteryArcView: View {
                 )
                 .trim(from: 0, to: clampedProgress)
                 .stroke(
-                    Theme.Colors.batteryGradient(for: value),
+                    theme.batteryGradient(for: value),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .shadow(
@@ -175,7 +176,8 @@ struct BodyBatteryArcView: View {
                     arcRadius: radius,
                     dotDiameter: VitalTheme.Layout.arcDotDiameter,
                     haloDiameter: VitalTheme.Layout.arcHaloDiameter,
-                    tint: dynamicColor
+                    tint: dynamicColor,
+                    ringColor: theme.arcThumbRing
                 )
                 .frame(width: circleDiameter, height: circleDiameter)
                 .offset(y: VitalTheme.Layout.arcCenterYOffset)
@@ -228,7 +230,7 @@ struct BodyBatteryArcView: View {
                     endAngleDegrees: Self.endAngleDegrees
                 )
                 .stroke(
-                    VitalTheme.Palette.arcTrack,
+                    theme.arcTrack,
                     style: StrokeStyle(lineWidth: VitalTheme.Layout.arcCompactLineWidth, lineCap: .round)
                 )
                 .frame(width: diameter, height: diameter)
@@ -240,7 +242,7 @@ struct BodyBatteryArcView: View {
                     )
                     .trim(from: 0, to: clampedProgress)
                     .stroke(
-                        Theme.Colors.batteryGradient(for: value),
+                        theme.batteryGradient(for: value),
                         style: StrokeStyle(lineWidth: VitalTheme.Layout.arcCompactLineWidth, lineCap: .round)
                     )
                     .frame(width: diameter, height: diameter)
@@ -255,7 +257,8 @@ struct BodyBatteryArcView: View {
                         arcRadius: diameter / 2.0,
                         dotDiameter: Theme.Sizes.accentDotSize,
                         haloDiameter: Theme.Spacing.md,
-                        tint: dynamicColor
+                        tint: dynamicColor,
+                        ringColor: theme.arcThumbRing
                     )
                     .frame(width: diameter, height: diameter)
                     .animation(arcSpringAnimation, value: clampedProgress)

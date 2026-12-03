@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Barra superior compacta fixa contendo o seletor pílula `< Hoje >`, o botão do
-/// Assistente de IA à esquerda (com o selo `"MOCK"` quando ativo) e o botão de Perfil à direita.
+/// Barra superior flutuante em Liquid Glass nativo contendo o botão do Assistente de IA
+/// (com o selo `"MOCK"` quando ativo), o seletor pílula `< Hoje >` e o botão de Perfil.
 struct TopNavigationBarView: View {
     @Bindable var appState: AppState
+    @Environment(\.vitalTheme) private var theme
 
     var body: some View {
         VitalGlassContainer(spacing: Theme.Spacing.sm) {
@@ -22,7 +23,6 @@ struct TopNavigationBarView: View {
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.top, Theme.Spacing.xs)
             .padding(.bottom, Theme.Spacing.xs)
-            .background(Theme.Colors.headerBackground)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
     }
@@ -32,13 +32,13 @@ struct TopNavigationBarView: View {
     private var mockBadge: some View {
         Text("MOCK")
             .font(Theme.Typography.captionBold)
-            .foregroundStyle(Theme.Colors.mockBadgeForeground)
+            .foregroundStyle(theme.mockBadgeForeground)
             .lineLimit(1)
             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
-            .background(Theme.Colors.mockBadgeBackground)
+            .background(theme.mockBadgeBackground)
             .clipShape(Capsule())
             .accessibilityLabel("Modo de dados simulados ativo")
     }
@@ -58,12 +58,12 @@ struct TopNavigationBarView: View {
         } label: {
             VitalSymbol("sparkles")
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
                 .frame(
                     width: VitalTheme.Layout.glassControlSize,
                     height: VitalTheme.Layout.glassControlSize
                 )
-                .vitalLiquidGlass(in: Circle(), interactive: true)
+                .vitalGlassCircle(interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Assistente de IA")
@@ -76,16 +76,16 @@ struct TopNavigationBarView: View {
         } label: {
             VitalSymbol("person.crop.circle")
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .frame(
                     width: VitalTheme.Layout.glassControlSize,
                     height: VitalTheme.Layout.glassControlSize
                 )
-                .vitalLiquidGlass(in: Circle(), interactive: true)
+                .vitalGlassCircle(interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Perfil, Metas e Backup")
-        .accessibilityHint("Abre metas pessoais, exportação JSON e ferramentas de diagnóstico")
+        .accessibilityHint("Abre aparência, metas pessoais, exportação JSON e ferramentas de diagnóstico")
     }
 
     private var dateSelectorBar: some View {
@@ -95,7 +95,7 @@ struct TopNavigationBarView: View {
             } label: {
                 VitalSymbol("chevron.left")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .frame(
                         width: Theme.Sizes.dateNavButtonSize,
                         height: Theme.Sizes.dateNavButtonSize
@@ -108,7 +108,7 @@ struct TopNavigationBarView: View {
 
             Text(appState.formattedSelectedDate)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -120,7 +120,7 @@ struct TopNavigationBarView: View {
             } label: {
                 VitalSymbol("chevron.right")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .opacity(appState.isToday ? Theme.Sizes.disabledOpacity : 1)
                     .frame(
                         width: Theme.Sizes.dateNavButtonSize,
@@ -135,7 +135,7 @@ struct TopNavigationBarView: View {
         }
         .padding(.horizontal, Theme.Spacing.xs)
         .padding(.vertical, Theme.Spacing.xxs)
-        .vitalLiquidGlass(in: Capsule(), interactive: true)
+        .vitalGlassCapsule(interactive: true)
     }
 }
 

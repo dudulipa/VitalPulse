@@ -4,6 +4,7 @@ import SwiftUI
 struct TimelineView: View {
     let appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.vitalTheme) private var theme
 
     @State private var selectedHour: Double?
 
@@ -55,15 +56,15 @@ struct TimelineView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text("Timeline")
                     .font(Theme.Typography.largeTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text("Bateria Corporal 24h • \(appState.formattedSelectedDate)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
             Spacer(minLength: Theme.Spacing.xs)
             if appState.isLoadingRawMetrics {
                 ProgressView()
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                     .accessibilityLabel("Atualizando timeline")
             }
         }
@@ -78,7 +79,7 @@ struct TimelineView: View {
                 value: "+\(battery.charged)",
                 subtitle: "Sono e repouso",
                 icon: "arrow.up.right.circle.fill",
-                accent: Theme.Colors.metricHRV,
+                accent: theme.metricHRV,
                 historyMetric: .bodyBatteryCharged,
                 inputs: battery.inputsBreakdown
             )
@@ -87,7 +88,7 @@ struct TimelineView: View {
                 value: "-\(battery.drained)",
                 subtitle: "Treinos e stress",
                 icon: "arrow.down.right.circle.fill",
-                accent: Theme.Colors.metricCalories,
+                accent: theme.metricCalories,
                 historyMetric: .bodyBatteryDrained,
                 inputs: battery.inputsBreakdown
             )
@@ -96,7 +97,7 @@ struct TimelineView: View {
                 value: "\(battery.left)",
                 subtitle: "Saldo (0–100)",
                 icon: "bolt.circle.fill",
-                accent: Theme.Colors.batteryColor(for: battery.left),
+                accent: theme.batteryColor(for: battery.left),
                 historyMetric: .bodyBatteryLeft,
                 inputs: battery.inputsBreakdown
             )
@@ -122,7 +123,7 @@ struct TimelineView: View {
                         .foregroundStyle(accent)
                     Text(title)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -137,7 +138,7 @@ struct TimelineView: View {
 
                 Text(subtitle)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(2)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
@@ -162,19 +163,19 @@ struct TimelineView: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                     Text("Curva de 24 Horas")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("Toque ou arraste para inspecionar")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Curva de 24 Horas")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Text("Toque ou arraste para inspecionar")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
 
@@ -193,7 +194,7 @@ struct TimelineView: View {
                             yStart: .value("Min", 0),
                             yEnd: .value("Max", 100)
                         )
-                        .foregroundStyle(Theme.Colors.chartSleepBandFill)
+                        .foregroundStyle(theme.chartSleepBandFill)
                     }
 
                     ForEach(series.workoutIntervals) { band in
@@ -203,7 +204,7 @@ struct TimelineView: View {
                             yStart: .value("Min", 0),
                             yEnd: .value("Max", 100)
                         )
-                        .foregroundStyle(Theme.Colors.chartWorkoutBandFill)
+                        .foregroundStyle(theme.chartWorkoutBandFill)
                     }
 
                     ForEach(series.points) { point in
@@ -213,7 +214,7 @@ struct TimelineView: View {
                             yEnd: .value("Bateria", point.batteryValue)
                         )
                         .interpolationMethod(.monotone)
-                        .foregroundStyle(Theme.Colors.timelineAreaGradient())
+                        .foregroundStyle(theme.timelineAreaGradient())
 
                         LineMark(
                             x: .value("Hora", point.hourOfDay),
@@ -221,20 +222,20 @@ struct TimelineView: View {
                         )
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: Theme.Sizes.chartLineWidth, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(Theme.Colors.timelineLine)
+                        .foregroundStyle(theme.timelineLine)
                     }
 
                     if let pt = inspectedPoint {
                         RuleMark(x: .value("Selecionado", pt.hourOfDay))
                             .lineStyle(StrokeStyle(lineWidth: Theme.Sizes.chartRuleLineWidth, dash: Theme.Sizes.chartDashPattern))
-                            .foregroundStyle(Theme.Colors.chartSelectionLine)
+                            .foregroundStyle(theme.chartSelectionLine)
 
                         PointMark(
                             x: .value("Selecionado", pt.hourOfDay),
                             y: .value("Bateria", pt.batteryValue)
                         )
                         .symbolSize(Theme.Sizes.chartPointSymbolSize)
-                        .foregroundStyle(Theme.Colors.batteryColor(for: pt.batteryValue))
+                        .foregroundStyle(theme.batteryColor(for: pt.batteryValue))
                     }
                 }
                 .chartXScale(domain: 0...24)
@@ -243,12 +244,12 @@ struct TimelineView: View {
                 .chartXAxis {
                     AxisMarks(values: [0, 6, 12, 18, 24]) { value in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                            .foregroundStyle(Theme.Colors.chartGridLine)
+                            .foregroundStyle(theme.chartGridLine)
                         if let hour = value.as(Int.self) {
                             AxisValueLabel {
                                 Text(String(format: "%02dh", hour))
                                     .font(Theme.Typography.captionBold)
-                                    .foregroundStyle(Theme.Colors.chartAxisLabel)
+                                    .foregroundStyle(theme.chartAxisLabel)
                             }
                         }
                     }
@@ -256,12 +257,12 @@ struct TimelineView: View {
                 .chartYAxis {
                     AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { value in
                         AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
-                            .foregroundStyle(Theme.Colors.chartGridLine)
+                            .foregroundStyle(theme.chartGridLine)
                         if let level = value.as(Int.self) {
                             AxisValueLabel {
                                 Text("\(level)")
                                     .font(Theme.Typography.captionBold)
-                                    .foregroundStyle(Theme.Colors.chartAxisLabel)
+                                    .foregroundStyle(theme.chartAxisLabel)
                             }
                         }
                     }
@@ -284,10 +285,10 @@ struct TimelineView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(Self.formatTime(point.date))
                     .font(Theme.Typography.mono)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                 Text("Fase: \(point.phase.label)")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
             }
 
             Spacer(minLength: Theme.Spacing.xs)
@@ -295,17 +296,17 @@ struct TimelineView: View {
             VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
                 Text("\(point.batteryValue)%")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.batteryColor(for: point.batteryValue))
+                    .foregroundStyle(theme.batteryColor(for: point.batteryValue))
                     .monospacedDigit()
                 let sign = point.deltaFromStart >= 0 ? "+" : ""
                 Text("\(sign)\(point.deltaFromStart) vs início")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
         }
         .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 
@@ -313,35 +314,35 @@ struct TimelineView: View {
         VStack(alignment: .center, spacing: Theme.Spacing.xs) {
             VitalSymbol("chart.xyaxis.line")
                 .font(Theme.Typography.title)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
             Text("Sem registros suficientes para traçar a curva de 24h neste dia.")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: Theme.Sizes.chartPlaceholderHeight)
         .padding(Theme.Spacing.md)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 
     private func timelineLegend(_ series: TimelineSeriesData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(spacing: Theme.Spacing.md) {
-                swatchItem(label: "Sono", color: Theme.Colors.chartSleepBandFill)
-                swatchItem(label: "Treino", color: Theme.Colors.chartWorkoutBandFill)
+                swatchItem(label: "Sono", color: theme.chartSleepBandFill)
+                swatchItem(label: "Treino", color: theme.chartWorkoutBandFill)
             }
 
             HStack(spacing: Theme.Spacing.md) {
                 if let peak = series.peakValue, let peakTime = series.peakTime {
                     Text("Pico: \(peak) (\(Self.formatTime(peakTime)))")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.batteryHigh)
+                        .foregroundStyle(theme.batteryHigh)
                 }
                 if let trough = series.troughValue, let troughTime = series.troughTime {
                     Text("Mínimo: \(trough) (\(Self.formatTime(troughTime)))")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
         }
@@ -354,11 +355,11 @@ struct TimelineView: View {
                 .frame(width: Theme.Sizes.chartLegendSwatchWidth, height: Theme.Sizes.chartLegendSwatchHeight)
                 .overlay(
                     RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                        .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
                 )
             Text(label)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
     }
 
@@ -371,12 +372,12 @@ struct TimelineView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Eventos do Dia")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             if !hasSleep && !hasWorkouts {
                 Text("Nenhum bloco de sono ou treino registrado para \(appState.formattedSelectedDate).")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
             } else {
@@ -384,7 +385,7 @@ struct TimelineView: View {
                     if hasSleep {
                         eventRow(
                             icon: "bed.double.fill",
-                            accent: Theme.Colors.metricSleep,
+                            accent: theme.metricSleep,
                             title: "Sono • \(raw.sleepSummary.formattedTotalAsleep)",
                             subtitle: sleepWindowText(raw.sleepSummary),
                             trailing: "+\(summary.bodyBattery.charged)"
@@ -398,7 +399,7 @@ struct TimelineView: View {
                         let kcalText = workout.activeEnergyKcal.map { "\(Int($0.rounded())) kcal" } ?? "-- kcal"
                         eventRow(
                             icon: workout.sportSymbolName,
-                            accent: Theme.Colors.sportAccent(for: workout.activityTypeCode),
+                            accent: theme.sportAccent(for: workout.activityTypeCode),
                             title: "\(workout.activityName) • \(workout.formattedDuration)",
                             subtitle: "\(Self.formatTime(workout.startDate)) – \(Self.formatTime(workout.endDate)) • \(kcalText)",
                             trailing: workout.hasGPSRoute ? "GPS" : "Indoor"
@@ -434,11 +435,11 @@ struct TimelineView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 Text(subtitle)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
 

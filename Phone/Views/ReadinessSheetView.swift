@@ -4,6 +4,7 @@ struct ReadinessSheetView: View {
     @Bindable var appState: AppState
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.vitalTheme) private var theme
 
     private var summaryColumns: [GridItem] {
         if dynamicTypeSize.isAccessibilitySize {
@@ -18,7 +19,7 @@ struct ReadinessSheetView: View {
             rawMetrics: appState.rawMetrics,
             hasBiometricData: appState.currentDayHasBiometricData
         )
-        let accentColor = VitalTheme.Palette.readinessColor(for: breakdown.score)
+        let accentColor = theme.readinessColor(for: breakdown.score)
 
         NavigationStack {
             ScrollView {
@@ -38,7 +39,7 @@ struct ReadinessSheetView: View {
                 }
                 .padding(Theme.Spacing.md)
             }
-            .background(VitalTheme.Palette.canvasBackground)
+            .background(theme.background)
             .navigationTitle("Readiness")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -47,15 +48,14 @@ struct ReadinessSheetView: View {
                         dismiss()
                     }
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .vitalGlassButtonStyle()
                 }
             }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Theme.Radius.sheet)
     }
-
-    // MARK: - Hero Card
 
     private func heroCard(breakdown: ReadinessBreakdown, accentColor: Color) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
@@ -63,7 +63,7 @@ struct ReadinessSheetView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Prontidão • \(appState.formattedSelectedDate)")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
 
                     HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                         Text(breakdown.score.map(String.init) ?? "--")
@@ -72,7 +72,7 @@ struct ReadinessSheetView: View {
                             .monospacedDigit()
                         Text("/ 100")
                             .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                 }
 
@@ -83,43 +83,41 @@ struct ReadinessSheetView: View {
                     .foregroundStyle(accentColor)
                     .padding(.horizontal, Theme.Spacing.sm)
                     .padding(.vertical, Theme.Spacing.xs)
-                    .background(accentColor.opacity(0.15))
+                    .background(accentColor.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
                     .clipShape(Capsule())
             }
 
             Text(breakdown.summaryHeadline)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .vitalInnerCard()
     }
 
-    // MARK: - Resumo Charged / Drained / Left
-
     private func batterySummarySection(breakdown: ReadinessBreakdown) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Bateria Corporal")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             LazyVGrid(columns: summaryColumns, spacing: Theme.Spacing.xs) {
                 batteryMiniCard(
                     title: "Charged",
                     value: "+\(breakdown.batteryCharged)",
-                    color: VitalTheme.Palette.readinessReady,
+                    color: theme.metricHRV,
                     metric: .bodyBatteryCharged
                 )
                 batteryMiniCard(
                     title: "Drained",
                     value: "-\(breakdown.batteryDrained)",
-                    color: VitalTheme.Palette.readinessRecover,
+                    color: theme.metricCalories,
                     metric: .bodyBatteryDrained
                 )
                 batteryMiniCard(
                     title: "Left",
                     value: "\(breakdown.batteryLeft)",
-                    color: VitalTheme.Palette.readinessColor(for: breakdown.batteryLeft),
+                    color: theme.readinessColor(for: breakdown.batteryLeft),
                     metric: .bodyBatteryLeft
                 )
             }
@@ -143,7 +141,7 @@ struct ReadinessSheetView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(title)
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                 Text(value)
                     .font(Theme.Typography.metricValue)
                     .foregroundStyle(color)
@@ -154,13 +152,11 @@ struct ReadinessSheetView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Decomposição dos Pontos
-
     private func decompositionSection(breakdown: ReadinessBreakdown) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Decomposição dos Pontos")
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
 
             VStack(spacing: Theme.Spacing.xs) {
                 ForEach(breakdown.components) { item in
@@ -170,7 +166,7 @@ struct ReadinessSheetView: View {
 
             Text("Aproximação transparente baseada no seu histórico de 30 dias em Shared/Engines (ver Formulas.md).")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Theme.Spacing.xxs)
         }
@@ -180,16 +176,16 @@ struct ReadinessSheetView: View {
     private func componentRow(_ item: ReadinessComponentItem) -> some View {
         let badgeColor = badgeColorForItem(item)
         let deltaColor: Color = {
-            if item.pointsDelta > 0 { return VitalTheme.Palette.readinessReady }
-            if item.pointsDelta < 0 { return VitalTheme.Palette.readinessRecover }
-            return Theme.Colors.textSecondary
+            if item.pointsDelta > 0 { return theme.batteryHigh }
+            if item.pointsDelta < 0 { return theme.batteryLow }
+            return theme.textSecondary
         }()
         let deltaText = item.pointsDelta > 0 ? "+\(item.pointsDelta) pts" : "\(item.pointsDelta) pts"
 
         return HStack(spacing: Theme.Spacing.sm) {
             VitalSymbol(item.symbolName)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(VitalTheme.Palette.badgeForeground)
+                .foregroundStyle(theme.badgeForeground)
                 .frame(width: VitalTheme.Layout.vitalBadgeSize, height: VitalTheme.Layout.vitalBadgeSize)
                 .background(badgeColor)
                 .clipShape(Circle())
@@ -197,10 +193,10 @@ struct ReadinessSheetView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(item.title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 Text(item.detailText)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -210,7 +206,7 @@ struct ReadinessSheetView: View {
             VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
                 Text(item.valueText)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 Text(deltaText)
                     .font(Theme.Typography.captionBold)
@@ -223,11 +219,11 @@ struct ReadinessSheetView: View {
 
     private func badgeColorForItem(_ item: ReadinessComponentItem) -> Color {
         switch item.id {
-        case "readiness_sleep": return VitalTheme.Palette.badgeSleep
-        case "readiness_hrv": return VitalTheme.Palette.badgeHRV
-        case "readiness_hr": return VitalTheme.Palette.badgeSleepHR
-        case "readiness_fatigue": return VitalTheme.Palette.badgeFatigue
-        default: return Theme.Colors.accent
+        case "readiness_sleep": return theme.metricSleep
+        case "readiness_hrv": return theme.metricHRV
+        case "readiness_hr": return theme.metricHeartRate
+        case "readiness_fatigue": return theme.metricFatigue
+        default: return theme.accent
         }
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RawMetricsAuditView: View {
     let appState: AppState
+    @Environment(\.vitalTheme) private var theme
 
     @State private var isHRVExpanded: Bool = false
 
@@ -42,13 +43,13 @@ struct RawMetricsAuditView: View {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Vitals")
                     .font(Theme.Typography.largeTitle)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 if appState.isLoadingRawMetrics || appState.isBusy {
                     ProgressView()
-                        .tint(Theme.Colors.accent)
+                        .tint(theme.accent)
                         .accessibilityLabel("Carregando métricas")
                 } else {
                     modePill
@@ -57,7 +58,7 @@ struct RawMetricsAuditView: View {
 
             Text(headerSubtitle)
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
     }
 
@@ -74,15 +75,15 @@ struct RawMetricsAuditView: View {
             .font(Theme.Typography.captionBold)
             .foregroundStyle(
                 appState.isMockMode
-                    ? Theme.Colors.mockBadgeForeground
-                    : Theme.Colors.liveBadgeForeground
+                    ? theme.mockBadgeForeground
+                    : theme.liveBadgeForeground
             )
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(
                 appState.isMockMode
-                    ? Theme.Colors.mockBadgeBackground
-                    : Theme.Colors.liveBadgeBackground
+                    ? theme.mockBadgeBackground
+                    : theme.liveBadgeBackground
             )
             .clipShape(Capsule())
     }
@@ -102,11 +103,11 @@ struct RawMetricsAuditView: View {
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.onAccent)
+                .foregroundStyle(theme.onAccent)
                 .frame(maxWidth: .infinity, minHeight: Theme.Sizes.buttonMinHeight)
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, Theme.Spacing.xs)
-                .background(Theme.Colors.batteryLow)
+                .background(theme.batteryLow)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
                 .opacity(appState.isBusy ? Theme.Sizes.disabledOpacity : 1)
             }
@@ -124,11 +125,11 @@ struct RawMetricsAuditView: View {
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.accent)
+                .foregroundStyle(theme.accent)
                 .frame(maxWidth: .infinity, minHeight: Theme.Sizes.buttonMinHeight)
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, Theme.Spacing.xs)
-                .background(Theme.Colors.accentSoft)
+                .background(theme.accentSoft)
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
                 .opacity(appState.isLoadingRawMetrics ? Theme.Sizes.disabledOpacity : 1)
             }
@@ -140,10 +141,10 @@ struct RawMetricsAuditView: View {
     private var loadingPlaceholderCard: some View {
         HStack(spacing: Theme.Spacing.sm) {
             ProgressView()
-                .tint(Theme.Colors.accent)
+                .tint(theme.accent)
             Text("Consultando dados brutos para \(appState.formattedSelectedDate)...")
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
         .vitalCard()
     }
@@ -160,21 +161,21 @@ struct RawMetricsAuditView: View {
                     value: metrics.steps.map { Self.formatInt($0) } ?? "--",
                     unit: "passos",
                     icon: "figure.walk",
-                    accent: Theme.Colors.accent
+                    accent: theme.accent
                 )
                 compactMetricTile(
                     title: "Ativas",
                     value: metrics.activeEnergyKcal.map { Self.formatInt(Int($0.rounded())) } ?? "--",
                     unit: "kcal",
                     icon: "flame.fill",
-                    accent: Theme.Colors.batteryLow
+                    accent: theme.batteryLow
                 )
                 compactMetricTile(
                     title: "Repouso",
                     value: metrics.basalEnergyKcal.map { Self.formatInt(Int($0.rounded())) } ?? "--",
                     unit: "kcal",
                     icon: "bolt.fill",
-                    accent: Theme.Colors.batteryMedium
+                    accent: theme.batteryMedium
                 )
             }
         }
@@ -192,7 +193,7 @@ struct RawMetricsAuditView: View {
                     value: metrics.restingHeartRateBpm.map { Self.formatDecimal($0, digits: 0) } ?? "--",
                     unit: "bpm",
                     icon: "heart.fill",
-                    accent: Theme.Colors.batteryLow
+                    accent: theme.batteryLow
                 )
 
                 compactMetricTile(
@@ -200,7 +201,7 @@ struct RawMetricsAuditView: View {
                     value: metrics.heartRateRecoveryBpm.map { Self.formatDecimal($0, digits: 0) } ?? "--",
                     unit: "bpm",
                     icon: "arrow.down.heart.fill",
-                    accent: Theme.Colors.batteryHigh
+                    accent: theme.batteryHigh
                 )
             }
 
@@ -209,11 +210,11 @@ struct RawMetricsAuditView: View {
                 HStack {
                     Label("Frequência Cardíaca", vitalSymbol: "waveform.path.ecg")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("\(metrics.heartRateSummary.sampleCount) amostras")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
@@ -234,13 +235,13 @@ struct RawMetricsAuditView: View {
                 HStack {
                     Text("Última leitura")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                     Spacer()
                     Text(
                         metrics.heartRateSummary.latestBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--"
                     )
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                 }
             }
             .vitalCard()
@@ -250,11 +251,11 @@ struct RawMetricsAuditView: View {
                 HStack {
                     Label("VFC (SDNN)", vitalSymbol: "heart.circle.fill")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("\(metrics.hrvSamples.count) amostras")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 LazyVGrid(columns: twoColumns, spacing: Theme.Spacing.xs) {
@@ -275,15 +276,15 @@ struct RawMetricsAuditView: View {
                                 HStack(spacing: Theme.Spacing.xs) {
                                     Text(Self.formatTime(sample.date))
                                         .font(Theme.Typography.mono)
-                                        .foregroundStyle(Theme.Colors.textSecondary)
+                                        .foregroundStyle(theme.textSecondary)
                                     Text(sample.sourceName)
                                         .font(Theme.Typography.caption)
-                                        .foregroundStyle(Theme.Colors.textSecondary)
+                                        .foregroundStyle(theme.textSecondary)
                                         .lineLimit(1)
                                     Spacer(minLength: Theme.Spacing.xs)
                                     Text("\(Self.formatDecimal(sample.value, digits: 1)) ms")
                                         .font(Theme.Typography.subheadline)
-                                        .foregroundStyle(Theme.Colors.textPrimary)
+                                        .foregroundStyle(theme.textPrimary)
                                 }
                                 .padding(.vertical, Theme.Spacing.xxs)
                             }
@@ -292,13 +293,13 @@ struct RawMetricsAuditView: View {
                     } label: {
                         Text("Ver amostras de VFC (SDNN) (\(metrics.hrvSamples.count))")
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.accent)
+                            .foregroundStyle(theme.accent)
                     }
-                    .tint(Theme.Colors.accent)
+                    .tint(theme.accent)
                 } else {
                     Text("Nenhuma amostra de VFC (SDNN) registrada neste dia.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
             .vitalCard()
@@ -316,7 +317,7 @@ struct RawMetricsAuditView: View {
                     HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                         Label("Total Dormido", vitalSymbol: "bed.double.fill")
                             .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                         Spacer(minLength: Theme.Spacing.xs)
                         sleepSourceBadge(sleep.selectedSourceDescription)
                     }
@@ -324,7 +325,7 @@ struct RawMetricsAuditView: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                         Label("Total Dormido", vitalSymbol: "bed.double.fill")
                             .font(Theme.Typography.headline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                         sleepSourceBadge(sleep.selectedSourceDescription)
                     }
                 }
@@ -332,7 +333,7 @@ struct RawMetricsAuditView: View {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.sm) {
                     Text(sleep.rawSampleCount > 0 ? sleep.formattedTotalAsleep : "--")
                         .font(Theme.Typography.metricHero)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                         .lineLimit(1)
 
@@ -340,13 +341,13 @@ struct RawMetricsAuditView: View {
 
                     Text("\(sleep.rawSampleCount) segm.")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 if let start = sleep.bedtimeStart, let end = sleep.wakeTimeEnd {
                     Text("Janela detectada: \(Self.formatTime(start)) → \(Self.formatTime(end))")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
@@ -385,10 +386,10 @@ struct RawMetricsAuditView: View {
     private func sleepSourceBadge(_ text: String) -> some View {
         Text(text)
             .font(Theme.Typography.captionBold)
-            .foregroundStyle(Theme.Colors.accent)
+            .foregroundStyle(theme.accent)
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
-            .background(Theme.Colors.accentSoft)
+            .background(theme.accentSoft)
             .clipShape(Capsule())
     }
 
@@ -402,11 +403,11 @@ struct RawMetricsAuditView: View {
                 HStack {
                     Label("Frequência Respiratória", vitalSymbol: "wind")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("\(metrics.respiratoryRateSummary.sampleCount) amostras")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
@@ -430,12 +431,12 @@ struct RawMetricsAuditView: View {
                 HStack {
                     Label("Temperatura do Pulso", vitalSymbol: "thermometer.medium")
                         .font(Theme.Typography.headline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     if let tempDate = metrics.wristTemperatureDate {
                         Text(Self.formatTime(tempDate))
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                     }
                 }
 
@@ -444,16 +445,16 @@ struct RawMetricsAuditView: View {
                         metrics.wristTemperatureCelsius.map { Self.formatDecimal($0, digits: 2) } ?? "--"
                     )
                     .font(Theme.Typography.metricValue)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                     Text("°C")
                         .font(Theme.Typography.metricUnit)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
 
                 Text("Requer Foco Sono ativo durante a noite no Apple Watch (Series 8+ / Ultra).")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .vitalCard()
@@ -469,12 +470,12 @@ struct RawMetricsAuditView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Text("Treinos de \(appState.formattedSelectedDate) (\(metrics.workouts.count))")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 if metrics.workouts.isEmpty {
                     Text("Nenhum treino registrado neste dia.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 } else {
                     ForEach(metrics.workouts) { workout in
                         workoutRow(workout, showDate: false)
@@ -486,12 +487,12 @@ struct RawMetricsAuditView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Text("Últimos 5 Treinos (14 dias)")
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 if metrics.recentWorkouts.isEmpty {
                     Text("Nenhum treino encontrado nos últimos 14 dias.")
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 } else {
                     ForEach(metrics.recentWorkouts) { workout in
                         workoutRow(workout, showDate: true)
@@ -508,7 +509,7 @@ struct RawMetricsAuditView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text(workout.activityName)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     gpsBadge(hasGPS: workout.hasGPSRoute, points: workout.routePointCount)
                 }
@@ -516,14 +517,14 @@ struct RawMetricsAuditView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(workout.activityName)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                     gpsBadge(hasGPS: workout.hasGPSRoute, points: workout.routePointCount)
                 }
             }
 
             Text(workoutSubtitle(workout, showDate: showDate))
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
 
             LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
                 miniStatPill(label: "Duração", value: workout.formattedDuration)
@@ -546,10 +547,10 @@ struct RawMetricsAuditView: View {
                 )
             }
             .font(Theme.Typography.caption)
-            .foregroundStyle(Theme.Colors.textSecondary)
+            .foregroundStyle(theme.textSecondary)
         }
         .padding(Theme.Spacing.sm)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 
@@ -564,12 +565,12 @@ struct RawMetricsAuditView: View {
         Text(hasGPS ? "GPS: Sim (\(points) pts)" : "Sem GPS")
             .font(Theme.Typography.captionBold)
             .foregroundStyle(
-                hasGPS ? Theme.Colors.liveBadgeForeground : Theme.Colors.textSecondary
+                hasGPS ? theme.liveBadgeForeground : theme.textSecondary
             )
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(
-                hasGPS ? Theme.Colors.liveBadgeBackground : Theme.Colors.surface
+                hasGPS ? theme.liveBadgeBackground : theme.surface
             )
             .clipShape(Capsule())
     }
@@ -585,26 +586,26 @@ struct RawMetricsAuditView: View {
                     Label {
                         Text("Nenhum erro de leitura nesta consulta")
                             .font(Theme.Typography.subheadline)
-                            .foregroundStyle(Theme.Colors.textPrimary)
+                            .foregroundStyle(theme.textPrimary)
                     } icon: {
                         VitalSymbol("checkmark.seal.fill")
-                            .foregroundStyle(Theme.Colors.batteryHigh)
+                            .foregroundStyle(theme.batteryHigh)
                     }
                 } else {
                     ForEach(errors.keys.sorted(), id: \.self) { key in
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                             Text(key)
                                 .font(Theme.Typography.captionBold)
-                                .foregroundStyle(Theme.Colors.errorForeground)
+                                .foregroundStyle(theme.errorForeground)
                             Text(errors[key] ?? "")
                                 .font(Theme.Typography.mono)
-                                .foregroundStyle(Theme.Colors.textPrimary)
+                                .foregroundStyle(theme.textPrimary)
                                 .textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .padding(Theme.Spacing.sm)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.Colors.errorSoft)
+                        .background(theme.errorSoft)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
                     }
                 }
@@ -619,11 +620,11 @@ struct RawMetricsAuditView: View {
         HStack(alignment: .center, spacing: Theme.Spacing.xs) {
             Text(title)
                 .font(Theme.Typography.headline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
             Spacer(minLength: Theme.Spacing.xs)
             Text(badge)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
     }
 
@@ -641,20 +642,20 @@ struct RawMetricsAuditView: View {
                     .foregroundStyle(accent)
                 Text(title)
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
 
             Text(value)
                 .font(Theme.Typography.metricValue)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
             Text(unit)
                 .font(Theme.Typography.metricUnit)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .vitalCard(padding: Theme.Spacing.sm)
@@ -664,18 +665,18 @@ struct RawMetricsAuditView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(label)
                 .font(Theme.Typography.captionBold)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             Text(value)
                 .font(Theme.Typography.subheadline)
-                .foregroundStyle(Theme.Colors.textPrimary)
+                .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
         .padding(Theme.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.surfaceElevated)
+        .background(theme.surfaceElevated)
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
 

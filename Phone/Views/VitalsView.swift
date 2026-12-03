@@ -3,6 +3,7 @@ import SwiftUI
 struct VitalsView: View {
     let appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.vitalTheme) private var theme
 
     private struct VitalCardItem: Identifiable {
         let id: String
@@ -13,7 +14,7 @@ struct VitalsView: View {
         let unit: String
         let statusText: String
         let statusStyle: StatusStyle
-        let baselineProgress: Double? // 0...1 posição da leitura de hoje na faixa de 30d
+        let baselineProgress: Double?
         let historyMetric: HistoryMetricKind
         let inputs: [MetricInputItem]
     }
@@ -36,13 +37,13 @@ struct VitalsView: View {
             }
         }
 
-        var color: Color {
+        func color(in theme: ThemePalette) -> Color {
             switch self {
-            case .optimal, .normal: return Theme.Colors.statusGood
-            case .low: return Theme.Colors.statusLow
-            case .high: return Theme.Colors.statusHigh
-            case .calibrating: return Theme.Colors.statusHigh
-            case .neutral: return Theme.Colors.statusNeutral
+            case .optimal, .normal: return theme.statusGood
+            case .low: return theme.statusLow
+            case .high: return theme.statusHigh
+            case .calibrating: return theme.statusHigh
+            case .neutral: return theme.statusNeutral
             }
         }
     }
@@ -142,11 +143,11 @@ struct VitalsView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text("Vitals")
                         .font(Theme.Typography.largeTitle)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
 
                     if appState.isLoadingRawMetrics {
                         ProgressView()
-                            .tint(Theme.Colors.accent)
+                            .tint(theme.accent)
                             .accessibilityLabel("Atualizando métricas")
                     }
                 }
@@ -161,12 +162,12 @@ struct VitalsView: View {
             } label: {
                 VitalSymbol(appState.vitalsLayoutMode.toggleIconName)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .frame(
                         width: VitalTheme.Layout.glassControlSize,
                         height: VitalTheme.Layout.glassControlSize
                     )
-                    .vitalLiquidGlass(in: Circle(), interactive: true)
+                    .vitalGlassCircle(interactive: true)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(appState.vitalsLayoutMode.toggleAccessibilityLabel)
@@ -180,30 +181,31 @@ struct VitalsView: View {
             case .calibrating(let days, let target):
                 Text("Calibrando \(days)/\(target)d • Faixas iniciais")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.warningForeground)
+                    .foregroundStyle(theme.warningForeground)
                     .monospacedDigit()
             case .provisional(let days, let target):
                 Text("Baseline provisório (\(days)/\(target)d)")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(Theme.Colors.accent)
+                    .foregroundStyle(theme.accent)
                     .monospacedDigit()
             case .calibrated:
                 Text("Baselines de 30 dias • \(appState.formattedSelectedDate)")
                     .font(Theme.Typography.caption)
-                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .foregroundStyle(theme.textSecondary)
             }
         } else {
             Text("Baselines de 30 dias • \(appState.formattedSelectedDate)")
                 .font(Theme.Typography.caption)
-                .foregroundStyle(Theme.Colors.textSecondary)
+                .foregroundStyle(theme.textSecondary)
         }
     }
 
     // MARK: - Compact Minimalist Vitals Card with Vertical Baseline Capsule Gauge
 
     private func minimalGridCard(_ item: VitalCardItem) -> some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            // Coluna esquerda: Título (ícone colorido temático + rótulo), Valor + Unidade, Status (ícone + 1 palavra)
+        let statusColor = item.statusStyle.color(in: theme)
+
+        return HStack(alignment: .center, spacing: Theme.Spacing.xs) {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(item.icon)
@@ -212,7 +214,7 @@ struct VitalsView: View {
 
                     Text(item.title)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
@@ -220,7 +222,7 @@ struct VitalsView: View {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
                     Text(item.primaryValue)
                         .font(Theme.Typography.metricValue)
-                        .foregroundStyle(Theme.Colors.textPrimary)
+                        .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -228,7 +230,7 @@ struct VitalsView: View {
                     if !item.unit.isEmpty {
                         Text(item.unit)
                             .font(Theme.Typography.metricUnit)
-                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .foregroundStyle(theme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                     }
@@ -237,21 +239,20 @@ struct VitalsView: View {
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(item.statusStyle.symbolName)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(item.statusStyle.color)
+                        .foregroundStyle(statusColor)
 
                     Text(item.statusText)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(item.statusStyle.color)
+                        .foregroundStyle(statusColor)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Coluna direita: Cápsula vertical compacta alinhada do topo do título à base do status
             VerticalBaselineGaugeView(
                 normalizedPosition: item.baselineProgress,
-                tint: item.statusStyle.color
+                tint: statusColor
             )
         }
         .vitalTintedCardStyle(
@@ -264,7 +265,9 @@ struct VitalsView: View {
     }
 
     private func compactRow(_ item: VitalCardItem) -> some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+        let statusColor = item.statusStyle.color(in: theme)
+
+        return HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             VitalSymbol(item.icon)
                 .font(Theme.Typography.subheadline)
                 .foregroundStyle(item.iconColor)
@@ -275,16 +278,16 @@ struct VitalsView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(item.title)
                     .font(Theme.Typography.subheadline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
 
                 HStack(spacing: Theme.Spacing.xxs) {
                     VitalSymbol(item.statusStyle.symbolName)
                         .font(Theme.Typography.caption)
-                        .foregroundStyle(item.statusStyle.color)
+                        .foregroundStyle(statusColor)
 
                     Text(item.statusText)
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(item.statusStyle.color)
+                        .foregroundStyle(statusColor)
                 }
             }
 
@@ -293,12 +296,12 @@ struct VitalsView: View {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
                 Text(item.primaryValue)
                     .font(Theme.Typography.headline)
-                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 if !item.unit.isEmpty {
                     Text(item.unit)
                         .font(Theme.Typography.metricUnit)
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
         }
@@ -310,7 +313,6 @@ struct VitalsView: View {
     private func buildCards(summary: ComputedDaySummary, raw: RawDayMetrics) -> [VitalCardItem] {
         let isCalibrating = summary.baselines.calibrationStatus.isCalibrating
 
-        // 1. Sono
         let sleepBaseline = summary.baselines.sleepMinutes
         let hasSleep = raw.sleepSummary.totalAsleepMinutes > 0
         let sleepBadge = statusForMetric(sleepBaseline, isCalibrating: isCalibrating)
@@ -318,7 +320,7 @@ struct VitalsView: View {
             id: "sleep",
             title: "Sono",
             icon: "bed.double.fill",
-            iconColor: Theme.Colors.metricSleep,
+            iconColor: theme.metricSleep,
             primaryValue: hasSleep ? raw.sleepSummary.formattedTotalAsleep : "--",
             unit: "",
             statusText: sleepBadge.text,
@@ -330,7 +332,6 @@ struct VitalsView: View {
             inputs: summary.sleepScore.inputsBreakdown
         )
 
-        // 2. Fadiga
         let fatigue = summary.fatigue
         let fatigueStatus: (text: String, style: StatusStyle)
         switch fatigue.level {
@@ -343,7 +344,7 @@ struct VitalsView: View {
             id: "fatigue",
             title: "Fadiga",
             icon: "flame.fill",
-            iconColor: Theme.Colors.metricFatigue,
+            iconColor: theme.metricFatigue,
             primaryValue: Self.formatDecimal(fatigue.atl7d, digits: 1),
             unit: "ATL",
             statusText: fatigueStatus.text,
@@ -353,7 +354,6 @@ struct VitalsView: View {
             inputs: fatigue.inputsBreakdown
         )
 
-        // 3. VFC (SDNN)
         let hrvBaseline = summary.baselines.hrvSdnnMs
         let hrvBadge = statusForMetric(hrvBaseline, isCalibrating: isCalibrating)
         let hrvInputs: [MetricInputItem] = [
@@ -367,7 +367,7 @@ struct VitalsView: View {
             id: "hrv",
             title: "VFC (SDNN)",
             icon: "waveform.path.ecg",
-            iconColor: Theme.Colors.metricHRV,
+            iconColor: theme.metricHRV,
             primaryValue: raw.hrvAverageMs.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.hrvAverageMs != nil ? "ms" : "",
             statusText: hrvBadge.text,
@@ -377,7 +377,6 @@ struct VitalsView: View {
             inputs: hrvInputs
         )
 
-        // 4. FC Sono
         let usingSleepHR = raw.sleepHeartRateAvgBpm != nil
         let effectiveHR = raw.sleepHeartRateAvgBpm ?? raw.restingHeartRateBpm
         let hrBaseline = usingSleepHR ? summary.baselines.sleepHeartRateBpm : summary.baselines.restingHeartRateBpm
@@ -392,7 +391,7 @@ struct VitalsView: View {
             id: "sleep_hr",
             title: "FC Sono",
             icon: "heart.fill",
-            iconColor: Theme.Colors.metricHeartRate,
+            iconColor: theme.metricHeartRate,
             primaryValue: effectiveHR.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: effectiveHR != nil ? "bpm" : "",
             statusText: hrBadge.text,
@@ -402,7 +401,6 @@ struct VitalsView: View {
             inputs: hrInputs
         )
 
-        // 5. Resp.
         let respBaseline = summary.baselines.respiratoryRate
         let respBadge = statusForMetric(respBaseline, isCalibrating: isCalibrating)
         let respInputs: [MetricInputItem] = [
@@ -415,7 +413,7 @@ struct VitalsView: View {
             id: "resp_rate",
             title: "Resp.",
             icon: "wind",
-            iconColor: Theme.Colors.metricResp,
+            iconColor: theme.metricResp,
             primaryValue: raw.respiratoryRateSummary.avg.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.respiratoryRateSummary.avg != nil ? "rpm" : "",
             statusText: respBadge.text,
@@ -425,7 +423,6 @@ struct VitalsView: View {
             inputs: respInputs
         )
 
-        // 6. Temp.
         let tempBaseline = summary.baselines.wristTemperatureCelsius
         let tempBadge = statusForMetric(tempBaseline, isCalibrating: isCalibrating)
         let tempInputs: [MetricInputItem] = [
@@ -438,7 +435,7 @@ struct VitalsView: View {
             id: "wrist_temp",
             title: "Temp.",
             icon: "thermometer.medium",
-            iconColor: Theme.Colors.metricTemp,
+            iconColor: theme.metricTemp,
             primaryValue: raw.wristTemperatureCelsius.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unit: raw.wristTemperatureCelsius != nil ? "°C" : "",
             statusText: tempBadge.text,
@@ -451,7 +448,6 @@ struct VitalsView: View {
         return [sleepCard, fatigueCard, hrvCard, sleepHRCard, respCard, tempCard]
     }
 
-    /// Mapeia o valor atual para [0...1] onde [0.25...0.75] corresponde à faixa [lowerBound...upperBound] do baseline 30d.
     private func normalizedPosition(value: Double?, baseline: MetricBaseline) -> Double? {
         guard let value,
               let low = baseline.lowerBound,

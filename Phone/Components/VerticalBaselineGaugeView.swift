@@ -4,9 +4,8 @@ import SwiftUI
 /// em relação ao baseline de 30 dias (centro = faixa normal, base = baixo, topo = alto).
 struct VerticalBaselineGaugeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.vitalTheme) private var theme
 
-    /// Posição normalizada em [0...1] onde [0.25...0.75] corresponde à faixa de baseline 30d.
-    /// Quando `nil` ("Sem dados"), exibe apenas a trilha vazia e discreta sem marcador.
     let normalizedPosition: Double?
     let tint: Color
 
@@ -19,25 +18,23 @@ struct VerticalBaselineGaugeView: View {
         let fillWidth = Theme.Sizes.verticalGaugeFillWidth
 
         ZStack {
-            // Trilha vertical em cápsula
             Capsule()
-                .fill(Theme.Colors.gaugeTrack)
+                .fill(theme.gaugeTrack)
                 .overlay(
                     Capsule()
-                        .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
                 )
 
-            // Duas marcas sutis horizontais próximas às extremidades (limites da faixa)
             VStack {
                 Capsule()
-                    .fill(Theme.Colors.gaugeTick)
+                    .fill(theme.gaugeTick)
                     .frame(
                         width: Theme.Sizes.verticalGaugeTickWidth,
                         height: Theme.Sizes.verticalGaugeTickHeight
                     )
                 Spacer(minLength: 0)
                 Capsule()
-                    .fill(Theme.Colors.gaugeTick)
+                    .fill(theme.gaugeTick)
                     .frame(
                         width: Theme.Sizes.verticalGaugeTickWidth,
                         height: Theme.Sizes.verticalGaugeTickHeight
@@ -45,7 +42,6 @@ struct VerticalBaselineGaugeView: View {
             }
             .padding(.vertical, Theme.Sizes.verticalGaugeTickInset)
 
-            // Barra interna de preenchimento + ponto luminoso com halo suave
             if let position = normalizedPosition {
                 let clamped = min(max(position, 0.08), 0.92)
                 let usableHeight = max(1, height - (fillInset * 2) - markerSize)
@@ -56,7 +52,7 @@ struct VerticalBaselineGaugeView: View {
                 let fillCenterY = fillBottomY - (fillHeight / 2)
 
                 Capsule()
-                    .fill(Theme.Colors.verticalGaugeGradient(for: tint))
+                    .fill(theme.verticalGaugeGradient(for: tint))
                     .frame(width: fillWidth, height: fillHeight)
                     .position(x: width / 2, y: fillCenterY)
 

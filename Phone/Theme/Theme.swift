@@ -1,367 +1,900 @@
 import SwiftUI
 import UIKit
 
-enum Theme {
-    enum Colors {
-        private static func dynamic(light: UInt32, dark: UInt32, alpha: CGFloat = 1.0) -> Color {
-            Color(
-                uiColor: UIColor { traits in
-                    let hex = traits.userInterfaceStyle == .dark ? dark : light
-                    let r = CGFloat((hex >> 16) & 0xFF) / 255.0
-                    let g = CGFloat((hex >> 8) & 0xFF) / 255.0
-                    let b = CGFloat(hex & 0xFF) / 255.0
-                    return UIColor(red: r, green: g, blue: b, alpha: alpha)
-                }
-            )
+// MARK: - 3-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro)
+
+enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
+    case light
+    case darkGray
+    case megaDark
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .light: return "Claro"
+        case .darkGray: return "Escuro"
+        case .megaDark: return "Mega Escuro"
         }
+    }
 
-        static let background = VitalTheme.Palette.canvasBackground
-        static let surface = VitalTheme.Palette.innerCardSurface
-        static let surfaceElevated = VitalTheme.Palette.nestedTileSurface
-        static let textPrimary = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
-        static let textSecondary = dynamic(light: 0x475569, dark: 0xA3B3C8)
-        static let border = VitalTheme.Palette.subtleBorder
-        static let accent = dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        static let accentSoft = dynamic(light: 0x0284C7, dark: 0x38BDF8, alpha: 0.16)
-        static let onAccent = dynamic(light: 0xFFFFFF, dark: 0x06101B)
+    var subtitle: String {
+        switch self {
+        case .light: return "Branco suave"
+        case .darkGray: return "Cinza grafite"
+        case .megaDark: return "Preto profundo"
+        }
+    }
 
-        // MARK: - Vibrant Semantic Metric Palette (Apple Fitness Inspired — Light & Dark Calibrated)
+    var symbolName: String {
+        switch self {
+        case .light: return "sun.max.fill"
+        case .darkGray: return "circle.lefthalf.filled"
+        case .megaDark: return "moon.stars.fill"
+        }
+    }
 
-        /// Amarelo/ouro vibrante (tempo de treino / duração).
-        static let metricTime = dynamic(light: 0xB86E00, dark: 0xFFD60A)
-        /// Ciano/azul elétrico vibrante (distância, passos e ritmo).
-        static let metricDistance = dynamic(light: 0x0284C7, dark: 0x22D3EE)
-        /// Rosa-coral / vermelho Fitness vibrante (calorias ativas/totais).
-        static let metricCalories = dynamic(light: 0xE11D48, dark: 0xFF375F)
-        /// Vermelho vivo / carmesim (frequência cardíaca).
-        static let metricHeartRate = dynamic(light: 0xDC2626, dark: 0xFF453A)
-        /// Verde-lima neon vibrante (destaque hero de distância, rota GPS, elevação e recuperação).
-        static let metricHeroLime = dynamic(light: 0x458F00, dark: 0xA8F724)
-        /// Contraste interno sobre marcadores preenchidos em verde-lima.
-        static let onHeroLime = dynamic(light: 0xFFFFFF, dark: 0x071204)
-        /// Índigo/violeta luminoso (sono).
-        static let metricSleep = dynamic(light: 0x4F46E5, dark: 0x818CF8)
-        /// Verde-menta/esmeralda vibrante (VFC SDNN e recuperação).
-        static let metricHRV = dynamic(light: 0x059669, dark: 0x2EE8A5)
-        /// Azul celeste vibrante (respiração e natação).
-        static let metricResp = dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        /// Âmbar quente luminoso (temperatura do pulso).
-        static let metricTemp = dynamic(light: 0xC27803, dark: 0xFBBF24)
-        /// Laranja vivo (fadiga ATL e ciclismo).
-        static let metricFatigue = dynamic(light: 0xEA580C, dark: 0xFF7A1A)
+    var preferredColorScheme: ColorScheme {
+        switch self {
+        case .light: return .light
+        case .darkGray, .megaDark: return .dark
+        }
+    }
 
-        // Sport-specific vibrant accents
-        static let sportStrength = dynamic(light: 0x6D28D9, dark: 0xA78BFA)
-        static let sportYoga = dynamic(light: 0x7C3AED, dark: 0xC4B5FD)
+    var isDark: Bool {
+        self != .light
+    }
 
-        // Body Battery & Arc gradient stops
-        static let batteryHigh = dynamic(light: 0x059669, dark: 0x2EE8A5)
-        static let batteryHighStart = dynamic(light: 0x047857, dark: 0x10B981)
-        static let batteryHighEnd = dynamic(light: 0x10B981, dark: 0x7CF7C4)
-        static let batteryMedium = dynamic(light: 0xD97706, dark: 0xFF9F0A)
-        static let batteryMediumStart = dynamic(light: 0xEA580C, dark: 0xFF6B00)
-        static let batteryMediumEnd = dynamic(light: 0xF59E0B, dark: 0xFFD60A)
-        static let batteryLow = dynamic(light: 0xE11D48, dark: 0xFF453A)
-        static let batteryLowStart = dynamic(light: 0xBE123C, dark: 0xFF2D55)
-        static let batteryLowEnd = dynamic(light: 0xF43F5E, dark: 0xFF758F)
-        static let arcThumbRing = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, alpha: 0.92)
+    static func parse(from raw: String) -> AppThemeMode? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let exact = AppThemeMode(rawValue: trimmed) {
+            return exact
+        }
+        switch trimmed.lowercased() {
+        case "light", "claro":
+            return .light
+        case "darkgray", "dark_gray", "dark-gray", "dark", "escuro", "grafite":
+            return .darkGray
+        case "megadark", "mega_dark", "mega-dark", "oled", "amoled":
+            return .megaDark
+        default:
+            return nil
+        }
+    }
+}
 
-        static let stressCalm = dynamic(light: 0x0E7490, dark: 0x22D3EE)
-        static let stressModerate = dynamic(light: 0xB45309, dark: 0xFBBF24)
-        static let stressHigh = dynamic(light: 0xDC2626, dark: 0xFF453A)
+// MARK: - Concrete Reactive Theme Palette
 
-        static let ringTrack = dynamic(light: 0xDCE5F0, dark: 0x233046)
-        static let mockBadgeBackground = dynamic(light: 0x6D28D9, dark: 0xA78BFA, alpha: 0.18)
-        static let mockBadgeForeground = dynamic(light: 0x5B21B6, dark: 0xDDD6FE)
-        static let liveBadgeBackground = dynamic(light: 0x059669, dark: 0x2EE8A5, alpha: 0.18)
-        static let liveBadgeForeground = dynamic(light: 0x047857, dark: 0x6EE7B7)
-        static let errorSoft = dynamic(light: 0xBE123C, dark: 0xFF375F, alpha: 0.16)
-        static let errorForeground = dynamic(light: 0x9F1239, dark: 0xFDA4AF)
-        static let warningSoft = dynamic(light: 0xEA580C, dark: 0xFF7A1A, alpha: 0.16)
-        static let warningForeground = dynamic(light: 0xC2410C, dark: 0xFDBA74)
-        static let dockBackground = dynamic(light: 0xFFFFFF, dark: 0x101724, alpha: 0.96)
-        static let headerBackground = dynamic(light: 0xF2F5FA, dark: 0x070A12, alpha: 0.96)
-        static let skeletonFill = dynamic(light: 0xD8E2EE, dark: 0x26344B)
+struct ThemePalette: Equatable, Sendable {
+    struct ShadowStyle: Equatable, Sendable {
+        let color: Color
+        let radius: CGFloat
+        let x: CGFloat
+        let y: CGFloat
+    }
 
-        // Hero Overlay & Floating Controls
-        static let heroFloatingButtonForeground = dynamic(light: 0x0F172A, dark: 0xF8FAFC)
-        static let heroFloatingButtonBorder = dynamic(light: 0xFFFFFF, dark: 0xFFFFFF, alpha: 0.30)
-        static let heroOverlaySecondaryText = dynamic(light: 0x334155, dark: 0xCBD5E1)
-        static let heroTopScrimDark = dynamic(light: 0x0F172A, dark: 0x04060B, alpha: 0.36)
-        static let heroTopScrimLight = dynamic(light: 0xF2F5FA, dark: 0x04060B, alpha: 0.28)
+    let mode: AppThemeMode
 
-        // Chart semantic tokens
-        static let chartGridLine = dynamic(light: 0xCBD5E1, dark: 0x334155, alpha: 0.55)
-        static let chartAxisLabel = dynamic(light: 0x64748B, dark: 0x94A3B8)
-        static let chartSelectionLine = dynamic(light: 0x0F172A, dark: 0xF8FAFC, alpha: 0.65)
-        static let chartNoDataFill = dynamic(light: 0x94A3B8, dark: 0x64748B, alpha: 0.18)
-        static let chartSleepBandFill = dynamic(light: 0x4F46E5, dark: 0x818CF8, alpha: 0.16)
-        static let chartWorkoutBandFill = dynamic(light: 0xEA580C, dark: 0xFF7A1A, alpha: 0.20)
-        static let timelineLine = dynamic(light: 0x059669, dark: 0x2EE8A5)
-        static let timelineAreaTop = dynamic(light: 0x059669, dark: 0x2EE8A5, alpha: 0.36)
-        static let timelineAreaBottom = dynamic(light: 0x059669, dark: 0x2EE8A5, alpha: 0.02)
-        static let stressZoneCalmFill = dynamic(light: 0x0891B2, dark: 0x22D3EE, alpha: 0.08)
-        static let stressZoneModerateFill = dynamic(light: 0xD97706, dark: 0xFBBF24, alpha: 0.08)
-        static let stressZoneHighFill = dynamic(light: 0xDC2626, dark: 0xFF453A, alpha: 0.09)
+    // Concrete hex anchors for deterministic testing and visual preview consistency
+    let backgroundHex: UInt32
+    let outerSectionHex: UInt32
+    let surfaceHex: UInt32
+    let surfaceElevatedHex: UInt32
 
-        // Heart rate zone tokens (Z1-Z5) & GPS map tokens
-        static let zone1 = dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        static let zone2 = dynamic(light: 0x059669, dark: 0x2EE8A5)
-        static let zone3 = dynamic(light: 0xCA8A04, dark: 0xFFD60A)
-        static let zone4 = dynamic(light: 0xEA580C, dark: 0xFF7A1A)
-        static let zone5 = dynamic(light: 0xE11D48, dark: 0xFF375F)
+    // Core Surfaces & Typography
+    let background: Color
+    let outerSectionSurface: Color
+    let surface: Color
+    let surfaceElevated: Color
+    let textPrimary: Color
+    let textSecondary: Color
+    let border: Color
+    let accent: Color
+    let accentSoft: Color
+    let onAccent: Color
 
-        static let mapRouteStroke = dynamic(light: 0x65C800, dark: 0xA8F724)
-        static let mapStartPin = dynamic(light: 0x458F00, dark: 0xA8F724)
-        static let mapEndPin = dynamic(light: 0xE11D48, dark: 0xFF375F)
+    // Vibrant Semantic Metric Palette (Apple Fitness Inspired)
+    let metricTime: Color
+    let metricDistance: Color
+    let metricCalories: Color
+    let metricHeartRate: Color
+    let metricHeroLime: Color
+    let onHeroLime: Color
+    let metricSleep: Color
+    let metricHRV: Color
+    let metricResp: Color
+    let metricTemp: Color
+    let metricFatigue: Color
 
-        static let hrCurveLine = dynamic(light: 0xDC2626, dark: 0xFF375F)
-        static let hrCurveAreaTop = dynamic(light: 0xDC2626, dark: 0xFF375F, alpha: 0.32)
-        static let hrCurveAreaBottom = dynamic(light: 0xDC2626, dark: 0xFF375F, alpha: 0.02)
+    // Sport-specific accents
+    let sportStrength: Color
+    let sportYoga: Color
 
-        // Universal History chart tokens (7/30/90d)
-        static let historyReferenceBandFill = dynamic(light: 0x059669, dark: 0x2EE8A5, alpha: 0.12)
-        static let historyGoalLine = dynamic(light: 0x059669, dark: 0x2EE8A5, alpha: 0.82)
-        static let historyBarMuted = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.35)
+    // Body Battery & Readiness
+    let arcTrack: Color
+    let batteryHigh: Color
+    let batteryHighStart: Color
+    let batteryHighEnd: Color
+    let batteryMedium: Color
+    let batteryMediumStart: Color
+    let batteryMediumEnd: Color
+    let batteryLow: Color
+    let batteryLowStart: Color
+    let batteryLowEnd: Color
+    let arcThumbRing: Color
 
-        // Vertical baseline gauge, semantic status & modern Journal tokens
-        static let gaugeTrack = dynamic(light: 0xE2E8F0, dark: 0x121926)
-        static let gaugeTick = dynamic(light: 0x94A3B8, dark: 0x475569, alpha: 0.72)
-        static let statusGood = dynamic(light: 0x059669, dark: 0x2EE8A5)
-        static let statusLow = dynamic(light: 0x0284C7, dark: 0x38BDF8)
-        static let statusHigh = dynamic(light: 0xEA580C, dark: 0xFF7A1A)
-        static let statusAlert = dynamic(light: 0xE11D48, dark: 0xFF375F)
-        static let statusNeutral = dynamic(light: 0x64748B, dark: 0x94A3B8)
-        static let chipInactiveBackground = Color(
-            uiColor: UIColor { traits in
-                if traits.userInterfaceStyle == .dark {
-                    return UIColor(white: 1.0, alpha: 0.05)
-                } else {
-                    return UIColor(white: 1.0, alpha: 0.88)
-                }
-            }
+    // Stress & Mood
+    let stressCalm: Color
+    let stressModerate: Color
+    let stressHigh: Color
+    let moodGreat: Color
+    let moodNormal: Color
+    let moodPayAttention: Color
+    let moodOverload: Color
+    let moodFeatureInk: Color
+    let moodHeartHighlight: Color
+    let moodGlassesGlint: Color
+    let matrixLow: Color
+    let matrixNormal: Color
+    let matrixHigh: Color
+    let matrixEmptyDot: Color
+    let matrixFutureRing: Color
+    let matrixConnectorLine: Color
+
+    // Controls, Badges & Glass Fallbacks
+    let ringTrack: Color
+    let mockBadgeBackground: Color
+    let mockBadgeForeground: Color
+    let liveBadgeBackground: Color
+    let liveBadgeForeground: Color
+    let errorSoft: Color
+    let errorForeground: Color
+    let warningSoft: Color
+    let warningForeground: Color
+    let headerBackground: Color
+    let skeletonFill: Color
+    let glassFallbackTint: Color
+    let glassSpecularTop: Color
+    let glassSpecularBottom: Color
+    let segmentedActivePillFill: Color
+    let heroFloatingButtonForeground: Color
+    let heroFloatingButtonBorder: Color
+    let heroOverlaySecondaryText: Color
+    let heroTopScrimColor: Color
+
+    // Charts & Maps
+    let chartGridLine: Color
+    let chartAxisLabel: Color
+    let chartSelectionLine: Color
+    let chartNoDataFill: Color
+    let chartSleepBandFill: Color
+    let chartWorkoutBandFill: Color
+    let timelineLine: Color
+    let timelineAreaTop: Color
+    let timelineAreaBottom: Color
+    let stressZoneCalmFill: Color
+    let stressZoneModerateFill: Color
+    let stressZoneHighFill: Color
+
+    let zone1: Color
+    let zone2: Color
+    let zone3: Color
+    let zone4: Color
+    let zone5: Color
+
+    let mapRouteStroke: Color
+    let mapStartPin: Color
+    let mapEndPin: Color
+
+    let hrCurveLine: Color
+    let hrCurveAreaTop: Color
+    let hrCurveAreaBottom: Color
+
+    let historyReferenceBandFill: Color
+    let historyGoalLine: Color
+    let historyBarMuted: Color
+
+    // Gauges, Status & Journal
+    let gaugeTrack: Color
+    let gaugeTick: Color
+    let statusGood: Color
+    let statusLow: Color
+    let statusHigh: Color
+    let statusAlert: Color
+    let statusNeutral: Color
+    let chipInactiveBackground: Color
+    let chipInactiveBorder: Color
+    let modalCloseBackground: Color
+    let noteFieldBackground: Color
+    let badgeForeground: Color
+
+    // Elevation shadow
+    let cardShadow: ShadowStyle
+
+    private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
+        let r = Double((value >> 16) & 0xFF) / 255.0
+        let g = Double((value >> 8) & 0xFF) / 255.0
+        let b = Double(value & 0xFF) / 255.0
+        return Color(.sRGB, red: r, green: g, blue: b, opacity: alpha)
+    }
+
+    static func forMode(_ mode: AppThemeMode) -> ThemePalette {
+        switch mode {
+        case .light: return .light
+        case .darkGray: return .darkGray
+        case .megaDark: return .megaDark
+        }
+    }
+
+    // MARK: - 1. Claro (Light)
+
+    static let light = ThemePalette(
+        mode: .light,
+        backgroundHex: 0xF2F5FA,
+        outerSectionHex: 0xE6ECF5,
+        surfaceHex: 0xFFFFFF,
+        surfaceElevatedHex: 0xF0F4FA,
+        background: hex(0xF2F5FA),
+        outerSectionSurface: hex(0xE6ECF5, alpha: 0.92),
+        surface: hex(0xFFFFFF),
+        surfaceElevated: hex(0xF0F4FA),
+        textPrimary: hex(0x0F172A),
+        textSecondary: hex(0x475569),
+        border: hex(0xCBD5E1, alpha: 0.65),
+        accent: hex(0x0284C7),
+        accentSoft: hex(0x0284C7, alpha: 0.14),
+        onAccent: hex(0xFFFFFF),
+        metricTime: hex(0xB86E00),
+        metricDistance: hex(0x0284C7),
+        metricCalories: hex(0xE11D48),
+        metricHeartRate: hex(0xDC2626),
+        metricHeroLime: hex(0x458F00),
+        onHeroLime: hex(0xFFFFFF),
+        metricSleep: hex(0x4F46E5),
+        metricHRV: hex(0x059669),
+        metricResp: hex(0x0284C7),
+        metricTemp: hex(0xC27803),
+        metricFatigue: hex(0xEA580C),
+        sportStrength: hex(0x6D28D9),
+        sportYoga: hex(0x7C3AED),
+        arcTrack: hex(0x0F172A, alpha: 0.10),
+        batteryHigh: hex(0x059669),
+        batteryHighStart: hex(0x047857),
+        batteryHighEnd: hex(0x10B981),
+        batteryMedium: hex(0xD97706),
+        batteryMediumStart: hex(0xEA580C),
+        batteryMediumEnd: hex(0xF59E0B),
+        batteryLow: hex(0xE11D48),
+        batteryLowStart: hex(0xBE123C),
+        batteryLowEnd: hex(0xF43F5E),
+        arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
+        stressCalm: hex(0x0E7490),
+        stressModerate: hex(0xB45309),
+        stressHigh: hex(0xDC2626),
+        moodGreat: hex(0x38B87C),
+        moodNormal: hex(0x7C89D6),
+        moodPayAttention: hex(0xEE9254),
+        moodOverload: hex(0xE85175),
+        moodFeatureInk: hex(0x1E222E),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.34),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0x8EA30A),
+        matrixNormal: hex(0x6B78D1),
+        matrixHigh: hex(0xEA580C),
+        matrixEmptyDot: hex(0x64748B, alpha: 0.42),
+        matrixFutureRing: hex(0x64748B, alpha: 0.55),
+        matrixConnectorLine: hex(0x0F172A, alpha: 0.08),
+        ringTrack: hex(0xDCE5F0),
+        mockBadgeBackground: hex(0x6D28D9, alpha: 0.16),
+        mockBadgeForeground: hex(0x5B21B6),
+        liveBadgeBackground: hex(0x059669, alpha: 0.16),
+        liveBadgeForeground: hex(0x047857),
+        errorSoft: hex(0xBE123C, alpha: 0.14),
+        errorForeground: hex(0x9F1239),
+        warningSoft: hex(0xEA580C, alpha: 0.14),
+        warningForeground: hex(0xC2410C),
+        headerBackground: hex(0xF2F5FA, alpha: 0.92),
+        skeletonFill: hex(0xD8E2EE),
+        glassFallbackTint: hex(0xFFFFFF, alpha: 0.42),
+        glassSpecularTop: hex(0xFFFFFF, alpha: 0.85),
+        glassSpecularBottom: hex(0x94A3B8, alpha: 0.22),
+        segmentedActivePillFill: hex(0x0284C7, alpha: 0.14),
+        heroFloatingButtonForeground: hex(0x0F172A),
+        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.45),
+        heroOverlaySecondaryText: hex(0x334155),
+        heroTopScrimColor: hex(0xF2F5FA, alpha: 0.32),
+        chartGridLine: hex(0xCBD5E1, alpha: 0.55),
+        chartAxisLabel: hex(0x64748B),
+        chartSelectionLine: hex(0x0F172A, alpha: 0.65),
+        chartNoDataFill: hex(0x94A3B8, alpha: 0.18),
+        chartSleepBandFill: hex(0x4F46E5, alpha: 0.16),
+        chartWorkoutBandFill: hex(0xEA580C, alpha: 0.20),
+        timelineLine: hex(0x059669),
+        timelineAreaTop: hex(0x059669, alpha: 0.34),
+        timelineAreaBottom: hex(0x059669, alpha: 0.02),
+        stressZoneCalmFill: hex(0x0891B2, alpha: 0.08),
+        stressZoneModerateFill: hex(0xD97706, alpha: 0.08),
+        stressZoneHighFill: hex(0xDC2626, alpha: 0.09),
+        zone1: hex(0x0284C7),
+        zone2: hex(0x059669),
+        zone3: hex(0xCA8A04),
+        zone4: hex(0xEA580C),
+        zone5: hex(0xE11D48),
+        mapRouteStroke: hex(0x65C800),
+        mapStartPin: hex(0x458F00),
+        mapEndPin: hex(0xE11D48),
+        hrCurveLine: hex(0xDC2626),
+        hrCurveAreaTop: hex(0xDC2626, alpha: 0.30),
+        hrCurveAreaBottom: hex(0xDC2626, alpha: 0.02),
+        historyReferenceBandFill: hex(0x059669, alpha: 0.12),
+        historyGoalLine: hex(0x059669, alpha: 0.82),
+        historyBarMuted: hex(0x94A3B8, alpha: 0.35),
+        gaugeTrack: hex(0xE2E8F0),
+        gaugeTick: hex(0x94A3B8, alpha: 0.72),
+        statusGood: hex(0x059669),
+        statusLow: hex(0x0284C7),
+        statusHigh: hex(0xEA580C),
+        statusAlert: hex(0xE11D48),
+        statusNeutral: hex(0x64748B),
+        chipInactiveBackground: hex(0xFFFFFF, alpha: 0.90),
+        chipInactiveBorder: hex(0xCBD5E1, alpha: 0.65),
+        modalCloseBackground: hex(0xE2E8F0, alpha: 0.85),
+        noteFieldBackground: hex(0xFFFFFF),
+        badgeForeground: hex(0xFFFFFF),
+        cardShadow: ShadowStyle(
+            color: hex(0x0F172A, alpha: 0.06),
+            radius: 12,
+            x: 0,
+            y: 4
         )
-        static let chipInactiveBorder = VitalTheme.Palette.subtleBorder
-        static let modalCloseBackground = dynamic(light: 0xE2E8F0, dark: 0x1E293B, alpha: 0.85)
-        static let noteFieldBackground = VitalTheme.Palette.innerCardSurface
+    )
 
-        // MARK: - Semantic Color Helpers
+    // MARK: - 2. Escuro (Cinza Grafite / Carvão Elegante — Estilo Apple Moderno)
 
-        static func batteryColor(for value: Int?) -> Color {
-            VitalTheme.Palette.readinessColor(for: value)
+    static let darkGray = ThemePalette(
+        mode: .darkGray,
+        backgroundHex: 0x1C1D21,
+        outerSectionHex: 0x23252A,
+        surfaceHex: 0x292B31,
+        surfaceElevatedHex: 0x33363E,
+        background: hex(0x1C1D21),
+        outerSectionSurface: hex(0x23252A),
+        surface: hex(0x292B31),
+        surfaceElevated: hex(0x33363E),
+        textPrimary: hex(0xF8FAFC),
+        textSecondary: hex(0xAEBACB),
+        border: hex(0xFFFFFF, alpha: 0.10),
+        accent: hex(0x38BDF8),
+        accentSoft: hex(0x38BDF8, alpha: 0.18),
+        onAccent: hex(0x06101B),
+        metricTime: hex(0xFFD60A),
+        metricDistance: hex(0x22D3EE),
+        metricCalories: hex(0xFF375F),
+        metricHeartRate: hex(0xFF453A),
+        metricHeroLime: hex(0xA8F724),
+        onHeroLime: hex(0x071204),
+        metricSleep: hex(0x818CF8),
+        metricHRV: hex(0x2EE8A5),
+        metricResp: hex(0x38BDF8),
+        metricTemp: hex(0xFBBF24),
+        metricFatigue: hex(0xFF7A1A),
+        sportStrength: hex(0xA78BFA),
+        sportYoga: hex(0xC4B5FD),
+        arcTrack: hex(0xFFFFFF, alpha: 0.14),
+        batteryHigh: hex(0x2EE8A5),
+        batteryHighStart: hex(0x10B981),
+        batteryHighEnd: hex(0x7CF7C4),
+        batteryMedium: hex(0xFF9F0A),
+        batteryMediumStart: hex(0xFF6B00),
+        batteryMediumEnd: hex(0xFFD60A),
+        batteryLow: hex(0xFF453A),
+        batteryLowStart: hex(0xFF2D55),
+        batteryLowEnd: hex(0xFF758F),
+        arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
+        stressCalm: hex(0x22D3EE),
+        stressModerate: hex(0xFBBF24),
+        stressHigh: hex(0xFF453A),
+        moodGreat: hex(0x5AD69D),
+        moodNormal: hex(0x9DA8E8),
+        moodPayAttention: hex(0xFFA870),
+        moodOverload: hex(0xFF6B8B),
+        moodFeatureInk: hex(0x161922),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0xD8E84A),
+        matrixNormal: hex(0xA0ABF2),
+        matrixHigh: hex(0xFF754C),
+        matrixEmptyDot: hex(0xFFFFFF, alpha: 0.28),
+        matrixFutureRing: hex(0xFFFFFF, alpha: 0.38),
+        matrixConnectorLine: hex(0xFFFFFF, alpha: 0.10),
+        ringTrack: hex(0x3B3F4A),
+        mockBadgeBackground: hex(0xA78BFA, alpha: 0.20),
+        mockBadgeForeground: hex(0xDDD6FE),
+        liveBadgeBackground: hex(0x2EE8A5, alpha: 0.18),
+        liveBadgeForeground: hex(0x6EE7B7),
+        errorSoft: hex(0xFF375F, alpha: 0.18),
+        errorForeground: hex(0xFDA4AF),
+        warningSoft: hex(0xFF7A1A, alpha: 0.18),
+        warningForeground: hex(0xFDBA74),
+        headerBackground: hex(0x1C1D21, alpha: 0.88),
+        skeletonFill: hex(0x3B3F4A),
+        glassFallbackTint: hex(0xFFFFFF, alpha: 0.08),
+        glassSpecularTop: hex(0xFFFFFF, alpha: 0.30),
+        glassSpecularBottom: hex(0xFFFFFF, alpha: 0.07),
+        segmentedActivePillFill: hex(0xFFFFFF, alpha: 0.16),
+        heroFloatingButtonForeground: hex(0xF8FAFC),
+        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.28),
+        heroOverlaySecondaryText: hex(0xD5DCE6),
+        heroTopScrimColor: hex(0x141519, alpha: 0.42),
+        chartGridLine: hex(0xFFFFFF, alpha: 0.12),
+        chartAxisLabel: hex(0xA3B1C4),
+        chartSelectionLine: hex(0xF8FAFC, alpha: 0.72),
+        chartNoDataFill: hex(0x94A3B8, alpha: 0.18),
+        chartSleepBandFill: hex(0x818CF8, alpha: 0.18),
+        chartWorkoutBandFill: hex(0xFF7A1A, alpha: 0.22),
+        timelineLine: hex(0x2EE8A5),
+        timelineAreaTop: hex(0x2EE8A5, alpha: 0.36),
+        timelineAreaBottom: hex(0x2EE8A5, alpha: 0.02),
+        stressZoneCalmFill: hex(0x22D3EE, alpha: 0.09),
+        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.09),
+        stressZoneHighFill: hex(0xFF453A, alpha: 0.10),
+        zone1: hex(0x38BDF8),
+        zone2: hex(0x2EE8A5),
+        zone3: hex(0xFFD60A),
+        zone4: hex(0xFF7A1A),
+        zone5: hex(0xFF375F),
+        mapRouteStroke: hex(0xA8F724),
+        mapStartPin: hex(0xA8F724),
+        mapEndPin: hex(0xFF375F),
+        hrCurveLine: hex(0xFF375F),
+        hrCurveAreaTop: hex(0xFF375F, alpha: 0.34),
+        hrCurveAreaBottom: hex(0xFF375F, alpha: 0.02),
+        historyReferenceBandFill: hex(0x2EE8A5, alpha: 0.14),
+        historyGoalLine: hex(0x2EE8A5, alpha: 0.84),
+        historyBarMuted: hex(0x94A3B8, alpha: 0.32),
+        gaugeTrack: hex(0x1E2026),
+        gaugeTick: hex(0x94A3B8, alpha: 0.55),
+        statusGood: hex(0x2EE8A5),
+        statusLow: hex(0x38BDF8),
+        statusHigh: hex(0xFF7A1A),
+        statusAlert: hex(0xFF375F),
+        statusNeutral: hex(0xA3B1C4),
+        chipInactiveBackground: hex(0x32353D),
+        chipInactiveBorder: hex(0xFFFFFF, alpha: 0.10),
+        modalCloseBackground: hex(0x363A44, alpha: 0.88),
+        noteFieldBackground: hex(0x292B31),
+        badgeForeground: hex(0xFFFFFF),
+        cardShadow: ShadowStyle(
+            color: hex(0x000000, alpha: 0.24),
+            radius: 10,
+            x: 0,
+            y: 4
+        )
+    )
+
+    // MARK: - 3. Mega Escuro (Preto Profundo / AMOLED)
+
+    static let megaDark = ThemePalette(
+        mode: .megaDark,
+        backgroundHex: 0x06080E,
+        outerSectionHex: 0x0D111A,
+        surfaceHex: 0x121722,
+        surfaceElevatedHex: 0x1A2130,
+        background: hex(0x06080E),
+        outerSectionSurface: hex(0x0D111A),
+        surface: hex(0x121722),
+        surfaceElevated: hex(0x1A2130),
+        textPrimary: hex(0xF8FAFC),
+        textSecondary: hex(0x9FB0C6),
+        border: hex(0xFFFFFF, alpha: 0.08),
+        accent: hex(0x38BDF8),
+        accentSoft: hex(0x38BDF8, alpha: 0.16),
+        onAccent: hex(0x06101B),
+        metricTime: hex(0xFFD60A),
+        metricDistance: hex(0x22D3EE),
+        metricCalories: hex(0xFF375F),
+        metricHeartRate: hex(0xFF453A),
+        metricHeroLime: hex(0xA8F724),
+        onHeroLime: hex(0x071204),
+        metricSleep: hex(0x818CF8),
+        metricHRV: hex(0x2EE8A5),
+        metricResp: hex(0x38BDF8),
+        metricTemp: hex(0xFBBF24),
+        metricFatigue: hex(0xFF7A1A),
+        sportStrength: hex(0xA78BFA),
+        sportYoga: hex(0xC4B5FD),
+        arcTrack: hex(0xFFFFFF, alpha: 0.12),
+        batteryHigh: hex(0x2EE8A5),
+        batteryHighStart: hex(0x10B981),
+        batteryHighEnd: hex(0x7CF7C4),
+        batteryMedium: hex(0xFF9F0A),
+        batteryMediumStart: hex(0xFF6B00),
+        batteryMediumEnd: hex(0xFFD60A),
+        batteryLow: hex(0xFF453A),
+        batteryLowStart: hex(0xFF2D55),
+        batteryLowEnd: hex(0xFF758F),
+        arcThumbRing: hex(0xFFFFFF, alpha: 0.92),
+        stressCalm: hex(0x22D3EE),
+        stressModerate: hex(0xFBBF24),
+        stressHigh: hex(0xFF453A),
+        moodGreat: hex(0x5AD69D),
+        moodNormal: hex(0x9DA8E8),
+        moodPayAttention: hex(0xFFA870),
+        moodOverload: hex(0xFF6B8B),
+        moodFeatureInk: hex(0x161922),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0xD8E84A),
+        matrixNormal: hex(0xA0ABF2),
+        matrixHigh: hex(0xFF754C),
+        matrixEmptyDot: hex(0xFFFFFF, alpha: 0.28),
+        matrixFutureRing: hex(0xFFFFFF, alpha: 0.38),
+        matrixConnectorLine: hex(0xFFFFFF, alpha: 0.08),
+        ringTrack: hex(0x222E42),
+        mockBadgeBackground: hex(0xA78BFA, alpha: 0.18),
+        mockBadgeForeground: hex(0xDDD6FE),
+        liveBadgeBackground: hex(0x2EE8A5, alpha: 0.18),
+        liveBadgeForeground: hex(0x6EE7B7),
+        errorSoft: hex(0xFF375F, alpha: 0.16),
+        errorForeground: hex(0xFDA4AF),
+        warningSoft: hex(0xFF7A1A, alpha: 0.16),
+        warningForeground: hex(0xFDBA74),
+        headerBackground: hex(0x06080E, alpha: 0.88),
+        skeletonFill: hex(0x222E42),
+        glassFallbackTint: hex(0xFFFFFF, alpha: 0.06),
+        glassSpecularTop: hex(0xFFFFFF, alpha: 0.28),
+        glassSpecularBottom: hex(0xFFFFFF, alpha: 0.06),
+        segmentedActivePillFill: hex(0xFFFFFF, alpha: 0.14),
+        heroFloatingButtonForeground: hex(0xF8FAFC),
+        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.28),
+        heroOverlaySecondaryText: hex(0xCBD5E1),
+        heroTopScrimColor: hex(0x04060B, alpha: 0.42),
+        chartGridLine: hex(0x334155, alpha: 0.55),
+        chartAxisLabel: hex(0x94A3B8),
+        chartSelectionLine: hex(0xF8FAFC, alpha: 0.65),
+        chartNoDataFill: hex(0x64748B, alpha: 0.18),
+        chartSleepBandFill: hex(0x818CF8, alpha: 0.16),
+        chartWorkoutBandFill: hex(0xFF7A1A, alpha: 0.20),
+        timelineLine: hex(0x2EE8A5),
+        timelineAreaTop: hex(0x2EE8A5, alpha: 0.36),
+        timelineAreaBottom: hex(0x2EE8A5, alpha: 0.02),
+        stressZoneCalmFill: hex(0x22D3EE, alpha: 0.08),
+        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.08),
+        stressZoneHighFill: hex(0xFF453A, alpha: 0.09),
+        zone1: hex(0x38BDF8),
+        zone2: hex(0x2EE8A5),
+        zone3: hex(0xFFD60A),
+        zone4: hex(0xFF7A1A),
+        zone5: hex(0xFF375F),
+        mapRouteStroke: hex(0xA8F724),
+        mapStartPin: hex(0xA8F724),
+        mapEndPin: hex(0xFF375F),
+        hrCurveLine: hex(0xFF375F),
+        hrCurveAreaTop: hex(0xFF375F, alpha: 0.32),
+        hrCurveAreaBottom: hex(0xFF375F, alpha: 0.02),
+        historyReferenceBandFill: hex(0x2EE8A5, alpha: 0.12),
+        historyGoalLine: hex(0x2EE8A5, alpha: 0.82),
+        historyBarMuted: hex(0x475569, alpha: 0.35),
+        gaugeTrack: hex(0x0D121D),
+        gaugeTick: hex(0x475569, alpha: 0.72),
+        statusGood: hex(0x2EE8A5),
+        statusLow: hex(0x38BDF8),
+        statusHigh: hex(0xFF7A1A),
+        statusAlert: hex(0xFF375F),
+        statusNeutral: hex(0x94A3B8),
+        chipInactiveBackground: hex(0x131823),
+        chipInactiveBorder: hex(0xFFFFFF, alpha: 0.08),
+        modalCloseBackground: hex(0x1E293B, alpha: 0.85),
+        noteFieldBackground: hex(0x121722),
+        badgeForeground: hex(0xFFFFFF),
+        cardShadow: ShadowStyle(
+            color: hex(0x000000, alpha: 0.38),
+            radius: 10,
+            x: 0,
+            y: 4
+        )
+    )
+
+    // MARK: - Semantic Helper Methods
+
+    func batteryColor(for value: Int?) -> Color {
+        readinessColor(for: value)
+    }
+
+    func readinessColor(for score: Int?) -> Color {
+        guard let score else { return textSecondary }
+        if score >= 80 { return batteryHigh }
+        if score >= 55 { return batteryMedium }
+        return batteryLow
+    }
+
+    func readinessColor(for status: ReadinessStatus) -> Color {
+        switch status {
+        case .ready: return batteryHigh
+        case .moderate: return batteryMedium
+        case .recover: return batteryLow
         }
+    }
 
-        /// Gradiente luminoso para o trecho preenchido do arco da Bateria Corporal.
-        static func batteryGradient(for value: Int?) -> LinearGradient {
-            guard let value else {
-                return LinearGradient(
-                    colors: [textSecondary.opacity(0.45), textSecondary.opacity(0.25)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            }
-            if value >= 80 {
-                return LinearGradient(
-                    colors: [batteryHighStart, batteryHigh, batteryHighEnd],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            }
-            if value >= 55 {
-                return LinearGradient(
-                    colors: [batteryMediumStart, batteryMedium, batteryMediumEnd],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            }
+    func batteryGradient(for value: Int?) -> LinearGradient {
+        guard let value else {
             return LinearGradient(
-                colors: [batteryLowStart, batteryLow, batteryLowEnd],
+                colors: [textSecondary.opacity(0.45), textSecondary.opacity(0.25)],
                 startPoint: .leading,
                 endPoint: .trailing
             )
         }
-
-        /// Brilho radial ambiente suave para profundidade atrás do arco da Bateria Corporal e Hero indoor.
-        static func heroAmbientGlow(for color: Color, colorScheme: ColorScheme = .dark) -> RadialGradient {
-            let centerOpacity = colorScheme == .dark ? 0.17 : 0.11
-            let midOpacity = colorScheme == .dark ? 0.06 : 0.04
-            return RadialGradient(
-                stops: [
-                    .init(color: color.opacity(centerOpacity), location: 0.0),
-                    .init(color: color.opacity(midOpacity), location: 0.48),
-                    .init(color: color.opacity(0.0), location: 1.0)
-                ],
-                center: .center,
-                startRadius: 8,
-                endRadius: Theme.Sizes.arcAmbientGlowSize * 0.52
-            )
-        }
-
-        /// Fundo atmosférico radial para o Hero de treinos indoor sem GPS.
-        static func indoorHeroBackground(for sportColor: Color, colorScheme: ColorScheme) -> RadialGradient {
-            let topOpacity = colorScheme == .dark ? 0.34 : 0.22
-            let midOpacity = colorScheme == .dark ? 0.14 : 0.09
-            return RadialGradient(
-                stops: [
-                    .init(color: sportColor.opacity(topOpacity), location: 0.0),
-                    .init(color: sportColor.opacity(midOpacity), location: 0.48),
-                    .init(color: background, location: 1.0)
-                ],
-                center: UnitPoint(x: 0.5, y: 0.34),
-                startRadius: 12,
-                endRadius: Theme.Sizes.workoutHeroHeight * 0.85
-            )
-        }
-
-        /// Degradê de fusão inferior sobre o Hero (Mapa ou Indoor) para garantir contraste impecável.
-        static func heroBottomScrim() -> LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: background.opacity(0.0), location: 0.0),
-                    .init(color: background.opacity(0.28), location: 0.34),
-                    .init(color: background.opacity(0.84), location: 0.72),
-                    .init(color: background, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        /// Proteção superior sutil para legibilidade dos controles flutuantes sobre mapas claros/escuros.
-        static func heroTopScrim(for colorScheme: ColorScheme) -> LinearGradient {
-            let topColor = colorScheme == .dark ? heroTopScrimDark : heroTopScrimLight
+        if value >= 80 {
             return LinearGradient(
-                colors: [topColor, topColor.opacity(0.0)],
-                startPoint: .top,
-                endPoint: .bottom
+                colors: [batteryHighStart, batteryHigh, batteryHighEnd],
+                startPoint: .leading,
+                endPoint: .trailing
             )
         }
-
-        /// Cor vibrante por modalidade esportiva (rawValue de `HKWorkoutActivityType`).
-        static func sportAccent(for activityTypeCode: UInt) -> Color {
-            switch activityTypeCode {
-            case 37: return metricHeroLime            // Corrida (running)
-            case 50, 20: return sportStrength         // Musculação / Força funcional
-            case 52, 24: return metricDistance        // Caminhada / Trilha
-            case 13: return metricFatigue             // Ciclismo
-            case 63, 59, 44, 16, 35: return metricCalories // HIIT / Funcional / Core / Cardio intenso
-            case 46: return metricResp                // Natação
-            case 57, 66, 80: return sportYoga         // Yoga / Pilates / Cooldown
-            default: return accent
-            }
-        }
-
-        /// Cor de destaque semântica para a aba ativa no Dock flutuante inferior.
-        static func tabAccent(for tab: VitalTab) -> Color {
-            switch tab {
-            case .vitals: return metricHRV
-            case .journal: return metricSleep
-            case .timeline: return metricHeroLime
-            case .stress: return metricFatigue
-            case .activity: return metricCalories
-            }
-        }
-
-        /// Preenchimento translúcido da pílula ativa no Dock flutuante inferior.
-        static func tabAccentSoft(for tab: VitalTab, colorScheme: ColorScheme) -> Color {
-            let opacity = colorScheme == .dark
-                ? Theme.Sizes.dockActivePillOpacityDark
-                : Theme.Sizes.dockActivePillOpacityLight
-            return tabAccent(for: tab).opacity(opacity)
-        }
-
-        static func zoneColor(for level: HeartRateZoneLevel) -> Color {
-            switch level {
-            case .z1: return zone1
-            case .z2: return zone2
-            case .z3: return zone3
-            case .z4: return zone4
-            case .z5: return zone5
-            }
-        }
-
-        static func timelineAreaGradient() -> LinearGradient {
-            LinearGradient(
-                colors: [timelineAreaTop, timelineAreaBottom],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        static func hrCurveAreaGradient() -> LinearGradient {
-            LinearGradient(
-                colors: [hrCurveAreaTop, hrCurveAreaBottom],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        static func stressCurveGradient() -> LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: VitalTheme.Palette.matrixLow, location: 0.0),
-                    .init(color: VitalTheme.Palette.matrixNormal, location: 0.5),
-                    .init(color: VitalTheme.Palette.matrixHigh, location: 1.0)
-                ],
-                startPoint: .bottom,
-                endPoint: .top
-            )
-        }
-
-        static func stressAreaGradient() -> LinearGradient {
-            LinearGradient(
-                stops: [
-                    .init(color: VitalTheme.Palette.matrixHigh.opacity(0.24), location: 0.0),
-                    .init(color: VitalTheme.Palette.matrixNormal.opacity(0.14), location: 0.5),
-                    .init(color: VitalTheme.Palette.matrixLow.opacity(0.03), location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        static func verticalGaugeGradient(for tint: Color) -> LinearGradient {
-            LinearGradient(
-                colors: [
-                    tint.opacity(Theme.Sizes.verticalGaugeFillTopOpacity),
-                    tint.opacity(Theme.Sizes.verticalGaugeFillBottomOpacity)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-
-        static func tintedCardFill(for tint: Color, colorScheme: ColorScheme) -> LinearGradient {
-            let topAlpha = colorScheme == .dark ? 0.11 : 0.06
-            let midAlpha = colorScheme == .dark ? 0.03 : 0.015
+        if value >= 55 {
             return LinearGradient(
-                stops: [
-                    .init(color: tint.opacity(topAlpha), location: 0.0),
-                    .init(color: tint.opacity(midAlpha), location: 0.45),
-                    .init(color: tint.opacity(0.0), location: 1.0)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+                colors: [batteryMediumStart, batteryMedium, batteryMediumEnd],
+                startPoint: .leading,
+                endPoint: .trailing
             )
         }
+        return LinearGradient(
+            colors: [batteryLowStart, batteryLow, batteryLowEnd],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
 
-        static func tintedCardBorder(for tint: Color, colorScheme: ColorScheme) -> LinearGradient {
-            let topAlpha = colorScheme == .dark ? 0.34 : 0.24
-            return LinearGradient(
-                stops: [
-                    .init(color: tint.opacity(topAlpha), location: 0.0),
-                    .init(color: border, location: 0.55),
-                    .init(color: border, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
+    func heroAmbientGlow(for color: Color) -> RadialGradient {
+        let centerOpacity: Double = switch mode {
+        case .light: 0.11
+        case .darkGray: 0.16
+        case .megaDark: 0.18
+        }
+        let midOpacity: Double = switch mode {
+        case .light: 0.04
+        case .darkGray: 0.06
+        case .megaDark: 0.07
+        }
+        return RadialGradient(
+            stops: [
+                .init(color: color.opacity(centerOpacity), location: 0.0),
+                .init(color: color.opacity(midOpacity), location: 0.48),
+                .init(color: color.opacity(0.0), location: 1.0)
+            ],
+            center: .center,
+            startRadius: 8,
+            endRadius: Theme.Sizes.arcAmbientGlowSize * 0.52
+        )
+    }
+
+    func indoorHeroBackground(for sportColor: Color) -> RadialGradient {
+        let topOpacity: Double = switch mode {
+        case .light: 0.22
+        case .darkGray: 0.30
+        case .megaDark: 0.34
+        }
+        let midOpacity: Double = switch mode {
+        case .light: 0.09
+        case .darkGray: 0.13
+        case .megaDark: 0.14
+        }
+        return RadialGradient(
+            stops: [
+                .init(color: sportColor.opacity(topOpacity), location: 0.0),
+                .init(color: sportColor.opacity(midOpacity), location: 0.48),
+                .init(color: background, location: 1.0)
+            ],
+            center: UnitPoint(x: 0.5, y: 0.34),
+            startRadius: 12,
+            endRadius: Theme.Sizes.workoutHeroHeight * 0.85
+        )
+    }
+
+    /// Degradê inferior reforçado suavemente para leitura impecável sobre o mapa nos 3 temas.
+    func heroBottomScrim() -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: background.opacity(0.0), location: 0.0),
+                .init(color: background.opacity(0.42), location: 0.32),
+                .init(color: background.opacity(0.88), location: 0.68),
+                .init(color: background, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func heroTopScrim() -> LinearGradient {
+        LinearGradient(
+            colors: [heroTopScrimColor, heroTopScrimColor.opacity(0.0)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func sportAccent(for activityTypeCode: UInt) -> Color {
+        switch activityTypeCode {
+        case 37: return metricHeroLime
+        case 50, 20: return sportStrength
+        case 52, 24: return metricDistance
+        case 13: return metricFatigue
+        case 63, 59, 44, 16, 35: return metricCalories
+        case 46: return metricResp
+        case 57, 66, 80: return sportYoga
+        default: return accent
         }
     }
 
+    func zoneColor(for level: HeartRateZoneLevel) -> Color {
+        switch level {
+        case .z1: return zone1
+        case .z2: return zone2
+        case .z3: return zone3
+        case .z4: return zone4
+        case .z5: return zone5
+        }
+    }
+
+    func moodColor(for mood: StressMoodLevel) -> Color {
+        switch mood {
+        case .great: return moodGreat
+        case .normal: return moodNormal
+        case .payAttention: return moodPayAttention
+        case .overload: return moodOverload
+        }
+    }
+
+    func matrixColor(for level: StressMatrixLevel) -> Color {
+        switch level {
+        case .low: return matrixLow
+        case .normal: return matrixNormal
+        case .high: return matrixHigh
+        }
+    }
+
+    func timelineAreaGradient() -> LinearGradient {
+        LinearGradient(
+            colors: [timelineAreaTop, timelineAreaBottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func hrCurveAreaGradient() -> LinearGradient {
+        LinearGradient(
+            colors: [hrCurveAreaTop, hrCurveAreaBottom],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func stressCurveGradient() -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: matrixLow, location: 0.0),
+                .init(color: matrixNormal, location: 0.5),
+                .init(color: matrixHigh, location: 1.0)
+            ],
+            startPoint: .bottom,
+            endPoint: .top
+        )
+    }
+
+    func stressAreaGradient() -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: matrixHigh.opacity(0.24), location: 0.0),
+                .init(color: matrixNormal.opacity(0.14), location: 0.5),
+                .init(color: matrixLow.opacity(0.03), location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func verticalGaugeGradient(for tint: Color) -> LinearGradient {
+        LinearGradient(
+            colors: [
+                tint.opacity(Theme.Sizes.verticalGaugeFillTopOpacity),
+                tint.opacity(Theme.Sizes.verticalGaugeFillBottomOpacity)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func tintedCardFill(for tint: Color) -> LinearGradient {
+        let topAlpha: Double = switch mode {
+        case .light: 0.06
+        case .darkGray: 0.10
+        case .megaDark: 0.11
+        }
+        let midAlpha: Double = switch mode {
+        case .light: 0.015
+        case .darkGray: 0.025
+        case .megaDark: 0.03
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: tint.opacity(midAlpha), location: 0.45),
+                .init(color: tint.opacity(0.0), location: 1.0)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    func tintedCardBorder(for tint: Color) -> LinearGradient {
+        let topAlpha: Double = switch mode {
+        case .light: 0.24
+        case .darkGray: 0.30
+        case .megaDark: 0.34
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: border, location: 0.55),
+                .init(color: border, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    /// Brilho muito suave para os cards modernos individuais de Detalhes do Treino (sem bordas duras).
+    func softMetricCardFill(for tint: Color) -> LinearGradient {
+        let topAlpha: Double = switch mode {
+        case .light: 0.055
+        case .darkGray: 0.09
+        case .megaDark: 0.10
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: tint.opacity(0.0), location: 0.65)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    func softMetricCardBorder(for tint: Color) -> LinearGradient {
+        let topAlpha: Double = switch mode {
+        case .light: 0.18
+        case .darkGray: 0.22
+        case .megaDark: 0.24
+        }
+        return LinearGradient(
+            stops: [
+                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: border.opacity(0.55), location: 1.0)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+}
+
+private struct VitalThemeEnvironmentKey: EnvironmentKey {
+    static let defaultValue: ThemePalette = .megaDark
+}
+
+extension EnvironmentValues {
+    var vitalTheme: ThemePalette {
+        get { self[VitalThemeEnvironmentKey.self] }
+        set { self[VitalThemeEnvironmentKey.self] = newValue }
+    }
+}
+
+// MARK: - Design Tokens (Typography, Spacing, Radius, Sizes)
+
+enum Theme {
     enum Typography {
         static let largeTitle = Font.system(.largeTitle, design: .rounded, weight: .bold)
         static let title = Font.system(.title2, design: .rounded, weight: .bold)
+        static let workoutHeroTitle = Font.system(.title, design: .rounded, weight: .bold)
         static let headline = Font.system(.headline, design: .rounded, weight: .semibold)
         static let subheadline = Font.system(.subheadline, design: .default, weight: .medium)
         static let body = Font.system(.body, design: .default, weight: .regular)
@@ -369,12 +902,14 @@ enum Theme {
         static let captionBold = Font.system(.caption2, design: .rounded, weight: .bold)
         static let metricValue = Font.system(.title2, design: .rounded, weight: .bold)
         static let metricHero = Font.system(.largeTitle, design: .rounded, weight: .bold)
+        /// Fonte refinada (~28pt bold) para a métrica hero sobre o mapa/treino sem competir com o nome das ruas.
         static let workoutHeroMetric = Font.system(
             size: Theme.Sizes.workoutHeroMetricFontSize,
             weight: .bold,
             design: .rounded
         )
-        static let workoutDetailValue = Font.system(.title2, design: .rounded, weight: .bold)
+        /// Fonte proporcionada e limpa para os valores nos cards individuais de Detalhes do Treino.
+        static let workoutDetailValue = Font.system(.title3, design: .rounded, weight: .bold)
         static let metricUnit = Font.system(.caption, design: .rounded, weight: .medium)
         static let ringValue = Font.system(.title3, design: .rounded, weight: .bold)
         static let mono = Font.system(.footnote, design: .monospaced, weight: .regular)
@@ -407,6 +942,7 @@ enum Theme {
 
     enum Sizes {
         static let borderWidth: CGFloat = 1
+        static let softBorderWidth: CGFloat = 0.75
         static let ringDiameter: CGFloat = 76
         static let ringLineWidth: CGFloat = 7
         static let compactRingDiameter: CGFloat = 46
@@ -419,9 +955,6 @@ enum Theme {
         static let dateNavButtonSize: CGFloat = 34
         static let dockIconHeight: CGFloat = 20
         static let dockMinScaleFactor: CGFloat = 0.55
-        static let dockActivePillOpacityDark: Double = 0.20
-        static let dockActivePillOpacityLight: Double = 0.14
-        static let dockActivePillBorderOpacity: Double = 0.34
         static let chartPlaceholderHeight: CGFloat = 152
         static let vitalCardMinHeight: CGFloat = 112
         static let minGridColumnWidth: CGFloat = 152
@@ -474,7 +1007,7 @@ enum Theme {
         static let chartTrailingPlotPadding: CGFloat = 12
         static let hairlineDividerHeight: CGFloat = 0.75
 
-        // Body Battery Hero Arc depth & glow (Rodada 4)
+        // Body Battery Hero Arc depth & glow
         static let arcAmbientGlowSize: CGFloat = 256
         static let arcGlowShadowRadius: CGFloat = 10
         static let arcGlowShadowOpacity: Double = 0.34
@@ -483,19 +1016,18 @@ enum Theme {
         static let arcThumbShadowRadius: CGFloat = 6
         static let arcThumbShadowOpacity: Double = 0.65
 
-        // Workout Detail Hero & 2-Column Details Grid (Rodada 4)
-        static let workoutHeroHeight: CGFloat = 348
-        static let workoutHeroMetricFontSize: CGFloat = 40
+        // Workout Detail Hero & Modern Rounded Metric Cards (Rodada 5)
+        static let workoutHeroHeight: CGFloat = 344
+        static let workoutHeroMetricFontSize: CGFloat = 28
         static let workoutHeroTopScrimHeight: CGFloat = 96
-        static let workoutHeroBottomScrimHeight: CGFloat = 204
-        static let heroFloatingButtonSize: CGFloat = 38
+        static let workoutHeroBottomScrimHeight: CGFloat = 216
+        static let heroFloatingButtonSize: CGFloat = 40
         static let workoutMapMarkerSize: CGFloat = 34
         static let workoutMapMarkerBorderWidth: CGFloat = 2.5
         static let workoutMapMarkerGlowRadius: CGFloat = 8
         static let workoutMapRegionPaddingFactor: Double = 1.68
         static let workoutMapRegionVerticalShiftFactor: Double = 0.14
         static let indoorHeroEmblemSize: CGFloat = 84
-        static let indoorHeroEmblemIconSize: CGFloat = 34
         static let indoorHeroRingInnerSize: CGFloat = 136
         static let indoorHeroRingMiddleSize: CGFloat = 206
         static let indoorHeroRingOuterSize: CGFloat = 278
@@ -504,9 +1036,16 @@ enum Theme {
         static let indoorHeroRingOpacityInner: Double = 0.28
         static let indoorHeroRingOpacityMiddle: Double = 0.18
         static let indoorHeroRingOpacityOuter: Double = 0.10
-        static let workoutGridTileMinHeight: CGFloat = 64
+        static let workoutMetricIconCircleSize: CGFloat = 28
+        static let workoutMetricCardMinHeight: CGFloat = 88
 
-        // Vertical baseline capsule gauge & compact Vitals cards (Rodada 3+)
+        // Theme picker preview swatch (Rodada 5)
+        static let themeSwatchHeight: CGFloat = 52
+        static let themeSwatchCardHeight: CGFloat = 24
+        static let themeSwatchBarHeight: CGFloat = 4
+        static let themeSwatchSelectedBorderWidth: CGFloat = 2
+
+        // Vertical baseline capsule gauge & compact Vitals cards
         static let verticalGaugeWidth: CGFloat = 17
         static let verticalGaugeHeight: CGFloat = 70
         static let verticalGaugeFillWidth: CGFloat = 9
@@ -534,83 +1073,59 @@ enum Theme {
         static let chipHorizontalPadding: CGFloat = 14
         static let chipVerticalPadding: CGFloat = 10
         static let modalCloseButtonSize: CGFloat = 32
-        static let floatingDockSafeBottomPadding: CGFloat = 116
-    }
-
-    enum Shadow {
-        struct Style {
-            let color: Color
-            let radius: CGFloat
-            let x: CGFloat
-            let y: CGFloat
-        }
-
-        static func card(for colorScheme: ColorScheme) -> Style {
-            if colorScheme == .dark {
-                return Style(
-                    color: Color(uiColor: UIColor(white: 0, alpha: 0.35)),
-                    radius: 10,
-                    x: 0,
-                    y: 4
-                )
-            } else {
-                return Style(
-                    color: Color(uiColor: UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 0.06)),
-                    radius: 12,
-                    x: 0,
-                    y: 4
-                )
-            }
-        }
+        /// Espaço inferior suave para o conteúdo respirar ao fim da rolagem sem bloquear a refração sob a TabView nativa.
+        static let nativeTabScrollBottomPadding: CGFloat = 28
     }
 }
 
+// MARK: - Reactive Surface Modifiers (consuming @Environment(\.vitalTheme))
+
 private struct VitalCardModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.vitalTheme) private var theme
     let horizontalPadding: CGFloat
     let verticalPadding: CGFloat
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = Theme.Shadow.card(for: colorScheme)
+        let shadow = theme.cardShadow
         content
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Colors.surface)
+            .background(theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
             )
             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
     }
 }
 
 private struct VitalTintedCardModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.vitalTheme) private var theme
     let tint: Color
     let horizontalPadding: CGFloat
     let verticalPadding: CGFloat
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = Theme.Shadow.card(for: colorScheme)
+        let shadow = theme.cardShadow
         content
             .padding(.horizontal, horizontalPadding)
             .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 ZStack {
-                    Theme.Colors.surface
-                    Theme.Colors.tintedCardFill(for: tint, colorScheme: colorScheme)
+                    theme.surface
+                    theme.tintedCardFill(for: tint)
                 }
             )
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
-                        Theme.Colors.tintedCardBorder(for: tint, colorScheme: colorScheme),
+                        theme.tintedCardBorder(for: tint),
                         lineWidth: Theme.Sizes.borderWidth
                     )
             )
@@ -618,30 +1133,62 @@ private struct VitalTintedCardModifier: ViewModifier {
     }
 }
 
-private struct VitalGroupedContainerModifier: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
+private struct VitalSoftMetricCardModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let tint: Color
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = Theme.Shadow.card(for: colorScheme)
+        let shadow = theme.cardShadow
         content
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Colors.surface)
+            .background(
+                ZStack {
+                    theme.surface
+                    theme.softMetricCardFill(for: tint)
+                }
+            )
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(Theme.Colors.border, lineWidth: Theme.Sizes.borderWidth)
+                    .strokeBorder(
+                        theme.softMetricCardBorder(for: tint),
+                        lineWidth: Theme.Sizes.softBorderWidth
+                    )
+            )
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+}
+
+private struct VitalGroupedContainerModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        let shadow = theme.cardShadow
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
             )
             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
     }
 }
 
 struct VitalHairlineDivider: View {
+    @Environment(\.vitalTheme) private var theme
     var leadingInset: CGFloat = 0
 
     var body: some View {
         Rectangle()
-            .fill(Theme.Colors.border)
+            .fill(theme.border)
             .frame(height: Theme.Sizes.hairlineDividerHeight)
             .padding(.leading, leadingInset)
             .accessibilityHidden(true)
@@ -699,6 +1246,22 @@ extension View {
     ) -> some View {
         modifier(
             VitalTintedCardModifier(
+                tint: tint,
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding,
+                cornerRadius: cornerRadius
+            )
+        )
+    }
+
+    func vitalSoftMetricCardStyle(
+        tint: Color,
+        horizontalPadding: CGFloat = Theme.Spacing.md,
+        verticalPadding: CGFloat = Theme.Spacing.cardHorizontal,
+        cornerRadius: CGFloat = Theme.Radius.grouped
+    ) -> some View {
+        modifier(
+            VitalSoftMetricCardModifier(
                 tint: tint,
                 horizontalPadding: horizontalPadding,
                 verticalPadding: verticalPadding,

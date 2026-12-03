@@ -64,6 +64,7 @@ struct HistoryModalRequest: Identifiable, Equatable {
 @MainActor
 final class AppState {
     private static let layoutModeKey = "vitalpulse.ui.vitalsLayoutMode"
+    static let themeModeDefaultsKey = "vitalpulse.ui.themeMode"
 
     var selectedTab: VitalTab
     var selectedDate: Date
@@ -80,6 +81,15 @@ final class AppState {
         didSet {
             defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
         }
+    }
+    var selectedTheme: AppThemeMode {
+        didSet {
+            defaults.set(selectedTheme.rawValue, forKey: Self.themeModeDefaultsKey)
+        }
+    }
+
+    var themePalette: ThemePalette {
+        ThemePalette.forMode(selectedTheme)
     }
 
     private(set) var authResult: HealthAuthResult?
@@ -169,6 +179,15 @@ final class AppState {
             self.vitalsLayoutMode = parsedLayout
         } else {
             self.vitalsLayoutMode = .grid
+        }
+
+        if let argTheme = Self.parseAppTheme(from: arguments) {
+            self.selectedTheme = argTheme
+        } else if let rawTheme = defaults.string(forKey: Self.themeModeDefaultsKey),
+                  let storedTheme = AppThemeMode.parse(from: rawTheme) {
+            self.selectedTheme = storedTheme
+        } else {
+            self.selectedTheme = .megaDark
         }
 
         let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
@@ -898,5 +917,14 @@ final class AppState {
         let valueIndex = arguments.index(after: flagIndex)
         guard valueIndex < arguments.endIndex else { return nil }
         return HistoryMetricKind.fromLaunchArgument(arguments[valueIndex])
+    }
+
+    private static func parseAppTheme(from arguments: [String]) -> AppThemeMode? {
+        guard let flagIndex = arguments.firstIndex(of: "-appTheme") else {
+            return nil
+        }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return nil }
+        return AppThemeMode.parse(from: arguments[valueIndex])
     }
 }
