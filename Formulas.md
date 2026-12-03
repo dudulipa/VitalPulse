@@ -1,8 +1,8 @@
 # Fórmulas e Motores Biométricos do VitalPulse
 
-> **Aviso de Transparência:** Todas as pontuações, índices e faixas calculados pelo VitalPulse são **aproximações próprias e transparentes** baseadas em literatura pública de fisiologia do exercício e variabilidade da frequência cardíaca. Eles **não replicam algoritmos proprietários** de terceiros — portanto, não espere que os números coincidam com Whoop, Garmin, Oura ou Apple. O aplicativo exibe, em cada cartão, o detalhamento exato das entradas usadas no cálculo (**"Entradas usadas"**).
+> **Aviso de Transparência e Bem-estar:** O VitalPulse **não é um dispositivo médico e não substitui orientação profissional**. Todas as pontuações, índices e faixas calculados pelo VitalPulse são **aproximações próprias e transparentes** baseadas em literatura pública de fisiologia do exercício e variabilidade da frequência cardíaca. Eles **não replicam algoritmos proprietários** de terceiros — portanto, não espere que os números coincidam com Whoop, Garmin, Oura ou Apple. O aplicativo exibe, em cada cartão, o detalhamento exato das entradas usadas no cálculo (**"Entradas usadas"**).
 
-Todas as durações são exibidas no padrão `Xh YYm` e a variabilidade cardíaca é sempre rotulada como **`VFC (SDNN)`** (desvio-padrão dos intervalos NN em milissegundos, conforme gravado pelo Apple HealthKit).
+Todas as durações são exibidas no padrão `Xh YYm` e a variabilidade cardíaca é sempre rotulada explicitamente como **`VFC (SDNN)`** ou **`VFC (RMSSD)`** conforme a fonte utilizada no cálculo.
 
 ---
 
@@ -137,35 +137,96 @@ $$\text{CTL}_t = \alpha_{\text{CTL}} \cdot L_t + (1 - \alpha_{\text{CTL}}) \cdot
 
 ---
 
-## 5. Bateria Corporal (`Charged`, `Drained`, `Left` de 0–100)
+## 5. Bateria Corporal v2 — Arquitetura Fisiológica de 3 Fases (`5–100`)
 
-### Ponto de Partida (`startLevel`)
-- Recupera o `Left` final do dia anterior no cache local (`DailySummaryCache`), limitado a `[5, 95]`.
-- No primeiro dia (sem cache do dia anterior), usa fallback **`50`**.
+A Bateria Corporal opera na **escala estrita `5...100`** (piso `5`, teto `100`), em simulação sequencial de **blocos de 5 minutos** (`0...287`, até o bloco atual no dia de Hoje), 100% pura e determinística, somente leitura do HealthKit (jamais gravada de volta no Apple Saúde e sem `enableBackgroundDelivery`).
 
-### Recarga (`Charged`)
-1. **Recarga Noturna pelo Sono:** $\text{SleepScore} \times 0{,}55$ (0 se não houver sono registrado).
-2. **Ajuste Fisiológico ($\pm 10\text{ pts}$):**
-   - `VFC (SDNN)` vs. baseline: $\text{clamp}(((\text{VFC} - \text{VFC}_{\text{base}})/\max(15, \text{VFC}_{\text{base}})) \cdot 12,\; -6,\; +6)$
-   - FC em Repouso vs. baseline: $\text{clamp}(((\text{FCR}_{\text{base}} - \text{FCR})/10) \cdot 6,\; -4,\; +4)$
-3. **Micro-recargas de Descanso Diurno:** `+0,8 pts` por bloco de 30 min fora do sono com stress `< 25` (máximo `+10 pts`).
+### Baselines Isolados de 7 e 60 Dias (`BaselineEngine`)
+Para evitar distorções entre métricas fisiológicas diferentes, o motor mantém séries **estritamente separadas** nos últimos 60 dias e nos últimos 7 dias:
+- **`ln(SDNN)` noturno (`sdnn60Mean`, `sdnn60StdDev`, `sdnn7Mean`, `sdnnValidDays`):** mediana de $\ln(\text{SDNN})$ apenas das amostras de `heartRateVariabilitySDNN` coletadas **dentro da janela de sono** da noite (se não houver leitura intra-sono, permanece `nil` — nunca fabricada).
+- **`ln(RMSSD)` noturno (`rmssd60Mean`, `rmssd60StdDev`, `rmssd7Mean`, `rmssdValidDays`):** mediana de $\ln(\text{RMSSD})$ calculada na Fase 3 a partir de `HKHeartbeatSeriesSample` dentro da janela de sono. **Regra crítica de isolamento:** uma noite em RMSSD **nunca** é comparada contra média/desvio-padrão de SDNN (nem vice-versa).
+- **`rhrNoite` (`rhr60Mean`, `rhr60StdDev`, `rhrValidDays`):** menor média de frequência cardíaca em janela de 30 minutos durante a janela de sono (fallback para `restingHeartRate` se não houver amostras intra-sono).
 
-### Drenagem (`Drained`)
-1. **Carga de Treinos:** $\min(45,\; \text{DailyLoad} \times 0{,}35)$.
-2. **Stress Diurno (blocos válidos fora do sono):**
-   - Stress alto (`>= 60`): `1,60 pts` / bloco
-   - Stress moderado (`35–59`): `0,85 pts` / bloco
-   - Stress leve (`25–34`): `0,25 pts` / bloco
+---
 
-### Saldo Atual (`Left`) e Curva 24h (Simulação Sequencial)
-A curva `batteryTimeline` é a **fonte única de verdade** do saldo da Bateria Corporal, simulada estritamente bloco a bloco (de 30 em 30 minutos):
+### Fase 1 — Recuperação Noturna (Fator $Q$ e Taxa de Carga)
 
-$$\text{level}_t = \text{clamp}(\text{level}_{t-1} + \text{charge}_t - \text{drain}_t,\; 0,\; 100)$$
+1. **Escolha Segura da Fonte de VFC e Calibração (`14 noites`):**
+   - Se a noite possui `nightLnRMSSD` **e** `rmssdValidDays >= 14`: usa o par isolado de RMSSD e rotula **`VFC (RMSSD)`**.
+   - Caso contrário, se a noite possui `nightLnSDNN` **e** `sdnnValidDays >= 14`: usa o par isolado de SDNN e rotula **`VFC (SDNN)`**.
+   - Nos primeiros `< 14` dias válidos ou se a noite não teve leitura de VFC: aplica $z_{\text{HRV}} = 0$ (sem inventar valor) e exibe o badge discreto **`Calibrando (X/14 noites)`**.
 
-- A recarga noturna potencial é distribuída nos blocos da janela de sono, mas qualquer excesso acima do teto `100` é saturado imediatamente naquele bloco (nunca compensando drenagens posteriores da tarde).
-- Fora da janela principal de sono, a recarga em repouso de um único bloco de 30 minutos é limitada ao teto máximo de `+3` pontos (`maxDaytimeRestChargePerBlock`).
-- `Charged` e `Drained` refletem os ganhos e perdas **efetivamente aplicados** após o clamping `[0, 100]` de cada bloco.
-- `Left` é **exatamente igual** ao `level` do último bloco da `batteryTimeline` (sem sobrescrita artificial ao final do dia).
+2. **Z-scores Estabilizados (`7d + 60d`) e Mapeamento Linear:**
+   $$\text{hrvMix} = 0{,}5 \cdot \text{hrvNoite} + 0{,}5 \cdot \overline{\text{hrv}}_{7d}$$
+   $$z_{\text{HRV}} = \text{clamp}\left(\frac{\text{hrvMix} - \mu_{\text{HRV},60d}}{\max(\sigma_{\text{HRV},60d},\; 0{,}01)},\;\; -2{,}0,\;\; +2{,}0\right)$$
+   $$z_{\text{RHR}} = \text{clamp}\left(\frac{\mu_{\text{RHR},60d} - \text{rhrNoite}}{\max(\sigma_{\text{RHR},60d},\; 0{,}5)},\;\; -2{,}0,\;\; +2{,}0\right)$$
+   $$f(z) = \frac{z + 2{,}0}{4{,}0} \in [0,\; 1]$$
+   *(FC noturna menor que a média de 60 dias gera $z_{\text{RHR}} > 0$.)*
+
+3. **Componente de Sono ($S$) com Correção de Eficiência do Apple Watch:**
+   - **Horas dormidas (`hoursSlept`):** soma dos intervalos mesclados de `asleepCore + asleepDeep + asleepREM + asleepUnspecified`, priorizando o Apple Watch.
+   - **Eficiência real (`sleepEfficiency`):** calculada estritamente sobre estágios de sono do Apple Watch — **não usa `inBed`** (que o iPhone infla com tempo mexendo no celular):
+     $$e = \begin{cases} \frac{\text{asleepMinutes}}{\text{asleepMinutes} + \text{awakeMinutes}} & \text{se } \text{awakeMinutes} > 0 \\ 0{,}85 & \text{fallback quando } \text{asleepMinutes} > 0 \text{ e } \text{awakeMinutes} = 0 \end{cases}$$
+   - Com $\text{sleepTargetHours} = \max(\text{targetSleepMinutes}/60,\; 6{,}0)$ (padrão `8,0 h`):
+     $$S = 0{,}7 \cdot \min\left(\frac{\text{hoursSlept}}{\text{sleepTargetHours}},\; 1{,}0\right) + 0{,}3 \cdot \text{clamp}(e,\; 0,\; 1)$$
+
+4. **Fator de Recuperação ($Q$), Taxa Horária e Encadeamento Noturno:**
+   $$Q = 0{,}45 \cdot f(z_{\text{HRV}}) + 0{,}25 \cdot f(z_{\text{RHR}}) + 0{,}30 \cdot S$$
+   $$\text{chargeRatePerHour} = 4{,}0 + 10{,}0 \cdot Q \quad (\text{de } 4\text{ pts/h ruim até } 14\text{ pts/h ótima})$$
+   $$\text{totalNightCharge} = \text{hoursSlept} \times \text{chargeRatePerHour}$$
+   - **Ponto inicial (`bateriaAoDormir`):** último saldo `left` salvo do dia anterior no `DailySummaryCache` (`50` no primeiro uso).
+   - A carga noturna é distribuída proporcionalmente nos blocos de 5 minutos com `isSleep == true` (aplicando eventual porção de sono pré-meia-noite ao `startLevel` até o teto `100`, sem criar saltos artificiais durante o dia).
+
+---
+
+### Fase 2 — Descarga e Repouso Diurno (Blocos de 5 Minutos + TRIMP de Banister)
+
+Com $\text{rhrBase} = \mu_{\text{RHR},60d} \;\text{ou}\; \text{rhrNoite} \;\text{ou}\; \text{FCR} \;\text{ou}\; 60\text{ bpm}$ e $\text{FC}_{\text{máx}}$ resolvida na prioridade: **maior FC em treinos nos últimos 30 dias $\to$ `UserGoals.maxHeartRateBpm` editada $\to$ $220 - \text{idade}$ $\to$ fallback `190 bpm`**:
+
+- **TRIMP de Banister por bloco de `5 min`:**
+  $$\text{HR}_r = \text{clamp}\left(\frac{\text{FC} - \text{rhrBase}}{\max(\text{FC}_{\text{máx}} - \text{rhrBase},\; 20{,}0)},\;\; 0,\;\; 1\right)$$
+  $$\text{TRIMP}_{5\text{m}} = \begin{cases} 5{,}0 \cdot \text{HR}_r \cdot 0{,}86 \cdot e^{1{,}67 \cdot \text{HR}_r} & \text{sexo feminino} \\ 5{,}0 \cdot \text{HR}_r \cdot 0{,}64 \cdot e^{1{,}92 \cdot \text{HR}_r} & \text{sexo masculino ou não informado} \end{cases}$$
+
+Para cada bloco de 5 minutos **acordado** (`isSleep == false`) em ordem cronológica (mantendo o contador `consecutiveRestBlocks`):
+
+1. **Atividade (`isWorkout == true` ou `steps > 300`):**
+   - Zera `consecutiveRestBlocks`.
+   - Com leitura de FC: $\Delta = \min(-0{,}20,\; -0{,}22 \cdot \text{TRIMP}_{5\text{m}})$ — **correção:** atividade leve nunca drena menos que o basal `-0,20`.
+   - Sem leitura de FC: fallback seguro $\Delta = -\min(1{,}5,\; 0{,}35 + \text{steps} \cdot 0{,}0012)$.
+2. **Estresse Fisiológico Parado (`FC > rhrBase + 20` e `steps < 50`):**
+   - Zera `consecutiveRestBlocks`.
+   - **Correção do bug `if/else`:** soma o estresse **ao** custo basal:
+     $$\Delta = -0{,}20 - 0{,}05 \cdot (\text{FC} - \text{rhrBase} - 20{,}0)$$
+     Assim, mesmo na faixa `+20...+24 bpm`, o estresse parado drena estritamente mais que o basal `-0,20`.
+3. **Repouso Profundo Sustentado (`FC <= rhrBase + 8` e `steps < 20`):**
+   - Incrementa `consecutiveRestBlocks`.
+   - Somente após **`>= 4` blocos consecutivos (`>= 20 min`)**:
+     - Modo padrão (**`allowAwakeMicroRecharge == false`**): $\Delta = -0{,}05$ (desacelera fortemente a queda, mas **nunca** sobe sem dormir).
+     - Modo opcional (**`allowAwakeMicroRecharge == true`**): $\Delta = +0{,}10$ (`+1,2 pt/h`).
+   - Antes de 4 blocos consecutivos: $\Delta = -0{,}20$.
+4. **Custo Basal Acordado ou Relógio Fora do Pulso (sem FC):**
+   - Zera `consecutiveRestBlocks`; $\Delta = -0{,}20$ (`16h` acordado = `192` blocos $\approx -38{,}4\text{ pts}$).
+
+Em cada passo sequencial:
+$$\text{level}_t = \text{clamp}(\text{level}_{t-1} + \Delta_t,\;\; 5{,}0,\;\; 100{,}0)$$
+- `Charged` e `Drained` contabilizam exclusivamente os deltas **efetivamente aplicados** após saturação no piso `5` e teto `100`.
+- `Left` é **estritamente igual** ao `level` do último bloco da `batteryTimeline` (`5...100`).
+
+---
+
+### Fase 3 — RMSSD via `HKHeartbeatSeriesSample` (`RMSSDEngine`)
+
+Para o dia selecionado (e de forma incremental para noites recentes ainda não presentes no `DailySummaryCache`, jamais disparando 90 consultas pesadas na abertura do app):
+1. Lê amostras `HKHeartbeatSeriesSample` na janela de sono usando `HKHeartbeatSeriesQuery` (com guarda `hasResumed` contra double-resume).
+2. Percorre os batimentos em ordem cronológica:
+   - Quando `precededByGap == true`: **quebra a sequência** (não calcula intervalo RR atravessando a lacuna).
+   - Calcula intervalos $\text{RR}_k = (t_k - t_{k-1}) \times 1000\text{ ms}$.
+   - Descarta qualquer $\text{RR}_k \notin [300,\; 2000]\text{ ms}$ e quebra a sequência adjacente.
+   - Entre RRs consecutivos válidos, descarta qualquer diferença sucessiva com $|\text{RR}_i - \text{RR}_{i-1}| / \text{RR}_{i-1} > 0{,}20$ (`> 20%`).
+   - Exige **pelo menos `20` diferenças sucessivas válidas**; caso contrário retorna `nil`.
+3. Calcula:
+   $$\text{RMSSD} = \sqrt{\frac{1}{M}\sum_{j=1}^{M} (\text{RR}_{j} - \text{RR}_{j-1})^2}\quad [\text{ms}]$$
+4. Toma a mediana de $\ln(\text{RMSSD})$ das séries válidas da noite e só ativa a fonte **`VFC (RMSSD)`** no cálculo de $z_{\text{HRV}}$ quando o histórico isolado de RMSSD atingir `>= 14` noites válidas.
 
 ---
 

@@ -65,6 +65,7 @@ struct HistoryModalRequest: Identifiable, Equatable {
 final class AppState {
     private static let layoutModeKey = "vitalpulse.ui.vitalsLayoutMode"
     static let themeModeDefaultsKey = "vitalpulse.ui.themeMode"
+    static let allowAwakeMicroRechargeDefaultsKey = "vitalpulse.battery.allowAwakeMicroRecharge"
 
     var selectedTab: VitalTab
     var selectedDate: Date
@@ -85,6 +86,18 @@ final class AppState {
     var selectedTheme: AppThemeMode {
         didSet {
             defaults.set(selectedTheme.rawValue, forKey: Self.themeModeDefaultsKey)
+        }
+    }
+    var allowAwakeMicroRecharge: Bool {
+        didSet {
+            defaults.set(allowAwakeMicroRecharge, forKey: Self.allowAwakeMicroRechargeDefaultsKey)
+            if oldValue != allowAwakeMicroRecharge {
+                summaryCache.clearAll()
+                computedSummary = nil
+                loadedDayKey = nil
+                triggerManualReload()
+                triggerDayLoad(force: true)
+            }
         }
     }
 
@@ -131,6 +144,8 @@ final class AppState {
     private var loadedDayKey: String?
     private var loadedDayMockMode: Bool?
     private var loadedDaySleepTarget: Int?
+    private var loadedDayMicroRecharge: Bool?
+    private var loadedDayMaxHR: Int?
     private var loadedActivityKey: String?
 
     private static let ptBRDateFormatter: DateFormatter = {
@@ -190,6 +205,8 @@ final class AppState {
             self.selectedTheme = .megaDark
         }
 
+        self.allowAwakeMicroRecharge = defaults.bool(forKey: Self.allowAwakeMicroRechargeDefaultsKey)
+
         let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
         self.userGoals = initialJournal.goals
         self.journalLastModifiedAt = initialJournal.lastModifiedAt
@@ -235,7 +252,7 @@ final class AppState {
     }
 
     var reloadKey: String {
-        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(manualReloadNonce)"
+        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(userGoals.maxHeartRateBpm)-\(allowAwakeMicroRecharge)-\(manualReloadNonce)"
     }
 
     var activityReloadKey: String {
@@ -307,14 +324,16 @@ final class AppState {
 
     func updateGoals(_ newGoals: UserGoals) {
         let previousSleepTarget = userGoals.sleepTargetMinutes
+        let previousMaxHR = userGoals.maxHeartRateBpm
         activeJournalStore.updateGoals(newGoals)
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
 
-        if userGoals.sleepTargetMinutes != previousSleepTarget {
+        if userGoals.sleepTargetMinutes != previousSleepTarget || userGoals.maxHeartRateBpm != previousMaxHR {
             summaryCache.clearAll()
             computedSummary = nil
+            loadedDayKey = nil
             triggerManualReload()
         }
     }
@@ -329,6 +348,22 @@ final class AppState {
         let current = activeJournalStore.entry(for: selectedDayKey)
         guard current.note != note else { return }
         activeJournalStore.updateNote(note, for: selectedDayKey)
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+    }
+
+    func updateMorningFeeling(_ score: Int?) {
+        let current = activeJournalStore.entry(for: selectedDayKey)
+        let target = (current.morningFeelingScore == score) ? nil : score
+        activeJournalStore.updateMorningFeeling(target, for: selectedDayKey)
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+    }
+
+    func updateEveningFeeling(_ score: Int?) {
+        let current = activeJournalStore.entry(for: selectedDayKey)
+        let target = (current.eveningFeelingScore == score) ? nil : score
+        activeJournalStore.updateEveningFeeling(target, for: selectedDayKey)
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
     }
@@ -362,6 +397,8 @@ final class AppState {
            loadedDayKey == selectedDayKey,
            loadedDayMockMode == isMockMode,
            loadedDaySleepTarget == userGoals.sleepTargetMinutes,
+           loadedDayMicroRecharge == allowAwakeMicroRecharge,
+           loadedDayMaxHR == userGoals.maxHeartRateBpm,
            rawMetrics != nil,
            computedSummary != nil {
             return
@@ -390,6 +427,8 @@ final class AppState {
         let targetDayKey = DayKey.string(for: targetDate, calendar: calendar)
         let targetMock = isMockMode
         let targetSleep = userGoals.sleepTargetMinutes
+        let targetMicroRecharge = allowAwakeMicroRecharge
+        let targetMaxHR = userGoals.maxHeartRateBpm
         let useDiskCache = shouldUseDiskCache
         let source = activeSource
         let cache = summaryCache
@@ -400,6 +439,8 @@ final class AppState {
            loadedDayKey == targetDayKey,
            loadedDayMockMode == targetMock,
            loadedDaySleepTarget == targetSleep,
+           loadedDayMicroRecharge == targetMicroRecharge,
+           loadedDayMaxHR == targetMaxHR,
            rawMetrics != nil,
            computedSummary != nil {
             return
@@ -440,17 +481,22 @@ final class AppState {
             guard !Task.isCancelled else { return }
             guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
-            if let cachedSummary, cachedSummary.sleepScore.targetSleepMinutes == targetSleep {
+            if let cachedSummary,
+               cachedSummary.sleepScore.targetSleepMinutes == targetSleep,
+               cachedSummary.bodyBattery.allowAwakeMicroRecharge == targetMicroRecharge {
                 computedSummary = cachedSummary
                 loadedDayKey = targetDayKey
                 loadedDayMockMode = targetMock
                 loadedDaySleepTarget = targetSleep
+                loadedDayMicroRecharge = targetMicroRecharge
+                loadedDayMaxHR = targetMaxHR
                 await maybeOpenPendingLaunchHistory()
                 return
             }
         }
 
-        let historyDays = 30
+        // Bateria Corporal v2 requer histórico de 60 dias para baselines 7d + 60d isolados
+        let historyDays = 60
         let targetDayStart = cal.startOfDay(for: targetDate)
         let expectedKeys: [String] = stride(from: historyDays, through: 1, by: -1).compactMap { offset in
             guard let d = cal.date(byAdding: .day, value: -offset, to: targetDayStart) else {
@@ -485,6 +531,64 @@ final class AppState {
                     newlyFetched.append(sample)
                 }
             }
+
+            // Fase 3 RMSSD incremental: enriquece no máximo 3 noites recentes ainda não cacheadas
+            // (jamais roda 60-90 queries pesadas de batimento-a-batimento na abertura do app).
+            if !targetMock && !newlyFetched.isEmpty {
+                let recentCandidates = newlyFetched
+                    .filter { $0.totalSleepMinutes > 0 && $0.nightLnRMSSD == nil }
+                    .sorted { $0.date > $1.date }
+                    .prefix(3)
+
+                for candidate in recentCandidates {
+                    guard !Task.isCancelled else { return }
+                    let prevDay = cal.date(byAdding: .day, value: -1, to: candidate.date)
+                        ?? candidate.date.addingTimeInterval(-86_400)
+                    let sleepWinStart = cal.date(bySettingHour: 21, minute: 0, second: 0, of: prevDay)
+                        ?? candidate.date.addingTimeInterval(-3 * 3600)
+                    let sleepWinEnd = cal.date(bySettingHour: 11, minute: 0, second: 0, of: candidate.date)
+                        ?? candidate.date.addingTimeInterval(11 * 3600)
+
+                    let rmssd = await source.fetchNightRMSSD(sleepStart: sleepWinStart, sleepEnd: sleepWinEnd)
+                    if let lnRMSSD = rmssd.lnRMSSD {
+                        let enriched = DailyBaselineSample(
+                            dayKey: candidate.dayKey,
+                            date: candidate.date,
+                            totalSleepMinutes: candidate.totalSleepMinutes,
+                            remMinutes: candidate.remMinutes,
+                            deepMinutes: candidate.deepMinutes,
+                            restingHeartRateBpm: candidate.restingHeartRateBpm,
+                            sleepHeartRateAvgBpm: candidate.sleepHeartRateAvgBpm,
+                            hrvSdnAvgMs: candidate.hrvSdnAvgMs,
+                            respiratoryRateAvg: candidate.respiratoryRateAvg,
+                            wristTemperatureCelsius: candidate.wristTemperatureCelsius,
+                            activeEnergyKcal: candidate.activeEnergyKcal,
+                            dailyTrainingLoad: candidate.dailyTrainingLoad,
+                            steps: candidate.steps,
+                            workoutMinutes: candidate.workoutMinutes,
+                            workoutCount: candidate.workoutCount,
+                            workoutActiveCaloriesKcal: candidate.workoutActiveCaloriesKcal,
+                            bodyBatteryLeft: candidate.bodyBatteryLeft,
+                            bodyBatteryCharged: candidate.bodyBatteryCharged,
+                            bodyBatteryDrained: candidate.bodyBatteryDrained,
+                            fatigueATL: candidate.fatigueATL,
+                            stressAverage: candidate.stressAverage,
+                            stressLowest: candidate.stressLowest,
+                            stressHighest: candidate.stressHighest,
+                            nightLnSDNN: candidate.nightLnSDNN,
+                            nightLnRMSSD: lnRMSSD,
+                            nightLowest30mHRBpm: candidate.nightLowest30mHRBpm,
+                            sleepEfficiency: candidate.sleepEfficiency,
+                            batteryEndOfDay: candidate.batteryEndOfDay
+                        )
+                        mergedByKey[candidate.dayKey] = enriched
+                        if let idx = newlyFetched.firstIndex(where: { $0.dayKey == candidate.dayKey }) {
+                            newlyFetched[idx] = enriched
+                        }
+                    }
+                }
+            }
+
             fetchedCount = newlyFetched.count
             if useDiskCache && !newlyFetched.isEmpty {
                 let toSave = newlyFetched
@@ -528,6 +632,8 @@ final class AppState {
                 previousDayEndingBattery: previousBattery,
                 isMock: targetMock,
                 targetSleepMinutes: targetSleep,
+                allowAwakeMicroRecharge: targetMicroRecharge,
+                userGoalsMaxHeartRateBpm: targetMaxHR,
                 cachedHistoryDaysCount: cachedCountSnapshot,
                 fetchedHistoryDaysCount: fetchedCountSnapshot,
                 now: now,
@@ -542,10 +648,14 @@ final class AppState {
         loadedDayKey = targetDayKey
         loadedDayMockMode = targetMock
         loadedDaySleepTarget = targetSleep
+        loadedDayMicroRecharge = targetMicroRecharge
+        loadedDayMaxHR = targetMaxHR
 
         if useDiskCache {
+            let baselineSnapshot = makeBaselineSample(from: fetchedRaw, summary: summary)
             Task.detached(priority: .utility) {
                 cache.saveComputedSummary(summary, referenceNow: now, calendar: cal)
+                cache.saveBaselineSamples([baselineSnapshot], isMock: targetMock, referenceNow: now, calendar: cal)
             }
         }
         await maybeOpenPendingLaunchHistory()
@@ -727,7 +837,12 @@ final class AppState {
             fatigueATL: summary?.fatigue.atl7d,
             stressAverage: summary?.stress.average.map(Double.init),
             stressLowest: summary?.stress.lowest.map(Double.init),
-            stressHighest: summary?.stress.highest.map(Double.init)
+            stressHighest: summary?.stress.highest.map(Double.init),
+            nightLnSDNN: raw.nightRecovery?.nightLnSDNN,
+            nightLnRMSSD: raw.nightRecovery?.nightLnRMSSD,
+            nightLowest30mHRBpm: raw.nightRecovery?.nightLowest30mHRBpm,
+            sleepEfficiency: raw.nightRecovery?.sleepEfficiency,
+            batteryEndOfDay: summary?.bodyBattery.left
         )
     }
 

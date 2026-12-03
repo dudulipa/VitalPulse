@@ -42,13 +42,12 @@ enum HealthContextBuilder {
 
     Regras:
     - Use APENAS os DADOS biométricos agregados abaixo. Cite os números exatos ao explicar.
-    - Formate durações no padrão "Xh YYm" e rotule variabilidade cardíaca como "VFC (SDNN)".
+    - APENAS EXPLIQUE os números já calculados pelo motor do VitalPulse (Fator Q, zHRV, zRHR, TRIMP e Bateria Corporal) — NUNCA tente recalcular a Bateria Corporal por conta própria nem emitir diagnóstico médico.
+    - Formate durações no padrão "Xh YYm" e rotule explicitamente a variabilidade cardíaca como "VFC (SDNN)" ou "VFC (RMSSD)" conforme a fonte indicada nos dados.
     - Se a informação não estiver nos dados, diga claramente que o app não tem esse registro. Nunca invente valores.
     - Compare com a faixa pessoal (baseline) quando ela existir.
-    - Deixe transparente que os índices (Bateria Corporal, Prontidão, Sleep Score, Stress, Fadiga ATL) \
-    são estimativas calculadas pelo VitalPulse e NÃO constituem diagnóstico médico.
-    - Você não é médico: não faça diagnósticos nem prescreva medicamentos. Se algum sinal ficar fora do \
-    normal por vários dias seguidos, sugira consultar um profissional de saúde.
+    - Deixe transparente que o VitalPulse não é um dispositivo médico e que os índices (Bateria Corporal, Prontidão, Sleep Score, Stress, Fadiga ATL) são estimativas de bem-estar que NÃO substituem orientação profissional.
+    - Você não é médico: não faça diagnósticos nem prescreva medicamentos. Se algum sinal ficar fora do normal por vários dias seguidos, sugira consultar um profissional de saúde.
     """
 
     // MARK: - Escolha da janela
@@ -157,7 +156,29 @@ enum HealthContextBuilder {
         }
 
         let battery = summary.bodyBattery
-        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged), gastou -\(battery.drained), agora \(battery.left)/100")
+        lines.append("BATERIA CORPORAL (5–100): começou \(battery.startLevel), carregou +\(battery.charged), gastou -\(battery.drained), agora \(battery.left)/100")
+        var batteryFactors: [String] = []
+        if let q = battery.recoveryFactorQ {
+            batteryFactors.append("Q \(Int((q * 100.0).rounded()))%")
+        }
+        if let zHRV = battery.zHRV {
+            let source = battery.hrvSourceUsed ?? "Sem VFC no sono"
+            batteryFactors.append("zHRV \(String(format: "%+.2f", zHRV)) (\(source))")
+        }
+        if let zRHR = battery.zRHR {
+            batteryFactors.append("zRHR \(String(format: "%+.2f", zRHR))")
+        }
+        if let rate = battery.chargeRatePerHour {
+            batteryFactors.append("taxa +\(fmt(rate, 1)) pts/h")
+        }
+        batteryFactors.append("TRIMP do dia \(fmt(battery.dailyTRIMP, 1))")
+        if battery.stressMinutes > 0 {
+            batteryFactors.append("estresse parado \(duration(battery.stressMinutes))")
+        }
+        if battery.isCalibrating {
+            batteryFactors.append("Calibrando (\(battery.calibrationValidNights)/\(battery.calibrationTargetNights) noites)")
+        }
+        lines.append("  fatores da bateria: \(batteryFactors.joined(separator: ", "))")
 
         let sleep = summary.sleepScore
         var sleepLine = "SONO: \(duration(sleep.totalAsleepMinutes)) (meta \(duration(sleep.targetSleepMinutes)))"
@@ -331,6 +352,8 @@ enum HealthContextBuilder {
         let tags = entry.selectedTagIDs.compactMap { catalog[$0] }
         let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
         var parts: [String] = []
+        if let morning = entry.morningFeelingScore { parts.append("sensação manhã \(morning)/5") }
+        if let evening = entry.eveningFeelingScore { parts.append("sensação noite \(evening)/5") }
         if !tags.isEmpty { parts.append("tags: \(tags.joined(separator: ", "))") }
         if !note.isEmpty { parts.append("nota: \"\(note.prefix(200))\"") }
         return parts.isEmpty ? nil : parts.joined(separator: "; ")

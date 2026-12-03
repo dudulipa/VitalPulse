@@ -27,4 +27,17 @@ protocol HealthDataSource: Sendable {
         allLoadedWorkouts: [RawWorkoutSummary],
         maxHeartRateBpm: Int
     ) async -> WorkoutDetailData
+    func fetchNightRMSSD(
+        sleepStart: Date,
+        sleepEnd: Date
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?)
+}
+
+extension HealthDataSource {
+    func fetchNightRMSSD(
+        sleepStart: Date,
+        sleepEnd: Date
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?) {
+        (nil, nil)
+    }
 }

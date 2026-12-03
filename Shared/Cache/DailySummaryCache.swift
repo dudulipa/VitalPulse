@@ -1,7 +1,7 @@
 import Foundation
 
 final class DailySummaryCache: @unchecked Sendable {
-    static let currentSchemaVersion: Int = 2
+    static let currentSchemaVersion: Int = 3
 
     private struct CacheEnvelope<T: Codable>: Codable {
         let cacheSchemaVersion: Int
@@ -131,12 +131,20 @@ final class DailySummaryCache: @unchecked Sendable {
         guard let previousDay = calendar.date(byAdding: .day, value: -1, to: dayStart) else {
             return nil
         }
-        return loadComputedSummary(
+        if let summaryLeft = loadComputedSummary(
             for: previousDay,
             isMock: isMock,
             referenceNow: referenceNow,
             calendar: calendar
-        )?.bodyBattery.left
+        )?.bodyBattery.left {
+            return summaryLeft
+        }
+
+        let prevKey = DayKey.string(for: previousDay, calendar: calendar)
+        if let sample = loadBaselineSamples(for: [prevKey], isMock: isMock)[prevKey] {
+            return sample.batteryEndOfDay ?? sample.bodyBatteryLeft
+        }
+        return nil
     }
 
     // MARK: - Daily Baseline Samples

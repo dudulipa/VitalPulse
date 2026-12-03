@@ -3,6 +3,7 @@ import SwiftUI
 struct MainShellView: View {
     @Bindable var appState: AppState
     @State private var assistant = HealthAssistant()
+    @Environment(\.scenePhase) private var scenePhase
 
     private var theme: ThemePalette {
         appState.themePalette
@@ -34,6 +35,11 @@ struct MainShellView: View {
             }
             .onChange(of: appState.reloadKey) { _, _ in
                 appState.triggerDayLoad()
+            }
+            .onChange(of: scenePhase) { oldPhase, newPhase in
+                if oldPhase == .background && newPhase == .active {
+                    appState.triggerDayLoad(force: appState.isToday)
+                }
             }
             .task {
                 appState.triggerDayLoad()

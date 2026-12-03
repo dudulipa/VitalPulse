@@ -155,21 +155,57 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
     var selectedTagIDs: [String]
     var note: String
     var updatedAt: Date
+    var morningFeelingScore: Int?
+    var eveningFeelingScore: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case dayKey
+        case selectedTagIDs
+        case note
+        case updatedAt
+        case morningFeelingScore
+        case eveningFeelingScore
+    }
 
     init(
         dayKey: String,
         selectedTagIDs: [String] = [],
         note: String = "",
-        updatedAt: Date = Date()
+        updatedAt: Date = Date(),
+        morningFeelingScore: Int? = nil,
+        eveningFeelingScore: Int? = nil
     ) {
         self.dayKey = dayKey
         self.selectedTagIDs = selectedTagIDs
         self.note = note
         self.updatedAt = updatedAt
+        self.morningFeelingScore = Self.clampFeelingScore(morningFeelingScore)
+        self.eveningFeelingScore = Self.clampFeelingScore(eveningFeelingScore)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.dayKey = try container.decode(String.self, forKey: .dayKey)
+        self.selectedTagIDs = try container.decodeIfPresent([String].self, forKey: .selectedTagIDs) ?? []
+        self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+        self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
+        self.morningFeelingScore = Self.clampFeelingScore(
+            try container.decodeIfPresent(Int.self, forKey: .morningFeelingScore)
+        )
+        self.eveningFeelingScore = Self.clampFeelingScore(
+            try container.decodeIfPresent(Int.self, forKey: .eveningFeelingScore)
+        )
+    }
+
+    static func clampFeelingScore(_ score: Int?) -> Int? {
+        score.map { min(5, max(1, $0)) }
     }
 
     var isEmpty: Bool {
-        selectedTagIDs.isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        selectedTagIDs.isEmpty
+            && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && morningFeelingScore == nil
+            && eveningFeelingScore == nil
     }
 }
 

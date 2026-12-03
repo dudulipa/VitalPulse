@@ -127,6 +127,7 @@ enum ChartSeriesBuilder {
         let dayEnd = dayStart.addingTimeInterval(24.0 * 3600.0)
         let battery = summary.bodyBattery
         let stressByID = Dictionary(uniqueKeysWithValues: summary.stress.blocks.map { ($0.id, $0) })
+        let fiveMinByID = Dictionary(uniqueKeysWithValues: rawMetrics.fiveMinuteBlocks.map { ($0.index, $0) })
 
         let sleepStart = rawMetrics.sleepSummary.bedtimeStart
         let sleepEnd = rawMetrics.sleepSummary.wakeTimeEnd
@@ -160,14 +161,25 @@ enum ChartSeriesBuilder {
             .sorted { $0.timestamp < $1.timestamp }
             .map { pt in
                 let hour = clampedHours(pt.timestamp.timeIntervalSince(dayStart) / 3600.0)
-                let stressBlock = stressByID[pt.id]
                 let phase: TimelinePointPhase
-                if let block = stressBlock, block.state == .workout {
+                if let block5 = fiveMinByID[pt.id], abs(block5.startDate.timeIntervalSince(pt.timestamp)) < 60 {
+                    if block5.isWorkout {
+                        phase = .workout
+                    } else if block5.isSleep {
+                        phase = .sleepCharge
+                    } else if pt.delta > 0 {
+                        phase = .restCharge
+                    } else {
+                        phase = .awake
+                    }
+                } else if rawMetrics.workouts.contains(where: { pt.timestamp >= $0.startDate && pt.timestamp < $0.endDate }) {
+                    phase = .workout
+                } else if let stressBlock = stressByID[Int(floor(hour * 2.0))], stressBlock.state == .workout {
                     phase = .workout
                 } else if let s = sleepStart, let e = sleepEnd,
                           pt.timestamp >= s && pt.timestamp < e {
                     phase = .sleepCharge
-                } else if let block = stressBlock, let val = block.value, val < 25, pt.delta > 0 {
+                } else if pt.delta > 0 {
                     phase = .restCharge
                 } else {
                     phase = .awake

@@ -94,10 +94,13 @@ struct BaselineEngine: Sendable {
         calendar: Calendar = .current
     ) -> BaselineReport {
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
-        let priorHistory = history
+        let sortedPrior = history
             .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
             .sorted { $0.date < $1.date }
-            .suffix(30)
+
+        let priorHistory = sortedPrior.suffix(30)
+        let prior60 = sortedPrior.suffix(60)
+        let prior7 = prior60.suffix(7)
 
         let validDays = priorHistory.filter(\.hasAnyBiometricData).count
         let calibrationStatus: CalibrationStatus
@@ -121,6 +124,35 @@ struct BaselineEngine: Sendable {
             ? Double(rawMetrics.sleepSummary.totalAsleepMinutes)
             : nil
 
+        // Baselines estritamente isolados de 7d e 60d para Bateria Corporal v2 (Fases 1-3):
+        // NUNCA misturar ln(RMSSD) com ln(SDNN) nem vice-versa.
+        let sdnn60Values = prior60.compactMap(\.nightLnSDNN).filter(\.isFinite)
+        let sdnn7Values = prior7.compactMap(\.nightLnSDNN).filter(\.isFinite)
+        let sdnn60Stats = meanAndStdDev(sdnn60Values)
+
+        let rmssd60Values = prior60.compactMap(\.nightLnRMSSD).filter(\.isFinite)
+        let rmssd7Values = prior7.compactMap(\.nightLnRMSSD).filter(\.isFinite)
+        let rmssd60Stats = meanAndStdDev(rmssd60Values)
+
+        let rhr60Values = prior60
+            .compactMap { $0.nightLowest30mHRBpm ?? $0.restingHeartRateBpm }
+            .filter(\.isFinite)
+        let rhr60Stats = meanAndStdDev(rhr60Values)
+
+        let recoveryBaselines = RecoveryBaselineStats(
+            sdnn60Mean: sdnn60Stats.mean,
+            sdnn60StdDev: sdnn60Stats.stdDev,
+            sdnn7Mean: meanValue(sdnn7Values),
+            sdnnValidDays: sdnn60Values.count,
+            rmssd60Mean: rmssd60Stats.mean,
+            rmssd60StdDev: rmssd60Stats.stdDev,
+            rmssd7Mean: meanValue(rmssd7Values),
+            rmssdValidDays: rmssd60Values.count,
+            rhr60Mean: rhr60Stats.mean,
+            rhr60StdDev: rhr60Stats.stdDev,
+            rhrValidDays: rhr60Values.count
+        )
+
         return BaselineReport(
             calibrationStatus: calibrationStatus,
             validHistoryDays: validDays,
@@ -130,8 +162,23 @@ struct BaselineEngine: Sendable {
             sleepHeartRateBpm: buildBaseline(config: sleepHRConfig, values: sleepHRValues, todayValue: rawMetrics.sleepHeartRateAvgBpm),
             respiratoryRate: buildBaseline(config: respConfig, values: respValues, todayValue: rawMetrics.respiratoryRateSummary.avg),
             wristTemperatureCelsius: buildBaseline(config: wristTempConfig, values: tempValues, todayValue: rawMetrics.wristTemperatureCelsius),
-            dailyTrainingLoad: buildBaseline(config: loadConfig, values: loadValues, todayValue: todayDailyLoad)
+            dailyTrainingLoad: buildBaseline(config: loadConfig, values: loadValues, todayValue: todayDailyLoad),
+            recoveryBaselines: recoveryBaselines
         )
+    }
+
+    private static func meanValue(_ values: [Double]) -> Double? {
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0.0, +) / Double(values.count)
+    }
+
+    private static func meanAndStdDev(_ values: [Double]) -> (mean: Double?, stdDev: Double?) {
+        guard let mean = meanValue(values) else { return (nil, nil) }
+        let variance = values.reduce(0.0) { partial, v in
+            let diff = v - mean
+            return partial + diff * diff
+        } / Double(values.count)
+        return (mean, sqrt(max(0.0, variance)))
     }
 
     private static func buildBaseline(

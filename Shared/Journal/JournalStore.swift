@@ -106,6 +106,32 @@ final class JournalStore: @unchecked Sendable {
         save(now: now)
     }
 
+    func updateMorningFeeling(_ score: Int?, for dayKey: String, now: Date = Date()) {
+        var current = entry(for: dayKey)
+        current.morningFeelingScore = DailyJournalEntry.clampFeelingScore(score)
+        current.updatedAt = now
+
+        if current.isEmpty {
+            entries.removeValue(forKey: dayKey)
+        } else {
+            entries[dayKey] = current
+        }
+        save(now: now)
+    }
+
+    func updateEveningFeeling(_ score: Int?, for dayKey: String, now: Date = Date()) {
+        var current = entry(for: dayKey)
+        current.eveningFeelingScore = DailyJournalEntry.clampFeelingScore(score)
+        current.updatedAt = now
+
+        if current.isEmpty {
+            entries.removeValue(forKey: dayKey)
+        } else {
+            entries[dayKey] = current
+        }
+        save(now: now)
+    }
+
     func exportJSONData(now: Date = Date()) throws -> Data {
         let payload = JournalBackupPayload(
             schemaVersion: JournalBackupPayload.currentSchemaVersion,
@@ -203,6 +229,8 @@ final class JournalStore: @unchecked Sendable {
         let todayKey = DayKey.string(for: todayStart, calendar: calendar)
         store.toggleTag("hydration_ok", for: todayKey, now: today)
         store.toggleTag("stretching_mobility", for: todayKey, now: today)
+        store.updateMorningFeeling(4, for: todayKey, now: today)
+        store.updateEveningFeeling(4, for: todayKey, now: today)
         store.updateNote(
             "Treino matinal com boa disposição e hidratação constante ao longo do dia.",
             for: todayKey,

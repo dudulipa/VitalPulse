@@ -41,6 +41,7 @@ struct JournalView: View {
                 goalsGroupedListSection
             }
 
+            subjectiveCalibrationSection
             quickCheckInSection
             dailyNoteSection
             backupFooterSection
@@ -301,6 +302,113 @@ struct JournalView: View {
         .accessibilityLabel("Meta de \(item.title)")
         .accessibilityValue("\(item.currentValue), \(item.subtitle), \(item.achieved ? "meta atingida" : "em andamento")")
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+    }
+
+    // MARK: - 1B. Calibração Subjetiva ("Como me sinto 1–5")
+
+    private var subjectiveCalibrationSection: some View {
+        let entry = appState.currentJournalEntry
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Text("Como me sinto (1–5)")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                Text("Opcional")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+            }
+
+            VStack(spacing: 0) {
+                feelingScoreRow(
+                    title: "Manhã",
+                    symbol: "sun.horizon.fill",
+                    accent: theme.metricTime,
+                    selectedScore: entry.morningFeelingScore,
+                    onSelect: { score in
+                        appState.updateMorningFeeling(score)
+                    }
+                )
+
+                VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+
+                feelingScoreRow(
+                    title: "Noite",
+                    symbol: "moon.stars.fill",
+                    accent: theme.metricSleep,
+                    selectedScore: entry.eveningFeelingScore,
+                    onSelect: { score in
+                        appState.updateEveningFeeling(score)
+                    }
+                )
+            }
+            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+        }
+    }
+
+    private func feelingScoreRow(
+        title: String,
+        symbol: String,
+        accent: Color,
+        selectedScore: Int?,
+        onSelect: @escaping (Int) -> Void
+    ) -> some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+            VitalSymbol(symbol)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(accent)
+                .frame(
+                    width: Theme.Sizes.goalRowRingDiameter,
+                    height: Theme.Sizes.goalRowRingDiameter
+                )
+                .background(accent.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
+                .clipShape(Circle())
+
+            Text(title)
+                .font(Theme.Typography.subheadline)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            HStack(spacing: Theme.Spacing.tight) {
+                ForEach(1...5, id: \.self) { score in
+                    let isSelected = selectedScore == score
+                    Button {
+                        onSelect(score)
+                    } label: {
+                        Text("\(score)")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(isSelected ? theme.onAccent : theme.textSecondary)
+                            .monospacedDigit()
+                            .frame(
+                                width: Theme.Sizes.feelingScoreButtonSize,
+                                height: Theme.Sizes.feelingScoreButtonSize
+                            )
+                            .background(
+                                isSelected ? accent : theme.surfaceElevated,
+                                in: Circle()
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        isSelected ? accent : theme.border,
+                                        lineWidth: Theme.Sizes.borderWidth
+                                    )
+                            )
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(title) nota \(score) de 5")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.cardHorizontal)
+        .padding(.vertical, Theme.Spacing.rowVertical)
     }
 
     // MARK: - 2. Check-in Rápido (Pílulas Fluidas em FlowLayout)

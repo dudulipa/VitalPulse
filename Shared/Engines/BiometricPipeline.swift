@@ -7,6 +7,8 @@ struct BiometricPipeline: Sendable {
         previousDayEndingBattery: Int?,
         isMock: Bool,
         targetSleepMinutes: Int = SleepScoreEngine.defaultTargetSleepMinutes,
+        allowAwakeMicroRecharge: Bool = false,
+        userGoalsMaxHeartRateBpm: Int? = nil,
         cachedHistoryDaysCount: Int = 0,
         fetchedHistoryDaysCount: Int = 0,
         now: Date = Date(),
@@ -45,6 +47,8 @@ struct BiometricPipeline: Sendable {
             fatigue: fatigue,
             stress: stress,
             previousDayEndingLevel: previousDayEndingBattery,
+            allowAwakeMicroRecharge: allowAwakeMicroRecharge,
+            userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm,
             calendar: calendar
         )
 

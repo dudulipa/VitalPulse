@@ -34,6 +34,7 @@ struct ProfileSheetView: View {
                     backupAndRestoreCard
                     dataModeAndCacheCard
                     auditNavigationCard
+                    wellnessDisclaimerFooter
                 }
                 .padding(Theme.Spacing.md)
             }
@@ -343,6 +344,22 @@ struct ProfileSheetView: View {
                         .foregroundStyle(theme.metricHeartRate)
                 }
             }
+            .padding(Theme.Spacing.sm)
+            .background(theme.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            Toggle(isOn: $appState.allowAwakeMicroRecharge) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("Micro-recarga em repouso acordado")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textPrimary)
+                    Text("Desligado: descansar apenas desacelera a queda. Ligado: repouso profundo >= 20 min recarrega +1,2 pt/h.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(theme.accent)
             .padding(Theme.Spacing.sm)
             .background(theme.surfaceElevated)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
@@ -813,7 +830,7 @@ struct ProfileSheetView: View {
 
             HStack(spacing: Theme.Spacing.xs) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Cache de 30 Dias")
+                    Text("Cache Biométrico (60 Dias)")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
                     Text(cacheSubtitle)
@@ -841,7 +858,22 @@ struct ProfileSheetView: View {
             let time = cleared.formatted(Date.FormatStyle(date: .omitted, time: .standard))
             return "Limpo às \(time)."
         }
-        return "Força recálculo completo dos últimos 30 dias."
+        return "Força recálculo completo dos últimos 60 dias."
+    }
+
+    private var wellnessDisclaimerFooter: some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+            VitalSymbol("info.circle")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+            Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, Theme.Spacing.xs)
+        .padding(.vertical, Theme.Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 4. Ferramentas de Auditoria & Diagnóstico

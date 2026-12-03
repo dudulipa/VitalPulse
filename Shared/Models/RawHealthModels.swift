@@ -145,6 +145,44 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     let stressLowest: Double?
     let stressHighest: Double?
 
+    // Campos estendidos da Bateria Corporal v2 (Fases 1-3: baselines isolados 7d/60d e encadeamento)
+    let nightLnSDNN: Double?
+    let nightLnRMSSD: Double?
+    let nightLowest30mHRBpm: Double?
+    let sleepEfficiency: Double?
+    let batteryEndOfDay: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case dayKey
+        case date
+        case totalSleepMinutes
+        case remMinutes
+        case deepMinutes
+        case restingHeartRateBpm
+        case sleepHeartRateAvgBpm
+        case hrvSdnAvgMs
+        case respiratoryRateAvg
+        case wristTemperatureCelsius
+        case activeEnergyKcal
+        case dailyTrainingLoad
+        case steps
+        case workoutMinutes
+        case workoutCount
+        case workoutActiveCaloriesKcal
+        case bodyBatteryLeft
+        case bodyBatteryCharged
+        case bodyBatteryDrained
+        case fatigueATL
+        case stressAverage
+        case stressLowest
+        case stressHighest
+        case nightLnSDNN
+        case nightLnRMSSD
+        case nightLowest30mHRBpm
+        case sleepEfficiency
+        case batteryEndOfDay
+    }
+
     init(
         dayKey: String,
         date: Date,
@@ -168,7 +206,12 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         fatigueATL: Double? = nil,
         stressAverage: Double? = nil,
         stressLowest: Double? = nil,
-        stressHighest: Double? = nil
+        stressHighest: Double? = nil,
+        nightLnSDNN: Double? = nil,
+        nightLnRMSSD: Double? = nil,
+        nightLowest30mHRBpm: Double? = nil,
+        sleepEfficiency: Double? = nil,
+        batteryEndOfDay: Int? = nil
     ) {
         self.dayKey = dayKey
         self.date = date
@@ -193,6 +236,44 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         self.stressAverage = stressAverage
         self.stressLowest = stressLowest
         self.stressHighest = stressHighest
+        self.nightLnSDNN = nightLnSDNN
+        self.nightLnRMSSD = nightLnRMSSD
+        self.nightLowest30mHRBpm = nightLowest30mHRBpm
+        self.sleepEfficiency = sleepEfficiency
+        self.batteryEndOfDay = batteryEndOfDay ?? bodyBatteryLeft
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.dayKey = try c.decode(String.self, forKey: .dayKey)
+        self.date = try c.decode(Date.self, forKey: .date)
+        self.totalSleepMinutes = try c.decodeIfPresent(Int.self, forKey: .totalSleepMinutes) ?? 0
+        self.remMinutes = try c.decodeIfPresent(Int.self, forKey: .remMinutes) ?? 0
+        self.deepMinutes = try c.decodeIfPresent(Int.self, forKey: .deepMinutes) ?? 0
+        self.restingHeartRateBpm = try c.decodeIfPresent(Double.self, forKey: .restingHeartRateBpm)
+        self.sleepHeartRateAvgBpm = try c.decodeIfPresent(Double.self, forKey: .sleepHeartRateAvgBpm)
+        self.hrvSdnAvgMs = try c.decodeIfPresent(Double.self, forKey: .hrvSdnAvgMs)
+        self.respiratoryRateAvg = try c.decodeIfPresent(Double.self, forKey: .respiratoryRateAvg)
+        self.wristTemperatureCelsius = try c.decodeIfPresent(Double.self, forKey: .wristTemperatureCelsius)
+        self.activeEnergyKcal = try c.decodeIfPresent(Double.self, forKey: .activeEnergyKcal)
+        self.dailyTrainingLoad = try c.decodeIfPresent(Double.self, forKey: .dailyTrainingLoad) ?? 0.0
+        self.steps = try c.decodeIfPresent(Int.self, forKey: .steps)
+        self.workoutMinutes = try c.decodeIfPresent(Int.self, forKey: .workoutMinutes) ?? 0
+        self.workoutCount = try c.decodeIfPresent(Int.self, forKey: .workoutCount) ?? 0
+        self.workoutActiveCaloriesKcal = try c.decodeIfPresent(Double.self, forKey: .workoutActiveCaloriesKcal)
+        let leftVal = try c.decodeIfPresent(Int.self, forKey: .bodyBatteryLeft)
+        self.bodyBatteryLeft = leftVal
+        self.bodyBatteryCharged = try c.decodeIfPresent(Int.self, forKey: .bodyBatteryCharged)
+        self.bodyBatteryDrained = try c.decodeIfPresent(Int.self, forKey: .bodyBatteryDrained)
+        self.fatigueATL = try c.decodeIfPresent(Double.self, forKey: .fatigueATL)
+        self.stressAverage = try c.decodeIfPresent(Double.self, forKey: .stressAverage)
+        self.stressLowest = try c.decodeIfPresent(Double.self, forKey: .stressLowest)
+        self.stressHighest = try c.decodeIfPresent(Double.self, forKey: .stressHighest)
+        self.nightLnSDNN = try c.decodeIfPresent(Double.self, forKey: .nightLnSDNN)
+        self.nightLnRMSSD = try c.decodeIfPresent(Double.self, forKey: .nightLnRMSSD)
+        self.nightLowest30mHRBpm = try c.decodeIfPresent(Double.self, forKey: .nightLowest30mHRBpm)
+        self.sleepEfficiency = try c.decodeIfPresent(Double.self, forKey: .sleepEfficiency)
+        self.batteryEndOfDay = try c.decodeIfPresent(Int.self, forKey: .batteryEndOfDay) ?? leftVal
     }
 
     var hasAnyBiometricData: Bool {
@@ -200,6 +281,9 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             || restingHeartRateBpm != nil
             || sleepHeartRateAvgBpm != nil
             || hrvSdnAvgMs != nil
+            || nightLnSDNN != nil
+            || nightLnRMSSD != nil
+            || nightLowest30mHRBpm != nil
             || respiratoryRateAvg != nil
             || wristTemperatureCelsius != nil
             || (activeEnergyKcal ?? 0) > 0
@@ -228,6 +312,57 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
     let recentWorkouts: [RawWorkoutSummary]
     let metricErrors: [String: String]
     let fetchedAt: Date
+    let fiveMinuteBlocks: [FiveMinuteActivityBlock]
+    let nightRecovery: NightRecoveryMetrics?
+    let biometricProfile: BiometricProfile
+
+    init(
+        date: Date,
+        steps: Int?,
+        activeEnergyKcal: Double?,
+        basalEnergyKcal: Double?,
+        restingHeartRateBpm: Double?,
+        heartRateSummary: HeartRateDaySummary,
+        heartRateSamples: [TimedMetricSample],
+        sleepHeartRateAvgBpm: Double?,
+        hrvSamples: [TimedMetricSample],
+        sleepSummary: RawSleepSummary,
+        respiratoryRateSummary: MetricRangeSummary,
+        wristTemperatureCelsius: Double?,
+        wristTemperatureDate: Date?,
+        heartRateRecoveryBpm: Double?,
+        heartRateRecoveryDate: Date?,
+        workouts: [RawWorkoutSummary],
+        recentWorkouts: [RawWorkoutSummary],
+        metricErrors: [String: String],
+        fetchedAt: Date,
+        fiveMinuteBlocks: [FiveMinuteActivityBlock] = [],
+        nightRecovery: NightRecoveryMetrics? = nil,
+        biometricProfile: BiometricProfile = .default
+    ) {
+        self.date = date
+        self.steps = steps
+        self.activeEnergyKcal = activeEnergyKcal
+        self.basalEnergyKcal = basalEnergyKcal
+        self.restingHeartRateBpm = restingHeartRateBpm
+        self.heartRateSummary = heartRateSummary
+        self.heartRateSamples = heartRateSamples
+        self.sleepHeartRateAvgBpm = sleepHeartRateAvgBpm
+        self.hrvSamples = hrvSamples
+        self.sleepSummary = sleepSummary
+        self.respiratoryRateSummary = respiratoryRateSummary
+        self.wristTemperatureCelsius = wristTemperatureCelsius
+        self.wristTemperatureDate = wristTemperatureDate
+        self.heartRateRecoveryBpm = heartRateRecoveryBpm
+        self.heartRateRecoveryDate = heartRateRecoveryDate
+        self.workouts = workouts
+        self.recentWorkouts = recentWorkouts
+        self.metricErrors = metricErrors
+        self.fetchedAt = fetchedAt
+        self.fiveMinuteBlocks = fiveMinuteBlocks
+        self.nightRecovery = nightRecovery
+        self.biometricProfile = biometricProfile
+    }
 
     var hrvAverageMs: Double? {
         guard !hrvSamples.isEmpty else { return nil }

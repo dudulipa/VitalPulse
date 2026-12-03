@@ -296,6 +296,97 @@ struct MockDataSource: HealthDataSource {
 
         let recentWorkouts = [outdoorRun, indoorStrength, recentWalk, recentCycle]
 
+        // Recuperação noturna coerente (Fases 1 e 3)
+        let nightSDNN = NightRecoveryMetrics.computeNightSDNN(
+            hrvSamples: hrvSamples,
+            sleepStart: bedtime,
+            sleepEnd: wakeTime
+        )
+        let nightRMSSDMs = max(24.0, (baseHRV * 0.92 + 5.0).rounded())
+        let nightLowest30mHR = max(42.0, sleepHRTable[seed] - 2.0)
+        let sleepEfficiency = NightRecoveryMetrics.computeSleepEfficiency(
+            asleepMinutes: totalAsleep,
+            awakeMinutes: awake
+        )
+        let nightRecovery = NightRecoveryMetrics(
+            nightLnSDNN: nightSDNN.lnMedian ?? log(max(20.0, baseHRV + 6.0)),
+            nightSDNNMedianMs: nightSDNN.medianMs ?? max(20.0, baseHRV + 6.0),
+            nightLnRMSSD: log(nightRMSSDMs),
+            nightRMSSDMs: nightRMSSDMs,
+            nightLowest30mHRBpm: nightLowest30mHR,
+            hoursSlept: Double(totalAsleep) / 60.0,
+            sleepEfficiency: sleepEfficiency
+        )
+
+        let biometricProfile = BiometricProfile(
+            biologicalSex: .male,
+            ageYears: 32,
+            maxHeartRateBpm: 188,
+            observedWorkoutMaxHR30dBpm: 180
+        )
+
+        // Blocos de 5 minutos realistas (sono noturno, treino com FC alta, período parado estressado,
+        // período de repouso profundo >= 20 min e lacuna de 90 min sem leitura de FC)
+        let blockCount: Int
+        if isToday {
+            let elapsedBlocks = Int(floor(max(0.0, now.timeIntervalSince(dayStart)) / 300.0)) + 1
+            blockCount = min(288, max(1, elapsedBlocks))
+        } else {
+            blockCount = 288
+        }
+
+        var fiveMinuteBlocks: [FiveMinuteActivityBlock] = []
+        fiveMinuteBlocks.reserveCapacity(blockCount)
+        for idx in 0..<blockCount {
+            let bStart = dayStart.addingTimeInterval(Double(idx) * 300.0)
+            let bEnd = bStart.addingTimeInterval(300.0)
+            let isSleep: Bool = {
+                guard let bed = bedtime, let wake = wakeTime else { return idx < 84 }
+                return bStart < wake && bEnd > bed
+            }()
+            let isWorkout = dayWorkouts.contains { $0.startDate < bEnd && $0.endDate > bStart }
+
+            let avgHR: Double?
+            let blockSteps: Int
+
+            if isSleep {
+                avgHR = sleepHRTable[seed] + Double(idx % 3) - 1.0
+                blockSteps = 0
+            } else if isWorkout {
+                let inRun = outdoorRun.startDate < bEnd && outdoorRun.endDate > bStart
+                avgHR = inRun ? (152.0 + Double(seed)) : (120.0 + Double(seed))
+                blockSteps = inRun ? 620 : 110
+            } else if idx >= 168 && idx < 186 {
+                // 14:00–15:30: lacuna sem FC (relógio carregando fora do pulso)
+                avgHR = nil
+                blockSteps = 0
+            } else if idx >= 156 && idx < 168 {
+                // 13:00–14:00: período parado com estresse fisiológico (FC > rhr + 20, passos < 50)
+                avgHR = rhr + 26.0 + Double(idx % 5)
+                blockSteps = 12
+            } else if idx >= 192 && idx < 201 {
+                // 16:00–16:45 (9 blocos = 45 min): repouso profundo sustentado (FC <= rhr + 8, passos < 20)
+                avgHR = rhr + 4.0 + Double(idx % 3)
+                blockSteps = 4
+            } else {
+                // Rotina acordada normal
+                avgHR = rhr + 12.0 + Double((idx + seed) % 7)
+                blockSteps = (idx % 4 == 0) ? 145 : 38
+            }
+
+            fiveMinuteBlocks.append(
+                FiveMinuteActivityBlock(
+                    index: idx,
+                    startDate: bStart,
+                    endDate: bEnd,
+                    avgHeartRateBpm: avgHR,
+                    steps: blockSteps,
+                    isSleep: isSleep,
+                    isWorkout: isWorkout
+                )
+            )
+        }
+
         return RawDayMetrics(
             date: dayStart,
             steps: stepsTable[seed],
@@ -315,7 +406,10 @@ struct MockDataSource: HealthDataSource {
             workouts: dayWorkouts,
             recentWorkouts: recentWorkouts,
             metricErrors: [:],
-            fetchedAt: Date()
+            fetchedAt: Date(),
+            fiveMinuteBlocks: fiveMinuteBlocks,
+            nightRecovery: nightRecovery,
+            biometricProfile: biometricProfile
         )
     }
 
@@ -421,6 +515,15 @@ struct MockDataSource: HealthDataSource {
             let left = min(98, max(18, rollingBattery + charged - drained))
             rollingBattery = left
 
+            let nightSDNNMs = max(28.0, (hrv + 4.0).rounded())
+            let nightRMSSDMs = max(24.0, (hrv * 0.92 + 5.0).rounded())
+            let nightLowest30mHR = max(40.0, sleepHR - 2.0)
+            let awakeEst = max(8, 22 - Int((recentBoost * 6.0).rounded()))
+            let sleepEff = NightRecoveryMetrics.computeSleepEfficiency(
+                asleepMinutes: sleepMin,
+                awakeMinutes: awakeEst
+            )
+
             samples.append(
                 DailyBaselineSample(
                     dayKey: DayKey.string(for: dayStart, calendar: calendar),
@@ -445,7 +548,12 @@ struct MockDataSource: HealthDataSource {
                     fatigueATL: rollingATL,
                     stressAverage: stressAvg,
                     stressLowest: stressLow,
-                    stressHighest: stressHigh
+                    stressHighest: stressHigh,
+                    nightLnSDNN: log(nightSDNNMs),
+                    nightLnRMSSD: log(nightRMSSDMs),
+                    nightLowest30mHRBpm: nightLowest30mHR,
+                    sleepEfficiency: sleepEff,
+                    batteryEndOfDay: left
                 )
             )
         }

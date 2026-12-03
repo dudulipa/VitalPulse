@@ -501,6 +501,17 @@ struct MetricHistoryModalView: View {
                         VitalHairlineDivider()
                     }
                 }
+
+                if request.metric == .bodyBatteryLeft
+                    || request.metric == .bodyBatteryCharged
+                    || request.metric == .bodyBatteryDrained {
+                    VitalHairlineDivider()
+                    Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, Theme.Spacing.sm)
+                }
             }
             .padding(.top, Theme.Spacing.xs)
         } label: {

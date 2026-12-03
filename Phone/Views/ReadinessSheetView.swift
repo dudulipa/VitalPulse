@@ -164,7 +164,7 @@ struct ReadinessSheetView: View {
                 }
             }
 
-            Text("Aproximação transparente baseada no seu histórico de 30 dias em Shared/Engines (ver Formulas.md).")
+            Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional. Estimativa transparente em Shared/Engines (ver Formulas.md).")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

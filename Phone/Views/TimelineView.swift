@@ -7,6 +7,7 @@ struct TimelineView: View {
     @Environment(\.vitalTheme) private var theme
 
     @State private var selectedHour: Double?
+    @State private var showBatteryDetails: Bool = false
 
     private var summaryColumns: [GridItem] {
         if dynamicTypeSize.isAccessibilitySize {
@@ -36,6 +37,7 @@ struct TimelineView: View {
                     balanceCards(summary.bodyBattery)
                     chartCard(summary: summary, series: series)
                     eventsCard(summary: summary, raw: raw)
+                    batteryDetailsCard(summary.bodyBattery)
                 }
             } else {
                 LoadingStateView(
@@ -95,7 +97,7 @@ struct TimelineView: View {
             balanceTile(
                 title: "Left",
                 value: "\(battery.left)",
-                subtitle: "Saldo (0–100)",
+                subtitle: "Saldo (5–100)",
                 icon: "bolt.circle.fill",
                 accent: theme.batteryColor(for: battery.left),
                 historyMetric: .bodyBatteryLeft,
@@ -177,6 +179,22 @@ struct TimelineView: View {
                         .font(Theme.Typography.caption)
                         .foregroundStyle(theme.textSecondary)
                 }
+            }
+
+            if summary.bodyBattery.isCalibrating {
+                HStack(spacing: Theme.Spacing.xs) {
+                    VitalSymbol("clock.badge.checkmark")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.warningForeground)
+                    Text("Calibrando (\(summary.bodyBattery.calibrationValidNights)/\(summary.bodyBattery.calibrationTargetNights) noites)")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.warningForeground)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, Theme.Spacing.xxs)
+                .background(theme.warningSoft)
+                .clipShape(Capsule())
             }
 
             if let pt = inspectedPoint {
@@ -452,6 +470,62 @@ struct TimelineView: View {
         }
         .padding(.horizontal, Theme.Spacing.cardHorizontal)
         .padding(.vertical, Theme.Spacing.rowVertical)
+    }
+
+    // MARK: - 4. Detalhes da Bateria & Aviso de Bem-estar
+
+    private func batteryDetailsCard(_ battery: BodyBatteryResult) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            DisclosureGroup(isExpanded: $showBatteryDetails) {
+                VStack(spacing: 0) {
+                    ForEach(Array(battery.inputsBreakdown.enumerated()), id: \.element.id) { index, item in
+                        if index == 0 {
+                            VitalHairlineDivider()
+                        }
+                        HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                            Text(item.label)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(theme.textSecondary)
+                            Spacer(minLength: Theme.Spacing.xs)
+                            Text(item.value)
+                                .font(Theme.Typography.captionBold)
+                                .foregroundStyle(theme.textPrimary)
+                                .monospacedDigit()
+                                .multilineTextAlignment(.trailing)
+                        }
+                        .padding(.vertical, Theme.Spacing.xs)
+
+                        if index < battery.inputsBreakdown.count - 1 {
+                            VitalHairlineDivider()
+                        }
+                    }
+                }
+                .padding(.top, Theme.Spacing.xs)
+            } label: {
+                HStack(spacing: Theme.Spacing.xs) {
+                    Text("Detalhes do cálculo (Fases 1–3)")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textPrimary)
+                    Spacer(minLength: Theme.Spacing.xs)
+                    if let source = battery.hrvSourceUsed {
+                        Text(source)
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(theme.metricHRV)
+                            .padding(.horizontal, Theme.Spacing.xs)
+                            .padding(.vertical, Theme.Spacing.xxs)
+                            .background(theme.metricHRV.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+            .tint(theme.textSecondary)
+
+            Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
     }
 
     private func sleepWindowText(_ sleep: RawSleepSummary) -> String {

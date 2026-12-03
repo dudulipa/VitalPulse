@@ -88,6 +88,31 @@ struct BaselineReport: Sendable, Codable, Equatable {
     let respiratoryRate: MetricBaseline
     let wristTemperatureCelsius: MetricBaseline
     let dailyTrainingLoad: MetricBaseline
+    let recoveryBaselines: RecoveryBaselineStats
+
+    init(
+        calibrationStatus: CalibrationStatus,
+        validHistoryDays: Int,
+        sleepMinutes: MetricBaseline,
+        hrvSdnnMs: MetricBaseline,
+        restingHeartRateBpm: MetricBaseline,
+        sleepHeartRateBpm: MetricBaseline,
+        respiratoryRate: MetricBaseline,
+        wristTemperatureCelsius: MetricBaseline,
+        dailyTrainingLoad: MetricBaseline,
+        recoveryBaselines: RecoveryBaselineStats = .empty
+    ) {
+        self.calibrationStatus = calibrationStatus
+        self.validHistoryDays = validHistoryDays
+        self.sleepMinutes = sleepMinutes
+        self.hrvSdnnMs = hrvSdnnMs
+        self.restingHeartRateBpm = restingHeartRateBpm
+        self.sleepHeartRateBpm = sleepHeartRateBpm
+        self.respiratoryRate = respiratoryRate
+        self.wristTemperatureCelsius = wristTemperatureCelsius
+        self.dailyTrainingLoad = dailyTrainingLoad
+        self.recoveryBaselines = recoveryBaselines
+    }
 
     var vitalBaselines: [MetricBaseline] {
         [
@@ -192,6 +217,57 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
     let left: Int
     let timeline: [BatteryPoint]
     let inputsBreakdown: [MetricInputItem]
+
+    // Telemetria estruturada da Bateria Corporal v2 (Fases 1-3)
+    let recoveryFactorQ: Double?
+    let zHRV: Double?
+    let zRHR: Double?
+    let hrvSourceUsed: String?
+    let chargeRatePerHour: Double?
+    let dailyTRIMP: Double
+    let stressMinutes: Int
+    let calibrationValidNights: Int
+    let calibrationTargetNights: Int
+    let isCalibrating: Bool
+    let allowAwakeMicroRecharge: Bool
+
+    init(
+        startLevel: Int,
+        charged: Int,
+        drained: Int,
+        left: Int,
+        timeline: [BatteryPoint],
+        inputsBreakdown: [MetricInputItem],
+        recoveryFactorQ: Double? = nil,
+        zHRV: Double? = nil,
+        zRHR: Double? = nil,
+        hrvSourceUsed: String? = nil,
+        chargeRatePerHour: Double? = nil,
+        dailyTRIMP: Double = 0.0,
+        stressMinutes: Int = 0,
+        calibrationValidNights: Int = 0,
+        calibrationTargetNights: Int = 14,
+        isCalibrating: Bool = false,
+        allowAwakeMicroRecharge: Bool = false
+    ) {
+        self.startLevel = startLevel
+        self.charged = charged
+        self.drained = drained
+        self.left = left
+        self.timeline = timeline
+        self.inputsBreakdown = inputsBreakdown
+        self.recoveryFactorQ = recoveryFactorQ
+        self.zHRV = zHRV
+        self.zRHR = zRHR
+        self.hrvSourceUsed = hrvSourceUsed
+        self.chargeRatePerHour = chargeRatePerHour
+        self.dailyTRIMP = dailyTRIMP
+        self.stressMinutes = stressMinutes
+        self.calibrationValidNights = calibrationValidNights
+        self.calibrationTargetNights = calibrationTargetNights
+        self.isCalibrating = isCalibrating
+        self.allowAwakeMicroRecharge = allowAwakeMicroRecharge
+    }
 }
 
 struct ComputedDaySummary: Sendable, Codable, Equatable {

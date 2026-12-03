@@ -116,9 +116,19 @@ struct VitalsCalculationsView: View {
                     .font(Theme.Typography.headline)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
-                Text("0–100")
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(theme.textSecondary)
+                if battery.isCalibrating {
+                    Text("Calibrando (\(battery.calibrationValidNights)/\(battery.calibrationTargetNights) noites)")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.warningForeground)
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(theme.warningSoft)
+                        .clipShape(Capsule())
+                } else {
+                    Text("5–100")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.textSecondary)
+                }
             }
 
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
@@ -144,6 +154,11 @@ struct VitalsCalculationsView: View {
                 items: battery.inputsBreakdown,
                 isExpanded: $showBatteryInputs
             )
+
+            Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .vitalCard()
     }
