@@ -23,7 +23,7 @@ final class ThemeModeTests: XCTestCase {
         func makeAppState(arguments: [String] = []) -> AppState {
             AppState(
                 persistence: AppPersistence(defaults: defaults),
-                summaryCache: DailySummaryCache(baseURL: tempDir.appendingPathComponent("cache", isDirectory: true)),
+                summaryCache: DailySummaryCache(baseDirectory: tempDir.appendingPathComponent("cache", isDirectory: true)),
                 journalStore: JournalStore(baseURL: tempDir.appendingPathComponent("journal", isDirectory: true)),
                 defaults: defaults,
                 arguments: arguments
