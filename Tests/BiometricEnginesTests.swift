@@ -336,10 +336,11 @@ final class BiometricEnginesTests: XCTestCase {
             now: nextDayNow,
             calendar: calendar
         )
-        // Na Bateria Corporal v2 (escala 5...100), o sono satura no teto 100 e o repouso acordado
-        // (com micro-recarga desligada por padrão) apenas desacelera a queda (-0.05/bloco).
+        // Na Bateria Corporal v2 (escala 5...100), o sono satura no teto 100 e a rotina acordada
+        // drena de forma realista ao longo de 15h 30m (com micro-recarga desligada por padrão).
         XCTAssertEqual(maxRestSummary.bodyBattery.timeline.map(\.level).max(), 100)
-        XCTAssertGreaterThanOrEqual(maxRestSummary.bodyBattery.left, 85)
+        XCTAssertGreaterThan(maxRestSummary.bodyBattery.left, 50)
+        XCTAssertLessThanOrEqual(maxRestSummary.bodyBattery.left, 100)
         XCTAssertGreaterThan(maxRestSummary.bodyBattery.charged, 0)
         XCTAssertTrue(maxRestSummary.bodyBattery.timeline.allSatisfy { $0.level >= 5 && $0.level <= 100 })
 

@@ -156,7 +156,7 @@ enum HealthContextBuilder {
         }
 
         let battery = summary.bodyBattery
-        lines.append("BATERIA CORPORAL (5–100): começou \(battery.startLevel), carregou +\(battery.charged), gastou -\(battery.drained), agora \(battery.left)/100")
+        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100)")
         var batteryFactors: [String] = []
         if let q = battery.recoveryFactorQ {
             batteryFactors.append("Q \(Int((q * 100.0).rounded()))%")
