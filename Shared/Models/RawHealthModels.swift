@@ -112,6 +112,78 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
     let routePointCount: Int
     let routePoints: [RoutePoint]
     let sourceName: String
+    let sessionRPE: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case activityTypeCode
+        case activityName
+        case startDate
+        case endDate
+        case durationSeconds
+        case activeEnergyKcal
+        case distanceMeters
+        case avgHeartRateBpm
+        case maxHeartRateBpm
+        case hasGPSRoute
+        case routePointCount
+        case routePoints
+        case sourceName
+        case sessionRPE
+    }
+
+    init(
+        id: UUID,
+        activityTypeCode: UInt,
+        activityName: String,
+        startDate: Date,
+        endDate: Date,
+        durationSeconds: Double,
+        activeEnergyKcal: Double?,
+        distanceMeters: Double?,
+        avgHeartRateBpm: Double?,
+        maxHeartRateBpm: Double?,
+        hasGPSRoute: Bool,
+        routePointCount: Int,
+        routePoints: [RoutePoint],
+        sourceName: String,
+        sessionRPE: Int? = nil
+    ) {
+        self.id = id
+        self.activityTypeCode = activityTypeCode
+        self.activityName = activityName
+        self.startDate = startDate
+        self.endDate = endDate
+        self.durationSeconds = durationSeconds
+        self.activeEnergyKcal = activeEnergyKcal
+        self.distanceMeters = distanceMeters
+        self.avgHeartRateBpm = avgHeartRateBpm
+        self.maxHeartRateBpm = maxHeartRateBpm
+        self.hasGPSRoute = hasGPSRoute
+        self.routePointCount = routePointCount
+        self.routePoints = routePoints
+        self.sourceName = sourceName
+        self.sessionRPE = sessionRPE.map { min(10, max(1, $0)) }
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.activityTypeCode = try c.decode(UInt.self, forKey: .activityTypeCode)
+        self.activityName = try c.decode(String.self, forKey: .activityName)
+        self.startDate = try c.decode(Date.self, forKey: .startDate)
+        self.endDate = try c.decode(Date.self, forKey: .endDate)
+        self.durationSeconds = try c.decode(Double.self, forKey: .durationSeconds)
+        self.activeEnergyKcal = try c.decodeIfPresent(Double.self, forKey: .activeEnergyKcal)
+        self.distanceMeters = try c.decodeIfPresent(Double.self, forKey: .distanceMeters)
+        self.avgHeartRateBpm = try c.decodeIfPresent(Double.self, forKey: .avgHeartRateBpm)
+        self.maxHeartRateBpm = try c.decodeIfPresent(Double.self, forKey: .maxHeartRateBpm)
+        self.hasGPSRoute = try c.decodeIfPresent(Bool.self, forKey: .hasGPSRoute) ?? false
+        self.routePointCount = try c.decodeIfPresent(Int.self, forKey: .routePointCount) ?? 0
+        self.routePoints = try c.decodeIfPresent([RoutePoint].self, forKey: .routePoints) ?? []
+        self.sourceName = try c.decodeIfPresent(String.self, forKey: .sourceName) ?? ""
+        self.sessionRPE = try c.decodeIfPresent(Int.self, forKey: .sessionRPE).map { min(10, max(1, $0)) }
+    }
 
     var formattedDuration: String {
         RawSleepSummary.formatDuration(minutes: Int((durationSeconds / 60.0).rounded()))
@@ -145,12 +217,16 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     let stressLowest: Double?
     let stressHighest: Double?
 
-    // Campos estendidos da Bateria Corporal v2 (Fases 1-3: baselines isolados 7d/60d e encadeamento)
+    // Campos estendidos da Bateria Corporal v2/v3 (baselines isolados 7d/60d, regularidade e encadeamento)
     let nightLnSDNN: Double?
     let nightLnRMSSD: Double?
     let nightLowest30mHRBpm: Double?
     let sleepEfficiency: Double?
     let batteryEndOfDay: Int?
+    /// Minutos de deslocamento do horário de dormir relativos à meia-noite (ex.: 23:30 = -30, 00:15 = +15).
+    let bedtimeOffsetMinutes: Double?
+    /// Hora local habitual de acordar (ex.: 6.75 = 06:45).
+    let wakeHourLocal: Double?
 
     enum CodingKeys: String, CodingKey {
         case dayKey
@@ -181,6 +257,8 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         case nightLowest30mHRBpm
         case sleepEfficiency
         case batteryEndOfDay
+        case bedtimeOffsetMinutes
+        case wakeHourLocal
     }
 
     init(
@@ -211,7 +289,9 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         nightLnRMSSD: Double? = nil,
         nightLowest30mHRBpm: Double? = nil,
         sleepEfficiency: Double? = nil,
-        batteryEndOfDay: Int? = nil
+        batteryEndOfDay: Int? = nil,
+        bedtimeOffsetMinutes: Double? = nil,
+        wakeHourLocal: Double? = nil
     ) {
         self.dayKey = dayKey
         self.date = date
@@ -241,6 +321,8 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         self.nightLowest30mHRBpm = nightLowest30mHRBpm
         self.sleepEfficiency = sleepEfficiency
         self.batteryEndOfDay = batteryEndOfDay ?? bodyBatteryLeft
+        self.bedtimeOffsetMinutes = bedtimeOffsetMinutes
+        self.wakeHourLocal = wakeHourLocal
     }
 
     init(from decoder: Decoder) throws {
@@ -274,6 +356,8 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         self.nightLowest30mHRBpm = try c.decodeIfPresent(Double.self, forKey: .nightLowest30mHRBpm)
         self.sleepEfficiency = try c.decodeIfPresent(Double.self, forKey: .sleepEfficiency)
         self.batteryEndOfDay = try c.decodeIfPresent(Int.self, forKey: .batteryEndOfDay) ?? leftVal
+        self.bedtimeOffsetMinutes = try c.decodeIfPresent(Double.self, forKey: .bedtimeOffsetMinutes)
+        self.wakeHourLocal = try c.decodeIfPresent(Double.self, forKey: .wakeHourLocal)
     }
 
     var hasAnyBiometricData: Bool {

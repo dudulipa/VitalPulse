@@ -30,6 +30,7 @@ struct MetricHistoryModalView: View {
                 rangePicker
                 chartCard(series: series, inspectedPoint: inspectedPoint)
                 summaryRowsCard(series: series)
+                contextualInsightsSection
 
                 if !request.currentDayInputs.isEmpty {
                     todayDetailsDisclosure(inputs: request.currentDayInputs)
@@ -352,7 +353,7 @@ struct MetricHistoryModalView: View {
                             RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
                                 .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
                         )
-                    Text("Baseline 30d (\(HistoryEngine.formatValue(refBand.lowerBound, for: request.metric)) – \(HistoryEngine.formatValue(refBand.upperBound, for: request.metric)))")
+                    Text("Baseline 60d (\(HistoryEngine.formatValue(refBand.lowerBound, for: request.metric)) – \(HistoryEngine.formatValue(refBand.upperBound, for: request.metric)))")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
@@ -443,7 +444,7 @@ struct MetricHistoryModalView: View {
             rows.append(
                 SummaryRow(
                     id: "baseline",
-                    label: "Baseline 30d",
+                    label: "Baseline 60d",
                     value: "\(lowText) – \(highText)",
                     valueColor: theme.textPrimary
                 )
@@ -471,6 +472,170 @@ struct MetricHistoryModalView: View {
         }
 
         return rows
+    }
+
+    // MARK: - 4B. Destaques Explicáveis (Bateria Corporal e Sono)
+
+    @ViewBuilder
+    private var contextualInsightsSection: some View {
+        if let summary = appState.computedSummary {
+            if request.metric == .bodyBatteryLeft
+                || request.metric == .bodyBatteryCharged
+                || request.metric == .bodyBatteryDrained {
+                batteryExplainabilityCard(summary.bodyBattery)
+            } else if request.metric == .sleepDuration {
+                sleepRecoveryAndRegularityCard(summary.sleepScore)
+            }
+        }
+    }
+
+    private func batteryExplainabilityCard(_ battery: BodyBatteryResult) -> some View {
+        let badgeFG: Color
+        let badgeBG: Color
+        switch battery.confidenceLevel {
+        case .high:
+            badgeFG = theme.liveBadgeForeground
+            badgeBG = theme.liveBadgeBackground
+        case .medium:
+            badgeFG = theme.accent
+            badgeBG = theme.accentSoft
+        case .low, .calibrating:
+            badgeFG = theme.warningForeground
+            badgeBG = theme.warningSoft
+        }
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Text("Fatores do Dia")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+                Spacer(minLength: Theme.Spacing.xs)
+                Text(battery.confidenceLevel.badgeText)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(badgeFG)
+                    .monospacedDigit()
+                    .padding(.horizontal, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.xxs)
+                    .background(badgeBG)
+                    .clipShape(Capsule())
+            }
+
+            if !battery.topContributors.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(battery.topContributors.enumerated()), id: \.element.id) { index, item in
+                        HStack(spacing: Theme.Spacing.sm) {
+                            VitalSymbol(item.symbolName)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(item.pointsDelta >= 0 ? theme.batteryHigh : theme.metricFatigue)
+                            Text(item.label)
+                                .font(Theme.Typography.subheadline)
+                                .foregroundStyle(theme.textPrimary)
+                            if let detail = item.detailText {
+                                Text("• \(detail)")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(theme.textSecondary)
+                                    .monospacedDigit()
+                            }
+                            Spacer(minLength: Theme.Spacing.xs)
+                            Text(item.formattedDelta)
+                                .font(Theme.Typography.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(item.pointsDelta >= 0 ? theme.batteryHigh : theme.metricCalories)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, Theme.Spacing.xs)
+
+                        if index < battery.topContributors.count - 1 {
+                            VitalHairlineDivider()
+                        }
+                    }
+                }
+            }
+
+            if let divergence = battery.divergenceHighlight {
+                Text(divergence)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+    }
+
+    @ViewBuilder
+    private func sleepRecoveryAndRegularityCard(_ sleep: SleepScoreResult) -> some View {
+        let hasRecovery = sleep.minSleepHRTime != nil && sleep.hoursAfterMinHR != nil
+        let hasRegularity = sleep.regularityScore != nil && sleep.bedtimeDeviationMinutes != nil
+
+        if hasRecovery || hasRegularity {
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                Text("Recuperação & Regularidade")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+
+                VStack(spacing: 0) {
+                    if let minTime = sleep.minSleepHRTime, let remH = sleep.hoursAfterMinHR {
+                        let remMins = Int((remH * 60.0).rounded())
+                        let bpmPrefix = sleep.minSleepHRBpm.map { "\(Int($0.rounded())) bpm às " } ?? "às "
+                        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                Text("Índice de Recuperação")
+                                    .font(Theme.Typography.subheadline)
+                                    .foregroundStyle(theme.textPrimary)
+                                Text("Mínimo FC \(bpmPrefix)\(Self.formatClock(minTime))")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(theme.textSecondary)
+                                    .monospacedDigit()
+                            }
+                            Spacer(minLength: Theme.Spacing.xs)
+                            VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
+                                Text(DurationFormatter.formatHoursMinutes(totalMinutes: remMins))
+                                    .font(Theme.Typography.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(theme.metricSleep)
+                                    .monospacedDigit()
+                                Text("restantes dormindo")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(theme.textSecondary)
+                            }
+                        }
+                        .padding(.vertical, Theme.Spacing.xs)
+
+                        if hasRegularity {
+                            VitalHairlineDivider()
+                        }
+                    }
+
+                    if let regScore = sleep.regularityScore, let devMin = sleep.bedtimeDeviationMinutes {
+                        let devFormatted = DurationFormatter.formatHoursMinutes(totalMinutes: Int(devMin.rounded()))
+                        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                Text("Regularidade Circadiana")
+                                    .font(Theme.Typography.subheadline)
+                                    .foregroundStyle(theme.textPrimary)
+                                Text("Desvio vs. mediana de 14 dias")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(theme.textSecondary)
+                            }
+                            Spacer(minLength: Theme.Spacing.xs)
+                            VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
+                                Text("\(regScore)/100")
+                                    .font(Theme.Typography.subheadline)
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(theme.accent)
+                                    .monospacedDigit()
+                                Text("±\(devFormatted)")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(theme.textSecondary)
+                                    .monospacedDigit()
+                            }
+                        }
+                        .padding(.vertical, Theme.Spacing.xs)
+                    }
+                }
+            }
+            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+        }
     }
 
     // MARK: - 5. Detalhes de Hoje
@@ -664,5 +829,9 @@ struct MetricHistoryModalView: View {
 
     private static func formatDayMonthLong(_ date: Date) -> String {
         dayMonthLongFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+    }
+
+    private static func formatClock(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
     }
 }

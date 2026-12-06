@@ -1,298 +1,202 @@
-# Fórmulas e Motores Biométricos do VitalPulse
+# Fórmulas e Motores Biométricos do VitalPulse (Arquitetura v3 — 5 Camadas)
 
-> **Aviso de Transparência e Bem-estar:** O VitalPulse **não é um dispositivo médico e não substitui orientação profissional**. Todas as pontuações, índices e faixas calculados pelo VitalPulse são **aproximações próprias e transparentes** baseadas em literatura pública de fisiologia do exercício e variabilidade da frequência cardíaca. Eles **não replicam algoritmos proprietários** de terceiros — portanto, não espere que os números coincidam com Whoop, Garmin, Oura ou Apple. O aplicativo exibe, em cada cartão, o detalhamento exato das entradas usadas no cálculo (**"Entradas usadas"**).
+> **Aviso de Transparência e Bem-estar:** O VitalPulse **não é um dispositivo médico e não substitui orientação profissional**. Todas as pontuações, índices e faixas calculados pelo VitalPulse são **aproximações próprias e transparentes** baseadas em literatura pública de fisiologia do exercício, cronobiologia e variabilidade da frequência cardíaca. Eles **não replicam algoritmos proprietários** de terceiros — portanto, não espere que os números coincidam com Whoop, Garmin, Oura ou Apple. O aplicativo exibe, em cada cartão, o detalhamento exato das entradas usadas (**"Entradas usadas"**), o nível de confiança do sinal e os principais fatores do dia.
 
-Todas as durações são exibidas no padrão `Xh YYm` e a variabilidade cardíaca é sempre rotulada explicitamente como **`VFC (SDNN)`** ou **`VFC (RMSSD)`** conforme a fonte utilizada no cálculo.
-
----
-
-## 1. Baselines Móveis de 30 Dias e Período de Calibração
-
-### Entradas
-- Histórico leve dos **30 dias anteriores** à data selecionada (`DailyBaselineSample`), sem incluir o dia atual no cálculo do baseline para evitar auto-viés.
-- Métricas monitoradas:
-  1. **Sono Total** (`min`, exibido em `Xh YYm`)
-  2. **`VFC (SDNN)`** (`ms`)
-  3. **FC em Repouso** (`bpm`)
-  4. **FC no Sono** (`bpm`)
-  5. **Frequência Respiratória** (`resp/min`)
-  6. **Temperatura do Pulso** (`°C`)
-  7. **Carga Diária de Treino** (`u.a.`)
-
-### Estatística e Faixa Normal
-Para cada métrica com $N \ge 7$ dias válidos nos últimos 30 dias:
-
-$$\mu = \frac{1}{N}\sum_{i=1}^{N} x_i, \qquad \sigma = \sqrt{\frac{1}{N}\sum_{i=1}^{N} (x_i - \mu)^2}$$
-
-$$\text{Faixa Normal} = [\mu - \max(\sigma, \sigma_{\min}),\;\; \mu + \max(\sigma, \sigma_{\min})]$$
-
-Onde $\sigma_{\min}$ impede que séries com baixa variância criem faixas estreitas demais:
-- Sono: `30 min` | `VFC (SDNN)`: `6 ms` | FC em Repouso / FC no Sono: `3 bpm` | Freq. Respiratória: `0,8 resp/min` | Temp. do Pulso: `0,20 °C` | Carga Diária: `10 u.a.`
-
-### Status de Calibração
-- **`< 7` dias válidos (`Calibrando X/7d`):** o app exibe o aviso de calibração inicial e utiliza faixas populacionais conservadoras como fallback:
-  - Sono: `7h 00m` – `9h 00m` (`420–540 min`)
-  - `VFC (SDNN)`: `35 – 85 ms`
-  - FC em Repouso: `48 – 68 bpm`
-  - FC no Sono: `45 – 65 bpm`
-  - Freq. Respiratória: `12,0 – 17,0 resp/min`
-  - Temp. do Pulso: `36,00 – 36,90 °C`
-  - Carga Diária: `20 – 65 u.a.`
-- **`7` a `13` dias válidos (`Provisório X/14d`):** baseline pessoal já ativo, em ajuste fino.
-- **`>= 14` dias válidos (`Calibrado`):** baseline pessoal consolidado.
-
-### Casos de Borda
-- Sem leitura no dia selecionado: status `Sem dados` (`insufficientData`).
-- Dias sem relógio no histórico são ignorados no denominador $N$ de cada métrica individual.
+Todas as durações seguem o padrão **`Xh YYm`** e a variabilidade cardíaca é sempre rotulada explicitamente como **`VFC (SDNN)`** ou **`VFC (RMSSD)`** com **separação inviolável** entre as duas métricas em todo o pipeline. O acesso ao HealthKit é estritamente **somente leitura** (nenhuma pontuação estimada é gravada no Apple Saúde e não há `enableBackgroundDelivery`).
 
 ---
 
-## 2. Sleep Score (0–100)
+## Visão Geral das 5 Camadas
 
-### Entradas
-- Janela noturna de `18:00` do dia anterior até `14:00` do dia selecionado, priorizando Apple Watch e mesclando intervalos sobrepostos.
-- Meta de sono configurável (padrão: **`8h 00m` = `480 min`**).
-- Estágios mesclados: `REM`, `Essencial (Core)`, `Profundo (Deep)`, `Não especificado`, `Acordado`.
-- Recuperação noturna: `FC no Sono` (`bpm`) e `VFC (SDNN)` (`ms`) comparados aos baselines de 30 dias.
-
-### Pilares e Pesos
-1. **Duração Total — peso `45%`:**
-   - $r = \text{totalAsleepMinutes} / \text{targetSleepMinutes}$
-   - Se $r \le 1{,}0$: $S_{\text{dur}} = \text{clamp}(100 \cdot r,\; 0,\; 100)$
-   - Se $1{,}0 < r \le 1{,}15$: $S_{\text{dur}} = 100$
-   - Se $r > 1{,}15$: $S_{\text{dur}} = \text{clamp}(100 - (r - 1{,}15)\cdot 80,\; 70,\; 100)$
-2. **Arquitetura de Estágios (`REM + Profundo`) — peso `25%`:**
-   - $p = (\text{REM} + \text{Profundo}) / \text{totalAsleepMinutes}$
-   - Faixa alvo `35% – 45%`: $S_{\text{arq}} = 100$
-   - Se $p < 0{,}35$: $S_{\text{arq}} = \text{clamp}((p / 0{,}35)\cdot 100,\; 20,\; 100)$
-   - Se $p > 0{,}45$: $S_{\text{arq}} = \text{clamp}(100 - ((p - 0{,}45)/0{,}30)\cdot 35,\; 65,\; 100)$
-3. **Eficiência / Fragmentação — peso `15%`:**
-   - $e = \text{totalAsleepMinutes} / (\text{totalAsleepMinutes} + \text{awakeMinutes})$
-   - Se $e \ge 0{,}92$: $S_{\text{ef}} = 100$
-   - Se $e < 0{,}92$: $S_{\text{ef}} = \text{clamp}(((e - 0{,}65)/0{,}27)\cdot 100,\; 0,\; 100)$
-4. **Recuperação Fisiológica Noturna — peso `15%`:**
-   - Subcomponente FC no Sono: $R_{\text{FC}} = \text{clamp}(75 + (\text{baselineFC} - \text{sleepFC})\cdot 5{,}0,\; 20,\; 100)$
-   - Subcomponente `VFC (SDNN)`: $R_{\text{VFC}} = \text{clamp}(75 + (\text{VFC}/\text{baselineVFC} - 1{,}0)\cdot 60{,}0,\; 20,\; 100)$
-   - $S_{\text{rec}}$ é a média dos subcomponentes disponíveis.
-
-### Fórmula Final e Casos de Borda
-$$\text{SleepScore} = \text{clamp}\left(\text{round}\left(\frac{\sum w_k \cdot S_k}{\sum w_k}\right),\; 0,\; 100\right)$$
-
-- Se `totalAsleepMinutes == 0`: retorna `nil` (**`"Sem dados de sono"`**).
-- Se faltarem estágios detalhados ou sinais fisiológicos noturnos, os pesos ausentes são **redistribuídos proporcionalmente** entre os pilares disponíveis (nunca penalizando por sensor ausente).
+1. **Camada 1 — Ingestão & Desduplicação (`HealthKitDataSource` / `MockDataSource`):** leitura somente leitura do HealthKit priorizando Apple Watch no sono (mesclando intervalos sobrepostos e descartando `inBed`), blocos de 5 minutos (`HKStatisticsCollectionQuery`), amostras `HKHeartbeatSeriesSample` e perfil biométrico (sexo biológico, idade, `FC máx`).
+2. **Camada 2 — Qualidade de Sinal & Filtro Lipponen-Tarvainen (`RMSSDEngine`):** classificação e correção de batimentos ectópicos, omitidos e extras em séries R-R, com suspensão automática em anomalias elevadas (`artifactRatio > 25%`).
+3. **Camada 3 — Baselines 7d/60d + Arranque Bayesiano Lifelines (`BaselineEngine`):** contração empírica de Bayes (`k = 4`) nos primeiros 29 dias usando normas demográficas da coorte Lifelines (Tegegne et al., 2020), transição suave para janela móvel pura de 60 dias (`n >= 30`), SWC individual, CV semanal (`> 8%`) e detecção de saturação parassimpática.
+4. **Camada 4 — Núcleo Fisiológico:**
+   - **Stress 5 min desacoplado por `aHR` + decaimento EPOC** (`StressEngine`)
+   - **Bateria Corporal híbrida Stock-and-Flow 5 min `[5, 100]`** (`BodyBatteryEngine`)
+   - **Sleep Score de 5 pilares com `Recovery Index` e Regularidade Circadiana** (`SleepScoreEngine`)
+   - **Fadiga com Banister TRIMP bloco a bloco + modulador neuromuscular + EWMA 7d/28d** (`FatigueEngine`)
+5. **Camada 5 — Saída Explicável & Radar Anti-Falso-Alarme (`PhysiologicalRadarEngine` + `HealthContextBuilder`):** confiança do sinal, top 3 contribuintes do dia, destaque de divergências, Radar multimétrico $\ge 2 \times 2$ (estritamente bem-estar) e Índice de Hooper (1–7) no Journal.
 
 ---
 
-## 3. Fatigue / ATL (Acute Training Load)
+## 1. Camada 2: Filtro de Lipponen & Tarvainen (2019) e `VFC (RMSSD)` (`RMSSDEngine`)
 
-### Entradas
-- Lista de treinos do dia (duração, FC média, calorias ativas) e calorias ativas acumuladas do dia (`kcal`).
-- Série cronológica de `dailyTrainingLoad` dos últimos 28–30 dias.
+### Entradas e Segmentação
+- Série cronológica de `(timeSinceStart: TimeInterval, precededByGap: Bool)` vinda de `HKHeartbeatSeriesSample`.
+- Quebra estrita de segmentos sempre que `precededByGap == true` ou quando o intervalo bruto $\text{RR}_j = (t_j - t_{j-1}) \times 1000\text{ ms}$ estiver fora dos limites fisiológicos grosseiros **`[300, 2000] ms`** (descartados como artefatos grosseiros sem cruzar lacunas).
 
-### Carga Diária (`DailyLoad`)
-Para cada treino do dia:
-- **Com FC média:** estima fração de reserva cardíaca $f = \text{clamp}((\text{FC}_{\text{média}} - \text{FCR}) / \max(40,\; 190 - \text{FCR}),\; 0{,}15,\; 1{,}0)$:
-  $$\text{Load}_{\text{treino}} = \text{minutos} \cdot (0{,}4 + 1{,}6 \cdot f)$$
-- **Sem FC média (fallback):** usa $\text{kcalAtivas} / 8{,}0$ se disponível, ou $\text{minutos} \cdot 0{,}75$.
-- **Atividade fora de treinos:** se houve treinos, soma até `15 u.a.` de calorias ativas residuais ($\text{kcalResidual}/30$); se não houve treinos, soma $\min(25,\; (\text{kcalAtivas} / \text{baselineKcal}) \cdot 20)$ (fallback de baseline `450 kcal`).
-- Clamping da carga diária em `[0, 150]`.
+### Classificação Adaptativa por Segmento Contínuo
+Para cada intervalo $\text{RR}(j)$ de um segmento contínuo:
+- Diferença sucessiva: $d\text{RR}_s(j) = \text{RR}(j) - \text{RR}(j-1)$
+- Mediana local em janela móvel de **11 batimentos**: $\text{medRR}(j) = \text{median}(\text{RR}[j-5 \dots j+5])$
+- Desvio assimétrico da mediana:
+  $$m\text{RR}_s(j) = \begin{cases} 2 \cdot (\text{RR}(j) - \text{medRR}(j)) & \text{se } \text{RR}(j) < \text{medRR}(j) \\ \text{RR}(j) - \text{medRR}(j) & \text{caso contrário} \end{cases}$$
+- Limiares adaptativos via desvio quartílico local $\text{QD} = (Q_3 - Q_1)/2$ em janela móvel de **91 batimentos** com fator $\alpha = 5{,}2$ (com piso mínimo seguro para séries sintéticas muito estáveis e teto fisiológico relativo para evitar mascaramento em contaminação $> 25\%$):
+  $$\text{Th}_1(j) = 5{,}2 \cdot \text{QD}(|d\text{RR}_s|), \qquad \text{Th}_2(j) = 5{,}2 \cdot \text{QD}(|m\text{RR}_s|)$$
+- Normalização: $d\text{RR}(j) = d\text{RR}_s(j) / \text{Th}_1(j)$ e $m\text{RR}(j) = m\text{RR}_s(j) / \text{Th}_2(j)$.
 
-### Média Móvel Exponencial (ATL 7d e CTL 28d)
-- $\alpha_{\text{ATL}} = \frac{2}{7 + 1} = 0{,}25$
-- $\alpha_{\text{CTL}} = \frac{2}{28 + 1} \approx 0{,}06897$
+### Subespaços $S_1$ e $S_2$ ($c_1 = 0{,}13,\; c_2 = 0{,}17$) e Correção
+1. **Subespaço $S_1$ (Ectópicos):** detecta pares curto-longo ou longo-curto via $S_{11}(j) = d\text{RR}(j)$ e $S_{12}(j) = \max(d\text{RR}_{j-1}, d\text{RR}_{j+1})$ (se $S_{11}>0$) ou $\min$ (se $S_{11}<0$). Corrigidos por **interpolação linear** entre vizinhos normais adjacentes.
+2. **Subespaço $S_2$ (Longos/Curtos):**
+   - **Batimento omitido (missed):** quando $|\text{RR}(j)/2 - \text{medRR}(j)| < \text{Th}_2(j)$ → **divide** $\text{RR}(j)$ em duas metades iguais $[\text{RR}(j)/2,\; \text{RR}(j)/2]$.
+   - **Batimento extra:** quando $|\text{RR}(j) + \text{RR}(j+1) - \text{medRR}(j)| < \text{Th}_2(j)$ → **funde** $\text{RR}(j) + \text{RR}(j+1)$ em um único intervalo.
+   - Outros desvios longos/curtos: corrigidos por interpolação linear.
 
-Iterando cronologicamente dia a dia ($t = 1 \dots T$):
+### Cálculo Final e Regra de Qualidade / Anomalia
+$$\text{RMSSD} = \sqrt{\frac{1}{M}\sum_{k=1}^{M} (\text{RR}^{\text{corr}}_{k} - \text{RR}^{\text{corr}}_{k-1})^2}\quad [\text{ms}], \qquad \ln(\text{RMSSD})$$
 
-$$\text{ATL}_t = \alpha_{\text{ATL}} \cdot L_t + (1 - \alpha_{\text{ATL}}) \cdot \text{ATL}_{t-1}$$
-
-$$\text{CTL}_t = \alpha_{\text{CTL}} \cdot L_t + (1 - \alpha_{\text{CTL}}) \cdot \text{CTL}_{t-1}$$
-
-### Classificação
-- `ATL < 25`: **Leve**
-- `25 <= ATL < 55`: **Moderada**
-- `55 <= ATL < 85` (e $\text{ACWR} = \text{ATL}/\text{CTL} \le 1{,}35$): **Alta**
-- `ATL >= 85` ou ($\text{CTL} \ge 15$ e $\text{ACWR} > 1{,}35$): **Sobrecarga**
-
----
-
-## 4. Curva de Stress 24h (0–100)
-
-### Estrutura dos Blocos
-- O dia é dividido em **48 blocos de 30 minutos** (`00:00` a `23:30`). Para o dia de **Hoje**, são avaliados apenas os blocos até o horário atual.
-
-### Regras por Bloco
-1. **Exclusão de Treinos (`.workout`):** qualquer bloco que sobreponha um treino registrado é marcado como `.workout` (`value = nil`) para que o esforço físico intencional não distorça o índice de stress fisiológico.
-2. **FC Fora de Treino (`.measured`):**
-   - Referência: $\text{FCR}_{\text{ref}} = \text{FCR do dia} \;\text{ou}\; \text{baseline FCR 30d} \;\text{ou}\; 60\text{ bpm}$.
-   - Elevação: $\Delta\text{FC} = \text{FC}_{\text{média do bloco}} - \text{FCR}_{\text{ref}}$.
-   - Stress base: $S_{\text{base}} = \text{clamp}((\Delta\text{FC} / 45{,}0) \cdot 100,\; 5,\; 100)$.
-3. **Modulação por `VFC (SDNN)`:**
-   - Se houver amostra de `VFC (SDNN)` dentro de $\pm 60\text{ min}$ do centro do bloco:
-     $$\Delta_{\text{VFC}} = \text{clamp}\left(-\frac{\text{VFC} - \text{VFC}_{\text{baseline}}}{\max(15,\; \text{VFC}_{\text{baseline}})} \cdot 25,\;\; -20,\;\; +20\right)$$
-   - `VFC (SDNN)` acima do baseline reduz o stress; abaixo do baseline eleva o stress.
-   - Valor do bloco: $\text{clamp}(\text{round}(S_{\text{base}} + \Delta_{\text{VFC}}),\; 0,\; 100)$.
-4. **Interpolação vs. `"Sem dados"`:**
-   - **Lacuna de exatamente 1 bloco (`30 min`)** cercada por dois blocos `.measured`: interpolação linear entre os vizinhos, marcada como `.interpolated`.
-   - **Lacuna de 2 ou mais blocos consecutivos (`>= 60 min`)** (ex.: relógio fora do pulso carregando) ou nas extremidades sem vizinhos: **não é inventada** — recebe `value = nil` e estado `.noData` (**`"Sem dados"`**).
+- **Regra de qualidade:** se `artifactRatio > 0.25` (fração elevada de batimentos anômalos) ou `< 20` diferenças sucessivas válidas, retorna `rmssdMs = nil` e `isHighAnomalyFlagged = (artifactRatio > 0.25)`, suspendendo o uso da época com mensagem neutra não diagnóstica.
+- **Isolamento absoluto:** séries de `ln(RMSSD)` e `ln(SDNN)` jamais compartilham médias, desvios-padrão ou priors.
 
 ---
 
-## 5. Bateria Corporal v2 — Arquitetura Fisiológica de 3 Fases (`5–100`)
+## 2. Camada 3: Baselines 7d/60d, Arranque Bayesiano (Lifelines) e Saturação Parassimpática (`BaselineEngine`)
 
-A Bateria Corporal opera na **escala estrita `5...100`** (piso `5`, teto `100`), em simulação sequencial de **blocos de 5 minutos** (`0...287`, até o bloco atual no dia de Hoje), 100% pura e determinística, somente leitura do HealthKit (jamais gravada de volta no Apple Saúde e sem `enableBackgroundDelivery`).
+### Tabela de Priors Demográficos — Coorte Lifelines (Tegegne et al., 2020)
+Lookup interpolado linearmente por idade e sexo biológico para $\text{RMSSD}_{\text{prior}}$ (`ms`):
 
-### Baselines Isolados de 7 e 60 Dias (`BaselineEngine`)
-Para evitar distorções entre métricas fisiológicas diferentes, o motor mantém séries **estritamente separadas** nos últimos 60 dias e nos últimos 7 dias:
-- **`ln(SDNN)` noturno (`sdnn60Mean`, `sdnn60StdDev`, `sdnn7Mean`, `sdnnValidDays`):** mediana de $\ln(\text{SDNN})$ apenas das amostras de `heartRateVariabilitySDNN` coletadas **dentro da janela de sono** da noite (se não houver leitura intra-sono, permanece `nil` — nunca fabricada).
-- **`ln(RMSSD)` noturno (`rmssd60Mean`, `rmssd60StdDev`, `rmssd7Mean`, `rmssdValidDays`):** mediana de $\ln(\text{RMSSD})$ calculada na Fase 3 a partir de `HKHeartbeatSeriesSample` dentro da janela de sono. **Regra crítica de isolamento:** uma noite em RMSSD **nunca** é comparada contra média/desvio-padrão de SDNN (nem vice-versa).
-- **`rhrNoite` (`rhr60Mean`, `rhr60StdDev`, `rhrValidDays`):** menor média de frequência cardíaca em janela de 30 minutos durante a janela de sono (fallback para `restingHeartRate` se não houver amostras intra-sono).
+| Faixa Etária | Ponto Médio | Feminino (`ms`) | Masculino (`ms`) |
+| :---: | :---: | :---: | :---: |
+| 20–24 | 22 | `52,1` | `47,6` |
+| 30–34 | 32 | `42,3` | `36,9` |
+| 40–44 | 42 | `33,9` | `29,0` |
+| 50–54 | 52 | `26,6` | `23,7` |
+| 60–64 | 62 | `20,5` | `19,1` |
+| 70–74 | 72 | `18,3` | `16,0` |
 
----
+- Fallback sem idade/sexo: **`36,0 ms`** para RMSSD (e prior conservador equivalente para SDNN, `1,15 × RMSSD_prior` ou fallback `42,0 ms`, estritamente separado).
 
-### Fase 1 — Recuperação Noturna (Fator $Q$ e Taxa de Carga)
+### Contração Empírica de Bayes (Cold-Start, $k = 4$ pseudonoites)
+Para $n < 30$ noites válidas na métrica ativa (`ln(RMSSD)` ou `ln(SDNN)`):
 
-1. **Escolha Segura da Fonte de VFC e Calibração (`14 noites`):**
-   - Se a noite possui `nightLnRMSSD` **e** `rmssdValidDays >= 14`: usa o par isolado de RMSSD e rotula **`VFC (RMSSD)`**.
-   - Caso contrário, se a noite possui `nightLnSDNN` **e** `sdnnValidDays >= 14`: usa o par isolado de SDNN e rotula **`VFC (SDNN)`**.
-   - Nos primeiros `< 14` dias válidos ou se a noite não teve leitura de VFC: aplica $z_{\text{HRV}} = 0$ (sem inventar valor) e exibe o badge discreto **`Calibrando (X/14 noites)`**.
+$$w_n = \frac{n}{n + 4}, \qquad \mu_{\text{post}} = w_n \cdot \bar{x}_n + (1 - w_n) \cdot \ln(\text{prior})$$
 
-2. **Z-scores Estabilizados (`7d + 60d`) e Mapeamento Linear:**
-   $$\text{hrvMix} = 0{,}5 \cdot \text{hrvNoite} + 0{,}5 \cdot \overline{\text{hrv}}_{7d}$$
-   $$z_{\text{HRV}} = \text{clamp}\left(\frac{\text{hrvMix} - \mu_{\text{HRV},60d}}{\max(\sigma_{\text{HRV},60d},\; 0{,}01)},\;\; -2{,}0,\;\; +2{,}0\right)$$
-   $$z_{\text{RHR}} = \text{clamp}\left(\frac{\mu_{\text{RHR},60d} - \text{rhrNoite}}{\max(\sigma_{\text{RHR},60d},\; 0{,}5)},\;\; -2{,}0,\;\; +2{,}0\right)$$
-   $$f(z) = \frac{z + 2{,}0}{4{,}0} \in [0,\; 1]$$
-   *(FC noturna menor que a média de 60 dias gera $z_{\text{RHR}} > 0$.)*
+$$\sigma_{\text{post}} = \max\left(0{,}05,\;\; \sqrt{w_n \cdot s_n^2 + (1 - w_n) \cdot 0{,}22^2}\right)$$
 
-3. **Componente de Sono ($S$) com Correção de Eficiência do Apple Watch:**
-   - **Horas dormidas (`hoursSlept`):** soma dos intervalos mesclados de `asleepCore + asleepDeep + asleepREM + asleepUnspecified`, priorizando o Apple Watch.
-   - **Eficiência real (`sleepEfficiency`):** calculada estritamente sobre estágios de sono do Apple Watch — **não usa `inBed`** (que o iPhone infla com tempo mexendo no celular):
-     $$e = \begin{cases} \frac{\text{asleepMinutes}}{\text{asleepMinutes} + \text{awakeMinutes}} & \text{se } \text{awakeMinutes} > 0 \\ 0{,}85 & \text{fallback quando } \text{asleepMinutes} > 0 \text{ e } \text{awakeMinutes} = 0 \end{cases}$$
-   - Com $\text{sleepTargetHours} = \max(\text{targetSleepMinutes}/60,\; 6{,}0)$ (padrão `8,0 h`):
-     $$S = 0{,}7 \cdot \min\left(\frac{\text{hoursSlept}}{\text{sleepTargetHours}},\; 1{,}0\right) + 0{,}3 \cdot \text{clamp}(e,\; 0,\; 1)$$
+- Para $n \ge 30$ noites válidas: transição automática para a **janela móvel pura de 60 dias** ($\mu_{60d},\; \sigma_{60d}$).
+- **Média aguda de 7 dias (`hrv7Valid`):** exige mínimo de **`4` leituras válidas** nos últimos 7 dias.
+- **SWC individual (Smallest Worthwhile Change):** faixa normal $\mu_{\text{post}} \pm 0{,}5\,\sigma_{\text{post}}$ em espaço log, exponenciando $e^x$ apenas para exibição em `ms`.
+- **Coeficiente de Variação semanal (`hrvWeeklyCVPercent`):** $\text{CV}_{7d} = 100 \cdot \sigma_{7d} / \mu_{7d}$ (em espaço log); valores **`> 8,0%`** sinalizam instabilidade autonômica discreta.
+- **Demais baselines móveis de 60 dias:** `rhrNoite` (média dos 30 min de menor FC no sono), `respiratoryRate`, `wristTemperature` e `sleepDuration`.
 
-4. **Fator de Recuperação ($Q$), Taxa Horária e Encadeamento Noturno:**
-   $$Q = 0{,}45 \cdot f(z_{\text{HRV}}) + 0{,}25 \cdot f(z_{\text{RHR}}) + 0{,}30 \cdot S$$
-   $$\text{chargeRatePerHour} = 4{,}0 + 10{,}0 \cdot Q \quad (\text{de } 4\text{ pts/h ruim até } 14\text{ pts/h ótima})$$
-   $$\text{totalNightCharge} = \text{hoursSlept} \times \text{chargeRatePerHour}$$
-   - **Ponto inicial (`bateriaAoDormir`):** último saldo `left` salvo do dia anterior no `DailySummaryCache` (`50` no primeiro uso).
-   - A carga noturna é distribuída proporcionalmente nos blocos de 5 minutos com `isSleep == true` (aplicando eventual porção de sono pré-meia-noite ao `startLevel` até o teto `100`, sem criar saltos artificiais durante o dia).
+### Detecção de Saturação Parassimpática
+Em indivíduos com FCR basal muito baixa (**`<= 52 bpm`**), se na noite atual ocorrer simultaneamente **`zHRV < -0,5`** e **`zRHR > +0,5`** (ou seja, a VFC caiu *junto* com a FCR noturna caindo ainda mais abaixo da média pessoal — bradicardia vagal), o motor marca `probableParasympatheticSaturation = true` e **anula a penalização negativa de `zHRV`** (`effectiveZHRV = max(0, zHRV)`) no cálculo de $M_{\text{ANS}}$.
 
 ---
 
-### Fase 2 — Descarga e Repouso Diurno (Blocos de 5 Minutos + TRIMP de Banister)
+## 3. Camada 4A: Motor de Stress 5 min Desacoplado por `aHR` + EPOC (`StressEngine`)
 
-Com $\text{rhrBase} = \mu_{\text{RHR},60d} \;\text{ou}\; \text{rhrNoite} \;\text{ou}\; \text{FCR} \;\text{ou}\; 60\text{ bpm}$ e $\text{FC}_{\text{máx}}$ resolvida na prioridade: **maior FC em treinos nos últimos 30 dias $\to$ `UserGoals.maxHeartRateBpm` editada $\to$ $220 - \text{idade}$ $\to$ fallback `190 bpm`**:
+Opera nativamente sobre os blocos de **5 minutos** (`FiveMinuteActivityBlock` com `avgHeartRateBpm`, `steps`, `isSleep`, `isWorkout`) e agrega de forma compatível para os 48 blocos de 30 min exibidos na aba `Stress`:
 
-- **TRIMP de Banister por bloco de `5 min`:**
-  $$\text{HR}_r = \text{clamp}\left(\frac{\text{FC} - \text{rhrBase}}{\max(\text{FC}_{\text{máx}} - \text{rhrBase},\; 20{,}0)},\;\; 0,\;\; 1\right)$$
-  $$\text{TRIMP}_{5\text{m}} = \begin{cases} 5{,}0 \cdot \text{HR}_r \cdot 0{,}86 \cdot e^{1{,}67 \cdot \text{HR}_r} & \text{sexo feminino} \\ 5{,}0 \cdot \text{HR}_r \cdot 0{,}64 \cdot e^{1{,}92 \cdot \text{HR}_r} & \text{sexo masculino ou não informado} \end{cases}$$
-
-Para cada bloco de 5 minutos **acordado** (`isSleep == false`) em ordem cronológica (mantendo o contador `consecutiveRestBlocks`):
-
-1. **Atividade (`isWorkout == true` ou `steps > 300`):**
-   - Zera `consecutiveRestBlocks`.
-   - Com leitura de FC: $\Delta = \min(-0{,}20,\; -0{,}22 \cdot \text{TRIMP}_{5\text{m}})$ — **correção:** atividade leve nunca drena menos que o basal `-0,20`.
-   - Sem leitura de FC: fallback seguro $\Delta = -\min(1{,}5,\; 0{,}35 + \text{steps} \cdot 0{,}0012)$.
-2. **Estresse Fisiológico Parado (`FC > rhrBase + 20` e `steps < 50`):**
-   - Zera `consecutiveRestBlocks`.
-   - **Correção do bug `if/else`:** soma o estresse **ao** custo basal:
-     $$\Delta = -0{,}20 - 0{,}05 \cdot (\text{FC} - \text{rhrBase} - 20{,}0)$$
-     Assim, mesmo na faixa `+20...+24 bpm`, o estresse parado drena estritamente mais que o basal `-0,20`.
-3. **Repouso Profundo Sustentado (`FC <= rhrBase + 8` e `steps < 20`):**
-   - Incrementa `consecutiveRestBlocks`.
-   - Somente após **`>= 4` blocos consecutivos (`>= 20 min`)**:
-     - Modo padrão (**`allowAwakeMicroRecharge == false`**): $\Delta = -0{,}05$ (desacelera fortemente a queda, mas **nunca** sobe sem dormir).
-     - Modo opcional (**`allowAwakeMicroRecharge == true`**): $\Delta = +0{,}10$ (`+1,2 pt/h`).
-   - Antes de 4 blocos consecutivos: $\Delta = -0{,}20$.
-4. **Custo Basal Acordado ou Relógio Fora do Pulso (sem FC):**
-   - Zera `consecutiveRestBlocks`; $\Delta = -0{,}20$ (`16h` acordado = `192` blocos $\approx -38{,}4\text{ pts}$).
-
-Em cada passo sequencial:
-$$\text{level}_t = \text{clamp}(\text{level}_{t-1} + \Delta_t,\;\; 5{,}0,\;\; 100{,}0)$$
-- `Charged` e `Drained` contabilizam exclusivamente os deltas **efetivamente aplicados** após saturação no piso `5` e teto `100`.
-- `Left` é **estritamente igual** ao `level` do último bloco da `batteryTimeline` (`5...100`).
+1. **FC Metabólica Esperada pelos Passos:**
+   $$\text{HR}_{\text{met}} = \text{RHR}_{\text{base}} + \min(45{,}0,\; \text{steps} \times 0{,}065)$$
+2. **Buffer de Decaimento EPOC Pós-Treino (30 minutos):**
+   Nos $t \in [0, 30]\text{ min}$ após o encerramento de um treino, aplica-se um buffer exponencial decrescente a partir de $\sim 18\text{ bpm}$ (modulado pela intensidade do treino):
+   $$\text{epocBuffer}(t) = 18{,}0 \cdot f_{\text{int}} \cdot e^{-t / 15{,}0}$$
+   Isso evita que a recuperação cardiovascular pós-corrida ou musculação seja classificada falsamente como estresse mental.
+3. **Frequência Cardíaca Adicional (`aHR` — resíduo simpático não metabólico):**
+   $$\text{aHR} = \max\big(0,\;\; \text{FC}_{\text{média}} - (\text{HR}_{\text{met}} + \text{epocBuffer})\big)$$
+4. **Índice de Stress $S(t) \in [0, 100]$:**
+   - Normalizado frente à reserva cardíaca individual ($\text{FC}_{\max} - \text{RHR}_{\text{base}}$):
+     $$S_{\text{base}} = \text{clamp}\left(8{,}0 + 92{,}0 \cdot \frac{\text{aHR}}{\max(40{,}0,\; 0{,}32 \cdot (\text{FC}_{\max} - \text{RHR}_{\text{base}}))},\;\; 5,\;\; 100\right)$$
+   - Modulado por qualquer leitura de `VFC (SDNN)` disponível dentro de **$\pm 90\text{ min}$** (VFC acima do baseline reduz $S(t)$ em até `-20`; abaixo eleva em até `+20`).
+   - Blocos `.workout` permanecem separados como esforço físico intencional.
+   - **Lacunas sem FC:** interpola apenas lacunas curtas de até **`15 min` (`<= 3` blocos de 5 min)**; lacunas maiores permanecem `.noData` (**`"Sem dados"`**) sem criar pontes artificiais.
+   - Também calcula o stress nos blocos de sono (`isSleep == true`) para acionar o freio de dominância simpática na Bateria Corporal.
 
 ---
 
-### Fase 3 — RMSSD via `HKHeartbeatSeriesSample` (`RMSSDEngine`)
+## 4. Camada 4B: Bateria Corporal Híbrida Stock-and-Flow 5 min (`BodyBatteryEngine`)
 
-Para o dia selecionado (e de forma incremental para noites recentes ainda não presentes no `DailySummaryCache`, jamais disparando 90 consultas pesadas na abertura do app):
-1. Lê amostras `HKHeartbeatSeriesSample` na janela de sono usando `HKHeartbeatSeriesQuery` (com guarda `hasResumed` contra double-resume).
-2. Percorre os batimentos em ordem cronológica:
-   - Quando `precededByGap == true`: **quebra a sequência** (não calcula intervalo RR atravessando a lacuna).
-   - Calcula intervalos $\text{RR}_k = (t_k - t_{k-1}) \times 1000\text{ ms}$.
-   - Descarta qualquer $\text{RR}_k \notin [300,\; 2000]\text{ ms}$ e quebra a sequência adjacente.
-   - Entre RRs consecutivos válidos, descarta qualquer diferença sucessiva com $|\text{RR}_i - \text{RR}_{i-1}| / \text{RR}_{i-1} > 0{,}20$ (`> 20%`).
-   - Exige **pelo menos `20` diferenças sucessivas válidas**; caso contrário retorna `nil`.
-3. Calcula:
-   $$\text{RMSSD} = \sqrt{\frac{1}{M}\sum_{j=1}^{M} (\text{RR}_{j} - \text{RR}_{j-1})^2}\quad [\text{ms}]$$
-4. Toma a mediana de $\ln(\text{RMSSD})$ das séries válidas da noite e só ativa a fonte **`VFC (RMSSD)`** no cálculo de $z_{\text{HRV}}$ quando o histórico isolado de RMSSD atingir `>= 14` noites válidas.
+Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{ h}$) na escala estrita **`[5, 100]`** com fonte única de verdade (`left == timeline.last?.level`).
 
----
+### Constantes Calibradas
+| Constante | Valor | Papel Fisiológico |
+| :--- | :---: | :--- |
+| `k_basal` | `1,6 pts/h` | Custo metabólico/vigília basal |
+| `k_stress` | `7,5 pts/h` | Penalização convexa de stress elevado |
+| `k_ex` | `0,28 pts/TRIMP` | Drenagem de exercício, escalada por `fitnessScale` |
+| `k_sleep` | `12,5 pts/h` | Taxa base de recarga no sono |
+| `k_rest` | `3,5 pts/h` | Micro-recarga opcional em repouso profundo acordado |
 
-## 6. Zonas Cardíacas (Z1 a Z5)
+- **Escala de Condicionamento Aeróbio (`CTL 28d`):**
+  $$\text{fitnessScale} = \text{clip}\big(1{,}0 - (\text{CTL}_{28d} - 40{,}0)\cdot 0{,}004,\;\; 0{,}78,\;\; 1{,}18\big)$$
 
-### Entradas
-- Amostras de frequência cardíaca (`bpm`) registradas durante o intervalo do treino (`[startDate, endDate]`), ordenadas cronologicamente.
-- **Frequência Cardíaca Máxima configurável (`maxHeartRateBpm`)** em `UserGoals` (padrão: **`190 bpm`**, ajustável entre `120` e `230 bpm` na tela de Perfil/Metas).
+### Multiplicador Autonômico ($M_{\text{ANS}}$), Saturação e Circadiano
+- **Convenção explícita de sinal:** $z_{\text{HRV}} > 0$ = VFC acima da média; $z_{\text{RHR}} = (\mu_{\text{RHR},60d} - \text{rhrNoite}) / \max(\sigma_{\text{RHR},60d},\; 1{,}5) > 0$ = FC noturna **abaixo** da média (melhor recuperação, aumenta $M_{\text{ANS}}$; FC mais alta gera $z_{\text{RHR}} < 0$ e reduz $M_{\text{ANS}}$):
+  $$M_{\text{ANS}} = \text{clip}\big(1{,}0 + 0{,}22 \cdot z_{\text{HRV,eff}} + 0{,}18 \cdot z_{\text{RHR}},\;\; 0{,}25,\;\; 1{,}35\big)$$
+  onde $z_{\text{HRV,eff}} = \max(0, z_{\text{HRV}})$ quando `probableParasympatheticSaturation == true`.
+- **Saturação suave** com $\tilde{B} = (B - 5) / 95 \in [0, 1]$:
+  $$\text{sat}_{\text{charge}} = \text{clip}\!\left(1{,}15 \cdot \left(\max(0,\; 1 - \tilde{B}^{2{,}2})\right)^{0{,}55},\;\; 0,\;\; 1\right)$$
+  $$\text{sat}_{\text{drain}} = \begin{cases} (\tilde{B}/0{,}15)^{0{,}5} & \text{se } \tilde{B} < 0{,}15 \\ 1{,}0 & \text{caso contrário} \end{cases}$$
+- **Modulação circadiana** ancorada ao horário habitual de acordar (fallback `07:00` local):
+  $$C(t) = 1{,}0 + 0{,}15 \cdot \sin\!\left(\frac{2\pi (\text{hoursSinceWake} - 2{,}0)}{24{,}0}\right)$$
 
-### Faixas Percentuais
-Com $f = \text{FC} / \text{FC}_{\text{máx}}$:
+### As 6 Leis de Fluxo por Bloco de 5 min ($\Delta t = 1/12\text{ h}$)
+1. **Sono / Sesta com Baixo Stress (`isSleep == true` e $S < 35$):**
+   - $m_{\text{stage}} = 1{,}25$ (primeira metade / `asleepDeep`), $0{,}95$ (segunda metade / `asleepREM` ou `asleepCore`), $m_{\text{nap}} = 0{,}65$ para sestas diurnas (`15 min` a `3 h`).
+   - $\Delta B = +k_{\text{sleep}} \cdot m_{\text{stage}} \cdot M_{\text{ANS}} \cdot \text{sat}_{\text{charge}} \cdot (1 - S/70) \cdot \Delta t$
+2. **Sono sob Dominância Simpática (`isSleep == true` e $S \ge 35$, ex.: álcool, estresse agudo noturno):**
+   - Paralisa recarga e aplica desgaste suave: $\Delta B = -2{,}0 \cdot ((S - 35)/65) \cdot \text{sat}_{\text{drain}} \cdot \Delta t$.
+3. **Exercício Físico (`isWorkout == true` ou `steps > 300`):**
+   - TRIMP de Banister do bloco de 5 min + componente neuromuscular se modalidade de força/HIIT/Core (fallback seguro via passos sem FC).
+   - $\Delta B = -(k_{\text{basal}}\Delta t + k_{\text{ex}}\cdot \text{fitnessScale}\cdot \text{TRIMP}_{5m}) \cdot \text{sat}_{\text{drain}}$.
+4. **Vigília em Repouso Profundo Sustentado ($S \le 25$ e `steps < 20` por $\ge 4$ blocos seguidos = `20 min`):**
+   - `allowAwakeMicroRecharge == true`: $\Delta B = +k_{\text{rest}} \cdot ((25 - S)/25) \cdot M_{\text{ANS}} \cdot \text{sat}_{\text{charge}} \cdot \Delta t$.
+   - `allowAwakeMicroRecharge == false` (padrão): $\Delta B = -(0{,}35 \cdot k_{\text{basal}}) \cdot \text{sat}_{\text{drain}} \cdot \Delta t$ (desacelera a queda sem jamais subir acordado).
+5. **Vigília Normal / Stress ($S > 25$ ou repouso não sustentado):**
+   - $s_n = \max(0, (S - 25)/75)$
+   - $\Delta B = -(k_{\text{basal}}\cdot C(t) + k_{\text{stress}}\cdot s_n^{1{,}35}) \cdot \text{sat}_{\text{drain}} \cdot \Delta t$.
+6. **Relógio Fora do Pulso (`.noData`):**
+   - Lacunas diurnas `< 2h`: taxa basal + fator de passos do iPhone, reduzindo a confiança do sinal.
+   - Lacunas noturnas `> 25%` sem FC/sono: atenua recarga e sinaliza `confidenceLevel = .low`.
 
-| Zona | Rótulo | Faixa de `% FC Máx` | Classificação |
-| :--- | :--- | :---: | :--- |
-| **Z1** | Recuperação | `50–60%` | $f < 0{,}60$ (inclui aquecimento e descanso abaixo de `50%`) |
-| **Z2** | Aeróbico Leve | `60–70%` | $0{,}60 \le f < 0{,}70$ |
-| **Z3** | Tempo | `70–80%` | $0{,}70 \le f < 0{,}80$ |
-| **Z4** | Limiar | `80–90%` | $0{,}80 \le f < 0{,}90$ |
-| **Z5** | Máximo | `90–100%+` | $f \ge 0{,}90$ |
-
-### Cálculo de Tempo por Zona e Limite de Lacuna
-Para cada amostra $i$ com instante $t_i$ (e $t_{i+1}$ sendo a próxima amostra ou `workoutEnd` na última amostra):
-
-$$\Delta t_i = \min\big(60\text{ s},\; \max(0,\; t_{i+1} - t_i)\big)$$
-
-- O limite máximo de **`60 segundos`** por intervalo impede que uma queda de sinal do sensor óptico (ex.: 5 minutos sem leitura) infle artificialmente o tempo de uma única zona.
-- O percentual de cada zona é normalizado sobre o tempo total válido contabilizado:
-
-$$\text{Percentual}_z = \frac{T_z}{\sum_{k=1}^{5} T_k} \times 100\%$$
-
-- **Caso de borda (sem amostras de FC):** retorna as 5 zonas (`Z1` a `Z5`) com faixas de `bpm` calculadas, duração `0h 00m` e `0%` (garantia de zero `NaN`).
-
----
-
-## 7. Baseline por Esporte e Recuperação Cardíaca
-
-### Baseline por Esporte (Janela de 90 Dias)
-- Para um treino alvo de modalidade `activityTypeCode`, o motor filtra treinos anteriores da **mesma modalidade** (`id != target.id`) ocorridos nos **90 dias anteriores** (`target.startDate - 90d <= startDate < target.startDate`).
-- **Mínimo obrigatório:** **`3 treinos anteriores`** compatíveis.
-  - Se houver `< 3` treinos compatíveis: `hasBaseline = false`, exibindo explicitamente o estado **`"Sem baseline"`** com a contagem atual (`X de 3`).
-  - Se houver `>= 3` treinos compatíveis: calcula a média histórica e o delta do treino atual para:
-    - **Duração:** $\Delta\% = \frac{\text{duração} - \bar{d}}{\bar{d}} \times 100$
-    - **Calorias Ativas:** $\Delta\% = \frac{\text{kcal} - \bar{e}}{\bar{e}} \times 100$
-    - **FC Média:** $\Delta\text{bpm} = \text{FC}_{\text{média}} - \overline{\text{FC}}$
-    - **Distância (quando aplicável):** $\Delta\% = \frac{\text{dist} - \bar{s}}{\bar{s}} \times 100$
-  - Todas as divisões verificam denominador $> 0$ para evitar `NaN` ou `Infinity`.
-
-### Recuperação Cardíaca (1 Minuto Pós-Treino)
-1. **Fonte primária (`Apple Saúde (1 min)`):** leitura direta de `HKQuantityType(.heartRateRecoveryOneMinute)` na janela próxima ao encerramento do treino (`[endDate - 1 min, endDate + 15 min]`).
-2. **Fallback calculado (`Calculado via FC pós-treino`):** quando não existe amostra nativa de recuperação, o motor busca amostras de `heartRate` nos 2 minutos após o encerramento e estima a queda em `bpm`:
-   - $\text{FC}_{\text{fim}}$ = média das amostras em `endDate ± 15 s`
-   - $\text{FC}_{+1\text{m}}$ = média das amostras em `(endDate + 60 s) ± 15 s`
-   - $\text{Recuperação} = \max(0,\; \text{FC}_{\text{fim}} - \text{FC}_{+1\text{m}})$
-3. **Sem leitura:** se não houver amostra nativa nem amostras válidas nas duas janelas pós-treino, retorna `nil` (**`"Sem leitura pós-treino"`**).
+### Saída Explicável
+- `sleepGain` ($\Delta B_{\text{sleep}}$), `napGain`, `workoutDrain`, `stressDrain`, `basalDrain`.
+- `confidenceLevel`: `.high`, `.medium`, `.low` ou `.calibrating(days, target)`.
+- `topContributors`: os 3 maiores fatores do dia (ex.: `Sono +62`, `Treino -24`, `Stress -16`).
+- `divergenceHighlight`: alerta neutro de divergência (ex.: sono longo com VFC abaixo da faixa, stress noturno alto, saturação parassimpática ou artefatos R-R elevados).
 
 ---
 
-## 8. Históricos de 7, 30 e 90 Dias e Regra de Tendência
+## 5. Sleep Score — 5 Pilares Calibrados (`SleepScoreEngine`, `0–100`)
 
-### Preservação de Lacunas (`"Sem dados"`)
-- Ao montar séries históricas de `7`, `30` ou `90` dias (`HistoryEngine`), toda a grade cronológica diária é preservada, mas dias sem leitura em sinais fisiológicos (**Sono**, **`VFC (SDNN)`**, **FC no Sono/Repouso**, **Frequência Respiratória**, **Temperatura do Pulso** e **Stress**) permanecem explicitamente como `nil` (**`"Sem dados"`**).
-- Esses dias **nunca** são preenchidos com `0`, não entram no cálculo de média/mínimo/máximo e quebram a linha contínua do gráfico para evitar interpolação enganosa em períodos sem uso do relógio.
+1. **Duração vs. Meta (`35%`):** razão `totalAsleepMinutes / sleepTargetMinutes` (`100` entre `100%–115%` da meta).
+2. **Eficiência Real do Apple Watch (`15%`):** estritamente `asleep / (asleep + awake)` (JAMAIS usa `inBed`; fallback `0,85` sem registro de `awake`).
+3. **Arquitetura de Estágios (`15%`):** alvo combinado `REM + Profundo` ajustado para **`30%–45%`** (compensando a subestimação conhecida do pulso em sono profundo).
+4. **Índice de Recuperação — `Recovery Index` (`20%`):** calcula quantas horas de sono restaram **após o instante do mínimo suavizado da FC noturna** (`hoursAfterMinHR`). $\ge 6\text{h}$ = `100`; mínimo tardio (1–2h antes de acordar, típico de refeição pesada ou álcool) reduz proporcionalmente a nota até o piso `15`.
+5. **Regularidade Circadiana (`15%`):** desvio absoluto do horário de dormir (`bedtimeStart`, com envolvimento circular na meia-noite) frente à mediana dos últimos 14 dias: $\le 30\text{ min}$ = `100`; `30–90 min` = `100 → 60`; $> 90\text{ min}$ = penalização acentuada. Redistribuído automaticamente se houver `< 4` noites válidas.
 
-### Tendência do Período (`trendDeltaText`)
-- Divide-se a janela selecionada (`7`, `30` ou `90` dias) em duas metades cronológicas iguais: **metade anterior** ($H_1$) e **metade recente** ($H_2$).
-- Calcula-se a média apenas sobre os dias válidos de cada metade ($\bar{x}_{H_1}$ e $\bar{x}_{H_2}$). Quando ambas as metades possuem ao menos 1 dia válido e $|\bar{x}_{H_1}| > 0$:
-  $$\Delta\% = \frac{\bar{x}_{H_2} - \bar{x}_{H_1}}{|\bar{x}_{H_1}|} \times 100\%$$
-- Para **Temperatura do Pulso**, a tendência é exibida em desvio absoluto ($\bar{x}_{H_2} - \bar{x}_{H_1}$ em `°C`).
-- Para **Tags do Journal**, a tendência compara a diferença absoluta de dias marcados entre a metade recente e a metade anterior.
+---
+
+## 6. Fadiga / TRIMP Bloco a Bloco & EWMA 7d/28d (`FatigueEngine`)
+
+- **Banister TRIMP integrado amostra a amostra / bloco a bloco:**
+  $$\text{HR}_r = \text{clip}\!\left(\frac{\text{FC} - \text{RHR}}{\max(\text{FC}_{\max} - \text{RHR},\; 20)},\; 0,\; 1\right)$$
+  $$\text{TRIMP}_{\Delta t} = \begin{cases} \Delta t \cdot \text{HR}_r \cdot 0{,}86 \cdot e^{1{,}67\,\text{HR}_r} & \text{feminino} \\ \Delta t \cdot \text{HR}_r \cdot 0{,}64 \cdot e^{1{,}92\,\text{HR}_r} & \text{masculino / não informado} \end{cases}$$
+  A integração por segmento preserva a convexidade exponencial (evitando a subestimação de ~13–15% em treinos intervalados causada por usar apenas a FC média da sessão).
+- **Modulador Neuromuscular para Força / Anaeróbico:** em Musculação (`0,55 u.a./min`), Treino Funcional (`0,45`), HIIT (`0,40`) e Core (`0,35`), soma carga neuromuscular escalada opcionalmente por `sRPE` (`sRPE / 6`).
+- **EWMA de Carga:** $\alpha_{\text{ATL}} = 2/(7+1) = 0{,}25$ e $\alpha_{\text{CTL}} = 2/(28+1) \approx 0{,}06897$. A razão **ATL/CTL** é exibida exclusivamente como **contexto de progressão de carga** (nunca como promessa de previsão de lesão).
+
+---
+
+## 7. Radar de Sobrecarga Fisiológica Anti-Falso-Alarme $\ge 2 \times 2$ (`PhysiologicalRadarEngine`)
+
+Monitora 4 biomarcadores noturnos independentes contra seus baselines de 60 dias:
+1. **FCR noturna** (desfavorável: $> \mu + 1{,}0\,\sigma$)
+2. **VFC noturna** (desfavorável: $< \mu - 1{,}0\,\sigma$, respeitando isolamento RMSSD/SDNN e neutralizada em saturação parassimpática)
+3. **Temperatura do Pulso** (desfavorável: $> \mu + 1{,}0\,\sigma$)
+4. **Frequência Respiratória** (desfavorável: $> \mu + 1{,}0\,\sigma$)
+
+- **Regra $\ge 2 \times 2$:** só aciona `.elevatedLoad(markers, consecutiveNights)` quando **pelo menos 2 biomarcadores independentes** estiverem simultaneamente fora da faixa normal (`> 1,0 SD` na direção desfavorável) por **pelo menos 2 noites consecutivas**.
+- Copy estritamente de bem-estar, nunca diagnóstica.
+
+---
+
+## 8. Índice de Hooper (`JournalModels`), Zonas Cardíacas, Baseline por Esporte e Históricos
+
+- **Índice de Hooper (`HooperCheckIn`, 1–7):** 4 itens opcionais (`Fadiga`, `Estresse`, `Dor muscular`, `Qualidade do sono`, soma `4–28`), armazenados de forma retrocompatível no `DailyJournalEntry` e enviados de forma anonimizada ao Assistente de IA.
+- **Zonas Cardíacas (`Z1–Z5`):** faixas de `50–60%`, `60–70%`, `70–80%`, `80–90%`, `90–100%+` da `FC máx` com limite de `60 s` por intervalo entre amostras.
+- **Baseline por Esporte (`90d`, mínimo 3 sessões) e Recuperação Cardíaca (1 min pós-treino):** mantidos intactos em `ActivityEngine`.
+- **Históricos 7/30/90 dias (`HistoryEngine`):** dias sem leitura permanecem `nil` (`"Sem dados"`) sem preenchimento falso com zero.

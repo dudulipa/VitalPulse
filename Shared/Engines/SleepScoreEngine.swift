@@ -1,12 +1,26 @@
 import Foundation
 
+/// Motor de Sleep Score (0–100) calibrado com 5 pilares (Motores v3):
+/// 1. Duração vs. Meta (`35%`)
+/// 2. Eficiência real do Apple Watch (`15%`, estritamente `asleep / (asleep + awake)`, NUNCA `inBed`)
+/// 3. Arquitetura de estágios (`15%`, alvo `REM + Profundo` ajustado para `30%–45%`)
+/// 4. Índice de Recuperação — `Recovery Index` (`20%`, horas de sono restantes após o mínimo da FC noturna)
+/// 5. Regularidade Circadiana (`15%`, desvio do horário de dormir vs. mediana dos últimos 14 dias)
 struct SleepScoreEngine: Sendable {
     static let defaultTargetSleepMinutes: Int = 480 // 8h 00m
+    static let weightDuration: Double = 0.35
+    static let weightEfficiency: Double = 0.15
+    static let weightArchitecture: Double = 0.15
+    static let weightRecoveryIndex: Double = 0.20
+    static let weightRegularity: Double = 0.15
+    static let minimumRegularityHistoryNights: Int = 4
 
     static func compute(
         rawMetrics: RawDayMetrics,
         baselines: BaselineReport,
-        targetSleepMinutes: Int = defaultTargetSleepMinutes
+        targetSleepMinutes: Int = defaultTargetSleepMinutes,
+        history: [DailyBaselineSample] = [],
+        calendar: Calendar = .current
     ) -> SleepScoreResult {
         let sleep = rawMetrics.sleepSummary
         let safeTarget = max(60, targetSleepMinutes)
@@ -24,22 +38,35 @@ struct SleepScoreEngine: Sendable {
                 inputsBreakdown: [
                     MetricInputItem(label: "Sono registrado", value: "0h 00m (sem registros na janela)"),
                     MetricInputItem(label: "Meta configurada", value: RawSleepSummary.formatDuration(minutes: safeTarget))
-                ]
+                ],
+                regularityScore: nil
             )
         }
 
-        // 1. Duração total (peso 45%)
+        // 1. Duração vs. Meta (35%)
         let durationRatio = Double(sleep.totalAsleepMinutes) / Double(safeTarget)
         let durationRaw: Double
         if durationRatio <= 1.0 {
-            durationRaw = clamp(durationRatio * 100.0, min: 0, max: 100)
+            durationRaw = clamp(durationRatio * 100.0, min: 0.0, max: 100.0)
         } else if durationRatio <= 1.15 {
             durationRaw = 100.0
         } else {
-            durationRaw = clamp(100.0 - (durationRatio - 1.15) * 80.0, min: 70, max: 100)
+            durationRaw = clamp(100.0 - (durationRatio - 1.15) * 80.0, min: 70.0, max: 100.0)
         }
 
-        // 2. Arquitetura de estágios REM + Profundo (peso 25%, redistribuído se só Unspecified)
+        // 2. Eficiência real do Apple Watch (15% — NUNCA usa `inBed`)
+        let efficiency = NightRecoveryMetrics.computeSleepEfficiency(
+            asleepMinutes: sleep.totalAsleepMinutes,
+            awakeMinutes: sleep.awakeMinutes
+        )
+        let efficiencyRaw: Double
+        if efficiency >= 0.92 {
+            efficiencyRaw = 100.0
+        } else {
+            efficiencyRaw = clamp(((efficiency - 0.65) / 0.27) * 100.0, min: 0.0, max: 100.0)
+        }
+
+        // 3. Arquitetura de estágios (15% — faixa-alvo 30%–45% compensando subestimação de Deep no pulso)
         let restorativeMinutes = sleep.remMinutes + sleep.deepMinutes
         let hasStageBreakdown = restorativeMinutes > 0 || sleep.coreMinutes > 0
         let architectureRaw: Double?
@@ -47,71 +74,137 @@ struct SleepScoreEngine: Sendable {
         if hasStageBreakdown {
             let prop = Double(restorativeMinutes) / Double(sleep.totalAsleepMinutes)
             restorativePct = prop * 100.0
-            if prop >= 0.35 && prop <= 0.45 {
+            if prop >= 0.30 && prop <= 0.45 {
                 architectureRaw = 100.0
-            } else if prop < 0.35 {
-                architectureRaw = clamp((prop / 0.35) * 100.0, min: 20, max: 100)
+            } else if prop < 0.30 {
+                architectureRaw = clamp((prop / 0.30) * 100.0, min: 20.0, max: 100.0)
             } else {
-                architectureRaw = clamp(100.0 - ((prop - 0.45) / 0.30) * 35.0, min: 65, max: 100)
+                architectureRaw = clamp(100.0 - ((prop - 0.45) / 0.30) * 35.0, min: 65.0, max: 100.0)
             }
         } else {
             architectureRaw = nil
             restorativePct = nil
         }
 
-        // 3. Eficiência / fragmentação (peso 15%)
-        let windowTotal = max(1, sleep.totalAsleepMinutes + sleep.awakeMinutes)
-        let efficiency = Double(sleep.totalAsleepMinutes) / Double(windowTotal)
-        let efficiencyRaw: Double
-        if efficiency >= 0.92 {
-            efficiencyRaw = 100.0
+        // 4. Índice de Recuperação — Recovery Index (20%)
+        // Calcula quantas horas de sono restaram após o instante de mínimo da FC noturna.
+        let minHRPoint: (time: Date, bpm: Double)? = {
+            if let t = rawMetrics.nightRecovery?.minSleepHRTime,
+               let bpm = rawMetrics.nightRecovery?.minSleepHRBpm {
+                return (t, bpm)
+            }
+            return NightRecoveryMetrics.computeMinSleepHRPoint(
+                samples: rawMetrics.heartRateSamples,
+                sleepStart: sleep.bedtimeStart,
+                sleepEnd: sleep.wakeTimeEnd
+            )
+        }()
+
+        let hoursAfterMinHR: Double?
+        let recoveryRaw: Double?
+        if let minPt = minHRPoint, let wakeEnd = sleep.wakeTimeEnd, wakeEnd >= minPt.time {
+            let remainingHours = max(0.0, wakeEnd.timeIntervalSince(minPt.time) / 3600.0)
+            hoursAfterMinHR = remainingHours
+            if remainingHours >= 6.0 {
+                recoveryRaw = 100.0
+            } else {
+                recoveryRaw = clamp((remainingHours / 6.0) * 100.0, min: 15.0, max: 100.0)
+            }
         } else {
-            efficiencyRaw = clamp(((efficiency - 0.65) / 0.27) * 100.0, min: 0, max: 100)
+            hoursAfterMinHR = nil
+            // Fallback transparente quando não há série temporal intra-sono de FC (ex.: dados resumidos)
+            var fallbackComponents: [Double] = []
+            let sleepHRBaseline = baselines.sleepHeartRateBpm.mean
+                ?? baselines.restingHeartRateBpm.mean
+                ?? 58.0
+            if let sleepHR = rawMetrics.sleepHeartRateAvgBpm ?? rawMetrics.restingHeartRateBpm {
+                let delta = sleepHRBaseline - sleepHR
+                fallbackComponents.append(clamp(75.0 + delta * 5.0, min: 20.0, max: 100.0))
+            }
+            let hrvBaseline = baselines.hrvSdnnMs.mean ?? 55.0
+            if let hrv = rawMetrics.hrvAverageMs {
+                let ratio = hrv / max(15.0, hrvBaseline)
+                fallbackComponents.append(clamp(75.0 + (ratio - 1.0) * 60.0, min: 20.0, max: 100.0))
+            }
+            recoveryRaw = fallbackComponents.isEmpty
+                ? nil
+                : (fallbackComponents.reduce(0.0, +) / Double(fallbackComponents.count))
         }
 
-        // 4. Recuperação fisiológica noturna (peso 15%, redistribuído se faltarem sinais)
-        var recoveryComponents: [Double] = []
-        let sleepHRBaseline = baselines.sleepHeartRateBpm.mean
-            ?? baselines.restingHeartRateBpm.mean
-            ?? 58.0
-        if let sleepHR = rawMetrics.sleepHeartRateAvgBpm ?? rawMetrics.restingHeartRateBpm {
-            let delta = sleepHRBaseline - sleepHR
-            let hrRec = clamp(75.0 + delta * 5.0, min: 20, max: 100)
-            recoveryComponents.append(hrRec)
+        // 5. Regularidade Circadiana (15% — desvio absoluto do horário de dormir vs. mediana dos últimos 14 dias)
+        let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
+        let prior14Bedtimes: [Double] = {
+            if !history.isEmpty {
+                return history
+                    .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
+                    .sorted { $0.date < $1.date }
+                    .suffix(14)
+                    .compactMap(\.bedtimeOffsetMinutes)
+                    .filter(\.isFinite)
+            }
+            return []
+        }()
+
+        let medianBedtime14: Double?
+        let validBedtimeCount: Int
+        if prior14Bedtimes.count >= minimumRegularityHistoryNights {
+            medianBedtime14 = NightRecoveryMetrics.median(prior14Bedtimes)
+            validBedtimeCount = prior14Bedtimes.count
+        } else if baselines.recoveryBaselines.bedtime14dValidNights >= minimumRegularityHistoryNights,
+                  let med = baselines.recoveryBaselines.medianBedtimeOffset14dMinutes {
+            medianBedtime14 = med
+            validBedtimeCount = baselines.recoveryBaselines.bedtime14dValidNights
+        } else {
+            medianBedtime14 = nil
+            validBedtimeCount = max(prior14Bedtimes.count, baselines.recoveryBaselines.bedtime14dValidNights)
         }
 
-        let hrvBaseline = baselines.hrvSdnnMs.mean ?? 55.0
-        if let hrv = rawMetrics.hrvAverageMs {
-            let ratio = hrv / max(15.0, hrvBaseline)
-            let hrvRec = clamp(75.0 + (ratio - 1.0) * 60.0, min: 20, max: 100)
-            recoveryComponents.append(hrvRec)
+        let bedtimeDeviationMinutes: Double?
+        let regularityRaw: Double?
+        if let bedStart = sleep.bedtimeStart,
+           let medianOffset = medianBedtime14,
+           validBedtimeCount >= minimumRegularityHistoryNights {
+            let todayOffset = NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight(bedStart, calendar: calendar)
+            let deviation = abs(todayOffset - medianOffset)
+            bedtimeDeviationMinutes = deviation
+            if deviation <= 30.0 {
+                regularityRaw = 100.0
+            } else if deviation <= 90.0 {
+                regularityRaw = clamp(100.0 - ((deviation - 30.0) / 60.0) * 40.0, min: 60.0, max: 100.0)
+            } else {
+                regularityRaw = clamp(60.0 - ((deviation - 90.0) / 90.0) * 45.0, min: 15.0, max: 60.0)
+            }
+        } else {
+            bedtimeDeviationMinutes = nil
+            regularityRaw = nil
         }
 
-        let recoveryRaw: Double? = recoveryComponents.isEmpty
-            ? nil
-            : recoveryComponents.reduce(0, +) / Double(recoveryComponents.count)
-
-        // Combinação ponderada com redistribuição proporcional dos pesos ausentes
+        // Combinação ponderada com redistribuição proporcional automática dos pilares indisponíveis
         var weightedSum = 0.0
         var activeWeight = 0.0
 
-        weightedSum += durationRaw * 0.45
-        activeWeight += 0.45
+        weightedSum += durationRaw * weightDuration
+        activeWeight += weightDuration
+
+        weightedSum += efficiencyRaw * weightEfficiency
+        activeWeight += weightEfficiency
 
         if let arch = architectureRaw {
-            weightedSum += arch * 0.25
-            activeWeight += 0.25
+            weightedSum += arch * weightArchitecture
+            activeWeight += weightArchitecture
         }
-
-        weightedSum += efficiencyRaw * 0.15
-        activeWeight += 0.15
 
         if let rec = recoveryRaw {
-            weightedSum += rec * 0.15
-            activeWeight += 0.15
+            weightedSum += rec * weightRecoveryIndex
+            activeWeight += weightRecoveryIndex
         }
 
-        let finalScore = Int(clamp(weightedSum / max(0.001, activeWeight), min: 0, max: 100).rounded())
+        if let reg = regularityRaw {
+            weightedSum += reg * weightRegularity
+            activeWeight += weightRegularity
+        }
+
+        let finalScore = Int(clamp(weightedSum / max(0.001, activeWeight), min: 0.0, max: 100.0).rounded())
 
         let statusLabel: String
         if finalScore >= 85 {
@@ -126,41 +219,61 @@ struct SleepScoreEngine: Sendable {
 
         var inputs: [MetricInputItem] = [
             MetricInputItem(
-                label: "Sono total / Meta",
+                label: "Sono total / Meta (35%)",
                 value: "\(RawSleepSummary.formatDuration(minutes: sleep.totalAsleepMinutes)) / \(RawSleepSummary.formatDuration(minutes: safeTarget))"
             ),
             MetricInputItem(
-                label: "REM + Profundo",
-                value: restorativePct.map {
-                    "\(RawSleepSummary.formatDuration(minutes: restorativeMinutes)) (\(Int($0.rounded()))%)"
-                } ?? "Sem estágios detalhados"
-            ),
-            MetricInputItem(
-                label: "Eficiência (acordado)",
+                label: "Eficiência Watch (15%)",
                 value: "\(Int((efficiency * 100.0).rounded()))% (\(RawSleepSummary.formatDuration(minutes: sleep.awakeMinutes)) acordado)"
             ),
+            MetricInputItem(
+                label: "REM + Profundo (15%)",
+                value: restorativePct.map {
+                    "\(RawSleepSummary.formatDuration(minutes: restorativeMinutes)) (\(Int($0.rounded()))% • alvo 30–45%)"
+                } ?? "Sem estágios detalhados (redistribuído)"
+            )
+        ]
+
+        if let minPt = minHRPoint, let remHours = hoursAfterMinHR {
+            let remMinutes = Int((remHours * 60.0).rounded())
+            inputs.append(
+                MetricInputItem(
+                    label: "Índice de Recuperação (20%)",
+                    value: "Mín. \(Int(minPt.bpm.rounded())) bpm às \(formatClock(minPt.time, calendar: calendar)) • \(DurationFormatter.formatHoursMinutes(totalMinutes: remMinutes)) restantes"
+                )
+            )
+        } else if let rec = recoveryRaw {
+            inputs.append(
+                MetricInputItem(
+                    label: "Recuperação noturna (20%)",
+                    value: "\(Int(rec.rounded()))/100 (via FC/VFC resumidas)"
+                )
+            )
+        }
+
+        if let dev = bedtimeDeviationMinutes, let reg = regularityRaw {
+            let devMins = Int(dev.rounded())
+            inputs.append(
+                MetricInputItem(
+                    label: "Regularidade Circadiana (15%)",
+                    value: "\(Int(reg.rounded()))/100 (desvio \(DurationFormatter.formatHoursMinutes(totalMinutes: devMins)) vs. 14d)"
+                )
+            )
+        } else {
+            inputs.append(
+                MetricInputItem(
+                    label: "Regularidade Circadiana (15%)",
+                    value: "Aguardando 4 noites (\(validBedtimeCount)/4 • peso redistribuído)"
+                )
+            )
+        }
+
+        inputs.append(
             MetricInputItem(
                 label: "Fonte do sono",
                 value: sleep.selectedSourceDescription
             )
-        ]
-
-        if let sleepHR = rawMetrics.sleepHeartRateAvgBpm ?? rawMetrics.restingHeartRateBpm {
-            inputs.append(
-                MetricInputItem(
-                    label: "FC noturna / baseline",
-                    value: String(format: "%.0f / %.0f bpm", sleepHR, sleepHRBaseline)
-                )
-            )
-        }
-        if let hrv = rawMetrics.hrvAverageMs {
-            inputs.append(
-                MetricInputItem(
-                    label: "VFC (SDNN) / baseline",
-                    value: String(format: "%.1f / %.1f ms", hrv, hrvBaseline)
-                )
-            )
-        }
+        )
 
         return SleepScoreResult(
             score: finalScore,
@@ -171,11 +284,23 @@ struct SleepScoreEngine: Sendable {
             targetSleepMinutes: safeTarget,
             totalAsleepMinutes: sleep.totalAsleepMinutes,
             statusLabel: statusLabel,
-            inputsBreakdown: inputs
+            inputsBreakdown: inputs,
+            regularityScore: regularityRaw.map { Int($0.rounded()) },
+            minSleepHRTime: minHRPoint?.time,
+            minSleepHRBpm: minHRPoint?.bpm,
+            hoursAfterMinHR: hoursAfterMinHR,
+            bedtimeDeviationMinutes: bedtimeDeviationMinutes,
+            medianBedtimeOffsetMinutes: medianBedtime14
         )
     }
 
+    private static func formatClock(_ date: Date, calendar: Calendar) -> String {
+        let comps = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", comps.hour ?? 0, comps.minute ?? 0)
+    }
+
     private static func clamp(_ value: Double, min minVal: Double, max maxVal: Double) -> Double {
-        Swift.min(maxVal, Swift.max(minVal, value))
+        guard value.isFinite else { return minVal }
+        return Swift.min(maxVal, Swift.max(minVal, value))
     }
 }

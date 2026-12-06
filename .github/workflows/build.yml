@@ -1,4 +1,4 @@
-name: Build VitalPulse (Body Battery v2)
+name: Build VitalPulse (Motores v3)
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   unit-tests:
-    name: Unit Tests (Full Suite + Body Battery v2 Phases 1-3)
+    name: Unit Tests (Full Suite + BiometricEnginesV3Tests)
     runs-on: macos-26
 
     steps:
@@ -80,7 +80,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-BatteryV2
+          name: unit-tests-log-EnginesV3
           path: build/unit-tests.log
           if-no-files-found: warn
 
@@ -123,7 +123,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-BatteryV2
+          name: xcodebuild-log-EnginesV3
           path: build/xcodebuild.log
           if-no-files-found: warn
 
@@ -140,17 +140,17 @@ jobs:
           ldid -e Payload/VitalPulse.app/VitalPulse
 
       - name: Package IPA
-        run: zip -qr VitalPulse-BatteryV2.ipa Payload
+        run: zip -qr VitalPulse-EnginesV3.ipa Payload
 
-      - name: Upload VitalPulse-BatteryV2 IPA artifact
+      - name: Upload VitalPulse-EnginesV3 IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-BatteryV2
-          path: VitalPulse-BatteryV2.ipa
+          name: VitalPulse-EnginesV3
+          path: VitalPulse-EnginesV3.ipa
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (Body Battery v2 & 3 Themes)
+    name: Simulator Screenshots (Motores v3 & 3 Themes)
     needs: unit-tests
     runs-on: macos-26
 
@@ -293,10 +293,10 @@ jobs:
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-BatteryV2-Screenshots artifact
+      - name: Upload VitalPulse-EnginesV3-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-BatteryV2-Screenshots
+          name: VitalPulse-EnginesV3-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -304,6 +304,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-BatteryV2
+          name: simulator-log-EnginesV3
           path: build/sim/simulator.log
           if-no-files-found: warn

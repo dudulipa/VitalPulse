@@ -42,7 +42,7 @@ enum HealthContextBuilder {
 
     Regras:
     - Use APENAS os DADOS biométricos agregados abaixo. Cite os números exatos ao explicar.
-    - APENAS EXPLIQUE os números já calculados pelo motor do VitalPulse (Fator Q, zHRV, zRHR, TRIMP e Bateria Corporal) — NUNCA tente recalcular a Bateria Corporal por conta própria nem emitir diagnóstico médico.
+    - APENAS EXPLIQUE os números já calculados pelo motor do VitalPulse (M_ANS, zHRV, zRHR, TRIMP, CTL/ATL, Recovery Index, Radar Fisiológico e Bateria Corporal) — NUNCA tente recalcular a Bateria Corporal por conta própria nem emitir diagnóstico médico.
     - Formate durações no padrão "Xh YYm" e rotule explicitamente a variabilidade cardíaca como "VFC (SDNN)" ou "VFC (RMSSD)" conforme a fonte indicada nos dados.
     - Se a informação não estiver nos dados, diga claramente que o app não tem esse registro. Nunca invente valores.
     - Compare com a faixa pessoal (baseline) quando ela existir.
@@ -156,8 +156,9 @@ enum HealthContextBuilder {
         }
 
         let battery = summary.bodyBattery
-        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100)")
+        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged) (sono +\(battery.sleepGain)), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100) • \(battery.confidenceLevel.badgeText)")
         var batteryFactors: [String] = []
+        batteryFactors.append("M_ANS \(fmt(battery.autonomicMultiplierMANS, 2))x")
         if let q = battery.recoveryFactorQ {
             batteryFactors.append("Q \(Int((q * 100.0).rounded()))%")
         }
@@ -173,12 +174,30 @@ enum HealthContextBuilder {
         }
         batteryFactors.append("TRIMP do dia \(fmt(battery.dailyTRIMP, 1))")
         if battery.stressMinutes > 0 {
-            batteryFactors.append("estresse parado \(duration(battery.stressMinutes))")
+            batteryFactors.append("estresse elevado \(duration(battery.stressMinutes))")
+        }
+        if battery.probableParasympatheticSaturation {
+            batteryFactors.append("saturação parassimpática detectada (penalização de VFC anulada)")
         }
         if battery.isCalibrating {
             batteryFactors.append("Calibrando (\(battery.calibrationValidNights)/\(battery.calibrationTargetNights) noites)")
         }
         lines.append("  fatores da bateria: \(batteryFactors.joined(separator: ", "))")
+        if !battery.topContributors.isEmpty {
+            let contribText = battery.topContributors.map { item in
+                if let detail = item.detailText, !detail.isEmpty {
+                    return "\(item.label) \(item.formattedDelta) (\(detail))"
+                }
+                return "\(item.label) \(item.formattedDelta)"
+            }.joined(separator: ", ")
+            lines.append("  principais fatores: \(contribText)")
+        }
+        if let reason = battery.confidenceReason {
+            lines.append("  confiança do sinal: \(battery.confidenceLevel.badgeText) — \(reason)")
+        }
+        if let divergence = battery.divergenceHighlight {
+            lines.append("  destaque de divergência: \(divergence)")
+        }
 
         let sleep = summary.sleepScore
         var sleepLine = "SONO: \(duration(sleep.totalAsleepMinutes)) (meta \(duration(sleep.targetSleepMinutes)))"
@@ -187,12 +206,21 @@ enum HealthContextBuilder {
         }
         let parts = [
             sleep.durationScore.map { "duração \($0)" },
-            sleep.architectureScore.map { "fases \($0)" },
             sleep.efficiencyScore.map { "eficiência \($0)" },
-            sleep.recoveryScore.map { "recuperação \($0)" }
+            sleep.architectureScore.map { "estágios \($0)" },
+            sleep.recoveryScore.map { "Recovery Index \($0)" },
+            sleep.regularityScore.map { "regularidade \($0)" }
         ].compactMap { $0 }
         if !parts.isEmpty { sleepLine += " [\(parts.joined(separator: ", "))]" }
         lines.append(sleepLine)
+        if let minTime = sleep.minSleepHRTime, let remH = sleep.hoursAfterMinHR {
+            let remMins = Int((remH * 60.0).rounded())
+            let minBpmText = sleep.minSleepHRBpm.map { "\(Int($0.rounded())) bpm" } ?? "-"
+            lines.append("  Recovery Index: mínimo de FC (\(minBpmText)) às \(clock(minTime)), restando \(duration(remMins)) de sono")
+        }
+        if let devMin = sleep.bedtimeDeviationMinutes {
+            lines.append("  Regularidade circadiana: desvio de \(duration(Int(devMin.rounded()))) frente à mediana de 14 dias")
+        }
 
         if let raw = snapshot.todayRaw, raw.sleepSummary.totalAsleepMinutes > 0 {
             let s = raw.sleepSummary
@@ -209,11 +237,23 @@ enum HealthContextBuilder {
         lines.append(baselineLine("FC no sono", b.sleepHeartRateBpm, decimals: 0))
         lines.append(baselineLine("Respiração", b.respiratoryRate, decimals: 1))
         lines.append(baselineLine("Temperatura do pulso", b.wristTemperatureCelsius, decimals: 2))
+        if let cv = b.recoveryBaselines.rmssdWeeklyCVPercent ?? b.recoveryBaselines.sdnnWeeklyCVPercent {
+            let instabilityNote = b.recoveryBaselines.isAutonomicInstabilityFlagged ? " (acima de 8%: oscilação autonômica elevada)" : ""
+            lines.append("CV SEMANAL VFC: \(fmt(cv, 1))%\(instabilityNote)")
+        }
         lines.append("CALIBRAÇÃO: \(b.calibrationStatus.badgeText) — \(b.calibrationStatus.descriptionText)")
 
+        let radar = summary.physiologicalRadar
+        switch radar.status {
+        case .stable:
+            lines.append("RADAR FISIOLÓGICO (2x2): estável (sem sobrecarga multimétrica persistente)")
+        case .elevatedLoad(let markers, let nights):
+            lines.append("RADAR FISIOLÓGICO (2x2): sinais de sobrecarga fisiológica por \(nights) noites consecutivas (\(markers.joined(separator: ", "))) — bem-estar apenas, não diagnóstico")
+        }
+
         let f = summary.fatigue
-        var fatigueLine = "FADIGA: \(f.level.label); carga do dia \(fmt(f.dailyLoad, 0)), carga aguda 7d (ATL) \(fmt(f.atl7d, 0)), carga crônica 28d (CTL) \(fmt(f.ctl28d, 0))"
-        if let acwr = f.acwr { fatigueLine += ", ACWR \(fmt(acwr, 2)) (ideal ~0,8–1,3)" }
+        var fatigueLine = "FADIGA: \(f.level.label); carga do dia \(fmt(f.dailyLoad, 0)) (TRIMP \(fmt(f.totalTRIMP, 1)), neuromuscular \(fmt(f.neuromuscularLoad, 1))), carga aguda 7d (ATL) \(fmt(f.atl7d, 0)), carga crônica 28d (CTL) \(fmt(f.ctl28d, 0))"
+        if let acwr = f.acwr { fatigueLine += ", razão ATL/CTL \(fmt(acwr, 2)) (contexto de progressão de carga)" }
         lines.append(fatigueLine)
 
         let st = summary.stress
@@ -354,6 +394,19 @@ enum HealthContextBuilder {
         var parts: [String] = []
         if let morning = entry.morningFeelingScore { parts.append("sensação manhã \(morning)/5") }
         if let evening = entry.eveningFeelingScore { parts.append("sensação noite \(evening)/5") }
+        if let hooper = entry.hooperCheckIn, !hooper.isEmpty {
+            let items = [
+                hooper.fatigue.map { "fadiga \($0)/7" },
+                hooper.stress.map { "estresse \($0)/7" },
+                hooper.soreness.map { "dor muscular \($0)/7" },
+                hooper.sleepQuality.map { "qualidade sono \($0)/7" }
+            ].compactMap { $0 }.joined(separator: ", ")
+            if let total = hooper.totalScore {
+                parts.append("Índice de Hooper \(total)/28 (\(items))")
+            } else {
+                parts.append("Índice de Hooper parcial (\(items))")
+            }
+        }
         if !tags.isEmpty { parts.append("tags: \(tags.joined(separator: ", "))") }
         if !note.isEmpty { parts.append("nota: \"\(note.prefix(200))\"") }
         return parts.isEmpty ? nil : parts.joined(separator: "; ")

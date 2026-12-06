@@ -175,7 +175,7 @@ struct CalibrationBannerView: View {
         case .calibrating(let days, let target):
             bannerBody(
                 title: "Calibrando baselines (\(days)/\(target) dias)",
-                message: "Coletando histórico inicial. Faixas de referência de 30 dias serão personalizadas automaticamente após 7 dias válidos.",
+                message: "Coletando histórico inicial com contração Bayesiana (priors Lifelines). Faixas pessoais de 60 dias ficam ativas após 7 dias válidos.",
                 progress: Double(days) / Double(max(1, target)),
                 badge: status.badgeText,
                 tint: theme.warningForeground,
@@ -184,7 +184,7 @@ struct CalibrationBannerView: View {
         case .provisional(let days, let target):
             bannerBody(
                 title: "Baseline provisório (\(days)/\(target) dias)",
-                message: "Baseline pessoal já ativo e em ajuste contínuo conforme novos dias entram na janela de 30 dias.",
+                message: "Baseline pessoal já ativo e em ajuste contínuo conforme novos dias entram na janela móvel de 60 dias.",
                 progress: Double(days) / Double(max(1, target)),
                 badge: status.badgeText,
                 tint: theme.accent,

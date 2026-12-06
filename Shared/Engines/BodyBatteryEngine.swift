@@ -1,20 +1,32 @@
 import Foundation
 
-/// Motor fisiológico unificado da Bateria Corporal v2 (Fases 1, 2 e 3).
-/// Escala estrita `5...100` (piso `5`, teto `100`), 100% puro (`Foundation` apenas) e determinístico.
+/// Motor fisiológico híbrido Stock-and-Flow da Bateria Corporal v3 (Camada 4B + Saída Explicável).
+///
+/// Integração sequencial em blocos de 5 minutos (`dt = 1/12 h`) na escala estrita `[5, 100]`,
+/// 100% puro (`Foundation` apenas), determinístico e somente leitura do HealthKit.
 struct BodyBatteryEngine: Sendable {
     static let minLevel: Double = 5.0
     static let maxLevel: Double = 100.0
     static let defaultStartLevel: Int = 50
     static let calibrationRequiredNights: Int = 14
+    static let dtHours: Double = 1.0 / 12.0 // 5 minutos = 1/12 hora
 
-    static let basalAwakeDrainPer5Min: Double = -0.20
-    static let deepRestReducedDrainPer5Min: Double = -0.05
-    static let deepRestMicroRechargePer5Min: Double = 0.10
-    static let deepRestConsecutiveBlocksRequired: Int = 4
-    static let maxDaytimeRestChargePerBlock: Double = 0.10
+    // Constantes calibradas do modelo Stock-and-Flow
+    static let kBasal: Double = 1.6      // pts/h (custo basal acordado)
+    static let kStress: Double = 7.5     // pts/h (penalização convexa de stress)
+    static let kExercise: Double = 0.28  // pts/TRIMP (escalado inversamente por CTL 28d)
+    static let kSleep: Double = 12.5     // pts/h (taxa base de recarga no sono)
+    static let kRest: Double = 3.5       // pts/h (micro-recarga opcional em repouso profundo acordado)
 
-    /// Função pura de TRIMP de Banister para um bloco de `minutes` minutos (padrão 5.0 min).
+    static let deepRestConsecutiveBlocksRequired: Int = 4 // >= 20 min consecutivos
+    static let deepRestStressCeiling: Double = 25.0
+    static let sleepSympatheticStressThreshold: Double = 35.0
+    static let napMultiplier: Double = 0.65
+    static let napMinBlocks: Int = 3     // 15 min
+    static let napMaxBlocks: Int = 36    // 3 h
+    static let daytimeShortGapMaxBlocks: Int = 24 // 2 h
+
+    /// Função pura de TRIMP exponencial de Banister para um bloco de `minutes` minutos (padrão `5.0 min`).
     static func banisterTRIMP(
         heartRateBpm: Double,
         restingHeartRateBpm: Double,
@@ -39,6 +51,55 @@ struct BodyBatteryEngine: Sendable {
         return trimp.isFinite ? max(0.0, trimp) : 0.0
     }
 
+    /// Fator de condicionamento aeróbio escalando `k_ex` inversamente pela carga crônica `CTL 28d`.
+    static func fitnessScale(forCTL28 ctl28: Double) -> Double {
+        guard ctl28.isFinite else { return 1.0 }
+        return clamp(1.0 - (ctl28 - 40.0) * 0.004, min: 0.78, max: 1.18)
+    }
+
+    /// Multiplicador autonômico `M_ANS` em `[0.25, 1.35]`.
+    ///
+    /// **Convenção de sinal explícita:**
+    /// - `zHRV > 0`: VFC acima da média pessoal (favorece recuperação).
+    /// - `zRHR > 0`: FC noturna *abaixo* da média pessoal (`(mu_RHR - rhrNoite) / sigma_RHR`, favorece recuperação).
+    ///   (Equivalente a `-0.18 * zRHR_elevacao` onde `zRHR_elevacao = (rhrNoite - mu_RHR) / sigma_RHR`.)
+    /// - Se `probableParasympatheticSaturation == true`, a penalização negativa de `zHRV` é anulada (`effectiveZHRV = max(0, zHRV)`).
+    static func autonomicMultiplier(
+        zHRV: Double,
+        zRHR: Double,
+        probableParasympatheticSaturation: Bool
+    ) -> Double {
+        let effectiveZHRV = probableParasympatheticSaturation ? max(0.0, zHRV) : zHRV
+        return clamp(1.0 + 0.22 * effectiveZHRV + 0.18 * zRHR, min: 0.25, max: 1.35)
+    }
+
+    /// Saturação suave na recarga (`B_tilde = (B - 5) / 95`), abrandando suavemente acima de ~85 pts.
+    static func saturationCharge(forLevel level: Double) -> Double {
+        let bTilde = clamp((level - minLevel) / (maxLevel - minLevel), min: 0.0, max: 1.0)
+        let inner = max(0.0, 1.0 - pow(bTilde, 2.2))
+        return clamp(1.15 * pow(inner, 0.55), min: 0.0, max: 1.0)
+    }
+
+    /// Saturação suave na descarga, evitando colisões bruscas no piso `5`.
+    static func saturationDrain(forLevel level: Double) -> Double {
+        let bTilde = clamp((level - minLevel) / (maxLevel - minLevel), min: 0.0, max: 1.0)
+        return bTilde < 0.15 ? pow(max(0.0, bTilde) / 0.15, 0.5) : 1.0
+    }
+
+    /// Modulação circadiana `C(t) = 1.0 + 0.15 * sin(2π * (hoursSinceWake - 2) / 24)` ancorada ao horário habitual de acordar.
+    static func circadianFactor(
+        at date: Date,
+        habitualWakeHourLocal: Double,
+        calendar: Calendar = .current
+    ) -> Double {
+        let hour = NightRecoveryMetrics.localHourDecimal(date, calendar: calendar)
+        var hoursSinceWake = (hour - habitualWakeHourLocal).truncatingRemainder(dividingBy: 24.0)
+        if hoursSinceWake < 0 {
+            hoursSinceWake += 24.0
+        }
+        return 1.0 + 0.15 * sin(2.0 * .pi * (hoursSinceWake - 2.0) / 24.0)
+    }
+
     static func compute(
         rawMetrics: RawDayMetrics,
         baselines: BaselineReport,
@@ -53,76 +114,94 @@ struct BodyBatteryEngine: Sendable {
         let bateriaAoDormir = clamp(Double(previousDayEndingLevel ?? defaultStartLevel), min: minLevel, max: maxLevel)
         let night = resolveNightRecovery(from: rawMetrics)
         let rec = baselines.recoveryBaselines
+        let dayStart = calendar.startOfDay(for: rawMetrics.date)
 
-        // MARK: - FASE 1: Recuperação Noturna (Fator Q e Taxa de Carga)
+        // MARK: - 1. Multiplicador Autonômico (M_ANS) com Isolamento RMSSD vs SDNN e Bayes Lifelines
 
-        // Escolha estritamente isolada da fonte de VFC:
-        // RMSSD só compara contra baseline de RMSSD; SDNN só compara contra baseline de SDNN.
         let zHRV: Double
         let hrvSourceUsed: String?
-        let isCalibrating: Bool
         let calibrationValidNights: Int
+        let isCalibrating: Bool
 
-        if let nightLnRMSSD = night.nightLnRMSSD,
-           nightLnRMSSD.isFinite,
-           rec.rmssdValidDays >= calibrationRequiredNights,
-           let mean60 = rec.rmssd60Mean,
-           let std60 = rec.rmssd60StdDev {
-            let hrv7 = rec.rmssd7Mean ?? nightLnRMSSD
-            let hrvMix = 0.5 * nightLnRMSSD + 0.5 * hrv7
-            zHRV = clamp((hrvMix - mean60) / max(std60, 0.01), min: -2.0, max: 2.0)
+        let canUseRMSSD = night.nightLnRMSSD != nil
+            && !night.rmssdHighAnomalyFlagged
+            && (rec.rmssdValidDays >= 7 || rec.sdnnValidDays < calibrationRequiredNights || night.nightLnSDNN == nil)
+
+        if canUseRMSSD,
+           let nightLnRMSSD = night.nightLnRMSSD,
+           nightLnRMSSD.isFinite {
+            let muPost = rec.rmssdPosteriorMeanLn ?? log(
+                BaselineEngine.lifelinesRMSSDPriorMs(
+                    ageYears: rawMetrics.biometricProfile.ageYears,
+                    biologicalSex: rawMetrics.biometricProfile.biologicalSex
+                )
+            )
+            let sigmaPost = max(rec.rmssdPosteriorStdLn ?? BaselineEngine.bayesianPriorLogStdDev, BaselineEngine.minPosteriorLogStdDev)
+            let hrvMix = (rec.rmssd7Valid && rec.rmssd7Mean != nil)
+                ? (0.5 * nightLnRMSSD + 0.5 * rec.rmssd7Mean!)
+                : nightLnRMSSD
+            zHRV = clamp((hrvMix - muPost) / sigmaPost, min: -2.5, max: 2.5)
             hrvSourceUsed = "VFC (RMSSD)"
-            isCalibrating = false
             calibrationValidNights = rec.rmssdValidDays
-        } else if let nightLnSDNN = night.nightLnSDNN,
-                  nightLnSDNN.isFinite,
-                  rec.sdnnValidDays >= calibrationRequiredNights,
-                  let mean60 = rec.sdnn60Mean,
-                  let std60 = rec.sdnn60StdDev {
-            let hrv7 = rec.sdnn7Mean ?? nightLnSDNN
-            let hrvMix = 0.5 * nightLnSDNN + 0.5 * hrv7
-            zHRV = clamp((hrvMix - mean60) / max(std60, 0.01), min: -2.0, max: 2.0)
+            isCalibrating = rec.rmssdValidDays < calibrationRequiredNights
+        } else if let nightLnSDNN = night.nightLnSDNN, nightLnSDNN.isFinite {
+            let muPost = rec.sdnnPosteriorMeanLn ?? log(
+                BaselineEngine.lifelinesSDNNPriorMs(
+                    ageYears: rawMetrics.biometricProfile.ageYears,
+                    biologicalSex: rawMetrics.biometricProfile.biologicalSex
+                )
+            )
+            let sigmaPost = max(rec.sdnnPosteriorStdLn ?? BaselineEngine.bayesianPriorLogStdDev, BaselineEngine.minPosteriorLogStdDev)
+            let hrvMix = (rec.sdnn7Valid && rec.sdnn7Mean != nil)
+                ? (0.5 * nightLnSDNN + 0.5 * rec.sdnn7Mean!)
+                : nightLnSDNN
+            zHRV = clamp((hrvMix - muPost) / sigmaPost, min: -2.5, max: 2.5)
             hrvSourceUsed = "VFC (SDNN)"
-            isCalibrating = false
             calibrationValidNights = rec.sdnnValidDays
+            isCalibrating = rec.sdnnValidDays < calibrationRequiredNights
         } else {
             zHRV = 0.0
-            let bestValid = max(rec.rmssdValidDays, rec.sdnnValidDays)
-            calibrationValidNights = bestValid
-            isCalibrating = bestValid < calibrationRequiredNights
-            if night.nightLnRMSSD != nil {
-                hrvSourceUsed = "VFC (RMSSD)"
-            } else if night.nightLnSDNN != nil {
-                hrvSourceUsed = "VFC (SDNN)"
-            } else {
-                hrvSourceUsed = nil
-            }
+            hrvSourceUsed = nil
+            calibrationValidNights = max(rec.rmssdValidDays, rec.sdnnValidDays)
+            isCalibrating = calibrationValidNights < calibrationRequiredNights
         }
 
+        // zRHR positivo = FC noturna abaixo da média pessoal (favorece recuperação)
         let zRHR: Double
-        if let rhrNight = night.nightLowest30mHRBpm,
-           rhrNight.isFinite,
-           rec.rhrValidDays >= calibrationRequiredNights,
-           let meanRHR60 = rec.rhr60Mean,
-           let stdRHR60 = rec.rhr60StdDev {
-            zRHR = clamp((meanRHR60 - rhrNight) / max(stdRHR60, 0.5), min: -2.0, max: 2.0)
+        if let rhrNight = night.nightLowest30mHRBpm, rhrNight.isFinite, rec.rhrValidDays > 0, let meanRHR = rec.rhr60Mean {
+            if rec.rhrValidDays >= 4 {
+                let sd = max(rec.rhr60StdDev ?? 2.0, 1.5)
+                zRHR = clamp((meanRHR - rhrNight) / sd, min: -2.5, max: 2.5)
+            } else {
+                let w = Double(rec.rhrValidDays) / (Double(rec.rhrValidDays) + BaselineEngine.bayesianPseudoNightsK)
+                let postMean = w * meanRHR + (1.0 - w) * 60.0
+                let obsVar = pow(rec.rhr60StdDev ?? 0.0, 2.0)
+                let postSD = max(1.5, sqrt(w * obsVar + (1.0 - w) * 16.0))
+                zRHR = clamp((postMean - rhrNight) / postSD, min: -2.5, max: 2.5)
+            }
         } else {
             zRHR = 0.0
         }
 
-        func mapZ(_ z: Double) -> Double {
-            clamp((z + 2.0) / 4.0, min: 0.0, max: 1.0)
-        }
+        let rhrBase = rec.rhr60Mean
+            ?? night.nightLowest30mHRBpm
+            ?? rawMetrics.restingHeartRateBpm
+            ?? baselines.restingHeartRateBpm.mean
+            ?? 60.0
 
-        let sleepTargetHours = max(Double(sleepScore.targetSleepMinutes) / 60.0, 6.0)
-        let hoursSlept = max(0.0, night.hoursSlept)
-        let clampedEfficiency = clamp(night.sleepEfficiency, min: 0.0, max: 1.0)
-        let sleepComponentS = 0.7 * min(hoursSlept / sleepTargetHours, 1.0) + 0.3 * clampedEfficiency
-        let recoveryFactorQ = 0.45 * mapZ(zHRV) + 0.25 * mapZ(zRHR) + 0.30 * sleepComponentS
-        let chargeRatePerHour = 4.0 + 10.0 * recoveryFactorQ
-        let totalNightCharge = hoursSlept > 0 ? (hoursSlept * chargeRatePerHour) : 0.0
+        let probableSaturation = BaselineEngine.detectParasympatheticSaturation(
+            rhrBaselineBpm: rhrBase,
+            zHRV: zHRV,
+            zRHR: zRHR
+        )
 
-        // MARK: - Blocos de 5 minutos (reais do HealthKit/Mock ou sintetizados em fallback)
+        let mANS = autonomicMultiplier(
+            zHRV: zHRV,
+            zRHR: zRHR,
+            probableParasympatheticSaturation: probableSaturation
+        )
+
+        // MARK: - 2. Preparar Blocos de 5 Minutos, Stress 5m, Sono vs. Sesta e Cobertura de Pulso
 
         let orderedBlocks: [FiveMinuteActivityBlock]
         if !rawMetrics.fiveMinuteBlocks.isEmpty {
@@ -138,107 +217,252 @@ struct BodyBatteryEngine: Sendable {
             )
         }
 
-        let daySleepBlocksCount = orderedBlocks.filter(\.isSleep).count
-        let daySleepHours = Double(daySleepBlocksCount) * (5.0 / 60.0)
+        let stress5mByID = Dictionary(uniqueKeysWithValues: stress.fiveMinuteBlocks.map { ($0.id, $0) })
 
-        let preMidnightCharge: Double
-        let inDaySleepCharge: Double
-        if totalNightCharge > 0 {
-            if daySleepBlocksCount == 0 {
-                preMidnightCharge = totalNightCharge
-                inDaySleepCharge = 0.0
-            } else if hoursSlept > daySleepHours + 0.001 {
-                let inDayFraction = clamp(daySleepHours / hoursSlept, min: 0.0, max: 1.0)
-                inDaySleepCharge = totalNightCharge * inDayFraction
-                preMidnightCharge = totalNightCharge * (1.0 - inDayFraction)
-            } else {
-                preMidnightCharge = 0.0
-                inDaySleepCharge = totalNightCharge
-            }
-        } else {
-            preMidnightCharge = 0.0
-            inDaySleepCharge = 0.0
-        }
-
-        let chargePerDaySleepBlock = daySleepBlocksCount > 0
-            ? (inDaySleepCharge / Double(daySleepBlocksCount))
-            : 0.0
-
-        // Aplica porção de sono pré-00h no nível de início do dia até o teto 100 (sem salto no meio do dia)
-        let levelAtMidnight = clamp(bateriaAoDormir + preMidnightCharge, min: minLevel, max: maxLevel)
-        let appliedPreMidnightCharge = max(0.0, levelAtMidnight - bateriaAoDormir)
-        let startLevel = clampInt(Int(levelAtMidnight.rounded()), min: Int(minLevel), max: Int(maxLevel))
-
-        // MARK: - FASE 2: Simulação Sequencial Bloco a Bloco (5 minutos + TRIMP de Banister)
-
-        let rhrBase = rec.rhr60Mean
-            ?? night.nightLowest30mHRBpm
-            ?? rawMetrics.restingHeartRateBpm
-            ?? 60.0
         let hrMax = rawMetrics.biometricProfile.effectiveMaxHeartRate(
             userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm
         )
         let biologicalSex = rawMetrics.biometricProfile.biologicalSex
+        let fitScale = fitnessScale(forCTL28: fatigue.ctl28d)
 
-        var runningLevel = levelAtMidnight
-        var effectiveChargedTotal = appliedPreMidnightCharge
+        let habitualWakeHour: Double = rec.habitualWakeHourLocal
+            ?? rawMetrics.sleepSummary.wakeTimeEnd.map { NightRecoveryMetrics.localHourDecimal($0, calendar: calendar) }
+            ?? 7.0
+
+        // Classificação dos blocos de sono: sono principal vs. sesta diurna (15 min a 3 h)
+        let sleepClassification = classifySleepBlocks(orderedBlocks)
+        let mainSleepIndices = sleepClassification.mainSleepIndices
+        let napIndices = sleepClassification.napIndices
+        let mainSleepOrderMap = sleepClassification.mainSleepOrderMap
+        let totalMainSleepInDayCount = mainSleepIndices.count
+
+        // Avaliar cobertura noturna (regra 6: lacunas noturnas > 25% sem FC/sono sinalizam confiança baixa)
+        let nightExpectedBlocks = orderedBlocks.filter { $0.isSleep || $0.index < 84 }
+        let nightMissingHRCount = nightExpectedBlocks.filter { $0.avgHeartRateBpm == nil }.count
+        let nightMissingHRFraction = nightExpectedBlocks.isEmpty
+            ? 0.0
+            : (Double(nightMissingHRCount) / Double(nightExpectedBlocks.count))
+        let hasNightSensorSummary = rawMetrics.sleepHeartRateAvgBpm != nil || night.nightLowest30mHRBpm != nil
+        let nightWatchOffMajorGap = (nightMissingHRFraction > 0.25 && !hasNightSensorSummary)
+        let nightCoverageScale: Double = nightWatchOffMajorGap ? 0.65 : 1.0
+
+        // Identificar runs de lacunas diurnas sem FC para regra 6 (< 2h vs >= 2h)
+        let awakeNoDataRunLengths = computeAwakeNoDataRunLengths(
+            blocks: orderedBlocks,
+            stress5mByID: stress5mByID
+        )
+
+        // MARK: - 3. Porção de Sono Pré-Meia-Noite (quando bedtimeStart < 00:00 do dia selecionado)
+
+        var runningLevel = bateriaAoDormir
+        var effectiveChargedTotal = 0.0
         var effectiveDrainedTotal = 0.0
+        var sleepGainAccum = 0.0
+        var napGainAccum = 0.0
+        var workoutDrainAccum = 0.0
+        var stressDrainAccum = 0.0
+        var basalDrainAccum = 0.0
+        var restGainAccum = 0.0
+
+        let mainSleepInDayHours = Double(totalMainSleepInDayCount) * dtHours
+        let hoursSlept = max(0.0, night.hoursSlept)
+        let hasPreMidnightBedtime = (rawMetrics.sleepSummary.bedtimeStart ?? dayStart) < dayStart
+        let preMidnightHours: Double = {
+            guard hoursSlept > 0 else { return 0.0 }
+            if totalMainSleepInDayCount == 0 {
+                return hoursSlept
+            }
+            if hasPreMidnightBedtime && hoursSlept > mainSleepInDayHours + dtHours {
+                return max(0.0, hoursSlept - mainSleepInDayHours)
+            }
+            return 0.0
+        }()
+
+        let preMidnightBlockCount = Int((preMidnightHours / dtHours).rounded())
+        let preMidnightStress = clamp(stress.nightStressAverage ?? 10.0, min: 0.0, max: 100.0)
+        if preMidnightBlockCount > 0 {
+            for _ in 0..<preMidnightBlockCount {
+                let dB: Double
+                if preMidnightStress < sleepSympatheticStressThreshold {
+                    let satC = saturationCharge(forLevel: runningLevel)
+                    dB = kSleep * 1.25 * mANS * satC * (1.0 - preMidnightStress / 70.0) * dtHours * nightCoverageScale
+                } else {
+                    let satD = saturationDrain(forLevel: runningLevel)
+                    dB = -2.0 * ((preMidnightStress - sleepSympatheticStressThreshold) / 65.0) * satD * dtHours
+                }
+                let prev = runningLevel
+                let next = clamp(prev + dB, min: minLevel, max: maxLevel)
+                let applied = next - prev
+                if applied > 0 {
+                    effectiveChargedTotal += applied
+                    sleepGainAccum += applied
+                } else if applied < 0 {
+                    effectiveDrainedTotal += -applied
+                    stressDrainAccum += -applied
+                }
+                runningLevel = next
+            }
+        }
+
+        let startLevel = clampInt(Int(runningLevel.rounded()), min: Int(minLevel), max: Int(maxLevel))
+
+        // MARK: - 4. Integração Sequencial Stock-and-Flow Bloco a Bloco (5 minutos)
+
         var consecutiveRestBlocks = 0
         var totalDailyTRIMP = 0.0
         var stressBlocksCount = 0
+        var awakeTotalBlocks = 0
+        var awakeMissingHRBlocks = 0
+        var sleepRechargeHourRates: [Double] = []
 
         var timeline: [BatteryPoint] = []
         timeline.reserveCapacity(orderedBlocks.count)
 
-        for block in orderedBlocks {
-            let delta: Double
+        for (arrayPos, block) in orderedBlocks.enumerated() {
+            let stressBlock = stress5mByID[block.index]
+            let blockStressValue: Double? = {
+                if let sb = stressBlock, let v = sb.value {
+                    return v
+                }
+                if let hr = block.avgHeartRateBpm, hr.isFinite, hr > 0, !block.isWorkout {
+                    return StressEngine.computeBlockStress(
+                        avgHeartRateBpm: hr,
+                        rhrBase: rhrBase,
+                        hrMax: Double(hrMax),
+                        steps: block.steps,
+                        epocBufferBpm: 0.0,
+                        hrvModulationDelta: nil
+                    ).stress
+                }
+                return nil
+            }()
+
+            let satC = saturationCharge(forLevel: runningLevel)
+            let satD = saturationDrain(forLevel: runningLevel)
+            let circadian = circadianFactor(
+                at: block.startDate,
+                habitualWakeHourLocal: habitualWakeHour,
+                calendar: calendar
+            )
+
+            var delta: Double = 0.0
+            var bucket: FlowAttributionBucket = .basal
 
             if block.isSleep {
                 consecutiveRestBlocks = 0
-                delta = chargePerDaySleepBlock
-            } else if block.isWorkout || block.steps > 300 {
-                // 1. Atividade (treino ou caminhada intensa > 300 passos/5m)
-                consecutiveRestBlocks = 0
-                if let hr = block.avgHeartRateBpm, hr.isFinite, hr > 0 {
-                    let trimpBlock = banisterTRIMP(
-                        heartRateBpm: hr,
-                        restingHeartRateBpm: rhrBase,
-                        maxHeartRateBpm: hrMax,
-                        biologicalSex: biologicalSex,
-                        minutes: 5.0
-                    )
-                    totalDailyTRIMP += trimpBlock
-                    // Garante que caminhada/treino nunca drene menos que o basal -0.20
-                    delta = min(basalAwakeDrainPer5Min, -0.22 * trimpBlock)
+                let isNap = napIndices.contains(block.index)
+                let sVal = blockStressValue ?? (hasNightSensorSummary ? 10.0 : 12.0)
+
+                if sVal < sleepSympatheticStressThreshold {
+                    // Lei 1: Sono / Sesta com Baixo Stress (S < 35)
+                    let mStage: Double
+                    if isNap {
+                        mStage = napMultiplier
+                    } else if let stage = block.sleepStage {
+                        switch stage {
+                        case .deep: mStage = 1.25
+                        case .rem, .core: mStage = 0.95
+                        case .nap: mStage = napMultiplier
+                        case .unspecified:
+                            let order = mainSleepOrderMap[block.index] ?? 0
+                            mStage = (order < max(1, totalMainSleepInDayCount / 2)) ? 1.25 : 0.95
+                        }
+                    } else {
+                        let order = mainSleepOrderMap[block.index] ?? 0
+                        mStage = (order < max(1, totalMainSleepInDayCount / 2)) ? 1.25 : 0.95
+                    }
+
+                    let hourlyRate = kSleep * mStage * mANS * satC * (1.0 - sVal / 70.0) * nightCoverageScale
+                    if !isNap {
+                        sleepRechargeHourRates.append(hourlyRate)
+                    }
+                    delta = hourlyRate * dtHours
+                    bucket = isNap ? .nap : .sleep
                 } else {
-                    // Fallback seguro sem amostra de FC (jamais zera drenagem)
-                    delta = -min(1.5, 0.35 + Double(block.steps) * 0.0012)
-                }
-            } else if let hr = block.avgHeartRateBpm,
-                      hr.isFinite,
-                      hr > rhrBase + 20.0,
-                      block.steps < 50 {
-                // 2. Estresse fisiológico parado: somado AO basal (-0.20)
-                consecutiveRestBlocks = 0
-                stressBlocksCount += 1
-                delta = basalAwakeDrainPer5Min - 0.05 * (hr - rhrBase - 20.0)
-            } else if let hr = block.avgHeartRateBpm,
-                      hr.isFinite,
-                      hr <= rhrBase + 8.0,
-                      block.steps < 20 {
-                // 3. Repouso profundo sustentado (>= 4 blocos = 20 minutos consecutivos)
-                consecutiveRestBlocks += 1
-                if consecutiveRestBlocks >= deepRestConsecutiveBlocksRequired {
-                    delta = allowAwakeMicroRecharge
-                        ? deepRestMicroRechargePer5Min
-                        : deepRestReducedDrainPer5Min
-                } else {
-                    delta = basalAwakeDrainPer5Min
+                    // Lei 2: Sono sob Dominância Simpática (S >= 35 — álcool, febre, stress agudo noturno)
+                    delta = -2.0 * ((sVal - sleepSympatheticStressThreshold) / 65.0) * satD * dtHours
+                    bucket = .stress
                 }
             } else {
-                // 4. Custo basal acordado OU ausência de FC (relógio fora do pulso)
-                consecutiveRestBlocks = 0
-                delta = basalAwakeDrainPer5Min
+                awakeTotalBlocks += 1
+
+                if block.isWorkout || block.steps > 300 {
+                    // Lei 3: Exercício Físico (TRIMP de Banister + componente neuromuscular para força/HIIT/Core)
+                    consecutiveRestBlocks = 0
+                    var trimpBlock: Double
+                    if let hr = block.avgHeartRateBpm, hr.isFinite, hr > 0 {
+                        trimpBlock = banisterTRIMP(
+                            heartRateBpm: hr,
+                            restingHeartRateBpm: rhrBase,
+                            maxHeartRateBpm: hrMax,
+                            biologicalSex: biologicalSex,
+                            minutes: 5.0
+                        )
+                    } else {
+                        // Fallback seguro via passos sem leitura de FC
+                        trimpBlock = min(6.5, 1.2 + Double(block.steps) * 0.005)
+                    }
+
+                    // Soma componente neuromuscular quando o bloco pertence a treino de força/funcional/HIIT/Core
+                    if block.isWorkout,
+                       let workout = rawMetrics.workouts.first(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
+                        let neuroRate = FatigueEngine.neuromuscularRatePerMinute(for: workout.activityTypeCode)
+                        if neuroRate > 0 {
+                            let rpeScale = workout.sessionRPE.map { clamp(Double($0) / 6.0, min: 0.5, max: 1.65) } ?? 1.0
+                            trimpBlock += neuroRate * 5.0 * rpeScale
+                        }
+                    }
+
+                    totalDailyTRIMP += trimpBlock
+                    delta = -(kBasal * dtHours + kExercise * fitScale * trimpBlock) * satD
+                    bucket = .workout
+                } else if blockStressValue == nil {
+                    // Lei 6: Relógio fora do pulso acordado (.noData)
+                    consecutiveRestBlocks = 0
+                    awakeMissingHRBlocks += 1
+                    let runLen = awakeNoDataRunLengths[arrayPos]
+                    if runLen < daytimeShortGapMaxBlocks {
+                        let stepsFactor = min(3.5, Double(block.steps) * 0.012)
+                        delta = -(kBasal * circadian + stepsFactor) * satD * dtHours
+                    } else {
+                        delta = -(kBasal * circadian) * satD * dtHours
+                    }
+                    bucket = .basal
+                } else {
+                    let sVal = blockStressValue!
+                    if sVal <= deepRestStressCeiling && block.steps < 20 {
+                        // Lei 4: Vigília em Repouso Profundo Sustentado (S <= 25 e passos < 20 por >= 4 blocos = 20 min)
+                        consecutiveRestBlocks += 1
+                        if consecutiveRestBlocks >= deepRestConsecutiveBlocksRequired {
+                            if allowAwakeMicroRecharge {
+                                delta = kRest * ((deepRestStressCeiling - sVal) / deepRestStressCeiling) * mANS * satC * dtHours
+                                bucket = .restCharge
+                            } else {
+                                delta = -(0.35 * kBasal) * satD * dtHours
+                                bucket = .basal
+                            }
+                        } else {
+                            // Antes de 20 min seguidos: vigília normal
+                            let stressNorm = max(0.0, (sVal - deepRestStressCeiling) / 75.0)
+                            let basalPart = kBasal * circadian * dtHours
+                            let stressPart = kStress * pow(stressNorm, 1.35) * dtHours
+                            delta = -(basalPart + stressPart) * satD
+                            bucket = .basal
+                        }
+                    } else {
+                        // Lei 5: Vigília Normal / Stress com penalização convexa
+                        consecutiveRestBlocks = 0
+                        let stressNorm = max(0.0, (sVal - deepRestStressCeiling) / 75.0)
+                        let basalPart = kBasal * circadian * dtHours
+                        let stressPart = kStress * pow(stressNorm, 1.35) * dtHours
+                        delta = -(basalPart + stressPart) * satD
+
+                        if sVal >= 45.0 {
+                            stressBlocksCount += 1
+                        }
+                        bucket = (stressPart > 0.0001) ? .mixedBasalAndStress(basalShare: basalPart / (basalPart + stressPart)) : .basal
+                    }
+                }
             }
 
             let previousLevel = runningLevel
@@ -247,8 +471,27 @@ struct BodyBatteryEngine: Sendable {
 
             if appliedDelta > 0 {
                 effectiveChargedTotal += appliedDelta
+                switch bucket {
+                case .sleep: sleepGainAccum += appliedDelta
+                case .nap: napGainAccum += appliedDelta
+                case .restCharge: restGainAccum += appliedDelta
+                default: sleepGainAccum += appliedDelta
+                }
             } else if appliedDelta < 0 {
-                effectiveDrainedTotal += -appliedDelta
+                let loss = -appliedDelta
+                effectiveDrainedTotal += loss
+                switch bucket {
+                case .workout:
+                    workoutDrainAccum += loss
+                case .stress:
+                    stressDrainAccum += loss
+                case .mixedBasalAndStress(let basalShare):
+                    let clampedShare = clamp(basalShare, min: 0.0, max: 1.0)
+                    basalDrainAccum += loss * clampedShare
+                    stressDrainAccum += loss * (1.0 - clampedShare)
+                default:
+                    basalDrainAccum += loss
+                }
             }
 
             runningLevel = nextLevel
@@ -263,23 +506,84 @@ struct BodyBatteryEngine: Sendable {
             )
         }
 
-        // Fonte única de verdade: `left` é EXATAMENTE o nível do último bloco da timeline (5...100)
+        // Fonte única de verdade: `left` é EXATAMENTE o último ponto da timeline (5...100)
         let finalLeft = timeline.last?.level
             ?? clampInt(Int(runningLevel.rounded()), min: Int(minLevel), max: Int(maxLevel))
         let totalCharged = Int(effectiveChargedTotal.rounded())
         let totalDrained = Int(effectiveDrainedTotal.rounded())
+        let sleepGain = Int(sleepGainAccum.rounded())
+        let napGain = Int(napGainAccum.rounded())
+        let workoutDrain = Int(workoutDrainAccum.rounded())
+        let stressDrain = Int(stressDrainAccum.rounded())
+        let basalDrain = Int(basalDrainAccum.rounded())
+        let restGain = Int(restGainAccum.rounded())
         let stressMinutes = stressBlocksCount * 5
+
+        // Taxa média efetiva de carga horária no sono e Fator Q normalizado para compatibilidade de telemetria
+        let avgSleepChargeRate: Double = {
+            if !sleepRechargeHourRates.isEmpty {
+                return sleepRechargeHourRates.reduce(0.0, +) / Double(sleepRechargeHourRates.count)
+            }
+            return kSleep * mANS * (1.0 - min(34.0, stress.nightStressAverage ?? 10.0) / 70.0)
+        }()
+        let recoveryFactorQ = clamp((mANS - 0.25) / (1.35 - 0.25), min: 0.0, max: 1.0)
+
+        // MARK: - 5. Confiança do Sinal, Top 3 Fatores e Destaque de Divergência
+
+        let awakeMissingFraction = awakeTotalBlocks > 0
+            ? (Double(awakeMissingHRBlocks) / Double(awakeTotalBlocks))
+            : 0.0
+
+        let (confidenceLevel, confidenceReason) = computeConfidence(
+            nightWatchOffMajorGap: nightWatchOffMajorGap,
+            awakeMissingFraction: awakeMissingFraction,
+            rmssdHighAnomalyFlagged: night.rmssdHighAnomalyFlagged,
+            rmssdArtifactRatio: night.rmssdArtifactRatio,
+            isAutonomicInstabilityFlagged: rec.isAutonomicInstabilityFlagged,
+            isCalibrating: isCalibrating,
+            calibrationValidNights: calibrationValidNights,
+            orderedBlocksCount: orderedBlocks.count
+        )
+
+        let topContributors = buildTopContributors(
+            sleepGain: sleepGain,
+            napGain: napGain,
+            restGain: restGain,
+            workoutDrain: workoutDrain,
+            stressDrain: stressDrain,
+            basalDrain: basalDrain,
+            hoursSlept: hoursSlept,
+            totalDailyTRIMP: totalDailyTRIMP,
+            stressMinutes: stressMinutes
+        )
+
+        let divergenceHighlight = buildDivergenceHighlight(
+            hoursSlept: hoursSlept,
+            zHRV: zHRV,
+            hrvSourceUsed: hrvSourceUsed,
+            nightStressAverage: stress.nightStressAverage,
+            probableSaturation: probableSaturation,
+            rmssdHighAnomalyFlagged: night.rmssdHighAnomalyFlagged,
+            weeklyCV: rec.rmssdWeeklyCVPercent ?? rec.sdnnWeeklyCVPercent,
+            isAutonomicInstabilityFlagged: rec.isAutonomicInstabilityFlagged
+        )
+
+        // MARK: - 6. Detalhamento Transparente de Entradas ("Entradas usadas")
 
         let startSource = previousDayEndingLevel != nil ? "cache de ontem" : "padrão inicial"
         let hrvLabel = hrvSourceUsed ?? "Sem VFC no sono"
         let hrvValueText: String = {
-            if isCalibrating {
-                return String(format: "%+.2f (Calibrando %d/%d noites • %@)", zHRV, calibrationValidNights, calibrationRequiredNights, hrvLabel)
+            if night.rmssdHighAnomalyFlagged && hrvSourceUsed == nil {
+                return "Suspensa (artefatos > 25%)"
             }
             if hrvSourceUsed == nil {
                 return "0,00 (Sem leitura no sono)"
             }
-            return String(format: "%+.2f (%@)", zHRV, hrvLabel)
+            let suffix = probableSaturation ? " • saturação parassimpática" : ""
+            if isCalibrating {
+                return String(format: "%+.2f (%@ • Bayes %d/%dd)%@", zHRV, hrvLabel, calibrationValidNights, calibrationRequiredNights, suffix)
+            }
+            return String(format: "%+.2f (%@)%@", zHRV, hrvLabel, suffix)
         }()
 
         let rhrValueText: String = {
@@ -293,24 +597,26 @@ struct BodyBatteryEngine: Sendable {
         }()
 
         let sleepMinutesTotal = Int((hoursSlept * 60.0).rounded())
-        let sleepText = "\(DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutesTotal)) • efic. \(Int((clampedEfficiency * 100.0).rounded()))%"
-        let calibrationText = isCalibrating
-            ? "Calibrando (\(calibrationValidNights)/\(calibrationRequiredNights) noites)"
-            : "Calibrado (\(calibrationValidNights) noites)"
+        let sleepText = "\(DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutesTotal)) • +\(sleepGain) pts"
 
-        let inputs: [MetricInputItem] = [
+        var inputs: [MetricInputItem] = [
+            MetricInputItem(label: "Confiança do sinal", value: confidenceLevel.badgeText),
             MetricInputItem(label: "Bateria ao dormir", value: "\(Int(bateriaAoDormir.rounded()))% (\(startSource))"),
-            MetricInputItem(label: "Fator Q (recuperação)", value: "\(Int((recoveryFactorQ * 100.0).rounded()))%"),
-            MetricInputItem(label: "zHRV (7d/60d)", value: hrvValueText),
+            MetricInputItem(label: "Multiplicador M_ANS", value: String(format: "%.2fx (0,25–1,35)", mANS)),
+            MetricInputItem(label: "zHRV (7d/60d + Bayes)", value: hrvValueText),
             MetricInputItem(label: "zRHR (sono 30m vs 60d)", value: rhrValueText),
-            MetricInputItem(label: "Sono (S)", value: sleepText),
-            MetricInputItem(label: "Taxa de carga noturna", value: String(format: "+%.1f pts/h", chargeRatePerHour)),
-            MetricInputItem(label: "TRIMP diário (Banister)", value: String(format: "%.1f (FC máx %d)", totalDailyTRIMP, hrMax)),
-            MetricInputItem(label: "Tempo em estresse parado", value: DurationFormatter.formatHoursMinutes(totalMinutes: stressMinutes)),
-            MetricInputItem(label: "Calibração da Bateria", value: calibrationText),
-            MetricInputItem(label: "Repouso acordado", value: allowAwakeMicroRecharge ? "Micro-recarga (+1,2 pt/h)" : "Apenas desacelera queda"),
+            MetricInputItem(label: "Ganho no sono (ΔB)", value: sleepText),
+            MetricInputItem(label: "TRIMP diário (Banister)", value: String(format: "%.1f (CTL %.0f • escala %.2fx)", totalDailyTRIMP, fatigue.ctl28d, fitScale)),
+            MetricInputItem(label: "Drenagem: Treino / Stress / Basal", value: "-\(workoutDrain) / -\(stressDrain) / -\(basalDrain)"),
+            MetricInputItem(label: "Repouso acordado", value: allowAwakeMicroRecharge ? "Micro-recarga ativa" : "Apenas desacelera queda"),
             MetricInputItem(label: "Saldo final (5–100)", value: "\(finalLeft)%")
         ]
+        if napGain > 0 {
+            inputs.append(MetricInputItem(label: "Ganho em sesta diurna", value: "+\(napGain) pts"))
+        }
+        if let cv = rec.rmssdWeeklyCVPercent ?? rec.sdnnWeeklyCVPercent {
+            inputs.append(MetricInputItem(label: "CV semanal da VFC", value: String(format: "%.1f%%%@", cv, cv > BaselineEngine.autonomicInstabilityCVThresholdPercent ? " (instabilidade)" : "")))
+        }
 
         return BodyBatteryResult(
             startLevel: startLevel,
@@ -323,17 +629,301 @@ struct BodyBatteryEngine: Sendable {
             zHRV: zHRV,
             zRHR: zRHR,
             hrvSourceUsed: hrvSourceUsed,
-            chargeRatePerHour: chargeRatePerHour,
+            chargeRatePerHour: avgSleepChargeRate,
             dailyTRIMP: totalDailyTRIMP,
             stressMinutes: stressMinutes,
             calibrationValidNights: calibrationValidNights,
             calibrationTargetNights: calibrationRequiredNights,
             isCalibrating: isCalibrating,
-            allowAwakeMicroRecharge: allowAwakeMicroRecharge
+            allowAwakeMicroRecharge: allowAwakeMicroRecharge,
+            sleepGain: sleepGain,
+            napGain: napGain,
+            workoutDrain: workoutDrain,
+            stressDrain: stressDrain,
+            basalDrain: basalDrain,
+            autonomicMultiplierMANS: mANS,
+            probableParasympatheticSaturation: probableSaturation,
+            confidenceLevel: confidenceLevel,
+            confidenceReason: confidenceReason,
+            topContributors: topContributors,
+            divergenceHighlight: divergenceHighlight
         )
     }
 
-    // MARK: - Helpers
+    // MARK: - Private Helpers
+
+    private enum FlowAttributionBucket {
+        case sleep
+        case nap
+        case restCharge
+        case workout
+        case stress
+        case basal
+        case mixedBasalAndStress(basalShare: Double)
+    }
+
+    private struct SleepBlockClassification {
+        let mainSleepIndices: Set<Int>
+        let napIndices: Set<Int>
+        let mainSleepOrderMap: [Int: Int]
+    }
+
+    /// Separa blocos de sono principal noturno de sestas diurnas (15 min a 3 h).
+    private static func classifySleepBlocks(_ blocks: [FiveMinuteActivityBlock]) -> SleepBlockClassification {
+        // Agrupa execuções contíguas de `isSleep == true` (tolerando até 2 blocos acordados curtos de micro-despertar)
+        var runs: [[FiveMinuteActivityBlock]] = []
+        var current: [FiveMinuteActivityBlock] = []
+
+        for block in blocks {
+            if block.isSleep {
+                current.append(block)
+            } else if !current.isEmpty {
+                runs.append(current)
+                current = []
+            }
+        }
+        if !current.isEmpty {
+            runs.append(current)
+        }
+
+        var mainIndices: Set<Int> = []
+        var napIndices: Set<Int> = []
+
+        // Determina o bloco mais longo (ou qualquer bloco noturno 00:00–09:00) como sono principal
+        let longestRunIdx = runs.enumerated().max(by: { $0.element.count < $1.element.count })?.offset
+
+        for (runIdx, run) in runs.enumerated() {
+            let explicitlyNap = run.allSatisfy { $0.sleepStage == .nap }
+            let startsDaytime = (run.first?.index ?? 0) >= 120 && (run.last?.index ?? 0) <= 252 // 10:00–21:00
+            let isNapDuration = run.count >= napMinBlocks && run.count <= napMaxBlocks
+
+            let isNap: Bool
+            if explicitlyNap {
+                isNap = true
+            } else if runIdx != longestRunIdx && isNapDuration {
+                isNap = true
+            } else if runs.count == 1 && startsDaytime && isNapDuration {
+                isNap = true
+            } else {
+                isNap = false
+            }
+
+            if isNap {
+                for b in run { napIndices.insert(b.index) }
+            } else {
+                for b in run { mainIndices.insert(b.index) }
+            }
+        }
+
+        let orderedMain = blocks.filter { mainIndices.contains($0.index) }
+        var orderMap: [Int: Int] = [:]
+        orderMap.reserveCapacity(orderedMain.count)
+        for (order, b) in orderedMain.enumerated() {
+            orderMap[b.index] = order
+        }
+
+        return SleepBlockClassification(
+            mainSleepIndices: mainIndices,
+            napIndices: napIndices,
+            mainSleepOrderMap: orderMap
+        )
+    }
+
+    private static func computeAwakeNoDataRunLengths(
+        blocks: [FiveMinuteActivityBlock],
+        stress5mByID: [Int: FiveMinuteStressBlock]
+    ) -> [Int] {
+        var lengths = Array(repeating: 0, count: blocks.count)
+        var i = 0
+        while i < blocks.count {
+            let b = blocks[i]
+            let hasStressVal = stress5mByID[b.index]?.value != nil
+            let isMissingAwake = !b.isSleep && !b.isWorkout && b.steps <= 300 && b.avgHeartRateBpm == nil && !hasStressVal
+            if isMissingAwake {
+                let start = i
+                while i < blocks.count {
+                    let cur = blocks[i]
+                    let curHasStress = stress5mByID[cur.index]?.value != nil
+                    let curMissing = !cur.isSleep && !cur.isWorkout && cur.steps <= 300 && cur.avgHeartRateBpm == nil && !curHasStress
+                    if !curMissing { break }
+                    i += 1
+                }
+                let runLen = i - start
+                for pos in start..<i {
+                    lengths[pos] = runLen
+                }
+            } else {
+                i += 1
+            }
+        }
+        return lengths
+    }
+
+    private static func computeConfidence(
+        nightWatchOffMajorGap: Bool,
+        awakeMissingFraction: Double,
+        rmssdHighAnomalyFlagged: Bool,
+        rmssdArtifactRatio: Double?,
+        isAutonomicInstabilityFlagged: Bool,
+        isCalibrating: Bool,
+        calibrationValidNights: Int,
+        orderedBlocksCount: Int
+    ) -> (SignalConfidenceLevel, String?) {
+        if orderedBlocksCount == 0 {
+            return (.low, "Sem blocos de leitura suficientes neste dia.")
+        }
+        if nightWatchOffMajorGap {
+            return (.low, "Lacuna noturna > 25% sem leitura de FC no pulso — recarga atenuada.")
+        }
+        if rmssdHighAnomalyFlagged {
+            return (.low, "Alta fração de intervalos R-R irregulares (> 25%) na noite; leitura de RMSSD suspensa.")
+        }
+        if awakeMissingFraction > 0.40 {
+            return (.low, "Relógio fora do pulso em mais de 40% do período acordado.")
+        }
+        if isCalibrating {
+            return (
+                .calibrating(days: calibrationValidNights, target: calibrationRequiredNights),
+                "Calibrando baseline individual (\(calibrationValidNights)/\(calibrationRequiredNights) noites) com priors Lifelines."
+            )
+        }
+        if awakeMissingFraction > 0.15 {
+            return (.medium, "Cobertura parcial de frequência cardíaca ao longo do dia.")
+        }
+        if (rmssdArtifactRatio ?? 0.0) > 0.12 {
+            return (.medium, "Taxa moderada de correção de artefatos nas amostras de batimento noturnas.")
+        }
+        if isAutonomicInstabilityFlagged {
+            return (.medium, "Variação semanal elevada da VFC (CV > 8%).")
+        }
+        return (.high, "Cobertura consistente de sono, FC e VFC com baseline calibrado.")
+    }
+
+    private static func buildTopContributors(
+        sleepGain: Int,
+        napGain: Int,
+        restGain: Int,
+        workoutDrain: Int,
+        stressDrain: Int,
+        basalDrain: Int,
+        hoursSlept: Double,
+        totalDailyTRIMP: Double,
+        stressMinutes: Int
+    ) -> [BatteryContributor] {
+        var candidates: [BatteryContributor] = []
+
+        if sleepGain > 0 {
+            let mins = Int((hoursSlept * 60.0).rounded())
+            candidates.append(
+                BatteryContributor(
+                    id: "sleep",
+                    label: "Sono",
+                    symbolName: "bed.double.fill",
+                    pointsDelta: sleepGain,
+                    detailText: DurationFormatter.formatHoursMinutes(totalMinutes: mins)
+                )
+            )
+        }
+        if napGain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "nap",
+                    label: "Sesta",
+                    symbolName: "bed.double.fill",
+                    pointsDelta: napGain,
+                    detailText: "Recarga diurna"
+                )
+            )
+        }
+        if restGain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "rest",
+                    label: "Repouso",
+                    symbolName: "heart.fill",
+                    pointsDelta: restGain,
+                    detailText: "Repouso sustentado"
+                )
+            )
+        }
+        if workoutDrain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "workout",
+                    label: "Treino",
+                    symbolName: "figure.run",
+                    pointsDelta: -workoutDrain,
+                    detailText: String(format: "TRIMP %.0f", totalDailyTRIMP)
+                )
+            )
+        }
+        if stressDrain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "stress",
+                    label: "Stress",
+                    symbolName: "waveform.path.ecg",
+                    pointsDelta: -stressDrain,
+                    detailText: stressMinutes > 0
+                        ? "\(DurationFormatter.formatHoursMinutes(totalMinutes: stressMinutes)) elevado"
+                        : "Carga autonômica"
+                )
+            )
+        }
+        if basalDrain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "basal",
+                    label: "Rotina Basal",
+                    symbolName: "clock.fill",
+                    pointsDelta: -basalDrain,
+                    detailText: "Vigília diária"
+                )
+            )
+        }
+
+        let sorted = candidates.sorted { lhs, rhs in
+            if abs(lhs.pointsDelta) != abs(rhs.pointsDelta) {
+                return abs(lhs.pointsDelta) > abs(rhs.pointsDelta)
+            }
+            return lhs.id < rhs.id
+        }
+        return Array(sorted.prefix(3))
+    }
+
+    private static func buildDivergenceHighlight(
+        hoursSlept: Double,
+        zHRV: Double,
+        hrvSourceUsed: String?,
+        nightStressAverage: Double?,
+        probableSaturation: Bool,
+        rmssdHighAnomalyFlagged: Bool,
+        weeklyCV: Double?,
+        isAutonomicInstabilityFlagged: Bool
+    ) -> String? {
+        if rmssdHighAnomalyFlagged {
+            return "Fração elevada de intervalos R-R irregulares nas leituras de batimento desta noite — VFC (RMSSD) suspensa temporariamente."
+        }
+        if probableSaturation {
+            return "FCR basal baixa acompanhada de queda simultânea da VFC (possível saturação parassimpática) — penalização de VFC neutralizada."
+        }
+        if let nightS = nightStressAverage, nightS >= sleepSympatheticStressThreshold, hoursSlept >= 5.0 {
+            let dur = DurationFormatter.formatHoursMinutes(totalMinutes: Int((hoursSlept * 60.0).rounded()))
+            return "Sono de \(dur) com stress noturno elevado (média \(Int(nightS.rounded()))/100) — recarga noturna reduzida."
+        }
+        if hoursSlept >= 7.5, zHRV < -0.75, let hrvLabel = hrvSourceUsed {
+            let dur = DurationFormatter.formatHoursMinutes(totalMinutes: Int((hoursSlept * 60.0).rounded()))
+            return "Sono longo (\(dur)), mas \(hrvLabel) abaixo da sua faixa — recarga parcial."
+        }
+        if hoursSlept > 0 && hoursSlept < 6.0, zHRV > 0.75, let hrvLabel = hrvSourceUsed {
+            let dur = DurationFormatter.formatHoursMinutes(totalMinutes: Int((hoursSlept * 60.0).rounded()))
+            return "Sono curto (\(dur)), mas \(hrvLabel) acima da sua faixa ajudou a sustentar a recuperação."
+        }
+        if isAutonomicInstabilityFlagged, let cv = weeklyCV {
+            return String(format: "Oscilação semanal da VFC acima do usual (CV %.1f%% > 8%%) — sinal discreto de instabilidade autonômica.", cv)
+        }
+        return nil
+    }
 
     private static func resolveNightRecovery(from rawMetrics: RawDayMetrics) -> NightRecoveryMetrics {
         if let explicit = rawMetrics.nightRecovery {
@@ -357,6 +947,11 @@ struct BodyBatteryEngine: Sendable {
             sleepEnd: sleep.wakeTimeEnd,
             fallbackRestingHR: rawMetrics.sleepHeartRateAvgBpm ?? rawMetrics.restingHeartRateBpm
         )
+        let minHRPt = NightRecoveryMetrics.computeMinSleepHRPoint(
+            samples: rawMetrics.heartRateSamples,
+            sleepStart: sleep.bedtimeStart,
+            sleepEnd: sleep.wakeTimeEnd
+        )
 
         return NightRecoveryMetrics(
             nightLnSDNN: sdnn.lnMedian,
@@ -365,7 +960,9 @@ struct BodyBatteryEngine: Sendable {
             nightRMSSDMs: nil,
             nightLowest30mHRBpm: lowest30mHR,
             hoursSlept: hoursSlept,
-            sleepEfficiency: efficiency
+            sleepEfficiency: efficiency,
+            minSleepHRTime: minHRPt?.time,
+            minSleepHRBpm: minHRPt?.bpm
         )
     }
 
@@ -429,6 +1026,9 @@ struct BodyBatteryEngine: Sendable {
                 }
                 if let workoutHR = matchingWorkout?.avgHeartRateBpm {
                     return workoutHR
+                }
+                if isSleep, let sleepHR = rawMetrics.sleepHeartRateAvgBpm {
+                    return sleepHR
                 }
                 return nil
             }()

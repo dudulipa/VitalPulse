@@ -1,36 +1,226 @@
 import Foundation
 
+/// Motor de Fadiga e Carga de Treino (Camada 4 — Motores v3):
+/// - Integração bloco a bloco / amostra a amostra do **TRIMP exponencial de Banister** (evita subestimação
+///   de ~13–15% causada por usar uma única FC média em treinos intervalados).
+/// - **Modulador Neuromuscular** para Musculação, Treino Funcional, HIIT e Core (com suporte opcional a `sRPE`).
+/// - **ATL (EWMA 7 dias)** e **CTL (EWMA 28 dias)** com relação ATL/CTL estritamente como contexto de progressão
+///   de carga (nunca como previsão de lesão).
 struct FatigueEngine: Sendable {
     static let alphaATL: Double = 2.0 / (7.0 + 1.0)    // 0.25
     static let alphaCTL: Double = 2.0 / (28.0 + 1.0)   // ~0.0689655
+
+    /// Modalidades com carga neuromuscular relevante subestimada apenas pela FC:
+    /// `50` Musculação, `20` Treino Funcional, `63` HIIT, `59` Core.
+    static func neuromuscularRatePerMinute(for activityTypeCode: UInt) -> Double {
+        switch activityTypeCode {
+        case 50: return 0.55 // traditionalStrengthTraining (Musculação)
+        case 20: return 0.45 // functionalStrengthTraining (Treino Funcional)
+        case 63: return 0.40 // highIntensityIntervalTraining (HIIT)
+        case 59: return 0.35 // coreTraining (Core)
+        default: return 0.0
+        }
+    }
+
+    /// Calcula o TRIMP de Banister integrado amostra a amostra / bloco a bloco para um treino,
+    /// somando o componente neuromuscular em treinos de força/anaeróbicos.
+    static func computeWorkoutTRIMP(
+        workout: RawWorkoutSummary,
+        heartRateSamples: [TimedMetricSample] = [],
+        fiveMinuteBlocks: [FiveMinuteActivityBlock] = [],
+        restingHeartRateBpm: Double,
+        maxHeartRateBpm: Int,
+        biologicalSex: BiologicalSexOption,
+        sessionRPE: Int? = nil
+    ) -> (cardioTRIMP: Double, neuromuscularLoad: Double, totalLoad: Double) {
+        let durationMin = max(0.0, workout.durationSeconds / 60.0)
+        guard durationMin > 0 else {
+            return (0.0, 0.0, 0.0)
+        }
+
+        // 1. Integração cardiovascular exponencial (Banister TRIMP) amostra a amostra / bloco a bloco
+        let workoutSamples = heartRateSamples
+            .filter { $0.date >= workout.startDate && $0.date <= workout.endDate && $0.value.isFinite && $0.value > 0 }
+            .sorted { $0.date < $1.date }
+
+        let cardioTRIMP: Double
+        if workoutSamples.count >= 2 {
+            var trimpSum = 0.0
+            var coveredSeconds = 0.0
+
+            // Lead-in da abertura do treino até a primeira amostra (limitado a 5 min)
+            let leadIn = min(300.0, max(0.0, workoutSamples[0].date.timeIntervalSince(workout.startDate)))
+            if leadIn > 0 {
+                trimpSum += BodyBatteryEngine.banisterTRIMP(
+                    heartRateBpm: workoutSamples[0].value,
+                    restingHeartRateBpm: restingHeartRateBpm,
+                    maxHeartRateBpm: maxHeartRateBpm,
+                    biologicalSex: biologicalSex,
+                    minutes: leadIn / 60.0
+                )
+                coveredSeconds += leadIn
+            }
+
+            // Integração segmento a segmento entre amostras consecutivas
+            for idx in 0..<(workoutSamples.count - 1) {
+                let current = workoutSamples[idx]
+                let next = workoutSamples[idx + 1]
+                let dtSec = min(300.0, max(0.0, next.date.timeIntervalSince(current.date)))
+                guard dtSec > 0 else { continue }
+                let segmentHR = (current.value + next.value) / 2.0
+                trimpSum += BodyBatteryEngine.banisterTRIMP(
+                    heartRateBpm: segmentHR,
+                    restingHeartRateBpm: restingHeartRateBpm,
+                    maxHeartRateBpm: maxHeartRateBpm,
+                    biologicalSex: biologicalSex,
+                    minutes: dtSec / 60.0
+                )
+                coveredSeconds += dtSec
+            }
+
+            // Tail da última amostra até o encerramento do treino (limitado a 5 min)
+            if let lastSample = workoutSamples.last {
+                let tail = min(300.0, max(0.0, workout.endDate.timeIntervalSince(lastSample.date)))
+                if tail > 0 {
+                    trimpSum += BodyBatteryEngine.banisterTRIMP(
+                        heartRateBpm: lastSample.value,
+                        restingHeartRateBpm: restingHeartRateBpm,
+                        maxHeartRateBpm: maxHeartRateBpm,
+                        biologicalSex: biologicalSex,
+                        minutes: tail / 60.0
+                    )
+                    coveredSeconds += tail
+                }
+            }
+
+            // Se amostras cobrem apenas fração da sessão, normaliza proporcionalmente sem exceder a duração total
+            if coveredSeconds > 0 && coveredSeconds < workout.durationSeconds * 0.90 {
+                cardioTRIMP = trimpSum * (workout.durationSeconds / coveredSeconds)
+            } else {
+                cardioTRIMP = trimpSum
+            }
+        } else {
+            // Tenta blocos de 5 minutos dentro do treino
+            let overlappingBlocks = fiveMinuteBlocks.filter { block in
+                block.startDate < workout.endDate && block.endDate > workout.startDate
+                    && (block.avgHeartRateBpm?.isFinite == true)
+                    && (block.avgHeartRateBpm ?? 0) > 0
+            }
+
+            if !overlappingBlocks.isEmpty {
+                var trimpSum = 0.0
+                var coveredMin = 0.0
+                for block in overlappingBlocks {
+                    guard let hr = block.avgHeartRateBpm else { continue }
+                    let overlapStart = max(block.startDate, workout.startDate)
+                    let overlapEnd = min(block.endDate, workout.endDate)
+                    let overlapMin = max(0.0, overlapEnd.timeIntervalSince(overlapStart) / 60.0)
+                    guard overlapMin > 0 else { continue }
+                    trimpSum += BodyBatteryEngine.banisterTRIMP(
+                        heartRateBpm: hr,
+                        restingHeartRateBpm: restingHeartRateBpm,
+                        maxHeartRateBpm: maxHeartRateBpm,
+                        biologicalSex: biologicalSex,
+                        minutes: overlapMin
+                    )
+                    coveredMin += overlapMin
+                }
+                if coveredMin > 0 && coveredMin < durationMin * 0.90 {
+                    cardioTRIMP = trimpSum * (durationMin / coveredMin)
+                } else {
+                    cardioTRIMP = trimpSum
+                }
+            } else if let avgHR = workout.avgHeartRateBpm, avgHR.isFinite, avgHR > 0 {
+                cardioTRIMP = BodyBatteryEngine.banisterTRIMP(
+                    heartRateBpm: avgHR,
+                    restingHeartRateBpm: restingHeartRateBpm,
+                    maxHeartRateBpm: maxHeartRateBpm,
+                    biologicalSex: biologicalSex,
+                    minutes: durationMin
+                )
+            } else if let kcal = workout.activeEnergyKcal, kcal.isFinite, kcal > 0 {
+                cardioTRIMP = kcal / 8.0
+            } else {
+                cardioTRIMP = durationMin * 0.65
+            }
+        }
+
+        // 2. Componente neuromuscular para treinos de força / HIIT / Core (modulado por sRPE se fornecido)
+        let baseNeuroRate = neuromuscularRatePerMinute(for: workout.activityTypeCode)
+        let effectiveRPE = sessionRPE ?? workout.sessionRPE
+        let neuromuscularLoad: Double
+        if baseNeuroRate > 0 {
+            let rpeScale: Double = effectiveRPE.map { clamp(Double($0) / 6.0, min: 0.5, max: 1.65) } ?? 1.0
+            neuromuscularLoad = durationMin * baseNeuroRate * rpeScale
+        } else if let rpe = effectiveRPE, rpe >= 7 {
+            // Treinos não categorizados como força com sRPE alto ganham pequeno ajuste de percepção de esforço
+            neuromuscularLoad = durationMin * 0.12 * Double(rpe - 6)
+        } else {
+            neuromuscularLoad = 0.0
+        }
+
+        let safeCardio = cardioTRIMP.isFinite ? max(0.0, cardioTRIMP) : 0.0
+        let safeNeuro = neuromuscularLoad.isFinite ? max(0.0, neuromuscularLoad) : 0.0
+        return (safeCardio, safeNeuro, safeCardio + safeNeuro)
+    }
 
     static func computeDailyLoad(
         workouts: [RawWorkoutSummary],
         activeEnergyKcal: Double?,
         restingHeartRateBpm: Double?,
-        baselineActiveEnergyKcal: Double?
+        baselineActiveEnergyKcal: Double?,
+        heartRateSamples: [TimedMetricSample] = [],
+        fiveMinuteBlocks: [FiveMinuteActivityBlock] = [],
+        maxHeartRateBpm: Int = BiometricProfile.defaultMaxHeartRateBpm,
+        biologicalSex: BiologicalSexOption = .unspecified,
+        sessionRPEByWorkoutID: [UUID: Int] = [:]
     ) -> Double {
-        let rhr = restingHeartRateBpm ?? 60.0
-        let maxHR = 190.0
-        let hrReserve = max(40.0, maxHR - rhr)
+        let detailed = computeDailyLoadBreakdown(
+            workouts: workouts,
+            activeEnergyKcal: activeEnergyKcal,
+            restingHeartRateBpm: restingHeartRateBpm,
+            baselineActiveEnergyKcal: baselineActiveEnergyKcal,
+            heartRateSamples: heartRateSamples,
+            fiveMinuteBlocks: fiveMinuteBlocks,
+            maxHeartRateBpm: maxHeartRateBpm,
+            biologicalSex: biologicalSex,
+            sessionRPEByWorkoutID: sessionRPEByWorkoutID
+        )
+        return detailed.dailyLoad
+    }
 
-        var workoutLoadTotal = 0.0
+    static func computeDailyLoadBreakdown(
+        workouts: [RawWorkoutSummary],
+        activeEnergyKcal: Double?,
+        restingHeartRateBpm: Double?,
+        baselineActiveEnergyKcal: Double?,
+        heartRateSamples: [TimedMetricSample] = [],
+        fiveMinuteBlocks: [FiveMinuteActivityBlock] = [],
+        maxHeartRateBpm: Int = BiometricProfile.defaultMaxHeartRateBpm,
+        biologicalSex: BiologicalSexOption = .unspecified,
+        sessionRPEByWorkoutID: [UUID: Int] = [:]
+    ) -> (dailyLoad: Double, cardioTRIMP: Double, neuromuscularLoad: Double) {
+        let rhr = restingHeartRateBpm ?? 60.0
+
+        var cardioTotal = 0.0
+        var neuroTotal = 0.0
         var workoutKcalTotal = 0.0
 
         for workout in workouts {
-            let durationMin = max(0.0, workout.durationSeconds / 60.0)
             if let kcal = workout.activeEnergyKcal {
                 workoutKcalTotal += kcal
             }
-
-            if let avgHR = workout.avgHeartRateBpm, durationMin > 0 {
-                let fraction = clamp((avgHR - rhr) / hrReserve, min: 0.15, max: 1.0)
-                workoutLoadTotal += durationMin * (0.4 + 1.6 * fraction)
-            } else if let kcal = workout.activeEnergyKcal, kcal > 0 {
-                workoutLoadTotal += kcal / 8.0
-            } else {
-                workoutLoadTotal += durationMin * 0.75
-            }
+            let breakdown = computeWorkoutTRIMP(
+                workout: workout,
+                heartRateSamples: heartRateSamples,
+                fiveMinuteBlocks: fiveMinuteBlocks,
+                restingHeartRateBpm: rhr,
+                maxHeartRateBpm: maxHeartRateBpm,
+                biologicalSex: biologicalSex,
+                sessionRPE: sessionRPEByWorkoutID[workout.id]
+            )
+            cardioTotal += breakdown.cardioTRIMP
+            neuroTotal += breakdown.neuromuscularLoad
         }
 
         let baselineKcal = max(200.0, baselineActiveEnergyKcal ?? 450.0)
@@ -44,12 +234,14 @@ struct FatigueEngine: Sendable {
             nonWorkoutLoad = min(15.0, residualKcal / 30.0)
         }
 
-        return clamp(workoutLoadTotal + nonWorkoutLoad, min: 0.0, max: 150.0)
+        let totalDaily = clamp(cardioTotal + neuroTotal + nonWorkoutLoad, min: 0.0, max: 200.0)
+        return (totalDaily, cardioTotal, neuroTotal)
     }
 
     static func compute(
         rawMetrics: RawDayMetrics,
         history: [DailyBaselineSample],
+        userGoalsMaxHeartRateBpm: Int? = nil,
         calendar: Calendar = .current
     ) -> FatigueResult {
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
@@ -63,16 +255,26 @@ struct FatigueEngine: Sendable {
             ? nil
             : baselineActiveKcalValues.reduce(0, +) / Double(baselineActiveKcalValues.count)
 
-        let rhrRef = rawMetrics.restingHeartRateBpm
+        let rhrRef = rawMetrics.nightRecovery?.nightLowest30mHRBpm
+            ?? rawMetrics.restingHeartRateBpm
             ?? priorHistory.compactMap(\.restingHeartRateBpm).last
             ?? 60.0
 
-        let todayLoad = computeDailyLoad(
+        let hrMax = rawMetrics.biometricProfile.effectiveMaxHeartRate(
+            userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm
+        )
+
+        let loadBreakdown = computeDailyLoadBreakdown(
             workouts: rawMetrics.workouts,
             activeEnergyKcal: rawMetrics.activeEnergyKcal,
             restingHeartRateBpm: rhrRef,
-            baselineActiveEnergyKcal: baselineActiveKcal
+            baselineActiveEnergyKcal: baselineActiveKcal,
+            heartRateSamples: rawMetrics.heartRateSamples,
+            fiveMinuteBlocks: rawMetrics.fiveMinuteBlocks,
+            maxHeartRateBpm: hrMax,
+            biologicalSex: rawMetrics.biometricProfile.biologicalSex
         )
+        let todayLoad = loadBreakdown.dailyLoad
 
         let series = priorHistory.map(\.dailyTrainingLoad) + [todayLoad]
         let (atl, ctl) = computeEMA(loads: series)
@@ -91,17 +293,31 @@ struct FatigueEngine: Sendable {
 
         let workoutMinutesTotal = Int((rawMetrics.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
         var inputs: [MetricInputItem] = [
-            MetricInputItem(label: "Carga de hoje", value: String(format: "%.1f u.a.", todayLoad)),
-            MetricInputItem(label: "ATL (EMA 7d, α=0,25)", value: String(format: "%.1f", atl)),
-            MetricInputItem(label: "CTL (EMA 28d)", value: String(format: "%.1f", ctl)),
+            MetricInputItem(label: "Carga de hoje (TRIMP)", value: String(format: "%.1f u.a.", todayLoad)),
+            MetricInputItem(label: "TRIMP cardio (bloco a bloco)", value: String(format: "%.1f", loadBreakdown.cardioTRIMP)),
+            MetricInputItem(label: "ATL (EWMA 7d, α=0,25)", value: String(format: "%.1f", atl)),
+            MetricInputItem(label: "CTL (EWMA 28d)", value: String(format: "%.1f", ctl)),
             MetricInputItem(
                 label: "Treinos hoje",
                 value: "\(rawMetrics.workouts.count) (\(RawSleepSummary.formatDuration(minutes: workoutMinutesTotal)))"
             ),
-            MetricInputItem(label: "Dias no histórico EMA", value: "\(series.count) dias")
+            MetricInputItem(label: "Dias no histórico EWMA", value: "\(series.count) dias")
         ]
+        if loadBreakdown.neuromuscularLoad > 0.1 {
+            inputs.append(
+                MetricInputItem(
+                    label: "Componente neuromuscular",
+                    value: String(format: "+%.1f u.a. (força/anaeróbico)", loadBreakdown.neuromuscularLoad)
+                )
+            )
+        }
         if let acwr {
-            inputs.append(MetricInputItem(label: "Razão ATL / CTL", value: String(format: "%.2f", acwr)))
+            inputs.append(
+                MetricInputItem(
+                    label: "Progressão ATL / CTL",
+                    value: String(format: "%.2f (contexto de carga)", acwr)
+                )
+            )
         }
         if let kcal = rawMetrics.activeEnergyKcal {
             inputs.append(MetricInputItem(label: "Calorias ativas", value: "\(Int(kcal.rounded())) kcal"))
@@ -113,7 +329,9 @@ struct FatigueEngine: Sendable {
             ctl28d: ctl,
             acwr: acwr,
             level: level,
-            inputsBreakdown: inputs
+            inputsBreakdown: inputs,
+            totalTRIMP: loadBreakdown.cardioTRIMP + loadBreakdown.neuromuscularLoad,
+            neuromuscularLoad: loadBreakdown.neuromuscularLoad
         )
     }
 
@@ -131,6 +349,7 @@ struct FatigueEngine: Sendable {
     }
 
     private static func clamp(_ value: Double, min minVal: Double, max maxVal: Double) -> Double {
-        Swift.min(maxVal, Swift.max(minVal, value))
+        guard value.isFinite else { return minVal }
+        return Swift.min(maxVal, Swift.max(minVal, value))
     }
 }

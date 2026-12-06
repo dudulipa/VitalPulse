@@ -368,6 +368,31 @@ final class AppState {
         journalRevision += 1
     }
 
+    func updateHooperField(
+        fatigue: Int? = nil,
+        stress: Int? = nil,
+        soreness: Int? = nil,
+        sleepQuality: Int? = nil
+    ) {
+        let current = activeJournalStore.entry(for: selectedDayKey)
+        var hooper = current.hooperCheckIn ?? HooperCheckIn()
+        if let fatigue {
+            hooper.fatigue = (hooper.fatigue == fatigue) ? nil : fatigue
+        }
+        if let stress {
+            hooper.stress = (hooper.stress == stress) ? nil : stress
+        }
+        if let soreness {
+            hooper.soreness = (hooper.soreness == soreness) ? nil : soreness
+        }
+        if let sleepQuality {
+            hooper.sleepQuality = (hooper.sleepQuality == sleepQuality) ? nil : sleepQuality
+        }
+        activeJournalStore.updateHooperCheckIn(hooper.isEmpty ? nil : hooper, for: selectedDayKey)
+        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+        journalRevision += 1
+    }
+
     func exportJournalJSONData() throws -> Data {
         try activeJournalStore.exportJSONData()
     }
@@ -579,7 +604,9 @@ final class AppState {
                             nightLnRMSSD: lnRMSSD,
                             nightLowest30mHRBpm: candidate.nightLowest30mHRBpm,
                             sleepEfficiency: candidate.sleepEfficiency,
-                            batteryEndOfDay: candidate.batteryEndOfDay
+                            batteryEndOfDay: candidate.batteryEndOfDay,
+                            bedtimeOffsetMinutes: candidate.bedtimeOffsetMinutes,
+                            wakeHourLocal: candidate.wakeHourLocal
                         )
                         mergedByKey[candidate.dayKey] = enriched
                         if let idx = newlyFetched.firstIndex(where: { $0.dayKey == candidate.dayKey }) {
@@ -842,7 +869,13 @@ final class AppState {
             nightLnRMSSD: raw.nightRecovery?.nightLnRMSSD,
             nightLowest30mHRBpm: raw.nightRecovery?.nightLowest30mHRBpm,
             sleepEfficiency: raw.nightRecovery?.sleepEfficiency,
-            batteryEndOfDay: summary?.bodyBattery.left
+            batteryEndOfDay: summary?.bodyBattery.left,
+            bedtimeOffsetMinutes: raw.sleepSummary.bedtimeStart.map {
+                NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight($0, calendar: calendar)
+            },
+            wakeHourLocal: raw.sleepSummary.wakeTimeEnd.map {
+                NightRecoveryMetrics.localHourDecimal($0, calendar: calendar)
+            }
         )
     }
 

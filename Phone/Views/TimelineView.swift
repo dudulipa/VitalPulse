@@ -36,6 +36,7 @@ struct TimelineView: View {
                     let series = ChartSeriesBuilder.buildTimeline(summary: summary, rawMetrics: raw)
                     balanceCards(summary.bodyBattery)
                     chartCard(summary: summary, series: series)
+                    topContributorsCard(summary.bodyBattery)
                     eventsCard(summary: summary, raw: raw)
                     batteryDetailsCard(summary.bodyBattery)
                 }
@@ -181,20 +182,19 @@ struct TimelineView: View {
                 }
             }
 
-            if summary.bodyBattery.isCalibrating {
-                HStack(spacing: Theme.Spacing.xs) {
-                    VitalSymbol("clock.badge.checkmark")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.warningForeground)
-                    Text("Calibrando (\(summary.bodyBattery.calibrationValidNights)/\(summary.bodyBattery.calibrationTargetNights) noites)")
+            HStack(spacing: Theme.Spacing.xs) {
+                confidenceBadge(summary.bodyBattery.confidenceLevel)
+
+                if summary.bodyBattery.sleepGain > 0 {
+                    Text("Sono +\(summary.bodyBattery.sleepGain)")
                         .font(Theme.Typography.captionBold)
-                        .foregroundStyle(theme.warningForeground)
+                        .foregroundStyle(theme.metricSleep)
                         .monospacedDigit()
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(theme.metricSleep.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
+                        .clipShape(Capsule())
                 }
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, Theme.Spacing.xxs)
-                .background(theme.warningSoft)
-                .clipShape(Capsule())
             }
 
             if let pt = inspectedPoint {
@@ -381,6 +381,132 @@ struct TimelineView: View {
         }
     }
 
+    // MARK: - 2B. Principais Fatores e Divergência (Saída Explicável v3)
+
+    private func confidenceBadge(_ level: SignalConfidenceLevel) -> some View {
+        let fg: Color
+        let bg: Color
+        let symbol: String
+        switch level {
+        case .high:
+            fg = theme.liveBadgeForeground
+            bg = theme.liveBadgeBackground
+            symbol = "checkmark.seal.fill"
+        case .medium:
+            fg = theme.accent
+            bg = theme.accentSoft
+            symbol = "info.circle.fill"
+        case .low:
+            fg = theme.warningForeground
+            bg = theme.warningSoft
+            symbol = "exclamationmark.circle.fill"
+        case .calibrating:
+            fg = theme.warningForeground
+            bg = theme.warningSoft
+            symbol = "gauge.with.dots.needle.33percent"
+        }
+
+        return HStack(spacing: Theme.Spacing.xxs) {
+            VitalSymbol(symbol)
+                .font(Theme.Typography.caption)
+                .foregroundStyle(fg)
+            Text(level.badgeText)
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(fg)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xxs)
+        .background(bg)
+        .clipShape(Capsule())
+    }
+
+    @ViewBuilder
+    private func topContributorsCard(_ battery: BodyBatteryResult) -> some View {
+        if !battery.topContributors.isEmpty || battery.divergenceHighlight != nil {
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                    Text("Principais Fatores")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(theme.textPrimary)
+                    Spacer(minLength: Theme.Spacing.xs)
+                    Text("Ganho no sono: +\(battery.sleepGain)")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.metricSleep)
+                        .monospacedDigit()
+                }
+
+                if !battery.topContributors.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(battery.topContributors.enumerated()), id: \.element.id) { index, item in
+                            let accent = contributorAccent(for: item)
+                            HStack(spacing: Theme.Spacing.sm) {
+                                VitalSymbol(item.symbolName)
+                                    .font(Theme.Typography.subheadline)
+                                    .foregroundStyle(accent)
+                                    .frame(
+                                        width: Theme.Sizes.dateNavButtonSize,
+                                        height: Theme.Sizes.dateNavButtonSize
+                                    )
+                                    .background(accent.opacity(Theme.Sizes.sportBadgeBackgroundOpacity))
+                                    .clipShape(Circle())
+
+                                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                    Text(item.label)
+                                        .font(Theme.Typography.subheadline)
+                                        .foregroundStyle(theme.textPrimary)
+                                    if let detail = item.detailText {
+                                        Text(detail)
+                                            .font(Theme.Typography.caption)
+                                            .foregroundStyle(theme.textSecondary)
+                                            .monospacedDigit()
+                                    }
+                                }
+
+                                Spacer(minLength: Theme.Spacing.xs)
+
+                                Text(item.formattedDelta)
+                                    .font(Theme.Typography.headline)
+                                    .foregroundStyle(accent)
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, Theme.Spacing.cardHorizontal)
+                            .padding(.vertical, Theme.Spacing.rowVertical)
+
+                            if index < battery.topContributors.count - 1 {
+                                VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
+                            }
+                        }
+                    }
+                    .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+                }
+
+                if let divergence = battery.divergenceHighlight {
+                    HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+                        VitalSymbol("info.circle.fill")
+                            .font(Theme.Typography.subheadline)
+                            .foregroundStyle(theme.accent)
+                        Text(divergence)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .vitalCardStyle(padding: Theme.Spacing.sm, cornerRadius: Theme.Radius.md)
+                }
+            }
+        }
+    }
+
+    private func contributorAccent(for item: BatteryContributor) -> Color {
+        switch item.id {
+        case "sleep", "nap": return theme.metricSleep
+        case "rest": return theme.metricHRV
+        case "workout": return theme.metricCalories
+        case "stress": return theme.metricFatigue
+        default: return item.pointsDelta >= 0 ? theme.batteryHigh : theme.textSecondary
+        }
+    }
+
     // MARK: - 3. Eventos do Dia (Linhas Agrupadas Modernas)
 
     private func eventsCard(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
@@ -406,7 +532,7 @@ struct TimelineView: View {
                             accent: theme.metricSleep,
                             title: "Sono • \(raw.sleepSummary.formattedTotalAsleep)",
                             subtitle: sleepWindowText(raw.sleepSummary),
-                            trailing: "+\(summary.bodyBattery.charged)"
+                            trailing: "+\(summary.bodyBattery.sleepGain)"
                         )
                         if hasWorkouts {
                             VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
@@ -503,7 +629,7 @@ struct TimelineView: View {
                 .padding(.top, Theme.Spacing.xs)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Text("Detalhes do cálculo (Fases 1–3)")
+                    Text("Detalhes do cálculo (Stock-and-Flow 5m)")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)

@@ -35,7 +35,7 @@ enum CalibrationStatus: Sendable, Codable, Equatable {
         case .provisional(let days, let target):
             return "Baseline pessoal inicial ativo (\(days) de \(target) dias) e em ajuste contínuo."
         case .calibrated(let days):
-            return "Baseline pessoal consolidado com base em \(days) dias válidos nos últimos 30 dias."
+            return "Baseline pessoal consolidado com base em \(days) dias válidos nos últimos 60 dias."
         }
     }
 
@@ -132,10 +132,50 @@ struct SleepScoreResult: Sendable, Codable, Equatable {
     let architectureScore: Int?
     let efficiencyScore: Int?
     let recoveryScore: Int?
+    let regularityScore: Int?
     let targetSleepMinutes: Int
     let totalAsleepMinutes: Int
     let statusLabel: String
     let inputsBreakdown: [MetricInputItem]
+    let minSleepHRTime: Date?
+    let minSleepHRBpm: Double?
+    let hoursAfterMinHR: Double?
+    let bedtimeDeviationMinutes: Double?
+    let medianBedtimeOffsetMinutes: Double?
+
+    init(
+        score: Int?,
+        durationScore: Int?,
+        architectureScore: Int?,
+        efficiencyScore: Int?,
+        recoveryScore: Int?,
+        targetSleepMinutes: Int,
+        totalAsleepMinutes: Int,
+        statusLabel: String,
+        inputsBreakdown: [MetricInputItem],
+        regularityScore: Int? = nil,
+        minSleepHRTime: Date? = nil,
+        minSleepHRBpm: Double? = nil,
+        hoursAfterMinHR: Double? = nil,
+        bedtimeDeviationMinutes: Double? = nil,
+        medianBedtimeOffsetMinutes: Double? = nil
+    ) {
+        self.score = score
+        self.durationScore = durationScore
+        self.architectureScore = architectureScore
+        self.efficiencyScore = efficiencyScore
+        self.recoveryScore = recoveryScore
+        self.regularityScore = regularityScore
+        self.targetSleepMinutes = targetSleepMinutes
+        self.totalAsleepMinutes = totalAsleepMinutes
+        self.statusLabel = statusLabel
+        self.inputsBreakdown = inputsBreakdown
+        self.minSleepHRTime = minSleepHRTime
+        self.minSleepHRBpm = minSleepHRBpm
+        self.hoursAfterMinHR = hoursAfterMinHR
+        self.bedtimeDeviationMinutes = bedtimeDeviationMinutes
+        self.medianBedtimeOffsetMinutes = medianBedtimeOffsetMinutes
+    }
 }
 
 enum FatigueLevel: String, Sendable, Codable, Equatable {
@@ -161,6 +201,28 @@ struct FatigueResult: Sendable, Codable, Equatable {
     let acwr: Double?
     let level: FatigueLevel
     let inputsBreakdown: [MetricInputItem]
+    let totalTRIMP: Double
+    let neuromuscularLoad: Double
+
+    init(
+        dailyLoad: Double,
+        atl7d: Double,
+        ctl28d: Double,
+        acwr: Double?,
+        level: FatigueLevel,
+        inputsBreakdown: [MetricInputItem],
+        totalTRIMP: Double = 0.0,
+        neuromuscularLoad: Double = 0.0
+    ) {
+        self.dailyLoad = dailyLoad
+        self.atl7d = atl7d
+        self.ctl28d = ctl28d
+        self.acwr = acwr
+        self.level = level
+        self.inputsBreakdown = inputsBreakdown
+        self.totalTRIMP = totalTRIMP
+        self.neuromuscularLoad = neuromuscularLoad
+    }
 }
 
 enum StressBlockState: String, Sendable, Codable, Equatable {
@@ -177,6 +239,21 @@ enum StressBlockState: String, Sendable, Codable, Equatable {
         case .noData: return "Sem dados"
         }
     }
+}
+
+struct FiveMinuteStressBlock: Sendable, Codable, Identifiable, Equatable {
+    let id: Int
+    let startDate: Date
+    let endDate: Date
+    let value: Double?
+    let state: StressBlockState
+    let isSleep: Bool
+    let avgHeartRateBpm: Double?
+    let steps: Int
+    let expectedMetabolicHRBpm: Double?
+    let epocBufferBpm: Double
+    let additionalHeartRateBpm: Double?
+    let hrvModulationDelta: Double?
 }
 
 struct StressBlock: Sendable, Codable, Identifiable, Equatable {
@@ -201,6 +278,104 @@ struct StressDayResult: Sendable, Codable, Equatable {
     let noDataBlockCount: Int
     let hrvSamplesUsedCount: Int
     let inputsBreakdown: [MetricInputItem]
+    let fiveMinuteBlocks: [FiveMinuteStressBlock]
+    let nightStressAverage: Double?
+    let epocActiveBlocksCount: Int
+
+    init(
+        blocks: [StressBlock],
+        lowest: Int?,
+        current: Int?,
+        highest: Int?,
+        average: Int?,
+        measuredBlockCount: Int,
+        interpolatedBlockCount: Int,
+        workoutBlockCount: Int,
+        noDataBlockCount: Int,
+        hrvSamplesUsedCount: Int,
+        inputsBreakdown: [MetricInputItem],
+        fiveMinuteBlocks: [FiveMinuteStressBlock] = [],
+        nightStressAverage: Double? = nil,
+        epocActiveBlocksCount: Int = 0
+    ) {
+        self.blocks = blocks
+        self.lowest = lowest
+        self.current = current
+        self.highest = highest
+        self.average = average
+        self.measuredBlockCount = measuredBlockCount
+        self.interpolatedBlockCount = interpolatedBlockCount
+        self.workoutBlockCount = workoutBlockCount
+        self.noDataBlockCount = noDataBlockCount
+        self.hrvSamplesUsedCount = hrvSamplesUsedCount
+        self.inputsBreakdown = inputsBreakdown
+        self.fiveMinuteBlocks = fiveMinuteBlocks
+        self.nightStressAverage = nightStressAverage
+        self.epocActiveBlocksCount = epocActiveBlocksCount
+    }
+}
+
+enum SignalConfidenceLevel: Sendable, Codable, Equatable {
+    case high
+    case medium
+    case low
+    case calibrating(days: Int, target: Int)
+
+    var badgeText: String {
+        switch self {
+        case .high: return "Confiança Alta"
+        case .medium: return "Confiança Média"
+        case .low: return "Confiança Baixa"
+        case .calibrating(let days, let target): return "Calibrando \(days)/\(target)d"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .high: return "Alta"
+        case .medium: return "Média"
+        case .low: return "Baixa"
+        case .calibrating(let days, let target): return "Calibrando \(days)/\(target)d"
+        }
+    }
+}
+
+struct BatteryContributor: Sendable, Codable, Identifiable, Equatable {
+    let id: String
+    let label: String
+    let symbolName: String
+    let pointsDelta: Int
+    let detailText: String?
+
+    var formattedDelta: String {
+        pointsDelta >= 0 ? "+\(pointsDelta)" : "\(pointsDelta)"
+    }
+}
+
+enum PhysiologicalRadarStatus: Sendable, Codable, Equatable {
+    case stable
+    case elevatedLoad(markers: [String], consecutiveNights: Int)
+
+    var isElevated: Bool {
+        if case .elevatedLoad = self { return true }
+        return false
+    }
+}
+
+struct PhysiologicalRadarResult: Sendable, Codable, Equatable {
+    let status: PhysiologicalRadarStatus
+    let todayDeviatingMarkers: [String]
+    let consecutiveElevatedNights: Int
+    let headline: String?
+    let message: String?
+
+    static let stable = PhysiologicalRadarResult(
+        status: .stable,
+        todayDeviatingMarkers: [],
+        consecutiveElevatedNights: 0,
+        headline: nil,
+        message: nil
+    )
 }
 
 struct BatteryPoint: Sendable, Codable, Identifiable, Equatable {
@@ -210,6 +385,8 @@ struct BatteryPoint: Sendable, Codable, Identifiable, Equatable {
     let delta: Double
 }
 
+typealias BodyBatterySummary = BodyBatteryResult
+
 struct BodyBatteryResult: Sendable, Codable, Equatable {
     let startLevel: Int
     let charged: Int
@@ -218,7 +395,7 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
     let timeline: [BatteryPoint]
     let inputsBreakdown: [MetricInputItem]
 
-    // Telemetria estruturada da Bateria Corporal v2 (Fases 1-3)
+    // Telemetria estruturada da Bateria Corporal v2/v3 (Stock-and-Flow 5m + Saída Explicável)
     let recoveryFactorQ: Double?
     let zHRV: Double?
     let zRHR: Double?
@@ -230,6 +407,18 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
     let calibrationTargetNights: Int
     let isCalibrating: Bool
     let allowAwakeMicroRecharge: Bool
+
+    let sleepGain: Int
+    let napGain: Int
+    let workoutDrain: Int
+    let stressDrain: Int
+    let basalDrain: Int
+    let autonomicMultiplierMANS: Double
+    let probableParasympatheticSaturation: Bool
+    let confidenceLevel: SignalConfidenceLevel
+    let confidenceReason: String?
+    let topContributors: [BatteryContributor]
+    let divergenceHighlight: String?
 
     init(
         startLevel: Int,
@@ -248,7 +437,18 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         calibrationValidNights: Int = 0,
         calibrationTargetNights: Int = 14,
         isCalibrating: Bool = false,
-        allowAwakeMicroRecharge: Bool = false
+        allowAwakeMicroRecharge: Bool = false,
+        sleepGain: Int = 0,
+        napGain: Int = 0,
+        workoutDrain: Int = 0,
+        stressDrain: Int = 0,
+        basalDrain: Int = 0,
+        autonomicMultiplierMANS: Double = 1.0,
+        probableParasympatheticSaturation: Bool = false,
+        confidenceLevel: SignalConfidenceLevel = .high,
+        confidenceReason: String? = nil,
+        topContributors: [BatteryContributor] = [],
+        divergenceHighlight: String? = nil
     ) {
         self.startLevel = startLevel
         self.charged = charged
@@ -267,6 +467,17 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         self.calibrationTargetNights = calibrationTargetNights
         self.isCalibrating = isCalibrating
         self.allowAwakeMicroRecharge = allowAwakeMicroRecharge
+        self.sleepGain = sleepGain
+        self.napGain = napGain
+        self.workoutDrain = workoutDrain
+        self.stressDrain = stressDrain
+        self.basalDrain = basalDrain
+        self.autonomicMultiplierMANS = autonomicMultiplierMANS
+        self.probableParasympatheticSaturation = probableParasympatheticSaturation
+        self.confidenceLevel = confidenceLevel
+        self.confidenceReason = confidenceReason
+        self.topContributors = topContributors
+        self.divergenceHighlight = divergenceHighlight
     }
 }
 
@@ -279,7 +490,36 @@ struct ComputedDaySummary: Sendable, Codable, Equatable {
     let fatigue: FatigueResult
     let stress: StressDayResult
     let bodyBattery: BodyBatteryResult
+    let physiologicalRadar: PhysiologicalRadarResult
     let computedAt: Date
     let cachedHistoryDaysCount: Int
     let fetchedHistoryDaysCount: Int
+
+    init(
+        dayKey: String,
+        date: Date,
+        isMock: Bool,
+        baselines: BaselineReport,
+        sleepScore: SleepScoreResult,
+        fatigue: FatigueResult,
+        stress: StressDayResult,
+        bodyBattery: BodyBatteryResult,
+        physiologicalRadar: PhysiologicalRadarResult = .stable,
+        computedAt: Date,
+        cachedHistoryDaysCount: Int,
+        fetchedHistoryDaysCount: Int
+    ) {
+        self.dayKey = dayKey
+        self.date = date
+        self.isMock = isMock
+        self.baselines = baselines
+        self.sleepScore = sleepScore
+        self.fatigue = fatigue
+        self.stress = stress
+        self.bodyBattery = bodyBattery
+        self.physiologicalRadar = physiologicalRadar
+        self.computedAt = computedAt
+        self.cachedHistoryDaysCount = cachedHistoryDaysCount
+        self.fetchedHistoryDaysCount = fetchedHistoryDaysCount
+    }
 }

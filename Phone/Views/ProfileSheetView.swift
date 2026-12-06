@@ -353,7 +353,7 @@ struct ProfileSheetView: View {
                     Text("Micro-recarga em repouso acordado")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    Text("Desligado: descansar apenas desacelera a queda. Ligado: repouso profundo >= 20 min recarrega +1,2 pt/h.")
+                    Text("Desligado: descansar apenas desacelera a queda. Ligado: repouso profundo sustentado >= 20 min aplica micro-recarga suave.")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

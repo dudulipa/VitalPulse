@@ -296,7 +296,7 @@ struct MockDataSource: HealthDataSource {
 
         let recentWorkouts = [outdoorRun, indoorStrength, recentWalk, recentCycle]
 
-        // Recuperação noturna coerente (Fases 1 e 3)
+        // Recuperação noturna coerente (Motores v3: Lipponen-Tarvainen, mínimo de FC para Recovery Index)
         let nightSDNN = NightRecoveryMetrics.computeNightSDNN(
             hrvSamples: hrvSamples,
             sleepStart: bedtime,
@@ -308,6 +308,7 @@ struct MockDataSource: HealthDataSource {
             asleepMinutes: totalAsleep,
             awakeMinutes: awake
         )
+        let minSleepHRTime = calendar.date(bySettingHour: 1, minute: 10 + seed * 6, second: 0, of: dayStart)
         let nightRecovery = NightRecoveryMetrics(
             nightLnSDNN: nightSDNN.lnMedian ?? log(max(20.0, baseHRV + 6.0)),
             nightSDNNMedianMs: nightSDNN.medianMs ?? max(20.0, baseHRV + 6.0),
@@ -315,7 +316,11 @@ struct MockDataSource: HealthDataSource {
             nightRMSSDMs: nightRMSSDMs,
             nightLowest30mHRBpm: nightLowest30mHR,
             hoursSlept: Double(totalAsleep) / 60.0,
-            sleepEfficiency: sleepEfficiency
+            sleepEfficiency: sleepEfficiency,
+            minSleepHRTime: minSleepHRTime,
+            minSleepHRBpm: nightLowest30mHR,
+            rmssdArtifactRatio: 0.03,
+            rmssdHighAnomalyFlagged: false
         )
 
         let biometricProfile = BiometricProfile(
@@ -348,30 +353,48 @@ struct MockDataSource: HealthDataSource {
 
             let avgHR: Double?
             let blockSteps: Int
+            let sleepStage: SleepBlockStage?
 
             if isSleep {
                 avgHR = sleepHRTable[seed] + Double(idx % 3) - 1.0
                 blockSteps = 0
+                if idx < 36 {
+                    sleepStage = .deep
+                } else if idx < 66 {
+                    sleepStage = .core
+                } else {
+                    sleepStage = .rem
+                }
             } else if isWorkout {
                 let inRun = outdoorRun.startDate < bEnd && outdoorRun.endDate > bStart
                 avgHR = inRun ? (152.0 + Double(seed)) : (120.0 + Double(seed))
                 blockSteps = inRun ? 620 : 110
+                sleepStage = nil
+            } else if idx >= 138 && idx < 141 {
+                // 11:30–11:45: lacuna curta de 15 min (3 blocos de 5 min) -> .interpolated
+                avgHR = nil
+                blockSteps = 10
+                sleepStage = nil
             } else if idx >= 168 && idx < 186 {
-                // 14:00–15:30: lacuna sem FC (relógio carregando fora do pulso)
+                // 14:00–15:30: lacuna longa de 90 min (relógio carregando fora do pulso) -> .noData
                 avgHR = nil
                 blockSteps = 0
+                sleepStage = nil
             } else if idx >= 156 && idx < 168 {
                 // 13:00–14:00: período parado com estresse fisiológico (FC > rhr + 20, passos < 50)
                 avgHR = rhr + 26.0 + Double(idx % 5)
                 blockSteps = 12
+                sleepStage = nil
             } else if idx >= 192 && idx < 201 {
                 // 16:00–16:45 (9 blocos = 45 min): repouso profundo sustentado (FC <= rhr + 8, passos < 20)
                 avgHR = rhr + 4.0 + Double(idx % 3)
                 blockSteps = 4
+                sleepStage = nil
             } else {
                 // Rotina acordada normal
                 avgHR = rhr + 12.0 + Double((idx + seed) % 7)
                 blockSteps = (idx % 4 == 0) ? 145 : 38
+                sleepStage = nil
             }
 
             fiveMinuteBlocks.append(
@@ -382,7 +405,8 @@ struct MockDataSource: HealthDataSource {
                     avgHeartRateBpm: avgHR,
                     steps: blockSteps,
                     isSleep: isSleep,
-                    isWorkout: isWorkout
+                    isWorkout: isWorkout,
+                    sleepStage: sleepStage
                 )
             )
         }
@@ -553,7 +577,9 @@ struct MockDataSource: HealthDataSource {
                     nightLnRMSSD: log(nightRMSSDMs),
                     nightLowest30mHRBpm: nightLowest30mHR,
                     sleepEfficiency: sleepEff,
-                    batteryEndOfDay: left
+                    batteryEndOfDay: left,
+                    bedtimeOffsetMinutes: -50.0 + Double((offset % 5) - 2) * 8.0,
+                    wakeHourLocal: 6.8 + Double((offset % 3) - 1) * 0.25
                 )
             )
         }

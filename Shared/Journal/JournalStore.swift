@@ -132,6 +132,28 @@ final class JournalStore: @unchecked Sendable {
         save(now: now)
     }
 
+    func updateHooperCheckIn(_ hooper: HooperCheckIn?, for dayKey: String, now: Date = Date()) {
+        var current = entry(for: dayKey)
+        if let hooper, !hooper.isEmpty {
+            current.hooperCheckIn = HooperCheckIn(
+                fatigue: hooper.fatigue,
+                stress: hooper.stress,
+                soreness: hooper.soreness,
+                sleepQuality: hooper.sleepQuality
+            )
+        } else {
+            current.hooperCheckIn = nil
+        }
+        current.updatedAt = now
+
+        if current.isEmpty {
+            entries.removeValue(forKey: dayKey)
+        } else {
+            entries[dayKey] = current
+        }
+        save(now: now)
+    }
+
     func exportJSONData(now: Date = Date()) throws -> Data {
         let payload = JournalBackupPayload(
             schemaVersion: JournalBackupPayload.currentSchemaVersion,
@@ -231,6 +253,11 @@ final class JournalStore: @unchecked Sendable {
         store.toggleTag("stretching_mobility", for: todayKey, now: today)
         store.updateMorningFeeling(4, for: todayKey, now: today)
         store.updateEveningFeeling(4, for: todayKey, now: today)
+        store.updateHooperCheckIn(
+            HooperCheckIn(fatigue: 2, stress: 3, soreness: 2, sleepQuality: 2),
+            for: todayKey,
+            now: today
+        )
         store.updateNote(
             "Treino matinal com boa disposição e hidratação constante ao longo do dia.",
             for: todayKey,

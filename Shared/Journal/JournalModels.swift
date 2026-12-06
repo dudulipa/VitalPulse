@@ -150,6 +150,64 @@ struct HabitTagDefinition: Sendable, Codable, Identifiable, Equatable {
     ]
 }
 
+/// Índice de Hooper (4 itens na escala 1–7: 1 = muito baixo/ótimo, 7 = muito alto/ruim).
+/// Pontuação composta de 4 a 28 quando os 4 campos estão preenchidos.
+struct HooperCheckIn: Sendable, Codable, Equatable {
+    static let minValue: Int = 1
+    static let maxValue: Int = 7
+
+    var fatigue: Int?
+    var stress: Int?
+    var soreness: Int?
+    var sleepQuality: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case fatigue
+        case stress
+        case soreness
+        case sleepQuality
+    }
+
+    init(
+        fatigue: Int? = nil,
+        stress: Int? = nil,
+        soreness: Int? = nil,
+        sleepQuality: Int? = nil
+    ) {
+        self.fatigue = Self.clamp(fatigue)
+        self.stress = Self.clamp(stress)
+        self.soreness = Self.clamp(soreness)
+        self.sleepQuality = Self.clamp(sleepQuality)
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.fatigue = Self.clamp(try c.decodeIfPresent(Int.self, forKey: .fatigue))
+        self.stress = Self.clamp(try c.decodeIfPresent(Int.self, forKey: .stress))
+        self.soreness = Self.clamp(try c.decodeIfPresent(Int.self, forKey: .soreness))
+        self.sleepQuality = Self.clamp(try c.decodeIfPresent(Int.self, forKey: .sleepQuality))
+    }
+
+    static func clamp(_ value: Int?) -> Int? {
+        value.map { min(maxValue, max(minValue, $0)) }
+    }
+
+    var totalScore: Int? {
+        guard let fatigue, let stress, let soreness, let sleepQuality else {
+            return nil
+        }
+        return fatigue + stress + soreness + sleepQuality
+    }
+
+    var filledCount: Int {
+        [fatigue, stress, soreness, sleepQuality].compactMap { $0 }.count
+    }
+
+    var isEmpty: Bool {
+        fatigue == nil && stress == nil && soreness == nil && sleepQuality == nil
+    }
+}
+
 struct DailyJournalEntry: Sendable, Codable, Equatable {
     let dayKey: String
     var selectedTagIDs: [String]
@@ -157,6 +215,7 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
     var updatedAt: Date
     var morningFeelingScore: Int?
     var eveningFeelingScore: Int?
+    var hooperCheckIn: HooperCheckIn?
 
     enum CodingKeys: String, CodingKey {
         case dayKey
@@ -165,6 +224,7 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
         case updatedAt
         case morningFeelingScore
         case eveningFeelingScore
+        case hooperCheckIn
     }
 
     init(
@@ -173,7 +233,8 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
         note: String = "",
         updatedAt: Date = Date(),
         morningFeelingScore: Int? = nil,
-        eveningFeelingScore: Int? = nil
+        eveningFeelingScore: Int? = nil,
+        hooperCheckIn: HooperCheckIn? = nil
     ) {
         self.dayKey = dayKey
         self.selectedTagIDs = selectedTagIDs
@@ -181,6 +242,11 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
         self.updatedAt = updatedAt
         self.morningFeelingScore = Self.clampFeelingScore(morningFeelingScore)
         self.eveningFeelingScore = Self.clampFeelingScore(eveningFeelingScore)
+        if let hooper = hooperCheckIn, !hooper.isEmpty {
+            self.hooperCheckIn = hooper
+        } else {
+            self.hooperCheckIn = nil
+        }
     }
 
     init(from decoder: Decoder) throws {
@@ -195,6 +261,8 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
         self.eveningFeelingScore = Self.clampFeelingScore(
             try container.decodeIfPresent(Int.self, forKey: .eveningFeelingScore)
         )
+        let decodedHooper = try container.decodeIfPresent(HooperCheckIn.self, forKey: .hooperCheckIn)
+        self.hooperCheckIn = (decodedHooper?.isEmpty == false) ? decodedHooper : nil
     }
 
     static func clampFeelingScore(_ score: Int?) -> Int? {
@@ -206,6 +274,7 @@ struct DailyJournalEntry: Sendable, Codable, Equatable {
             && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && morningFeelingScore == nil
             && eveningFeelingScore == nil
+            && (hooperCheckIn?.isEmpty ?? true)
     }
 }
 

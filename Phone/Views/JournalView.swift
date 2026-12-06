@@ -42,6 +42,7 @@ struct JournalView: View {
             }
 
             subjectiveCalibrationSection
+            hooperCheckInSection
             quickCheckInSection
             dailyNoteSection
             backupFooterSection
@@ -409,6 +410,137 @@ struct JournalView: View {
         }
         .padding(.horizontal, Theme.Spacing.cardHorizontal)
         .padding(.vertical, Theme.Spacing.rowVertical)
+    }
+
+    // MARK: - 1C. Índice de Hooper (4 itens, escala 1–7)
+
+    private var hooperCheckInSection: some View {
+        let hooper = appState.currentJournalEntry.hooperCheckIn ?? HooperCheckIn()
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Text("Índice de Hooper (1–7)")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                if let total = hooper.totalScore {
+                    Text("\(total)/28")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.accent)
+                        .monospacedDigit()
+                        .padding(.horizontal, Theme.Spacing.xs)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(theme.accentSoft)
+                        .clipShape(Capsule())
+                } else {
+                    Text("1 ótimo • 7 alto")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                }
+            }
+
+            VStack(spacing: 0) {
+                hooperItemRow(
+                    title: "Fadiga",
+                    symbol: "flame.fill",
+                    accent: theme.metricFatigue,
+                    selectedValue: hooper.fatigue,
+                    onSelect: { appState.updateHooperField(fatigue: $0) }
+                )
+
+                VitalHairlineDivider(leadingInset: Theme.Spacing.md)
+
+                hooperItemRow(
+                    title: "Estresse",
+                    symbol: "waveform.path.ecg",
+                    accent: theme.metricCalories,
+                    selectedValue: hooper.stress,
+                    onSelect: { appState.updateHooperField(stress: $0) }
+                )
+
+                VitalHairlineDivider(leadingInset: Theme.Spacing.md)
+
+                hooperItemRow(
+                    title: "Dor muscular",
+                    symbol: "figure.strengthtraining.traditional",
+                    accent: theme.sportStrength,
+                    selectedValue: hooper.soreness,
+                    onSelect: { appState.updateHooperField(soreness: $0) }
+                )
+
+                VitalHairlineDivider(leadingInset: Theme.Spacing.md)
+
+                hooperItemRow(
+                    title: "Qualidade do sono",
+                    symbol: "bed.double.fill",
+                    accent: theme.metricSleep,
+                    selectedValue: hooper.sleepQuality,
+                    onSelect: { appState.updateHooperField(sleepQuality: $0) }
+                )
+            }
+            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+        }
+    }
+
+    private func hooperItemRow(
+        title: String,
+        symbol: String,
+        accent: Color,
+        selectedValue: Int?,
+        onSelect: @escaping (Int) -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                VitalSymbol(symbol)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(accent)
+
+                Text(title)
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textPrimary)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                Text(selectedValue.map { "\($0)/7" } ?? "--")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(selectedValue != nil ? accent : theme.textSecondary)
+                    .monospacedDigit()
+            }
+
+            HStack(spacing: Theme.Spacing.xxs) {
+                ForEach(HooperCheckIn.minValue...HooperCheckIn.maxValue, id: \.self) { value in
+                    let isSelected = selectedValue == value
+                    Button {
+                        onSelect(value)
+                    } label: {
+                        Text("\(value)")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(isSelected ? theme.onAccent : theme.textSecondary)
+                            .monospacedDigit()
+                            .frame(maxWidth: .infinity, minHeight: Theme.Sizes.hooperScoreMinHeight)
+                            .background(
+                                isSelected ? accent : theme.surfaceElevated,
+                                in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? accent : theme.border,
+                                        lineWidth: Theme.Sizes.borderWidth
+                                    )
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(title) nota \(value) de 7")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.cardHorizontal)
+        .padding(.vertical, Theme.Spacing.sm)
     }
 
     // MARK: - 2. Check-in Rápido (Pílulas Fluidas em FlowLayout)

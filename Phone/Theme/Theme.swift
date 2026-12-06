@@ -1073,6 +1073,7 @@ enum Theme {
         static let chipHorizontalPadding: CGFloat = 14
         static let chipVerticalPadding: CGFloat = 10
         static let feelingScoreButtonSize: CGFloat = 34
+        static let hooperScoreMinHeight: CGFloat = 30
         static let modalCloseButtonSize: CGFloat = 32
         /// Espaço inferior suave para o conteúdo respirar ao fim da rolagem sem bloquear a refração sob a TabView nativa.
         static let nativeTabScrollBottomPadding: CGFloat = 28

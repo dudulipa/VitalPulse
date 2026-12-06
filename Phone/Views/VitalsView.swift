@@ -4,6 +4,7 @@ struct VitalsView: View {
     let appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.vitalTheme) private var theme
+    @State private var isRadarBannerExpanded: Bool = false
 
     private struct VitalCardItem: Identifiable {
         let id: String
@@ -87,6 +88,14 @@ struct VitalsView: View {
                         }
                     )
                 } else {
+                    if case .elevatedLoad(let markers, let consecutiveNights) = summary.physiologicalRadar.status {
+                        physiologicalRadarBanner(
+                            markers: markers,
+                            consecutiveNights: consecutiveNights,
+                            message: summary.physiologicalRadar.message
+                        )
+                    }
+
                     if summary.baselines.calibrationStatus != .calibrated(daysCollected: summary.baselines.validHistoryDays) {
                         CalibrationBannerView(status: summary.baselines.calibrationStatus)
                     }
@@ -189,15 +198,65 @@ struct VitalsView: View {
                     .foregroundStyle(theme.accent)
                     .monospacedDigit()
             case .calibrated:
-                Text("Baselines de 30 dias • \(appState.formattedSelectedDate)")
+                Text("Baselines de 60 dias • \(appState.formattedSelectedDate)")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.textSecondary)
             }
         } else {
-            Text("Baselines de 30 dias • \(appState.formattedSelectedDate)")
+            Text("Baselines de 60 dias • \(appState.formattedSelectedDate)")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
         }
+    }
+
+    // MARK: - Radar de Sobrecarga Fisiológica (Sutil e Recolhível — Bem-estar apenas)
+
+    private func physiologicalRadarBanner(
+        markers: [String],
+        consecutiveNights: Int,
+        message: String?
+    ) -> some View {
+        DisclosureGroup(isExpanded: $isRadarBannerExpanded) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                if let message {
+                    Text(message)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Text("Marcadores fora da faixa: \(markers.joined(separator: " • "))")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, Theme.Spacing.xs)
+        } label: {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                VitalSymbol("info.circle.fill")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.warningForeground)
+
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("Sinais de sobrecarga fisiológica")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textPrimary)
+                    Text("\(markers.count) marcadores fora da faixa há \(consecutiveNights) noites")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .tint(theme.textSecondary)
+        .vitalTintedCardStyle(
+            tint: theme.warningForeground,
+            padding: Theme.Spacing.sm,
+            cornerRadius: Theme.Radius.card
+        )
     }
 
     // MARK: - Compact Minimalist Vitals Card with Vertical Baseline Capsule Gauge
@@ -356,13 +415,38 @@ struct VitalsView: View {
 
         let hrvBaseline = summary.baselines.hrvSdnnMs
         let hrvBadge = statusForMetric(hrvBaseline, isCalibrating: isCalibrating)
-        let hrvInputs: [MetricInputItem] = [
+        let rec = summary.baselines.recoveryBaselines
+        var hrvInputs: [MetricInputItem] = [
             MetricInputItem(label: "Média do dia", value: raw.hrvAverageMs.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "Sem dados"),
             MetricInputItem(label: "Última amostra", value: raw.hrvLatestMs.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "Sem dados"),
             MetricInputItem(label: "Amostras hoje", value: "\(raw.hrvSamples.count)"),
-            MetricInputItem(label: "Faixa 30d", value: formatDecimalRange(hrvBaseline, digits: 0)),
+            MetricInputItem(label: "Faixa 60d", value: formatDecimalRange(hrvBaseline, digits: 0)),
             MetricInputItem(label: "Dias no baseline", value: "\(hrvBaseline.sampleDays)d")
         ]
+        if let swcLow = rec.sdnnSWCLowerMs, let swcHigh = rec.sdnnSWCUpperMs {
+            hrvInputs.append(
+                MetricInputItem(
+                    label: "Faixa SWC VFC (SDNN)",
+                    value: "\(Self.formatDecimal(swcLow, digits: 0))–\(Self.formatDecimal(swcHigh, digits: 0)) ms"
+                )
+            )
+        }
+        if let rmssdMs = raw.nightRecovery?.nightRMSSDMs {
+            hrvInputs.append(
+                MetricInputItem(
+                    label: "Noite VFC (RMSSD)",
+                    value: "\(Self.formatDecimal(rmssdMs, digits: 1)) ms"
+                )
+            )
+        }
+        if let cv = rec.rmssdWeeklyCVPercent ?? rec.sdnnWeeklyCVPercent {
+            hrvInputs.append(
+                MetricInputItem(
+                    label: "CV semanal VFC",
+                    value: "\(Self.formatDecimal(cv, digits: 1))%\(cv > BaselineEngine.autonomicInstabilityCVThresholdPercent ? " (oscilação alta)" : "")"
+                )
+            )
+        }
         let hrvCard = VitalCardItem(
             id: "hrv",
             title: "VFC (SDNN)",

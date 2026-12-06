@@ -282,13 +282,18 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             sleepEnd: sleepResult.summary.wakeTimeEnd,
             fallbackRestingHR: restingHRResult.value
         )
-        let nightRMSSD: (lnRMSSD: Double?, rmssdMs: Double?)
+        let minSleepHRPt = NightRecoveryMetrics.computeMinSleepHRPoint(
+            samples: heartRateWindowResult.samples,
+            sleepStart: sleepResult.summary.bedtimeStart,
+            sleepEnd: sleepResult.summary.wakeTimeEnd
+        )
+        let nightRMSSD: (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool)
         if let bedStart = sleepResult.summary.bedtimeStart,
            let wakeEnd = sleepResult.summary.wakeTimeEnd,
            sleepResult.summary.totalAsleepMinutes > 0 {
-            nightRMSSD = await fetchNightRMSSD(store: store, sleepStart: bedStart, sleepEnd: wakeEnd)
+            nightRMSSD = await fetchNightRMSSDAnalysis(store: store, sleepStart: bedStart, sleepEnd: wakeEnd)
         } else {
-            nightRMSSD = (nil, nil)
+            nightRMSSD = (nil, nil, nil, false)
         }
 
         let hoursSlept = Double(sleepResult.summary.totalAsleepMinutes) / 60.0
@@ -303,7 +308,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             nightRMSSDMs: nightRMSSD.rmssdMs,
             nightLowest30mHRBpm: nightLowest30mHR,
             hoursSlept: hoursSlept,
-            sleepEfficiency: sleepEfficiency
+            sleepEfficiency: sleepEfficiency,
+            minSleepHRTime: minSleepHRPt?.time,
+            minSleepHRBpm: minSleepHRPt?.bpm,
+            rmssdArtifactRatio: nightRMSSD.artifactRatio,
+            rmssdHighAnomalyFlagged: nightRMSSD.isHighAnomalyFlagged
         )
 
         // Blocos de 5 minutos do dia selecionado (para Hoje, somente até o bloco atual)
@@ -322,6 +331,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             let bStart = dayStart.addingTimeInterval(Double(idx) * 300.0)
             let bEnd = bStart.addingTimeInterval(300.0)
             let isSleep = sleepResult.asleepIntervals.contains { $0.0 < bEnd && $0.1 > bStart }
+            let sleepStage: SleepBlockStage? = isSleep
+                ? sleepResult.stageIntervals.first(where: { $0.start < bEnd && $0.end > bStart })?.stage
+                : nil
             let isWorkout = workoutsResult.dayWorkouts.contains { $0.startDate < bEnd && $0.endDate > bStart }
             let avgHR = fiveMinHRMap[idx]
             let blockSteps = Int((fiveMinStepsMap[idx] ?? 0.0).rounded())
@@ -333,7 +345,8 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     avgHeartRateBpm: avgHR,
                     steps: blockSteps,
                     isSleep: isSleep,
-                    isWorkout: isWorkout
+                    isWorkout: isWorkout,
+                    sleepStage: sleepStage
                 )
             )
         }
@@ -619,7 +632,13 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     nightLnRMSSD: nil,
                     nightLowest30mHRBpm: nightLowest30mHR,
                     sleepEfficiency: sleepEff,
-                    batteryEndOfDay: estLeft
+                    batteryEndOfDay: estLeft,
+                    bedtimeOffsetMinutes: sleepSummary.bedtimeStart.map {
+                        NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight($0, calendar: calendar)
+                    },
+                    wakeHourLocal: sleepSummary.wakeTimeEnd.map {
+                        NightRecoveryMetrics.localHourDecimal($0, calendar: calendar)
+                    }
                 )
             )
         }
@@ -633,10 +652,18 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         sleepStart: Date,
         sleepEnd: Date
     ) async -> (lnRMSSD: Double?, rmssdMs: Double?) {
+        let analysis = await fetchNightRMSSDAnalysis(sleepStart: sleepStart, sleepEnd: sleepEnd)
+        return (analysis.lnRMSSD, analysis.rmssdMs)
+    }
+
+    func fetchNightRMSSDAnalysis(
+        sleepStart: Date,
+        sleepEnd: Date
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool) {
         guard HKHealthStore.isHealthDataAvailable(), let store else {
-            return (nil, nil)
+            return (nil, nil, nil, false)
         }
-        return await fetchNightRMSSD(store: store, sleepStart: sleepStart, sleepEnd: sleepEnd)
+        return await fetchNightRMSSDAnalysis(store: store, sleepStart: sleepStart, sleepEnd: sleepEnd)
     }
 
     private final class HeartbeatAccumulator: @unchecked Sendable {
@@ -665,12 +692,12 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         }
     }
 
-    private func fetchNightRMSSD(
+    private func fetchNightRMSSDAnalysis(
         store: HKHealthStore,
         sleepStart: Date,
         sleepEnd: Date
-    ) async -> (lnRMSSD: Double?, rmssdMs: Double?) {
-        guard sleepEnd > sleepStart else { return (nil, nil) }
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool) {
+        guard sleepEnd > sleepStart else { return (nil, nil, nil, false) }
 
         let predicate = HKQuery.predicateForSamples(
             withStart: sleepStart,
@@ -692,11 +719,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         }
 
         guard !seriesSamples.isEmpty else {
-            return (nil, nil)
+            return (nil, nil, nil, false)
         }
 
-        var rmssdValues: [Double] = []
-        rmssdValues.reserveCapacity(seriesSamples.count)
+        var results: [RMSSDResult] = []
+        results.reserveCapacity(seriesSamples.count)
 
         for sample in seriesSamples {
             let beats: [(timeSinceStart: TimeInterval, precededByGap: Bool)] = await withCheckedContinuation { continuation in
@@ -714,13 +741,16 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 store.execute(seriesQuery)
             }
 
-            if let rmssd = RMSSDEngine.computeRMSSD(beats: beats) {
-                rmssdValues.append(rmssd)
-            }
+            results.append(RMSSDEngine.analyze(beats: beats))
         }
 
-        let aggregated = RMSSDEngine.aggregateNightRMSSD(seriesValuesMs: rmssdValues)
-        return (aggregated.lnMedian, aggregated.medianMs)
+        let aggregated = RMSSDEngine.aggregateNightResults(results)
+        return (
+            aggregated.lnMedian,
+            aggregated.medianMs,
+            aggregated.averageArtifactRatio,
+            aggregated.isHighAnomalyFlagged
+        )
     }
 
     private func fetchFiveMinuteStats(
@@ -1141,11 +1171,17 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
 
     // MARK: - Sleep Analysis (Watch Priority + Interval Merging)
 
+    private struct SleepStageInterval {
+        let start: Date
+        let end: Date
+        let stage: SleepBlockStage
+    }
+
     private func fetchSleepSummary(
         store: HKHealthStore,
         windowStart: Date,
         windowEnd: Date
-    ) async -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)], error: String?) {
+    ) async -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)], stageIntervals: [SleepStageInterval], error: String?) {
         let sleepType = HKCategoryType(.sleepAnalysis)
         let predicate = HKQuery.predicateForSamples(
             withStart: windowStart,
@@ -1163,9 +1199,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             ) { _, samples, error in
                 if let error {
                     if Self.isNoDataError(error) {
-                        continuation.resume(returning: (.empty, [], nil))
+                        continuation.resume(returning: (.empty, [], [], nil))
                     } else {
-                        continuation.resume(returning: (.empty, [], Self.formatError(error)))
+                        continuation.resume(returning: (.empty, [], [], Self.formatError(error)))
                     }
                     return
                 }
@@ -1176,7 +1212,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     windowStart: windowStart,
                     windowEnd: windowEnd
                 )
-                continuation.resume(returning: (aggregated.summary, aggregated.asleepIntervals, nil))
+                continuation.resume(returning: (aggregated.summary, aggregated.asleepIntervals, aggregated.stageIntervals, nil))
             }
             store.execute(query)
         }
@@ -1186,9 +1222,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         _ allSamples: [HKCategorySample],
         windowStart: Date,
         windowEnd: Date
-    ) -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)]) {
+    ) -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)], stageIntervals: [SleepStageInterval]) {
         guard !allSamples.isEmpty else {
-            return (.empty, [])
+            return (.empty, [], [])
         }
 
         let watchSamples = allSamples.filter { sample in
@@ -1211,6 +1247,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         var unspecifiedIntervals: [(Date, Date)] = []
         var awakeIntervals: [(Date, Date)] = []
         var inBedIntervals: [(Date, Date)] = []
+        var stageIntervals: [SleepStageInterval] = []
 
         for sample in selectedSamples {
             let clampedStart = max(sample.startDate, windowStart)
@@ -1225,12 +1262,16 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             switch stage {
             case .asleepREM:
                 remIntervals.append(interval)
+                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .rem))
             case .asleepCore:
                 coreIntervals.append(interval)
+                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .core))
             case .asleepDeep:
                 deepIntervals.append(interval)
+                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .deep))
             case .asleepUnspecified:
                 unspecifiedIntervals.append(interval)
+                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .unspecified))
             case .awake:
                 awakeIntervals.append(interval)
             case .inBed:
@@ -1268,7 +1309,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             selectedSourceDescription: sourceDescription,
             rawSampleCount: selectedSamples.count
         )
-        return (summary, mergedAsleep)
+        return (summary, mergedAsleep, stageIntervals)
     }
 
     private static func mergedIntervals(_ intervals: [(Date, Date)]) -> [(Date, Date)] {

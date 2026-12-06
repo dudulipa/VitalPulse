@@ -1,5 +1,10 @@
 import Foundation
 
+/// Orquestrador puro da arquitetura em 5 camadas do VitalPulse:
+/// Camada 1/2 (Ingestão + Lipponen-Tarvainen em RawDayMetrics)
+/// → Camada 3 (Baselines 7d/60d + Bayes Lifelines + Saturação Parassimpática)
+/// → Camada 4 (Fatigue TRIMP + Sleep Score 5 pilares + Stress aHR/EPOC + Body Battery Stock-and-Flow 5m)
+/// → Camada 5 (Radar de Sobrecarga 2x2 + Saída Explicável com Confiança e Atribuição).
 struct BiometricPipeline: Sendable {
     static func compute(
         rawMetrics: RawDayMetrics,
@@ -17,6 +22,7 @@ struct BiometricPipeline: Sendable {
         let fatigue = FatigueEngine.compute(
             rawMetrics: rawMetrics,
             history: history,
+            userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm,
             calendar: calendar
         )
 
@@ -30,12 +36,15 @@ struct BiometricPipeline: Sendable {
         let sleepScore = SleepScoreEngine.compute(
             rawMetrics: rawMetrics,
             baselines: baselines,
-            targetSleepMinutes: targetSleepMinutes
+            targetSleepMinutes: targetSleepMinutes,
+            history: history,
+            calendar: calendar
         )
 
         let stress = StressEngine.compute(
             rawMetrics: rawMetrics,
             baselines: baselines,
+            userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm,
             now: now,
             calendar: calendar
         )
@@ -52,6 +61,13 @@ struct BiometricPipeline: Sendable {
             calendar: calendar
         )
 
+        let physiologicalRadar = PhysiologicalRadarEngine.evaluate(
+            rawMetrics: rawMetrics,
+            baselines: baselines,
+            history: history,
+            calendar: calendar
+        )
+
         let dayStart = calendar.startOfDay(for: rawMetrics.date)
         return ComputedDaySummary(
             dayKey: DayKey.string(for: dayStart, calendar: calendar),
@@ -62,6 +78,7 @@ struct BiometricPipeline: Sendable {
             fatigue: fatigue,
             stress: stress,
             bodyBattery: bodyBattery,
+            physiologicalRadar: physiologicalRadar,
             computedAt: now,
             cachedHistoryDaysCount: cachedHistoryDaysCount,
             fetchedHistoryDaysCount: fetchedHistoryDaysCount

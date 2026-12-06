@@ -196,14 +196,14 @@ struct VitalsCalculationsView: View {
 
             LazyVGrid(columns: twoColumns, spacing: Theme.Spacing.xs) {
                 statPill(
-                    label: "Duração (45%)",
+                    label: "Duração (35%)",
                     value: sleep.durationScore.map { "\($0)/100" } ?? "--",
                     accent: theme.accent
                 )
                 statPill(
-                    label: "Estágios (25%)",
-                    value: sleep.architectureScore.map { "\($0)/100" } ?? "Redistribuído",
-                    accent: theme.batteryHigh
+                    label: "Recuperação (20%)",
+                    value: sleep.recoveryScore.map { "\($0)/100" } ?? "Redistribuído",
+                    accent: theme.batteryMedium
                 )
                 statPill(
                     label: "Eficiência (15%)",
@@ -211,9 +211,14 @@ struct VitalsCalculationsView: View {
                     accent: theme.stressCalm
                 )
                 statPill(
-                    label: "Recuperação (15%)",
-                    value: sleep.recoveryScore.map { "\($0)/100" } ?? "Redistribuído",
-                    accent: theme.batteryMedium
+                    label: "Estágios (15%)",
+                    value: sleep.architectureScore.map { "\($0)/100" } ?? "Redistribuído",
+                    accent: theme.batteryHigh
+                )
+                statPill(
+                    label: "Regularidade (15%)",
+                    value: sleep.regularityScore.map { "\($0)/100" } ?? "Redistribuído",
+                    accent: theme.metricSleep
                 )
             }
 
@@ -384,12 +389,12 @@ struct VitalsCalculationsView: View {
         }
     }
 
-    // MARK: - 6. Baselines de 30 Dias
+    // MARK: - 6. Baselines de 60 Dias
 
     private func baselinesCard(_ report: BaselineReport) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Baselines de 30 Dias", vitalSymbol: "chart.bar.doc.horizontal")
+                Label("Baselines de 60 Dias", vitalSymbol: "chart.bar.doc.horizontal")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)

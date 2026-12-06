@@ -72,7 +72,7 @@ enum ReadinessEngine {
         let hrvValueText = raw.hrvAverageMs.map { "\(Int($0.rounded())) ms" } ?? "Sem dados"
         let hrvDetail: String
         if let low = hrvBase.lowerBound, let high = hrvBase.upperBound {
-            hrvDetail = "Baseline 30d: \(Int(low.rounded()))–\(Int(high.rounded())) ms"
+            hrvDetail = "Baseline 60d: \(Int(low.rounded()))–\(Int(high.rounded())) ms"
         } else {
             hrvDetail = "Baseline em calibração"
         }
@@ -103,7 +103,7 @@ enum ReadinessEngine {
         let hrDetail: String
         if let low = hrBase.lowerBound, let high = hrBase.upperBound {
             let kind = usingSleepHR ? "FC no sono" : "FC em repouso"
-            hrDetail = "\(kind) • Faixa 30d: \(Int(low.rounded()))–\(Int(high.rounded())) bpm"
+            hrDetail = "\(kind) • Faixa 60d: \(Int(low.rounded()))–\(Int(high.rounded())) bpm"
         } else {
             hrDetail = "Baseline de FC em calibração"
         }

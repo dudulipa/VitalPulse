@@ -31,6 +31,10 @@ protocol HealthDataSource: Sendable {
         sleepStart: Date,
         sleepEnd: Date
     ) async -> (lnRMSSD: Double?, rmssdMs: Double?)
+    func fetchNightRMSSDAnalysis(
+        sleepStart: Date,
+        sleepEnd: Date
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool)
 }
 
 extension HealthDataSource {
@@ -39,5 +43,13 @@ extension HealthDataSource {
         sleepEnd: Date
     ) async -> (lnRMSSD: Double?, rmssdMs: Double?) {
         (nil, nil)
+    }
+
+    func fetchNightRMSSDAnalysis(
+        sleepStart: Date,
+        sleepEnd: Date
+    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool) {
+        let base = await fetchNightRMSSD(sleepStart: sleepStart, sleepEnd: sleepEnd)
+        return (base.lnRMSSD, base.rmssdMs, nil, false)
     }
 }

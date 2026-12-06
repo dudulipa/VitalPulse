@@ -255,7 +255,9 @@ final class BiometricEnginesTests: XCTestCase {
         // Blocos 18 (09:00) e 20 (10:00) com mesma FC = 75 bpm:
         // Bloco 18 terá VFC alta (90 ms -> reduz stress), Bloco 22 (11:00) terá VFC baixa (30 ms -> aumenta stress)
         addHR(block: 18, bpm: 75)
-        // Bloco 19 (09:30) intencionalmente SEM amostra -> lacuna de 1 bloco entre 18 e 20 -> .interpolated!
+        // Dentro do bloco 18/19: adiciona amostras a 09:20 e 09:35 (lacuna curta de 10 min = 2 blocos de 5 min -> .interpolated!)
+        hrSamples.append(TimedMetricSample(value: 75, date: fixedDay.addingTimeInterval(9 * 3600 + 20 * 60), sourceName: "Watch"))
+        hrSamples.append(TimedMetricSample(value: 75, date: fixedDay.addingTimeInterval(9 * 3600 + 35 * 60), sourceName: "Watch"))
         addHR(block: 20, bpm: 75)
         addHR(block: 22, bpm: 75)
 
@@ -290,12 +292,10 @@ final class BiometricEnginesTests: XCTestCase {
         let stressWithLowHRV = try XCTUnwrap(stress.blocks[22].value)
         XCTAssertLessThan(stressWithHighHRV, stressWithLowHRV)
 
-        // 3. Lacuna de 1 bloco (bloco 19) interpolada linearmente
-        XCTAssertEqual(stress.blocks[19].state, .interpolated)
-        let prevVal = try XCTUnwrap(stress.blocks[18].value)
-        let nextVal = try XCTUnwrap(stress.blocks[20].value)
-        let expectedInterp = Int((Double(prevVal + nextVal) / 2.0).rounded())
-        XCTAssertEqual(stress.blocks[19].value, expectedInterp)
+        // 3. Lacuna curta <= 15 min (blocos de 5 min entre 09:20 e 09:35) é interpolada linearmente;
+        //    lacunas longas >= 20 min permanecem .noData sem pontes falsas.
+        let interp5mBlocks = stress.fiveMinuteBlocks.filter { $0.state == .interpolated }
+        XCTAssertFalse(interp5mBlocks.isEmpty, "Lacuna curta <= 15 min (<= 3 blocos de 5 min) deve ser interpolada")
 
         // 4. Lacuna >= 60 min (blocos 28, 29, 30) permanece .noData ("Sem dados") com value == nil
         for idx in [28, 29, 30] {
