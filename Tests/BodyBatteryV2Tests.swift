@@ -387,6 +387,64 @@ final class BodyBatteryV2Tests: XCTestCase {
         XCTAssertGreaterThan(onBattery.left, offBattery.left)
     }
 
+    // MARK: - Cenário 5b: Repouso acordado freia a queda (dia com repouso vs. dia idêntico sem repouso)
+
+    func testScenario5bAwakeRestEndsMeaningfullyHigherThanIdenticalDayWithoutRest() throws {
+        let history = makeHistory(days: 60, sdnnMs: 60.0, rhrNight: 55.0, rhrSpread: 0.0)
+        // Noite boa de 8h (blocos 0..<96) partindo de 95: os dois dias acordam saturados em 100
+        let night = NightRecoveryMetrics(
+            nightLnSDNN: log(70.0),
+            nightSDNNMedianMs: 70.0,
+            nightLnRMSSD: nil,
+            nightRMSSDMs: nil,
+            nightLowest30mHRBpm: 52.0,
+            hoursSlept: 8.0,
+            sleepEfficiency: 0.95
+        )
+        // rhrBase = 55: FC 58 e 5 passos = repouso profundo (<= 63 bpm, < 20 passos);
+        // FC 70 e 45 passos = custo basal (-0,20/bloco), sem estresse (<= 75) nem atividade (<= 300 passos)
+        let rest: (hr: Double?, steps: Int, isWorkout: Bool) = (hr: 58.0, steps: 5, isWorkout: false)
+        let basal: (hr: Double?, steps: Int, isWorkout: Bool) = (hr: 70.0, steps: 45, isWorkout: false)
+
+        func battery(_ awake: (Int) -> (hr: Double?, steps: Int, isWorkout: Bool)) -> BodyBatteryResult {
+            let blocks = makeDayBlocks(sleepBlockCount: 96) { idx, _, _ in awake(idx) }
+            return computeBattery(raw: makeRawDay(night: night, blocks: blocks), history: history, previousDayEndingLevel: 95)
+        }
+
+        let noRest = battery { _ in basal }
+
+        // 1) 16h acordado (192 blocos) inteiro em repouso vs. inteiro no basal.
+        //    Sem repouso: 192 x 0,20 = 38,4 -> fecha ~62.
+        //    Com repouso: 3 x 0,20 + 189 x 0,05 = 10,05 -> fecha ~90.
+        //    Ganho esperado do repouso = 189 x (0,20 - 0,05) = 28,35 pts.
+        let allDayRest = battery { _ in rest }
+
+        XCTAssertEqual(noRest.timeline[95].level, 100)
+        XCTAssertEqual(allDayRest.timeline[95].level, 100)
+        XCTAssertLessThanOrEqual(noRest.left, 65, "Dia sem repouso deve fechar perto de 62 (obtido: \(noRest.left))")
+        XCTAssertGreaterThanOrEqual(allDayRest.left, 85, "Dia todo em repouso deve fechar >= 85 (obtido: \(allDayRest.left))")
+        XCTAssertGreaterThanOrEqual(
+            allDayRest.left - noRest.left,
+            25,
+            "O repouso deve render ~28 pts a mais que o dia idêntico sem repouso (obtido: \(allDayRest.left - noRest.left))"
+        )
+        // Os 20 min iniciais de repouso ainda drenam igual ao basal; daí em diante desacelera
+        XCTAssertEqual(allDayRest.timeline[98].delta, noRest.timeline[98].delta, accuracy: 0.0001)
+        XCTAssertEqual(allDayRest.timeline[99].delta, -0.05, accuracy: 0.0001)
+
+        // 2) Dia comum com três pausas de 1h (12 blocos cada) vs. o mesmo dia sem pausas.
+        //    Cada pausa poupa (12 - 3) x 0,15 = 1,35 pts -> ganho total ~4,05 pts.
+        let restWindows = [120..<132, 168..<180, 216..<228]
+        let withBreaks = battery { idx in restWindows.contains { $0.contains(idx) } ? rest : basal }
+
+        XCTAssertEqual(
+            Double(withBreaks.left - noRest.left),
+            4.0,
+            accuracy: 1.0,
+            "Três pausas de 1h devem render ~4 pts a mais (obtido: \(withBreaks.left - noRest.left))"
+        )
+    }
+
     // MARK: - Cenário 6: Limites absolutos 5...100, saturação no teto 100 e left == timeline.last?.level
 
     func testScenario6StrictBounds5To100CeilingSaturationAndSingleSourceOfTruth() throws {
