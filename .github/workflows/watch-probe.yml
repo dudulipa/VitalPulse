@@ -157,7 +157,7 @@ jobs:
           if-no-files-found: warn
 
   simulator-screenshots:
-    name: Paired Simulators (iPhone + Apple Watch Series 11 46mm) Screenshots
+    name: Paired Simulators (iPhone + Apple Watch Series 11 42mm) Screenshots
     runs-on: macos-26
 
     steps:
@@ -207,7 +207,7 @@ jobs:
           ios = latest("iOS")
           wos = latest("watchOS")
           iphone_t = pick(ios, ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"], "iPhone")
-          watch_t = pick(wos, ["Apple Watch Series 11 (46mm)", "Apple Watch Series 10 (46mm)"], "Apple Watch")
+          watch_t = pick(wos, ["Apple Watch Series 11 (42mm)", "Apple Watch Series 10 (42mm)"], "Apple Watch")
 
           def create(name, dtype, rt):
               return subprocess.check_output(
