@@ -72,6 +72,9 @@ targets:
         SDKROOT: watchos
         TARGETED_DEVICE_FAMILY: "4"
         SKIP_INSTALL: YES
+        # Apple Watch Series 9+ / Ultra 2+ (incl. Series 11 do usuário) são arm64.
+        # ldid 2.1.5 dá segfault na fatia arm64_32 (Series 4–8/SE), então ela é omitida.
+        "ARCHS[sdk=watchos*]": arm64
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
