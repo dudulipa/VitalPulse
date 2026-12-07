@@ -110,14 +110,10 @@ jobs:
           sign_binary "$PHONE_APP/$PHONE_EXEC"
 
           echo "=== codesign -dv (verificação da assinatura ad-hoc) ==="
-          codesign -dv --arch arm64 "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
-          codesign -dv --arch arm64_32 "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
+          codesign -dv "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
           codesign -dv "$PHONE_APP/$PHONE_EXEC" 2>&1 || true
-          echo "=== ldid -e Watch por fatia (esperado vazio na Rodada 1) ==="
-          for arch in $(lipo -archs "$WATCH_APP/$WATCH_EXEC"); do
-            lipo -thin "$arch" "$WATCH_APP/$WATCH_EXEC" -output "/tmp/w_$arch"
-            echo "[$arch]"; ldid -e "/tmp/w_$arch" || true
-          done
+          echo "=== ldid -e Watch (esperado vazio na Rodada 1) ==="
+          ldid -e "$WATCH_APP/$WATCH_EXEC" || true
           echo "=== ldid -e iPhone (esperado vazio na Rodada 1) ==="
           ldid -e "$PHONE_APP/$PHONE_EXEC" || true
 
