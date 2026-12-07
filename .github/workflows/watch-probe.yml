@@ -79,16 +79,45 @@ jobs:
           WATCH_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$WATCH_APP/Info.plist")
           PHONE_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PHONE_APP/Info.plist")
 
+          # ldid 2.1.5 dá segfault em binários universais arm64_32+arm64 (Watch):
+          # assina cada fatia isoladamente e remonta com lipo.
+          sign_binary() {
+            local bin="$1"
+            local archs
+            archs=$(lipo -archs "$bin")
+            echo "Arquiteturas: $archs"
+            set -- $archs
+            if [ "$#" -le 1 ]; then
+              ldid -S "$bin"
+              return
+            fi
+            local tmp parts=()
+            tmp=$(mktemp -d)
+            for arch in $archs; do
+              lipo -thin "$arch" "$bin" -output "$tmp/$arch"
+              echo "  ldid -S fatia $arch"
+              ldid -S "$tmp/$arch"
+              parts+=("$tmp/$arch")
+            done
+            lipo -create "${parts[@]}" -output "$bin"
+            rm -rf "$tmp"
+          }
+
           echo "=== 1º ldid -S (ad-hoc) no binário do Watch: $WATCH_APP/$WATCH_EXEC ==="
-          lipo -info "$WATCH_APP/$WATCH_EXEC"
-          ldid -S "$WATCH_APP/$WATCH_EXEC"
+          sign_binary "$WATCH_APP/$WATCH_EXEC"
 
           echo "=== 2º ldid -S (ad-hoc) no binário do iPhone: $PHONE_APP/$PHONE_EXEC ==="
-          lipo -info "$PHONE_APP/$PHONE_EXEC"
-          ldid -S "$PHONE_APP/$PHONE_EXEC"
+          sign_binary "$PHONE_APP/$PHONE_EXEC"
 
-          echo "=== ldid -e Watch (esperado vazio na Rodada 1) ==="
-          ldid -e "$WATCH_APP/$WATCH_EXEC" || true
+          echo "=== codesign -dv (verificação da assinatura ad-hoc) ==="
+          codesign -dv --arch arm64 "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
+          codesign -dv --arch arm64_32 "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
+          codesign -dv "$PHONE_APP/$PHONE_EXEC" 2>&1 || true
+          echo "=== ldid -e Watch por fatia (esperado vazio na Rodada 1) ==="
+          for arch in $(lipo -archs "$WATCH_APP/$WATCH_EXEC"); do
+            lipo -thin "$arch" "$WATCH_APP/$WATCH_EXEC" -output "/tmp/w_$arch"
+            echo "[$arch]"; ldid -e "/tmp/w_$arch" || true
+          done
           echo "=== ldid -e iPhone (esperado vazio na Rodada 1) ==="
           ldid -e "$PHONE_APP/$PHONE_EXEC" || true
 
