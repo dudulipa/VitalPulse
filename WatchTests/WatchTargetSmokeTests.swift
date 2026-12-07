@@ -1,0 +1,99 @@
+import Foundation
+import XCTest
+@testable import VitalPulseWatch
+
+/// Fase B1 — smoke tests compilados e executados no simulador watchOS.
+final class WatchTargetSmokeTests: XCTestCase {
+    func testMockSampleInitializesOnWatchOS() throws {
+        let mock = WatchSyncSnapshot.mockSample(for: Date())
+
+        XCTAssertTrue(mock.isMock)
+        XCTAssertTrue((5...100).contains(mock.batteryLevel))
+        XCTAssertEqual(mock.topContributors.count, 3)
+        XCTAssertEqual(mock.compactStressBlocks.count, 48)
+        XCTAssertEqual(mock.compactBatterySeries.count, 48)
+        XCTAssertEqual(mock.radarCells.count, 4)
+        XCTAssertTrue(["VFC (RMSSD)", "VFC (SDNN)"].contains(mock.hrvLabel))
+        XCTAssertNotNil(mock.formattedSleepDuration.range(of: "^[0-9]+h [0-9]{2}m$", options: .regularExpression))
+        XCTAssertLessThan(try mock.encodedJSON().count, 32_768)
+    }
+
+    func testWatchThemeOLEDPaletteAndStressBands() {
+        XCTAssertEqual(WatchTheme.Hex.background, 0x000000)
+        XCTAssertEqual(WatchTheme.Hex.surface, 0x141619)
+        XCTAssertEqual(WatchTheme.Hex.surfaceElevated, 0x1C1F24)
+
+        XCTAssertEqual(WatchTheme.StressBand(value: 0), .rest)
+        XCTAssertEqual(WatchTheme.StressBand(value: 25), .rest)
+        XCTAssertEqual(WatchTheme.StressBand(value: 40), .low)
+        XCTAssertEqual(WatchTheme.StressBand(value: 60), .medium)
+        XCTAssertEqual(WatchTheme.StressBand(value: 95), .high)
+        XCTAssertEqual(WatchTheme.StressBand.allCases.count, 4)
+
+        XCTAssertGreaterThan(WatchTheme.Metric.ringMaxDiameter, WatchTheme.Metric.ringDiameter)
+        _ = WatchTheme.batteryColor(for: 5)
+        _ = WatchTheme.batteryColor(for: 100)
+        _ = WatchTheme.stressColor(for: nil)
+    }
+
+    func testLaunchArgumentsSelectPageAndMockMode() {
+        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "vitals"]), .vitals)
+        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "STRESS"]), .stress)
+        XCTAssertNil(WatchPage.parse(from: ["-watchPage"]))
+        XCTAssertNil(WatchPage.parse(from: []))
+    }
+
+    @MainActor
+    func testMockSyncManagerOpensWithSnapshotWithoutSession() {
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watch-smoke-\(UUID().uuidString).json")
+        let manager = WatchSyncManager(
+            arguments: ["-useMockData", "-watchPage", "stress"],
+            cacheURL: cacheURL,
+            activateSession: false
+        )
+
+        XCTAssertTrue(manager.isMockMode)
+        XCTAssertEqual(manager.initialPage, .stress)
+        XCTAssertNotNil(manager.snapshot)
+        XCTAssertNotNil(manager.lastSyncedAt)
+        XCTAssertEqual(manager.syncState, .idle)
+    }
+
+    @MainActor
+    func testRealModeWithoutCacheWaitsForPhone() {
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watch-smoke-empty-\(UUID().uuidString).json")
+        let manager = WatchSyncManager(arguments: [], cacheURL: cacheURL, activateSession: false)
+
+        XCTAssertFalse(manager.isMockMode)
+        XCTAssertEqual(manager.initialPage, .battery)
+        XCTAssertNil(manager.snapshot)
+        XCTAssertNil(manager.lastSyncedAt)
+        XCTAssertEqual(
+            WatchSyncStatusFormatter.bannerText(lastSyncedAt: manager.lastSyncedAt, now: Date()),
+            "Aguardando iPhone"
+        )
+    }
+
+    @MainActor
+    func testCachedSnapshotLoadsOnColdStart() throws {
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watch-smoke-cache-\(UUID().uuidString).json")
+        let snapshot = WatchSyncSnapshot.mockSample(for: Date())
+        let receivedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let envelope = WatchSnapshotCacheEnvelope(snapshot: snapshot, receivedAt: receivedAt)
+        try WatchSyncSnapshot.makeEncoder().encode(envelope).write(to: cacheURL)
+        defer { try? FileManager.default.removeItem(at: cacheURL) }
+        // Aquece o JSONDecoder (o primeiro uso no processo de teste não representa o app).
+        _ = try WatchSyncSnapshot.decode(from: snapshot.encodedJSON())
+
+        let start = Date()
+        let manager = WatchSyncManager(arguments: [], cacheURL: cacheURL, activateSession: false)
+        let elapsed = Date().timeIntervalSince(start)
+
+        XCTAssertEqual(manager.snapshot, snapshot)
+        XCTAssertEqual(manager.lastSyncedAt, receivedAt)
+        XCTAssertLessThan(elapsed, 0.1, "Abertura instantânea (< 100 ms) a partir do cache local")
+    }
+}

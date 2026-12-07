@@ -1,4 +1,4 @@
-name: Build VitalPulse (Motores v3)
+name: Build VitalPulse + VitalPulseWatch (iOS 17+ / watchOS 11+)
 
 on:
   push:
@@ -6,10 +6,15 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit-tests:
-    name: Unit Tests (Full Suite + BiometricEnginesV3Tests)
+    name: Unit Tests (VitalPulseTests iPhone + VitalPulseWatchTests Watch)
     runs-on: macos-26
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
@@ -20,50 +25,25 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and ldid
+        run: brew install xcodegen ldid
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          # Watch sem entitlements (WatchConnectivity é a fonte de dados): garante o <dict/> limpo.
+          if [ ! -s Watch/VitalPulseWatch.entitlements ]; then
+            plutil -create xml1 Watch/VitalPulseWatch.entitlements
+          fi
+          plutil -lint Watch/VitalPulseWatch.entitlements Phone/VitalPulse.entitlements
 
-      - name: Select available iPhone Simulator dynamically
+      - name: Create dedicated simulators (explicit UDIDs)
         run: |
           mkdir -p build
-          python3 - <<'PY' | tee build/unit-tests.log
-          import json, os, subprocess, sys
+          python3 .github/scripts/create_simulators.py | tee build/unit-tests.log
 
-          raw = subprocess.check_output(
-              ["xcrun", "simctl", "list", "devices", "available", "-j"],
-              text=True
-          )
-          data = json.loads(raw)
-          devices_by_runtime = data.get("devices", {})
-
-          ios_runtimes = sorted(
-              [k for k in devices_by_runtime.keys() if "iOS" in k],
-              reverse=True
-          )
-          selected = None
-          for rt in ios_runtimes:
-              for dev in devices_by_runtime.get(rt, []):
-                  if dev.get("isAvailable", False) and dev.get("name", "").startswith("iPhone"):
-                      selected = (rt, dev["name"], dev["udid"])
-                      break
-              if selected:
-                  break
-
-          if not selected:
-              print("ERROR: No available iPhone simulator found.", file=sys.stderr)
-              sys.exit(1)
-
-          rt, name, udid = selected
-          print(f"Selected Test Simulator: {name} | UDID: {udid} | Runtime: {rt}")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"SIM_UDID={udid}\n")
-              env_file.write(f"SIM_NAME={name}\n")
-          PY
-
-      - name: Run XCTest suite
+      - name: Run VitalPulseTests on iPhone Simulator
         run: |
           set -o pipefail
           xcodebuild test \
@@ -71,22 +51,40 @@ jobs:
             -scheme VitalPulse \
             -skipMacroValidation \
             -skipPackagePluginValidation \
-            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/unit-tests.log
 
-      - name: Upload unit tests log on failure
+      - name: Run VitalPulseWatchTests on Apple Watch Simulator
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          echo "=== $WATCH_NAME ($WATCH_UDID) ===" | tee build/watch-tests.log
+          xcodebuild test \
+            -project VitalPulse.xcodeproj \
+            -scheme VitalPulseWatch \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/watch-tests.log
+
+      - name: Upload unit tests logs on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: unit-tests-log-EnginesV3
-          path: build/unit-tests.log
+          name: unit-tests-logs
+          path: |
+            build/unit-tests.log
+            build/watch-tests.log
           if-no-files-found: warn
 
   build-ipa:
-    name: Build Unsigned IPA (iOS 17.0+ / Liquid Glass iOS 26)
+    name: Build VitalPulse-Watch.ipa (iPhone + Watch embutido, ldid inner-to-outer)
     runs-on: macos-26
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
@@ -97,13 +95,28 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version
 
-      - name: Install build dependencies
+      - name: Install XcodeGen and ldid
         run: brew install xcodegen ldid
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          if [ ! -s Watch/VitalPulseWatch.entitlements ]; then
+            plutil -create xml1 Watch/VitalPulseWatch.entitlements
+          fi
+          for ent in Phone/VitalPulse.entitlements Watch/VitalPulseWatch.entitlements; do
+            echo "--- $ent ---"
+            plutil -lint "$ent"
+            cat "$ent"
+            if grep -Eq 'application-groups|background-delivery' "$ent"; then
+              echo "::error::$ent contém application-groups/background-delivery."
+              exit 1
+            fi
+          done
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' Phone/VitalPulse.entitlements)" = "true"
 
-      - name: Archive Release without signing
+      - name: Archive Release without signing (generic/platform=iOS)
         run: |
           mkdir -p build
           set -o pipefail
@@ -123,36 +136,131 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: xcodebuild-log-EnginesV3
+          name: xcodebuild-log
           path: build/xcodebuild.log
           if-no-files-found: warn
 
-      - name: Assemble Payload
+      - name: Assemble Payload and require embedded Watch app
         run: |
+          set -euo pipefail
           rm -rf Payload
           mkdir -p Payload
           cp -R build/VitalPulse.xcarchive/Products/Applications/VitalPulse.app Payload/VitalPulse.app
+          WATCH_APP="Payload/VitalPulse.app/Watch/VitalPulseWatch.app"
+          if [ ! -d "$WATCH_APP" ] || [ ! -f "$WATCH_APP/VitalPulseWatch" ]; then
+            echo "::error::$WATCH_APP ausente após o archive."
+            find Payload -maxdepth 4 >&2
+            exit 1
+          fi
+          echo "OK: $WATCH_APP existe."
+          ls -la "$WATCH_APP"
+          # IA local (MLX/HuggingFace) jamais dentro do app do Watch.
+          if find "$WATCH_APP" -iname '*mlx*' -o -iname '*huggingface*' -o -iname '*tokenizers*' | grep -q .; then
+            echo "::error::Pacotes de IA local encontrados dentro do app do Watch."
+            exit 1
+          fi
+          if otool -L "$WATCH_APP/VitalPulseWatch" | grep -Eiq 'mlx|huggingface|tokenizers'; then
+            echo "::error::Binário do Watch vinculado a pacotes de IA local."
+            exit 1
+          fi
 
-      - name: Inject HealthKit entitlements with ldid
+      - name: Inject entitlements with ldid -S (1º Watch, 2º iPhone)
         run: |
-          ldid -SPhone/VitalPulse.entitlements Payload/VitalPulse.app/VitalPulse
-          echo "=== ENTITLEMENTS INJETADOS NO BINÁRIO ==="
-          ldid -e Payload/VitalPulse.app/VitalPulse
+          set -euo pipefail
+          PHONE_APP="Payload/VitalPulse.app"
+          WATCH_APP="$PHONE_APP/Watch/VitalPulseWatch.app"
+          WATCH_EXEC="$WATCH_APP/VitalPulseWatch"
+          PHONE_EXEC="$PHONE_APP/VitalPulse"
+
+          # ldid 2.1.5 dá segfault em binários universais do Watch: assina cada fatia e remonta com lipo.
+          sign_binary() {
+            local bin="$1" ent="$2"
+            local archs
+            archs=$(lipo -archs "$bin")
+            echo "Arquiteturas de $bin: $archs"
+            set -- $archs
+            if [ "$#" -le 1 ]; then
+              ldid -S"$ent" "$bin"
+              return
+            fi
+            local tmp parts=()
+            tmp=$(mktemp -d)
+            for arch in $archs; do
+              lipo -thin "$arch" "$bin" -output "$tmp/$arch"
+              ldid -S"$ent" "$tmp/$arch"
+              parts+=("$tmp/$arch")
+            done
+            lipo -create "${parts[@]}" -output "$bin"
+            rm -rf "$tmp"
+          }
+
+          echo "=== 1º ldid -S no executável do Watch ==="
+          sign_binary "$WATCH_EXEC" "$PWD/Watch/VitalPulseWatch.entitlements"
+          echo "=== 2º ldid -S no executável do iPhone ==="
+          sign_binary "$PHONE_EXEC" "$PWD/Phone/VitalPulse.entitlements"
+
+      - name: Audit entitlements (ldid -e) and Info.plist (plutil -p)
+        run: |
+          set -euo pipefail
+          PHONE_APP="Payload/VitalPulse.app"
+          WATCH_APP="$PHONE_APP/Watch/VitalPulseWatch.app"
+
+          echo "=== [1/4] ldid -e Watch ==="
+          WATCH_ENT=$(ldid -e "$WATCH_APP/VitalPulseWatch" || true)
+          echo "${WATCH_ENT:-<sem entitlements>}"
+          if echo "$WATCH_ENT" | grep -Eq 'application-groups|background-delivery|com.apple.developer.healthkit'; then
+            echo "::error::Watch com entitlement inesperado (esperado <dict/> limpo)."
+            exit 1
+          fi
+
+          echo "=== [2/4] ldid -e iPhone ==="
+          PHONE_ENT_FILE=$(mktemp)
+          ldid -e "$PHONE_APP/VitalPulse" | tee "$PHONE_ENT_FILE"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$PHONE_ENT_FILE")" = "true"
+          if grep -Eq 'application-groups|background-delivery' "$PHONE_ENT_FILE"; then
+            echo "::error::iPhone com application-groups/background-delivery."
+            exit 1
+          fi
+
+          echo "=== [3/4] plutil -p Watch Info.plist ==="
+          WATCH_PLIST="$WATCH_APP/Info.plist"
+          plutil -p "$WATCH_PLIST"
+          test "$(plutil -extract CFBundleIdentifier raw "$WATCH_PLIST")" = "com.r7x3n9b5w2.vitalpulse.watchkitapp"
+          test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH_PLIST")" = "com.r7x3n9b5w2.vitalpulse"
+          test "$(plutil -extract WKApplication raw "$WATCH_PLIST")" = "true"
+          test "$(plutil -extract WKRunsIndependentlyOfCompanionApp raw "$WATCH_PLIST")" = "true"
+
+          echo "=== [4/4] plutil -p iPhone Info.plist ==="
+          PHONE_PLIST="$PHONE_APP/Info.plist"
+          plutil -p "$PHONE_PLIST"
+          test "$(plutil -extract CFBundleIdentifier raw "$PHONE_PLIST")" = "com.r7x3n9b5w2.vitalpulse"
+          test -n "$(plutil -extract NSHealthShareUsageDescription raw "$PHONE_PLIST")"
+
+          for plist in "$PHONE_PLIST" "$WATCH_PLIST"; do
+            if plutil -extract UIDesignRequiresCompatibility raw "$plist" >/dev/null 2>&1; then
+              echo "::error::UIDesignRequiresCompatibility em $plist (desativaria o Liquid Glass)."
+              exit 1
+            fi
+          done
+          echo "OK: entitlements e Info.plist auditados."
 
       - name: Package IPA
-        run: zip -qr VitalPulse-EnginesV3.ipa Payload
+        run: |
+          zip -qry VitalPulse-Watch.ipa Payload
+          ls -lh VitalPulse-Watch.ipa
 
-      - name: Upload VitalPulse-EnginesV3 IPA artifact
+      - name: Upload VitalPulse-Watch IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-EnginesV3
-          path: VitalPulse-EnginesV3.ipa
+          name: VitalPulse-Watch
+          path: VitalPulse-Watch.ipa
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (Motores v3 & 3 Themes)
+    name: Simulator Screenshots (iPhone Liquid Glass + Watch 3 páginas)
     needs: unit-tests
     runs-on: macos-26
+    timeout-minutes: 75
 
     steps:
       - name: Checkout repository
@@ -163,50 +271,23 @@ jobs:
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen and ldid
+        run: brew install xcodegen ldid
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          if [ ! -s Watch/VitalPulseWatch.entitlements ]; then
+            plutil -create xml1 Watch/VitalPulseWatch.entitlements
+          fi
 
-      - name: Select available iPhone Simulator dynamically
+      - name: Create and pair dedicated simulators (explicit UDIDs)
         run: |
           mkdir -p build/sim
-          python3 - <<'PY' | tee build/sim/simulator.log
-          import json, os, subprocess, sys
+          python3 .github/scripts/create_simulators.py --pair | tee build/sim/simulator.log
 
-          raw = subprocess.check_output(
-              ["xcrun", "simctl", "list", "devices", "available", "-j"],
-              text=True
-          )
-          data = json.loads(raw)
-          devices_by_runtime = data.get("devices", {})
-
-          ios_runtimes = sorted(
-              [k for k in devices_by_runtime.keys() if "iOS" in k],
-              reverse=True
-          )
-          selected = None
-          for rt in ios_runtimes:
-              for dev in devices_by_runtime.get(rt, []):
-                  if dev.get("isAvailable", False) and dev.get("name", "").startswith("iPhone"):
-                      selected = (rt, dev["name"], dev["udid"])
-                      break
-              if selected:
-                  break
-
-          if not selected:
-              print("ERROR: No available iPhone simulator found.", file=sys.stderr)
-              sys.exit(1)
-
-          rt, name, udid = selected
-          print(f"Selected Simulator: {name} | UDID: {udid} | Runtime: {rt}")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
-              env_file.write(f"SIM_UDID={udid}\n")
-              env_file.write(f"SIM_NAME={name}\n")
-          PY
-
-      - name: Build Debug for iOS Simulator
+      - name: Build Debug for paired simulators
         run: |
           set -o pipefail
           xcodebuild build \
@@ -215,88 +296,111 @@ jobs:
             -skipMacroValidation \
             -skipPackagePluginValidation \
             -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
             -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Boot simulator, install app, and capture A8-R5 screenshots
+      - name: Boot, install and capture screenshots (zero 'booted')
         run: |
           set -o pipefail
           {
-            echo "=== Booting simulator $SIM_NAME ($SIM_UDID) ==="
-            xcrun simctl boot "$SIM_UDID" || true
-            xcrun simctl bootstatus "$SIM_UDID" -b
+            set -e
+            echo "=== Boot $IPHONE_NAME ($IPHONE_UDID) + $WATCH_NAME ($WATCH_UDID) ==="
+            xcrun simctl boot "$IPHONE_UDID" || true
+            xcrun simctl boot "$WATCH_UDID" || true
+            xcrun simctl bootstatus "$IPHONE_UDID" -b
+            xcrun simctl bootstatus "$WATCH_UDID" -b
+            xcrun simctl pair_activate "$PAIR_ID" || true
+            xcrun simctl list pairs
 
-            APP_PATH=$(find build/sim/Build/Products/Debug-iphonesimulator -maxdepth 2 -name "VitalPulse.app" | head -n 1)
-            echo "=== Installing $APP_PATH ==="
-            test -n "$APP_PATH"
-            xcrun simctl install "$SIM_UDID" "$APP_PATH"
+            PHONE_SIM_APP="build/sim/Build/Products/Debug-iphonesimulator/VitalPulse.app"
+            WATCH_SIM_APP="$PHONE_SIM_APP/Watch/VitalPulseWatch.app"
+            test -d "$PHONE_SIM_APP"
+            test -d "$WATCH_SIM_APP"
+            plutil -p "$WATCH_SIM_APP/Info.plist"
+
+            xcrun simctl install "$IPHONE_UDID" "$PHONE_SIM_APP"
+            xcrun simctl install "$WATCH_UDID" "$WATCH_SIM_APP"
+
+            xcrun simctl status_bar "$IPHONE_UDID" override \
+              --time "9:41" \
+              --dataNetwork wifi \
+              --wifiMode active \
+              --wifiBars 3 \
+              --batteryState charged \
+              --batteryLevel 100
 
             mkdir -p screenshots
-            BUNDLE_ID="com.r7x3n9b5w2.vitalpulse"
+            PHONE_BUNDLE="com.r7x3n9b5w2.vitalpulse"
+            WATCH_BUNDLE="com.r7x3n9b5w2.vitalpulse.watchkitapp"
 
-            capture_screen() {
-              local out_file="$1"
-              local tab_name="$2"
-              local theme_name="$3"
-              local wait_secs="$4"
-              shift 4
-              local extra_args=("$@")
-              echo "--- Capturing ${out_file} (tab=${tab_name}, theme=${theme_name}, extra=${extra_args[*]:-none}) ---"
-              xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+            file_size() { stat -f%z "$1" 2>/dev/null || echo 0; }
+
+            capture_phone() {
+              local out="$1" tab="$2" theme="$3"
+              echo "--- iPhone $out (tab=$tab, theme=$theme) ---"
+              xcrun simctl terminate "$IPHONE_UDID" "$PHONE_BUNDLE" 2>/dev/null || true
               sleep 1
-              if [ "${#extra_args[@]}" -gt 0 ]; then
-                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" "${extra_args[@]}"
-              else
-                xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name"
-              fi
-              sleep "$wait_secs"
-              xcrun simctl io "$SIM_UDID" screenshot "$out_file"
+              xcrun simctl launch "$IPHONE_UDID" "$PHONE_BUNDLE" -useMockData -initialTab "$tab" -appTheme "$theme"
+              sleep 6
+              xcrun simctl io "$IPHONE_UDID" screenshot "$out"
               local attempt=1
-              while [ "$attempt" -le 2 ]; do
-                local fsize
-                fsize=$(stat -f%z "$out_file" 2>/dev/null || echo 0)
-                if [ "$fsize" -ge 120000 ] && [ "$fsize" -le 6000000 ]; then
-                  break
-                fi
-                echo "Retrying screenshot ${out_file} (attempt ${attempt}, size ${fsize} bytes)..."
-                if [ "${#extra_args[@]}" -gt 0 ]; then
-                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" "${extra_args[@]}" || true
-                else
-                  xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -useMockData -initialTab "$tab_name" -appTheme "$theme_name" || true
-                fi
+              while [ "$(file_size "$out")" -lt 120000 ] && [ "$attempt" -le 2 ]; do
+                echo "Retry $out (attempt $attempt, $(file_size "$out") bytes)"
                 sleep 4
-                xcrun simctl io "$SIM_UDID" screenshot "$out_file"
+                xcrun simctl io "$IPHONE_UDID" screenshot "$out"
                 attempt=$((attempt + 1))
               done
             }
 
-            echo "=== 1. Tema Claro (Light) ==="
-            xcrun simctl ui "$SIM_UDID" appearance light
-            xcrun simctl ui "$SIM_UDID" content_size large || true
-            capture_screen "screenshots/vitals_light.png" "vitals" "light" 5
+            capture_watch() {
+              local out="$1" page="$2"
+              echo "--- Watch $out (page=$page) ---"
+              xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" 2>/dev/null || true
+              sleep 1
+              xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" -useMockData -watchPage "$page"
+              sleep 7
+              xcrun simctl io "$WATCH_UDID" screenshot --display=internal --mask=black "$out"
+              local attempt=1
+              while [ "$(file_size "$out")" -lt 15000 ] && [ "$attempt" -le 2 ]; do
+                echo "Retry $out (attempt $attempt, $(file_size "$out") bytes)"
+                sleep 5
+                xcrun simctl io "$WATCH_UDID" screenshot --display=internal --mask=black "$out"
+                attempt=$((attempt + 1))
+              done
+            }
 
-            echo "=== 2. Tema Escuro (Cinza Grafite) ==="
-            xcrun simctl ui "$SIM_UDID" appearance dark
-            capture_screen "screenshots/vitals_dark_gray.png" "vitals" "darkGray" 5
-            capture_screen "screenshots/journal_dark_gray.png" "journal" "darkGray" 5
-            capture_screen "screenshots/timeline_dark_gray.png" "timeline" "darkGray" 5
-            capture_screen "screenshots/activity_detail_dark_gray.png" "activity" "darkGray" 7 -openFirstWorkoutDetail
+            echo "=== iPhone (Liquid Glass intacto) ==="
+            xcrun simctl ui "$IPHONE_UDID" content_size large || true
+            xcrun simctl ui "$IPHONE_UDID" appearance light
+            capture_phone "screenshots/iphone_vitals_light.png" "vitals" "light"
+            xcrun simctl ui "$IPHONE_UDID" appearance dark
+            capture_phone "screenshots/iphone_vitals_dark_gray.png" "vitals" "darkGray"
+            capture_phone "screenshots/iphone_timeline_dark_gray.png" "timeline" "darkGray"
+            capture_phone "screenshots/iphone_vitals_mega_dark.png" "vitals" "megaDark"
 
-            echo "=== 3. Tema Mega Escuro (Preto Profundo) ==="
-            capture_screen "screenshots/vitals_mega_dark.png" "vitals" "megaDark" 5
-            capture_screen "screenshots/activity_detail_mega_dark.png" "activity" "megaDark" 7 -openFirstWorkoutDetail
+            echo "=== Apple Watch: 3 páginas (Dynamic Type padrão) ==="
+            xcrun simctl ui "$WATCH_UDID" appearance dark || true
+            xcrun simctl ui "$WATCH_UDID" content_size large || true
+            capture_watch "screenshots/watch_01_battery.png" "battery"
+            capture_watch "screenshots/watch_02_vitals_radar.png" "vitals"
+            capture_watch "screenshots/watch_03_stress.png" "stress"
 
-            echo "=== Screenshots summary ==="
+            echo "=== Apple Watch: Dynamic Type extra-extra-large ==="
+            xcrun simctl ui "$WATCH_UDID" content_size extra-extra-large || true
+            capture_watch "screenshots/watch_01_battery_xxl_type.png" "battery"
+            capture_watch "screenshots/watch_02_vitals_xxl_type.png" "vitals"
+
+            echo "=== Screenshots ==="
             ls -lh screenshots/
           } 2>&1 | tee -a build/sim/simulator.log
 
-      - name: Upload VitalPulse-EnginesV3-Screenshots artifact
+      - name: Upload VitalPulse-Watch-Screenshots artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VitalPulse-EnginesV3-Screenshots
+          name: VitalPulse-Watch-Screenshots
           path: screenshots/
           if-no-files-found: error
 
@@ -304,6 +408,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-log-EnginesV3
+          name: simulator-log
           path: build/sim/simulator.log
           if-no-files-found: warn

@@ -1,12 +1,13 @@
 # XcodeGen generated project
 VitalPulse.xcodeproj/
+*.xcodeproj/
 
-# Fase B0/B1: artefatos gerados pelo XcodeGen em Probes/ e Watch/
-Probes/**/*.xcodeproj/
-Probes/**/Info.plist
-Probes/**/*.entitlements
+# Fase B1: Info.plist / entitlements do Watch são gerados pelo XcodeGen a partir do project.yml.
+# (Phone/Info.plist e Phone/VitalPulse.entitlements continuam versionados historicamente.)
 Watch/Info.plist
 Watch/*.entitlements
+WatchWidgets/Info.plist
+WatchWidgets/*.entitlements
 
 # Build, IPA & Simulator screenshot artifacts
 build/

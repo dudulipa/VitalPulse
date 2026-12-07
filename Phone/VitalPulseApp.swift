@@ -8,7 +8,10 @@ struct VitalPulseApp: App {
     init() {
         let persistence = AppPersistence()
         persistence.registerLaunch()
-        _appState = State(initialValue: AppState(persistence: persistence))
+        let state = AppState(persistence: persistence)
+        _appState = State(initialValue: state)
+        // Fase B1: WCSessionDelegate singleton retido desde a subida do app (inclusive lançamento em background).
+        state.connectWatchSync()
     }
 
     var body: some Scene {

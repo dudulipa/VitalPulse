@@ -125,6 +125,9 @@ final class AppState {
     private(set) var historyDailySummaries: [String: ComputedDaySummary] = [:]
     private(set) var isLoadingHistory: Bool = false
 
+    /// `true` somente quando o processo foi lançado com `-useMockData` (CI/screenshots).
+    /// Alternar para Mock dentro do app nunca publica dados sintéticos no Apple Watch.
+    private let launchedWithMockData: Bool
     private var shouldAutoOpenFirstWorkoutDetail: Bool
     private var shouldAutoOpenReadinessSheet: Bool
     private var pendingLaunchHistoryMetric: HistoryMetricKind?
@@ -183,6 +186,7 @@ final class AppState {
 
         self.selectedDate = calendar.startOfDay(for: Date())
         self.isMockMode = mockEnabled
+        self.launchedWithMockData = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
         self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
         self.shouldAutoOpenReadinessSheet = arguments.contains("-openReadinessSheet")
@@ -342,6 +346,7 @@ final class AppState {
         activeJournalStore.toggleTag(tagID, for: selectedDayKey)
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
+        publishWatchJournalIfEligible()
     }
 
     func updateJournalNote(_ note: String) {
@@ -391,6 +396,7 @@ final class AppState {
         activeJournalStore.updateHooperCheckIn(hooper.isEmpty ? nil : hooper, for: selectedDayKey)
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
+        publishWatchJournalIfEligible()
     }
 
     func exportJournalJSONData() throws -> Data {
@@ -406,6 +412,7 @@ final class AppState {
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
+        publishWatchJournalIfEligible()
 
         if userGoals.sleepTargetMinutes != previousSleepTarget {
             summaryCache.clearAll()
@@ -515,6 +522,7 @@ final class AppState {
                 loadedDaySleepTarget = targetSleep
                 loadedDayMicroRecharge = targetMicroRecharge
                 loadedDayMaxHR = targetMaxHR
+                publishWatchSnapshotIfEligible()
                 await maybeOpenPendingLaunchHistory()
                 return
             }
@@ -685,7 +693,79 @@ final class AppState {
                 cache.saveBaselineSamples([baselineSnapshot], isMock: targetMock, referenceNow: now, calendar: cal)
             }
         }
+        publishWatchSnapshotIfEligible()
         await maybeOpenPendingLaunchHistory()
+    }
+
+    // MARK: - Apple Watch Sync (Fase B1)
+
+    /// Conecta o `PhoneWatchSyncManager` (singleton retido) a este estado. Chamado uma vez no `VitalPulseApp`.
+    func connectWatchSync() {
+        let manager = PhoneWatchSyncManager.shared
+        manager.onRefreshRequested = { [weak self] in
+            self?.handleWatchRefreshRequest()
+        }
+        manager.activate()
+    }
+
+    /// Dados reais sempre; mock apenas quando lançado com `-useMockData` (nunca sobrescreve o Watch com mock).
+    private var canPublishToWatch: Bool {
+        !isMockMode || launchedWithMockData
+    }
+
+    private var todayDayKey: String {
+        DayKey.string(for: Date(), calendar: calendar)
+    }
+
+    private func publishWatchSnapshotIfEligible() {
+        guard canPublishToWatch,
+              let summary = computedSummary,
+              summary.dayKey == todayDayKey,
+              summary.isMock == isMockMode else {
+            return
+        }
+        let manager = PhoneWatchSyncManager.shared
+        // iPhone bloqueado / Saúde inacessível: nunca troca um snapshot bom do dia por um vazio.
+        if !currentDayHasBiometricData,
+           let last = manager.lastSnapshot,
+           last.dayKey == summary.dayKey,
+           last.hasBiometricData,
+           last.isMock == summary.isMock {
+            return
+        }
+        let snapshot = WatchSyncSnapshot.make(
+            summary: summary,
+            rawMetrics: rawMetrics,
+            journalEntry: activeJournalStore.entry(for: summary.dayKey),
+            hasBiometricData: currentDayHasBiometricData,
+            themeAccentModeRaw: selectedTheme.rawValue,
+            generatedAt: Date(),
+            calendar: calendar
+        )
+        manager.publish(snapshot)
+    }
+
+    private func publishWatchJournalIfEligible() {
+        guard canPublishToWatch else { return }
+        let key = todayDayKey
+        PhoneWatchSyncManager.shared.publishJournalUpdate(
+            dayKey: key,
+            entry: activeJournalStore.entry(for: key)
+        )
+    }
+
+    /// Pedido "Sincronizar Agora" vindo do Watch: recalcula o dia atual se estiver defasado e republica.
+    private func handleWatchRefreshRequest() {
+        guard isToday else { return }
+        guard let summary = computedSummary, summary.dayKey == todayDayKey else {
+            triggerDayLoad(force: false)
+            return
+        }
+        if Date().timeIntervalSince(summary.computedAt) > 5 * 60 {
+            triggerDayLoad(force: true)
+        } else {
+            publishWatchSnapshotIfEligible()
+        }
     }
 
     // MARK: - Universal History (7 / 30 / 90 days — Fase A7)
