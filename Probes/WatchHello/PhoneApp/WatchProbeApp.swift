@@ -1,4 +1,4 @@
-// Fase B0 — Rodada 1: tela diagnóstica do iPhone (sem entitlements especiais).
+// Fase B0 — Rodada 2: tela diagnóstica do iPhone (entitlement healthkit; leitura HK é feita no Watch).
 import SwiftUI
 import WatchConnectivity
 
@@ -157,7 +157,7 @@ struct PhoneProbeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("WatchProbe • iPhone (B0 R1)")
+                Text("WatchProbe • iPhone (B0 R2-HK)")
                     .font(.system(.title3, design: .monospaced).bold())
 
                 row("Bundle ID", Bundle.main.bundleIdentifier ?? "nil")

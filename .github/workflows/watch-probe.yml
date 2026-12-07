@@ -1,4 +1,4 @@
-name: Watch Probe B0 (Rodada 1 - sem entitlements)
+name: Watch Probe B0 (Rodada 2 - HealthKit)
 
 # Pipeline isolado da Fase B0. Não interfere no build.yml de produção.
 on:
@@ -20,7 +20,7 @@ defaults:
 
 jobs:
   build-ipa:
-    name: Build WatchProbe-Round1.ipa (iPhone + Watch embutido, ldid ad-hoc)
+    name: Build WatchProbe-Round2-HK.ipa (iPhone + Watch embutido, ldid -S healthkit)
     runs-on: macos-26
 
     steps:
@@ -39,8 +39,12 @@ jobs:
       - name: Generate Xcode project
         run: |
           xcodegen generate
-          echo "=== Info.plist gerados ==="
+          echo "=== Info.plist / entitlements gerados ==="
           ls -la PhoneApp WatchApp
+          for f in PhoneApp/WatchProbe.entitlements WatchApp/WatchProbeWatch.entitlements; do
+            echo "--- $f ---"
+            cat "$f"
+          done
 
       - name: Archive Release without signing (generic/platform=iOS)
         run: |
@@ -71,24 +75,37 @@ jobs:
           echo "OK: Payload/WatchProbe.app/Watch/WatchProbeWatch.app existe."
           ls -la Payload/WatchProbe.app/Watch/WatchProbeWatch.app
 
-      - name: Ad-hoc sign with ldid (1º Watch, 2º iPhone) — sem entitlements
+      - name: Inject entitlements with ldid -S (1º Watch, 2º iPhone) — somente healthkit
         run: |
           set -euo pipefail
           WATCH_APP="Payload/WatchProbe.app/Watch/WatchProbeWatch.app"
           PHONE_APP="Payload/WatchProbe.app"
           WATCH_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$WATCH_APP/Info.plist")
           PHONE_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PHONE_APP/Info.plist")
+          WATCH_ENT="$PWD/WatchApp/WatchProbeWatch.entitlements"
+          PHONE_ENT="$PWD/PhoneApp/WatchProbe.entitlements"
+
+          # Entitlements de origem: exige healthkit e proíbe app groups / background-delivery.
+          for ent in "$WATCH_ENT" "$PHONE_ENT"; do
+            test -f "$ent"
+            plutil -lint "$ent"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$ent")" = "true"
+            if grep -Eq 'application-groups|background-delivery' "$ent"; then
+              echo "::error::$ent contém application-groups/background-delivery."
+              exit 1
+            fi
+          done
 
           # ldid 2.1.5 dá segfault em binários universais arm64_32+arm64 (Watch):
           # assina cada fatia isoladamente e remonta com lipo.
           sign_binary() {
-            local bin="$1"
+            local bin="$1" ent="$2"
             local archs
             archs=$(lipo -archs "$bin")
             echo "Arquiteturas: $archs"
             set -- $archs
             if [ "$#" -le 1 ]; then
-              ldid -S "$bin"
+              ldid -S"$ent" "$bin"
               return
             fi
             local tmp parts=()
@@ -96,26 +113,53 @@ jobs:
             for arch in $archs; do
               lipo -thin "$arch" "$bin" -output "$tmp/$arch"
               echo "  ldid -S fatia $arch"
-              ldid -S "$tmp/$arch"
+              ldid -S"$ent" "$tmp/$arch"
               parts+=("$tmp/$arch")
             done
             lipo -create "${parts[@]}" -output "$bin"
             rm -rf "$tmp"
           }
 
-          echo "=== 1º ldid -S (ad-hoc) no binário do Watch: $WATCH_APP/$WATCH_EXEC ==="
-          sign_binary "$WATCH_APP/$WATCH_EXEC"
+          echo "=== 1º ldid -S<healthkit> no binário do Watch: $WATCH_APP/$WATCH_EXEC ==="
+          sign_binary "$WATCH_APP/$WATCH_EXEC" "$WATCH_ENT"
 
-          echo "=== 2º ldid -S (ad-hoc) no binário do iPhone: $PHONE_APP/$PHONE_EXEC ==="
-          sign_binary "$PHONE_APP/$PHONE_EXEC"
+          echo "=== 2º ldid -S<healthkit> no binário do iPhone: $PHONE_APP/$PHONE_EXEC ==="
+          sign_binary "$PHONE_APP/$PHONE_EXEC" "$PHONE_ENT"
 
           echo "=== codesign -dv (verificação da assinatura ad-hoc) ==="
           codesign -dv "$WATCH_APP/$WATCH_EXEC" 2>&1 || true
           codesign -dv "$PHONE_APP/$PHONE_EXEC" 2>&1 || true
-          echo "=== ldid -e Watch (esperado vazio na Rodada 1) ==="
-          ldid -e "$WATCH_APP/$WATCH_EXEC" || true
-          echo "=== ldid -e iPhone (esperado vazio na Rodada 1) ==="
-          ldid -e "$PHONE_APP/$PHONE_EXEC" || true
+
+      - name: Audit embedded entitlements (ldid -e)
+        run: |
+          set -euo pipefail
+          WATCH_APP="Payload/WatchProbe.app/Watch/WatchProbeWatch.app"
+          PHONE_APP="Payload/WatchProbe.app"
+          WATCH_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$WATCH_APP/Info.plist")
+          PHONE_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PHONE_APP/Info.plist")
+
+          audit() {
+            local label="$1" bin="$2" out
+            out=$(mktemp)
+            echo "=== ldid -e $label: $bin ==="
+            ldid -e "$bin" | tee "$out"
+            if ! grep -q 'com.apple.developer.healthkit' "$out"; then
+              echo "::error::$label: com.apple.developer.healthkit AUSENTE no binário."
+              exit 1
+            fi
+            if [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.healthkit' "$out")" != "true" ]; then
+              echo "::error::$label: com.apple.developer.healthkit != true."
+              exit 1
+            fi
+            if grep -Eq 'application-groups|background-delivery' "$out"; then
+              echo "::error::$label: entitlement proibido (application-groups/background-delivery) presente."
+              exit 1
+            fi
+            echo "OK: $label contém apenas healthkit (sem app groups / background-delivery)."
+          }
+
+          audit "Watch" "$WATCH_APP/$WATCH_EXEC"
+          audit "iPhone" "$PHONE_APP/$PHONE_EXEC"
 
       - name: Audit Info.plist (plutil -p)
         run: |
@@ -130,18 +174,20 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WATCH_PLIST")" = "com.r7x3n9b5w2.watchprobe.watchkitapp"
           test "$(/usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$WATCH_PLIST")" = "com.r7x3n9b5w2.watchprobe"
           test "$(/usr/libexec/PlistBuddy -c 'Print :WKApplication' "$WATCH_PLIST")" = "true"
+          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' Payload/WatchProbe.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$WATCH_PLIST"
           echo "OK: Bundle IDs e WKCompanionAppBundleIdentifier coerentes."
 
       - name: Package IPA
         run: |
-          zip -qry WatchProbe-Round1.ipa Payload
-          ls -lh WatchProbe-Round1.ipa
+          zip -qry WatchProbe-Round2-HK.ipa Payload
+          ls -lh WatchProbe-Round2-HK.ipa
 
-      - name: Upload WatchProbe-Round1 IPA
+      - name: Upload WatchProbe-Round2-HK IPA
         uses: actions/upload-artifact@v4
         with:
-          name: WatchProbe-Round1
-          path: Probes/WatchHello/WatchProbe-Round1.ipa
+          name: WatchProbe-Round2-HK
+          path: Probes/WatchHello/WatchProbe-Round2-HK.ipa
           if-no-files-found: error
 
       - name: Upload archive log on failure
@@ -278,7 +324,7 @@ jobs:
       - name: Upload screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: WatchProbe-Round1-Screenshots
+          name: WatchProbe-Round2-HK-Screenshots
           path: Probes/WatchHello/screenshots/
           if-no-files-found: error
 

@@ -1,16 +1,19 @@
-// Fase B0 — Rodada 1: tela diagnóstica no Apple Watch (sem entitlements especiais).
+// Fase B0 — Rodada 2: tela diagnóstica no Apple Watch + leitura HealthKit local (somente healthkit).
 import SwiftUI
 import WatchConnectivity
+import HealthKit
 
 @main
 struct WatchProbeWatchApp: App {
     // Referência forte permanente ao delegate do WCSession.
     @StateObject private var session = WatchProbeSession.shared
+    @StateObject private var health = WatchHealthProbe.shared
 
     var body: some Scene {
         WindowGroup {
             WatchProbeView()
                 .environmentObject(session)
+                .environmentObject(health)
         }
     }
 }
@@ -128,6 +131,95 @@ extension WCSessionActivationState {
     }
 }
 
+// MARK: - HealthKit (Rodada 2: leitura local no watchOS)
+
+@MainActor
+final class WatchHealthProbe: ObservableObject {
+    static let shared = WatchHealthProbe()
+
+    @Published var available = HKHealthStore.isHealthDataAvailable()
+    @Published var steps = "—"
+    @Published var heartRate = "—"
+    @Published var status = "—"
+    @Published var busy = false
+
+    private let store = HKHealthStore()
+    private let stepType = HKQuantityType(.stepCount)
+    private let hrType = HKQuantityType(.heartRate)
+
+    private init() {}
+
+    func readNow() {
+        guard !busy else { return }
+        guard HKHealthStore.isHealthDataAvailable() else {
+            status = "HealthKit indisponível"
+            return
+        }
+        busy = true
+        status = "Solicitando permissão…"
+        Task {
+            defer { busy = false }
+            do {
+                try await store.requestAuthorization(toShare: [], read: [stepType, hrType])
+                status = "Lendo…"
+                async let s = todaySteps()
+                async let h = latestHeartRate()
+                steps = try await s
+                heartRate = try await h
+                status = "OK @ \(WatchClock.now())"
+            } catch {
+                status = Self.describe(error)
+            }
+        }
+    }
+
+    private func todaySteps() async throws -> String {
+        let start = Calendar.current.startOfDay(for: Date())
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: Date(), options: .strictStartDate)
+        let descriptor = HKStatisticsQueryDescriptor(
+            predicate: HKSamplePredicate.quantitySample(type: stepType, predicate: predicate),
+            options: .cumulativeSum
+        )
+        let result = try await descriptor.result(for: store)
+        let value = result?.sumQuantity()?.doubleValue(for: .count()) ?? 0
+        return "\(Int(value)) passos"
+    }
+
+    private func latestHeartRate() async throws -> String {
+        let descriptor = HKSampleQueryDescriptor(
+            predicates: [.quantitySample(type: hrType)],
+            sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
+            limit: 1
+        )
+        guard let sample = try await descriptor.result(for: store).first else {
+            return "sem amostras"
+        }
+        let bpm = sample.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+        let f = DateFormatter()
+        f.dateFormat = "dd/MM HH:mm"
+        return "\(Int(bpm.rounded())) bpm @ \(f.string(from: sample.endDate))"
+    }
+
+    private static func describe(_ error: Error) -> String {
+        if let hk = error as? HKError {
+            switch hk.code {
+            case .errorDatabaseInaccessible:
+                return "Banco inacessível (Watch bloqueado?) — desbloqueie no pulso e tente de novo"
+            case .errorAuthorizationDenied:
+                return "errorAuthorizationDenied"
+            case .errorAuthorizationNotDetermined:
+                return "errorAuthorizationNotDetermined"
+            case .errorHealthDataUnavailable:
+                return "errorHealthDataUnavailable"
+            default:
+                return "HKError \(hk.code.rawValue): \(hk.localizedDescription)"
+            }
+        }
+        let ns = error as NSError
+        return "\(ns.domain) \(ns.code): \(ns.localizedDescription)"
+    }
+}
+
 // MARK: - Coerência Bundle ID x Companion ID
 
 struct IdentityCheck {
@@ -151,6 +243,7 @@ struct IdentityCheck {
 
 struct WatchProbeView: View {
     @EnvironmentObject private var session: WatchProbeSession
+    @EnvironmentObject private var health: WatchHealthProbe
     private let identity = IdentityCheck.current()
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -179,6 +272,19 @@ struct WatchProbeView: View {
                 .font(.system(.footnote, design: .monospaced).bold())
 
                 row("Status:", session.lastStatus)
+
+                Divider()
+
+                Button(health.busy ? "Lendo HealthKit…" : "Ler HealthKit no Pulso") {
+                    health.readNow()
+                }
+                .disabled(health.busy)
+                .font(.system(.footnote, design: .monospaced).bold())
+
+                row("HK disponível:", String(health.available))
+                row("Passos hoje:", health.steps)
+                row("Última FC:", health.heartRate)
+                row("HK status:", health.status)
             }
         }
         .onAppear { session.refresh() }

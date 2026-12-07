@@ -1,5 +1,6 @@
 # Fase B0 — Probe isolado de viabilidade física (iPhone + Apple Watch)
-# Rodada 1: SEM entitlements especiais (assinatura ad-hoc + Modo Programador + WCSession).
+# Rodada 2: mesmos 2 Bundle IDs + APENAS com.apple.developer.healthkit (0 App IDs extras).
+# ZERO application-groups, ZERO healthkit.background-delivery.
 # Totalmente independente do project.yml de produção do VitalPulse.
 name: WatchProbe
 options:
@@ -31,8 +32,13 @@ targets:
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
         UILaunchScreen: {}
+        NSHealthShareUsageDescription: "O WatchProbe lê Passos e Frequência Cardíaca para validar o HealthKit no Apple Watch (Fase B0)."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+    entitlements:
+      path: PhoneApp/WatchProbe.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.r7x3n9b5w2.watchprobe
@@ -64,6 +70,11 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.r7x3n9b5w2.watchprobe
         WKRunsIndependentlyOfCompanionApp: true
+        NSHealthShareUsageDescription: "O WatchProbe lê Passos e Frequência Cardíaca para validar o HealthKit no Apple Watch (Fase B0)."
+    entitlements:
+      path: WatchApp/WatchProbeWatch.entitlements
+      properties:
+        com.apple.developer.healthkit: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.r7x3n9b5w2.watchprobe.watchkitapp
