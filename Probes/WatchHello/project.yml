@@ -1,0 +1,99 @@
+# Fase B0 — Probe isolado de viabilidade física (iPhone + Apple Watch)
+# Rodada 1: SEM entitlements especiais (assinatura ad-hoc + Modo Programador + WCSession).
+# Totalmente independente do project.yml de produção do VitalPulse.
+name: WatchProbe
+options:
+  bundleIdPrefix: com.r7x3n9b5w2
+  deploymentTarget:
+    iOS: "17.0"
+    watchOS: "11.0"
+
+targets:
+  WatchProbe:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: PhoneApp
+        type: syncedFolder
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    dependencies:
+      - target: WatchProbeWatch
+        embed: true
+        link: false
+        codeSign: false
+    info:
+      path: PhoneApp/Info.plist
+      properties:
+        CFBundleDisplayName: WatchProbe
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.r7x3n9b5w2.watchprobe
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+
+  WatchProbeWatch:
+    type: application
+    platform: watchOS
+    deploymentTarget: "11.0"
+    sources:
+      - path: WatchApp
+        type: syncedFolder
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+    info:
+      path: WatchApp/Info.plist
+      properties:
+        CFBundleDisplayName: WatchProbe
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.r7x3n9b5w2.watchprobe
+        WKRunsIndependentlyOfCompanionApp: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.r7x3n9b5w2.watchprobe.watchkitapp
+        # Info.plist vem de `info: path:` — NO evita colisão "Multiple commands produce Info.plist" no Xcode 26.
+        GENERATE_INFOPLIST_FILE: NO
+        SDKROOT: watchos
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+
+schemes:
+  WatchProbe:
+    build:
+      targets:
+        WatchProbe: all
+        WatchProbeWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  WatchProbeWatch:
+    build:
+      targets:
+        WatchProbeWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,266 @@
+name: Watch Probe B0 (Rodada 1 - sem entitlements)
+
+# Pipeline isolado da Fase B0. Não interfere no build.yml de produção.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "Probes/WatchHello/**"
+      - ".github/workflows/watch-probe.yml"
+
+concurrency:
+  group: watch-probe-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Probes/WatchHello
+
+jobs:
+  build-ipa:
+    name: Build WatchProbe-Round1.ipa (iPhone + Watch embutido, ldid ad-hoc)
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+          xcodebuild -showsdks | grep -Ei "iphoneos|watchos" || true
+
+      - name: Install xcodegen and ldid
+        run: brew install xcodegen ldid
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          echo "=== Info.plist gerados ==="
+          ls -la PhoneApp WatchApp
+
+      - name: Archive Release without signing (generic/platform=iOS)
+        run: |
+          mkdir -p build
+          set -o pipefail
+          xcodebuild archive \
+            -project WatchProbe.xcodeproj \
+            -scheme WatchProbe \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/WatchProbe.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee build/xcodebuild-archive.log
+
+      - name: Assemble Payload and validate nested Watch app
+        run: |
+          set -euo pipefail
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R build/WatchProbe.xcarchive/Products/Applications/WatchProbe.app Payload/WatchProbe.app
+          echo "=== Conteúdo de Payload/WatchProbe.app ==="
+          ls -la Payload/WatchProbe.app
+          if [ ! -d "Payload/WatchProbe.app/Watch/WatchProbeWatch.app" ]; then
+            echo "::error::Payload/WatchProbe.app/Watch/WatchProbeWatch.app NÃO existe após o archive."
+            exit 1
+          fi
+          echo "OK: Payload/WatchProbe.app/Watch/WatchProbeWatch.app existe."
+          ls -la Payload/WatchProbe.app/Watch/WatchProbeWatch.app
+
+      - name: Ad-hoc sign with ldid (1º Watch, 2º iPhone) — sem entitlements
+        run: |
+          set -euo pipefail
+          WATCH_APP="Payload/WatchProbe.app/Watch/WatchProbeWatch.app"
+          PHONE_APP="Payload/WatchProbe.app"
+          WATCH_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$WATCH_APP/Info.plist")
+          PHONE_EXEC=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$PHONE_APP/Info.plist")
+
+          echo "=== 1º ldid -S (ad-hoc) no binário do Watch: $WATCH_APP/$WATCH_EXEC ==="
+          lipo -info "$WATCH_APP/$WATCH_EXEC"
+          ldid -S "$WATCH_APP/$WATCH_EXEC"
+
+          echo "=== 2º ldid -S (ad-hoc) no binário do iPhone: $PHONE_APP/$PHONE_EXEC ==="
+          lipo -info "$PHONE_APP/$PHONE_EXEC"
+          ldid -S "$PHONE_APP/$PHONE_EXEC"
+
+          echo "=== ldid -e Watch (esperado vazio na Rodada 1) ==="
+          ldid -e "$WATCH_APP/$WATCH_EXEC" || true
+          echo "=== ldid -e iPhone (esperado vazio na Rodada 1) ==="
+          ldid -e "$PHONE_APP/$PHONE_EXEC" || true
+
+      - name: Audit Info.plist (plutil -p)
+        run: |
+          set -euo pipefail
+          echo "=== plutil -p Payload/WatchProbe.app/Info.plist ==="
+          plutil -p Payload/WatchProbe.app/Info.plist
+          echo "=== plutil -p Payload/WatchProbe.app/Watch/WatchProbeWatch.app/Info.plist ==="
+          plutil -p Payload/WatchProbe.app/Watch/WatchProbeWatch.app/Info.plist
+
+          WATCH_PLIST=Payload/WatchProbe.app/Watch/WatchProbeWatch.app/Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/WatchProbe.app/Info.plist)" = "com.r7x3n9b5w2.watchprobe"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$WATCH_PLIST")" = "com.r7x3n9b5w2.watchprobe.watchkitapp"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$WATCH_PLIST")" = "com.r7x3n9b5w2.watchprobe"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :WKApplication' "$WATCH_PLIST")" = "true"
+          echo "OK: Bundle IDs e WKCompanionAppBundleIdentifier coerentes."
+
+      - name: Package IPA
+        run: |
+          zip -qry WatchProbe-Round1.ipa Payload
+          ls -lh WatchProbe-Round1.ipa
+
+      - name: Upload WatchProbe-Round1 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchProbe-Round1
+          path: Probes/WatchHello/WatchProbe-Round1.ipa
+          if-no-files-found: error
+
+      - name: Upload archive log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-probe-archive-log
+          path: Probes/WatchHello/build/xcodebuild-archive.log
+          if-no-files-found: warn
+
+  simulator-screenshots:
+    name: Paired Simulators (iPhone + Apple Watch Series 11 46mm) Screenshots
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Create and pair dedicated simulators (explicit UDIDs)
+        run: |
+          mkdir -p build/sim
+          python3 - <<'PY' | tee build/sim/simulator.log
+          import json, os, subprocess, sys
+
+          def sj(*args):
+              return json.loads(subprocess.check_output(["xcrun", "simctl", "list", *args, "-j"], text=True))
+
+          runtimes = [r for r in sj("runtimes")["runtimes"] if r.get("isAvailable")]
+
+          def latest(platform):
+              rs = [r for r in runtimes if r.get("platform") == platform]
+              rs.sort(key=lambda r: [int(x) for x in r["version"].split(".")], reverse=True)
+              if not rs:
+                  print(f"ERROR: no {platform} runtime", file=sys.stderr); sys.exit(1)
+              return rs[0]
+
+          def pick(rt, preferred, prefix):
+              types = rt.get("supportedDeviceTypes", [])
+              by_name = {t["name"]: t for t in types}
+              for name in preferred:
+                  if name in by_name:
+                      return by_name[name]
+              cands = [t for t in types if t["name"].startswith(prefix)]
+              if not cands:
+                  print(f"ERROR: no device type {prefix} in {rt['name']}", file=sys.stderr); sys.exit(1)
+              return cands[-1]
+
+          ios = latest("iOS")
+          wos = latest("watchOS")
+          iphone_t = pick(ios, ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"], "iPhone")
+          watch_t = pick(wos, ["Apple Watch Series 11 (46mm)", "Apple Watch Series 10 (46mm)"], "Apple Watch")
+
+          def create(name, dtype, rt):
+              return subprocess.check_output(
+                  ["xcrun", "simctl", "create", name, dtype["identifier"], rt["identifier"]], text=True
+              ).strip()
+
+          iphone_udid = create("Probe iPhone", iphone_t, ios)
+          watch_udid = create("Probe Watch", watch_t, wos)
+          print(f"iPhone: {iphone_t['name']} | {ios['name']} | UDID {iphone_udid}")
+          print(f"Watch : {watch_t['name']} | {wos['name']} | UDID {watch_udid}")
+
+          pair_id = subprocess.check_output(
+              ["xcrun", "simctl", "pair", watch_udid, iphone_udid], text=True
+          ).strip()
+          print(f"Pair  : {pair_id}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"IPHONE_UDID={iphone_udid}\n")
+              f.write(f"WATCH_UDID={watch_udid}\n")
+              f.write(f"PAIR_ID={pair_id}\n")
+          PY
+
+      - name: Build Debug for paired simulators
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project WatchProbe.xcodeproj \
+            -scheme WatchProbe \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/sim/simulator.log
+
+      - name: Boot, install and capture screenshots (zero 'booted')
+        run: |
+          set -o pipefail
+          {
+            set -e
+            echo "=== Boot iPhone $IPHONE_UDID + Watch $WATCH_UDID ==="
+            xcrun simctl boot "$IPHONE_UDID" || true
+            xcrun simctl boot "$WATCH_UDID" || true
+            xcrun simctl bootstatus "$IPHONE_UDID" -b
+            xcrun simctl bootstatus "$WATCH_UDID" -b
+            xcrun simctl pair_activate "$PAIR_ID" || true
+            xcrun simctl list pairs
+
+            PHONE_APP="build/sim/Build/Products/Debug-iphonesimulator/WatchProbe.app"
+            WATCH_APP="$PHONE_APP/Watch/WatchProbeWatch.app"
+            test -d "$PHONE_APP"
+            test -d "$WATCH_APP"
+            plutil -p "$WATCH_APP/Info.plist"
+
+            echo "=== Install ==="
+            xcrun simctl install "$IPHONE_UDID" "$PHONE_APP"
+            xcrun simctl install "$WATCH_UDID" "$WATCH_APP"
+
+            xcrun simctl status_bar "$IPHONE_UDID" override --time 9:41 --batteryState charged --batteryLevel 100 || true
+
+            mkdir -p screenshots
+            echo "=== Launch ==="
+            xcrun simctl launch "$IPHONE_UDID" com.r7x3n9b5w2.watchprobe
+            xcrun simctl launch "$WATCH_UDID" com.r7x3n9b5w2.watchprobe.watchkitapp
+            sleep 12
+
+            xcrun simctl io "$IPHONE_UDID" screenshot screenshots/watchprobe_iphone.png
+            xcrun simctl io "$WATCH_UDID" screenshot --display=internal --mask=black screenshots/watchprobe_watch.png
+            ls -lh screenshots/
+          } 2>&1 | tee -a build/sim/simulator.log
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchProbe-Round1-Screenshots
+          path: Probes/WatchHello/screenshots/
+          if-no-files-found: error
+
+      - name: Upload simulator log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-probe-simulator-log
+          path: Probes/WatchHello/build/sim/simulator.log
+          if-no-files-found: warn

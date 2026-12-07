@@ -1,6 +1,13 @@
 # XcodeGen generated project
 VitalPulse.xcodeproj/
 
+# Fase B0/B1: artefatos gerados pelo XcodeGen em Probes/ e Watch/
+Probes/**/*.xcodeproj/
+Probes/**/Info.plist
+Probes/**/*.entitlements
+Watch/Info.plist
+Watch/*.entitlements
+
 # Build, IPA & Simulator screenshot artifacts
 build/
 Payload/
