@@ -50,14 +50,11 @@ struct WatchVitalsRadarPageView: View {
 
     @ViewBuilder
     private func content(_ s: WatchSyncSnapshot) -> some View {
-        // Grade Bento 2×2 compacta acima da dobra (colapsa para 1 coluna em Dynamic Type muito grande)
+        // Grade Bento 2×2 compacta acima da dobra (colapsa para 1 coluna apenas em Dynamic Type muito grande)
         if dynamicTypeSize >= .xxxLarge {
             bentoColumn(s)
         } else {
-            ViewThatFits(in: .horizontal) {
-                bentoGrid(s)
-                bentoColumn(s)
-            }
+            bentoGrid(s)
         }
 
         // Abaixo da dobra: detalhamento do Radar Fisiológico
@@ -76,7 +73,7 @@ struct WatchVitalsRadarPageView: View {
     // MARK: - Grade Bento 2×2
 
     private func bentoGrid(_ s: WatchSyncSnapshot) -> some View {
-        Grid(horizontalSpacing: WatchTheme.Spacing.s, verticalSpacing: WatchTheme.Spacing.s) {
+        Grid(horizontalSpacing: 5, verticalSpacing: 5) {
             GridRow {
                 sleepTile(s)
                 hrvTile(s)
@@ -203,12 +200,12 @@ struct WatchVitalsRadarPageView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 2) {
                 Text(value)
-                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .font(.system(.callout, design: .rounded).weight(.bold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(valueColor)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.68)
                 if let unit {
                     Text(unit)
                         .font(.caption2)
@@ -222,9 +219,9 @@ struct WatchVitalsRadarPageView: View {
                 .font(.caption2.weight(.medium))
                 .foregroundStyle(WatchTheme.textSecondary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.70)
         }
-        .padding(tilePadding)
+        .padding(6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .watchGlassCard()
         .accessibilityElement(children: .combine)
