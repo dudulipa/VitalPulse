@@ -1,6 +1,6 @@
 # VitalPulse
 
-App iOS em Swift/SwiftUI que lê seus dados do Apple HealthKit **localmente no iPhone** e os transforma em métricas de recuperação, sono, estresse e treino, com um assistente de IA que responde perguntas sobre esses dados (rodando no próprio aparelho ou, se você quiser, na nuvem).
+App iOS em Swift/SwiftUI que lê seus dados do Apple HealthKit **localmente no iPhone** e os transforma em métricas de recuperação, sono, estresse e treino, com um assistente de IA que responde perguntas sobre esses dados (rodando no próprio aparelho ou, se você quiser, na nuvem). Um app nativo para Apple Watch mostra o resumo do dia no pulso e envia o check-in de volta ao iPhone.
 
 O app é compilado na nuvem pelo GitHub Actions, sem precisar de um Mac, e pode ser instalado com um Apple ID gratuito.
 
@@ -27,6 +27,17 @@ Também no app:
 - **3 temas:** Claro (branco suave), Escuro (cinza grafite) e Mega Escuro (preto profundo), escolhidos em Perfil > Aparência, com Liquid Glass nativo no iOS 26.
 - Dynamic Type, VoiceOver e paisagem.
 - **Tela de conferência** dos dados brutos do HealthKit, para auditar o que o app leu.
+
+### Apple Watch (VitalPulseWatch)
+
+App nativo de watchOS 11+, embutido no app do iPhone, com 4 páginas verticais e tema OLED pensado para telas de 42, 46 e 49 mm:
+
+1. **Bateria:** anel da Bateria Corporal com os fatores do dia e o selo "Calibrando X/14d" enquanto os baselines se formam.
+2. **Vitals e Radar:** grade 2x2 com os principais sinais vitais e o Radar 2x2 (vira 1x4 com fontes grandes).
+3. **Stress:** curva de estresse de 24h.
+4. **Check-in:** tags rápidas e Índice de Hooper (1–7) com háptico, salvos no Journal do iPhone.
+
+O Watch não lê o HealthKit nem calcula nada: o iPhone envia um resumo pronto (`WatchSyncSnapshot`, menos de 32 KB) por WatchConnectivity, e o Watch guarda o último recebido. O check-in vai na hora quando o iPhone está ao alcance e, se não estiver, entra numa fila ("Na fila para o iPhone") e é mesclado no Journal sem apagar a nota nem as sensações do dia.
 
 ### Dados lidos do HealthKit
 
@@ -67,13 +78,16 @@ Cada resposta mostra um selo com o modelo que respondeu.
 ## Arquitetura
 
 ```
-Phone/     Código exclusivo do iOS: Views, Components, Theme, State, Utils e Assistant (MLX)
-Shared/    Camada pura: Models, Engines, Cache, Journal, Agent e fontes de dados (HealthKit e mock)
-Tests/     Suíte XCTest VitalPulseTests
-Design/    Fonte e gerador da biblioteca de ícones
+Phone/       Código exclusivo do iOS: Views, Components, Theme, State, Utils, Sync e Assistant (MLX)
+Watch/       App do Apple Watch: páginas, WatchTheme e WatchSyncManager
+Shared/      Camada pura: Models, Engines, Cache, Journal, Agent e fontes de dados (HealthKit e mock)
+Tests/       Suíte XCTest VitalPulseTests (iPhone)
+WatchTests/  Suíte XCTest VitalPulseWatchTests
+Design/      Fonte e gerador da biblioteca de ícones
 ```
 
-- `Shared/` importa apenas `Foundation`, `HealthKit` e `CoreLocation` (sem UIKit, SwiftUI, Charts ou MapKit), para poder ser reaproveitado em um app de Apple Watch.
+- `Shared/` importa apenas `Foundation`, `HealthKit` e `CoreLocation` (sem UIKit, SwiftUI, Charts ou MapKit) e é compilado também no target do Watch. O MLX entra só no iPhone.
+- A sincronização fica em `Phone/Sync/PhoneWatchSyncManager.swift` (publica o snapshot e recebe o check-in) e `Watch/Sync/WatchSyncManager.swift`.
 - Os motores em `Shared/Engines/` são funções puras e testáveis: `RMSSDEngine`, `BaselineEngine`, `StressEngine`, `BodyBatteryEngine`, `SleepScoreEngine`, `FatigueEngine`, `PhysiologicalRadarEngine`, `ReadinessEngine`, `ActivityEngine`, `HistoryEngine`, `StressAnalyticsEngine` e `ChartSeriesBuilder`, orquestrados pelo `BiometricPipeline`.
 - `HealthDataSource` tem duas implementações: `HealthKitDataSource` (dados reais) e `MockDataSource` (dados de exemplo, ativados com o argumento `-useMockData`).
 - O cache diário guarda até 60 dias de resumos biométricos no aparelho (pode ser limpo em Perfil > Fonte de Dados & Cache).
@@ -84,13 +98,13 @@ Design/    Fonte e gerador da biblioteca de ícones
 
 ### Pelo GitHub Actions (sem Mac)
 
-1. Faça push na `main` ou rode o workflow manualmente em **Actions > Build VitalPulse**.
-2. Baixe o artefato `VitalPulse-EnginesV3`, que contém o `VitalPulse-EnginesV3.ipa` sem assinatura.
+1. Faça push na `main` ou rode o workflow manualmente em **Actions > Build VitalPulse + VitalPulseWatch**.
+2. Baixe o artefato `VitalPulse-Watch`, que contém o `VitalPulse-Watch.ipa` sem assinatura, com o app do Watch embutido.
 3. Instale no iPhone com um Apple ID gratuito usando xtool, Sideloadly ou AltStore. Com Apple ID gratuito, o app precisa ser reinstalado a cada 7 dias.
 
 ### Em um Mac
 
-Requisitos: Xcode 26 (o CI usa o 26.6) e iOS 17.0 ou mais novo no aparelho.
+Requisitos: Xcode 26 (o CI usa o 26.6), iOS 17.0 ou mais novo no iPhone e watchOS 11 ou mais novo no Watch.
 
 ```bash
 brew install xcodegen
@@ -103,6 +117,7 @@ Para testar sem dados reais, adicione `-useMockData` nos argumentos de execuçã
 - `-mockScenario <normal|empty|calibrating>`: cenário dos dados de exemplo (dia normal, sem dados ou baselines ainda calibrando).
 - `-appTheme <light|darkGray|megaDark>`: tema inicial.
 - `-initialTab <vitals|journal|timeline|stress|activity>`, `-openHistoryMetric <métrica>`, `-openFirstWorkoutDetail` e `-openReadinessSheet`.
+- No Watch (com `-useMockData`): `-watchPage <battery|vitals|stress|checkin>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
 
 Para rodar os testes:
 
@@ -110,15 +125,19 @@ Para rodar os testes:
 xcodebuild test -project VitalPulse.xcodeproj -scheme VitalPulse \
   -skipMacroValidation -skipPackagePluginValidation \
   -destination 'platform=iOS Simulator,name=<nome do iPhone no Simulador>'
+
+xcodebuild test -project VitalPulse.xcodeproj -scheme VitalPulseWatch \
+  -skipMacroValidation -skipPackagePluginValidation \
+  -destination 'platform=watchOS Simulator,name=<nome do Watch no Simulador>'
 ```
 
 ## CI (GitHub Actions)
 
 O workflow [`build.yml`](.github/workflows/build.yml) roda a cada push na `main` em `macos-26` e tem 3 jobs:
 
-1. **`unit-tests`:** roda a suíte `VitalPulseTests` no primeiro iPhone disponível no Simulador, incluindo os testes dos Motores v3 (`BiometricEnginesV3Tests`) e da Bateria Corporal (`BodyBatteryV2Tests`). Em caso de falha, publica o log `unit-tests-log-EnginesV3`.
-2. **`build-ipa`:** gera o `.ipa` em Release sem assinatura, injeta o entitlement `com.apple.developer.healthkit` com `ldid` e publica o artefato `VitalPulse-EnginesV3`.
-3. **`simulator-screenshots`:** depois dos testes, captura 7 telas com dados de exemplo nos 3 temas (artefato `VitalPulse-EnginesV3-Screenshots`).
+1. **`unit-tests`:** cria simuladores dedicados e roda a suíte `VitalPulseTests` no iPhone (incluindo os Motores v3, a Bateria Corporal e a sincronização com o Watch) e a `VitalPulseWatchTests` no Apple Watch. Em caso de falha, publica `unit-tests-logs`.
+2. **`build-ipa`:** gera o `.ipa` em Release sem assinatura, confere que o app do Watch está embutido, assina com `ldid` primeiro o Watch e depois o iPhone (com o entitlement `com.apple.developer.healthkit`), audita os entitlements e publica o artefato `VitalPulse-Watch`.
+3. **`simulator-screenshots`:** depois dos testes, captura o iPhone e as 4 páginas do Watch em 42, 46 e 49 mm, incluindo fontes grandes e estados de borda (artefato `VitalPulse-Watch-Screenshots`).
 
 ## Privacidade
 
