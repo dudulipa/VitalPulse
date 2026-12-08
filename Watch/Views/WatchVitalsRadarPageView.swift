@@ -7,6 +7,21 @@ struct WatchVitalsRadarPageView: View {
     @ScaledMetric(relativeTo: .caption2) private var dotSize = WatchTheme.Metric.statusDot
 
     var body: some View {
+        ScrollViewReader { proxy in
+            scrollContent
+                .onAppear {
+                    if let anchor = WatchLaunchOptions.scrollAnchor {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            proxy.scrollTo(anchor, anchor: .top)
+                        }
+                    }
+                }
+        }
+        .containerBackground(WatchTheme.background, for: .tabView)
+        .accessibilityIdentifier("watch.page.vitals")
+    }
+
+    private var scrollContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
                 WatchSyncBanner()
@@ -19,8 +34,6 @@ struct WatchVitalsRadarPageView: View {
             }
             .padding(.horizontal, WatchTheme.Spacing.xs)
         }
-        .containerBackground(WatchTheme.background, for: .tabView)
-        .accessibilityIdentifier("watch.page.vitals")
     }
 
     @ViewBuilder
@@ -53,6 +66,7 @@ struct WatchVitalsRadarPageView: View {
         )
 
         radarSection(s)
+            .id("radar")
 
         Text("Indicadores de bem-estar comparados à sua faixa pessoal. Não é diagnóstico médico.")
             .font(.caption2)

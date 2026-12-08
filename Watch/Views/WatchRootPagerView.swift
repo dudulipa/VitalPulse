@@ -221,6 +221,18 @@ struct WatchSyncNowButton: View {
     }
 }
 
+/// Opções de lançamento usadas só nos screenshots do CI (`-useMockData`).
+enum WatchLaunchOptions {
+    /// `-watchScrollTo <radar|hooper|save>`: rola a página até a seção indicada.
+    static let scrollAnchor: String? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("-useMockData"),
+              let index = args.firstIndex(of: "-watchScrollTo"),
+              args.index(after: index) < args.endIndex else { return nil }
+        return args[args.index(after: index)].lowercased()
+    }()
+}
+
 enum WatchFormat {
     static func clock(_ date: Date) -> String {
         let formatter = DateFormatter()

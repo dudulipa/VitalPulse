@@ -44,6 +44,9 @@ final class WatchTargetSmokeTests: XCTestCase {
         XCTAssertNil(WatchPage.parse(from: ["-watchPage"]))
         XCTAssertNil(WatchPage.parse(from: []))
         XCTAssertGreaterThanOrEqual(WatchTheme.Metric.minTapTarget, 44)
+        XCTAssertEqual(WatchSyncManager.parseDynamicTypeSize(from: ["-watchDynamicType", "xxxLarge"]), .xxxLarge)
+        XCTAssertEqual(WatchSyncManager.parseDynamicTypeSize(from: ["-watchDynamicType", "accessibility1"]), .accessibility1)
+        XCTAssertNil(WatchSyncManager.parseDynamicTypeSize(from: []))
     }
 
     // MARK: - Fase B2: estados de borda e check-in otimista

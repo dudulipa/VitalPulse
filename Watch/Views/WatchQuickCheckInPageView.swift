@@ -20,21 +20,12 @@ struct WatchQuickCheckInPageView: View {
         HooperAxis(id: "sleepQuality", title: "Qualidade do Sono", symbol: "bed.double.fill", keyPath: \.sleepQuality)
     ]
 
-    /// CI: `-watchScrollTo <hooper|save>` posiciona a página para capturar as seções inferiores.
-    private static let launchScrollAnchor: String? = {
-        let args = ProcessInfo.processInfo.arguments
-        guard args.contains("-useMockData"),
-              let index = args.firstIndex(of: "-watchScrollTo"),
-              args.index(after: index) < args.endIndex else { return nil }
-        return args[args.index(after: index)].lowercased()
-    }()
-
     var body: some View {
         ScrollViewReader { proxy in
             scrollContent
                 .onAppear {
                     loadFromSnapshotIfNeeded()
-                    if let anchor = Self.launchScrollAnchor {
+                    if let anchor = WatchLaunchOptions.scrollAnchor {
                         // Aguarda o layout da TabView vertical antes de rolar.
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                             proxy.scrollTo(anchor, anchor: .top)

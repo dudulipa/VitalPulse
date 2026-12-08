@@ -375,14 +375,17 @@ jobs:
             }
 
             # 4 páginas + seções inferiores do check-in (Hooper e Salvar) com um prefixo de arquivo.
+            # Args extras (ex.: -watchDynamicType xxxLarge) repassados a todas as capturas.
             capture_all_pages() {
               local udid="$1" prefix="$2"
-              capture_watch "$udid" "screenshots/${prefix}_01_battery.png" "battery"
-              capture_watch "$udid" "screenshots/${prefix}_02_vitals_radar.png" "vitals"
-              capture_watch "$udid" "screenshots/${prefix}_03_stress.png" "stress"
-              capture_watch "$udid" "screenshots/${prefix}_04_checkin.png" "checkin"
-              capture_watch "$udid" "screenshots/${prefix}_04_checkin_hooper.png" "checkin" -watchScrollTo hooper
-              capture_watch "$udid" "screenshots/${prefix}_04_checkin_save.png" "checkin" -watchScrollTo save
+              shift 2
+              capture_watch "$udid" "screenshots/${prefix}_01_battery.png" "battery" "$@"
+              capture_watch "$udid" "screenshots/${prefix}_02_vitals_radar.png" "vitals" "$@"
+              capture_watch "$udid" "screenshots/${prefix}_02_vitals_radar_grid.png" "vitals" -watchScrollTo radar "$@"
+              capture_watch "$udid" "screenshots/${prefix}_03_stress.png" "stress" "$@"
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin.png" "checkin" "$@"
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin_hooper.png" "checkin" -watchScrollTo hooper "$@"
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin_save.png" "checkin" -watchScrollTo save "$@"
             }
 
             # Caixa adicional (42mm / 49mm): boot + install por UDID explícito; fallback limpo se indisponível.
@@ -399,6 +402,7 @@ jobs:
               xcrun simctl ui "$udid" appearance dark || true
               xcrun simctl ui "$udid" content_size large || true
               capture_all_pages "$udid" "$prefix"
+              capture_all_pages "$udid" "${prefix}_xxl" -watchDynamicType xxxLarge
               xcrun simctl shutdown "$udid" || true
             }
 
@@ -423,10 +427,11 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_edge_disconnected_checkin_save.png" "checkin" -watchMockEdgeState disconnected -watchScrollTo save
             capture_watch "$WATCH_UDID" "screenshots/watch_edge_waiting.png" "battery" -watchMockEdgeState waiting
 
-            echo "=== Apple Watch $WATCH_NAME: Dynamic Type extra-extra-large ==="
-            xcrun simctl ui "$WATCH_UDID" content_size extra-extra-large || true
-            capture_all_pages "$WATCH_UDID" "watch_xxl"
-            xcrun simctl ui "$WATCH_UDID" content_size large || true
+            # `simctl ui content_size` é ignorado pelo watchOS Simulator: Dynamic Type forçado no app (mock).
+            echo "=== Apple Watch $WATCH_NAME: Dynamic Type xxxLarge e accessibility1 ==="
+            capture_all_pages "$WATCH_UDID" "watch_xxl" -watchDynamicType xxxLarge
+            capture_watch "$WATCH_UDID" "screenshots/watch_ax1_01_battery.png" "battery" -watchDynamicType accessibility1
+            capture_watch "$WATCH_UDID" "screenshots/watch_ax1_02_vitals_radar_grid.png" "vitals" -watchScrollTo radar -watchDynamicType accessibility1
             xcrun simctl shutdown "$WATCH_UDID" || true
 
             echo "=== Caixas adicionais (menor largura + Ultra) ==="

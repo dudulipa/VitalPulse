@@ -27,6 +27,11 @@ struct WatchBatteryPageView: View {
     private func content(_ s: WatchSyncSnapshot) -> some View {
         let tint = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.textSecondary
 
+        // Arranque Bayesiano visível já na 1ª tela, acima do anel (valor provisório nunca oculto).
+        if s.isCalibrating {
+            calibrationPill(s)
+        }
+
         ring(s, tint: tint)
             .frame(maxWidth: .infinity)
 
@@ -98,7 +103,24 @@ struct WatchBatteryPageView: View {
         .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100" : "Sem dados")
     }
 
-    /// Arranque Bayesiano: badge claro sem esconder a Bateria Corporal provisória (anel acima).
+    private func calibrationPill(_ s: WatchSyncSnapshot) -> some View {
+        Label {
+            Text(s.calibrationProgressText ?? "Calibrando")
+                .font(.footnote.weight(.bold))
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "hourglass")
+                .font(.footnote)
+        }
+        .foregroundStyle(WatchTheme.drain)
+        .padding(.horizontal, WatchTheme.Spacing.m)
+        .padding(.vertical, WatchTheme.Spacing.xxs)
+        .background(Capsule(style: .continuous).fill(WatchTheme.drain.opacity(0.18)))
+        .accessibilityIdentifier("watch.badge.calibrating")
+    }
+
+    /// Arranque Bayesiano: explicação do valor provisório (o selo fica acima do anel).
     private func calibrationBadge(_ s: WatchSyncSnapshot) -> some View {
         WatchCard(fill: WatchTheme.drain.opacity(0.16)) {
             VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
@@ -119,7 +141,7 @@ struct WatchBatteryPageView: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("watch.badge.calibrating")
+        .accessibilityIdentifier("watch.badge.calibratingDetail")
     }
 
     private func badge(value: String, label: String, tint: Color) -> some View {

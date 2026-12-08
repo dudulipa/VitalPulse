@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import WatchConnectivity
 import WatchKit
 
@@ -83,6 +84,8 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     let isMockMode: Bool
     let initialPage: WatchPage
     let mockEdgeState: WatchMockEdgeState
+    /// `-watchDynamicType <tamanho>` (apenas `-useMockData`): Dynamic Type determinístico no CI.
+    let mockDynamicTypeSize: DynamicTypeSize?
     private let cacheURL: URL
     private let pendingCheckInURL: URL
     private var resetStateTask: Task<Void, Never>?
@@ -117,6 +120,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         self.isMockMode = mockMode
         self.initialPage = WatchPage.parse(from: arguments) ?? .battery
         self.mockEdgeState = mockMode ? WatchMockEdgeState.parse(from: arguments) : .standard
+        self.mockDynamicTypeSize = mockMode ? Self.parseDynamicTypeSize(from: arguments) : nil
         let resolvedCacheURL = cacheURL ?? Self.defaultCacheURL
         self.cacheURL = resolvedCacheURL
         self.pendingCheckInURL = resolvedCacheURL
@@ -131,6 +135,10 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
                 ? nil
                 : now.addingTimeInterval(-Double(mockEdgeState.mockMinutesSinceSync) * 60)
             isReachable = mockEdgeState != .disconnected && mockEdgeState != .waiting
+            if mockEdgeState == .disconnected {
+                // Demonstra o selo de um check-in salvo offline aguardando o iPhone.
+                checkInDelivery = .queued
+            }
             return
         }
 
@@ -139,6 +147,22 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         loadPendingCheckIn()
         if activateSession {
             activateSessionIfPossible()
+        }
+    }
+
+    static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {
+        guard let flagIndex = arguments.firstIndex(of: "-watchDynamicType") else { return nil }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return nil }
+        switch arguments[valueIndex].lowercased() {
+        case "large": return .large
+        case "xlarge": return .xLarge
+        case "xxlarge": return .xxLarge
+        case "xxxlarge": return .xxxLarge
+        case "accessibility1": return .accessibility1
+        case "accessibility2": return .accessibility2
+        case "accessibility3": return .accessibility3
+        default: return nil
         }
     }
 
