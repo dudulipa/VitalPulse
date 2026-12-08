@@ -506,25 +506,14 @@ struct WatchRootDashboardView: View {
 
                 // 4. Temp. Pulso
                 NavigationLink(value: WatchDestination.metricHistory(WatchMetricHistory.wristTempID)) {
-                    let tempVal: String
-                    let hasTemp: Bool
-                    if let absT = s.wristTempCelsius {
-                        tempVal = String(format: "%.1f", absT)
-                        hasTemp = true
-                    } else if let deltaT = s.wristTempDeltaCelsius {
-                        tempVal = String(format: "%+.1f", deltaT)
-                        hasTemp = true
-                    } else {
-                        tempVal = "--"
-                        hasTemp = false
-                    }
+                    let tempDisplay = wristTempDisplay(for: s)
                     monitorCard(
                         icon: "thermometer.medium",
                         iconTint: WatchTheme.drain,
-                        dotColor: dotColor(for: s, metricID: WatchMetricHistory.wristTempID, hasData: hasTemp),
+                        dotColor: dotColor(for: s, metricID: WatchMetricHistory.wristTempID, hasData: tempDisplay.hasData),
                         title: "Temp. Pulso",
-                        value: tempVal,
-                        unit: hasTemp ? "°C" : nil
+                        value: tempDisplay.value,
+                        unit: tempDisplay.hasData ? "°C" : nil
                     )
                 }
                 .buttonStyle(.plain)
@@ -563,6 +552,16 @@ struct WatchRootDashboardView: View {
                 .accessibilityIdentifier("watch.monitor.radar")
             }
         }
+    }
+
+    private func wristTempDisplay(for s: WatchSyncSnapshot) -> (value: String, hasData: Bool) {
+        if let absT = s.wristTempCelsius {
+            return (String(format: "%.1f", absT), true)
+        }
+        if let deltaT = s.wristTempDeltaCelsius {
+            return (String(format: "%+.1f", deltaT), true)
+        }
+        return ("--", false)
     }
 
     private func dotColor(for s: WatchSyncSnapshot, metricID: String, hasData: Bool) -> Color {
