@@ -22,6 +22,15 @@ Fases concluídas, na ordem em que foram entregues, e próximos passos propostos
 | **A10** | 01/12/2026 | Assistente de IA local com MLX (Qwen3 1.7B, Qwen3 4B, LFM2.5 2.6B) e `HealthContextBuilder`. |
 | **A10+** | 02/12/2026 | Agente híbrido: API compatível com OpenAI na nuvem, API Key no Keychain e fallback offline para o Qwen 1.7B. |
 
+### Fase B: Apple Watch
+
+| Fase | Data | Entrega |
+|------|------|---------|
+| **B0** | 07/12/2026 | Probe isolado iPhone + Watch (`Probes/WatchHello`) para provar o build sem Mac: simulador do Watch Series 11 42mm, binário do Watch só arm64 (o ldid 2.1.5 dá segfault na fatia arm64_32) e, na rodada 2, validação do HealthKit no probe do Watch. |
+| **B1** | 07/12/2026 | Target nativo `VitalPulseWatch` (watchOS 11) reaproveitando `Shared/`, sincronização por WatchConnectivity (`WatchSyncSnapshot`), 3 páginas (Bateria, Vitals & Radar 2x2, Stress 24h), tema OLED, cache do último snapshot e CI com testes de iPhone + Watch. O probe da B0 foi removido. |
+| **B2** | 07/12/2026 | Check-in Hooper (1 a 7) e tags rápidas direto do pulso numa 4ª página, gravado no Journal do iPhone com merge não destrutivo e fila offline; estados de borda (aguardando 1º sync, iPhone fora de alcance, calibrando X/14d), Dynamic Type e capturas em 42, 46 e 49mm. |
+| **Watch, redesign** | 08/12/2026 | Visual no estilo Apple Vitals e Bevel otimizado para a caixa de 42mm, com a grade Bento 2x2 na tela Vitals. |
+
 ## Próximos passos (propostas, a confirmar)
 
 > Os itens abaixo são sugestões. Nenhum deles foi decidido ainda.
@@ -47,7 +56,6 @@ Fases concluídas, na ordem em que foram entregues, e próximos passos propostos
 - Notificação matinal opcional com o resumo de prontidão.
 - Atalhos da Siri / App Intents para perguntar ao assistente.
 
-### Fase B: Apple Watch
+### Fase B: Apple Watch, próximos passos
 
-- App de watchOS reaproveitando a camada `Shared/`, que já foi isolada de UIKit, SwiftUI, Charts e MapKit pensando nisso.
 - Complicações com a Bateria Corporal e o estresse do momento.
