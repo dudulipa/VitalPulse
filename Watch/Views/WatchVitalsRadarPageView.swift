@@ -1,14 +1,28 @@
 import SwiftUI
 
-/// Página 2 — Sono, VFC (rótulo explícito RMSSD/SDNN), FC Noturna e Radar Fisiológico 2×2.
+/// Página 2 — Grade Bento 2×2 compacta (Sono, VFC explícito RMSSD/SDNN, FC Noturna, Radar)
+/// acima da dobra no 42mm + detalhamento das 4 células do Radar Fisiológico abaixo.
 struct WatchVitalsRadarPageView: View {
     @EnvironmentObject private var sync: WatchSyncManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption2) private var dotSize = WatchTheme.Metric.statusDot
+    @ScaledMetric(relativeTo: .body) private var tilePadding = WatchTheme.Metric.compactCardPadding
 
     var body: some View {
-        ScrollViewReader { proxy in
-            scrollContent
+        NavigationStack {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
+                        WatchOfflineMicroBadge()
+                        if let snapshot = sync.snapshot {
+                            content(snapshot)
+                        } else {
+                            WatchWaitingForPhoneView()
+                        }
+                    }
+                    .padding(.horizontal, WatchTheme.Spacing.xs)
+                    .padding(.bottom, WatchTheme.Spacing.scrollBottom)
+                }
                 .onAppear {
                     if let anchor = WatchLaunchOptions.scrollAnchor {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -16,122 +30,237 @@ struct WatchVitalsRadarPageView: View {
                         }
                     }
                 }
+            }
+            .navigationTitle("Vitals")
+            .navigationBarTitleDisplayMode(.inline)
         }
-        .containerBackground(WatchTheme.background, for: .tabView)
+        .containerBackground(for: .tabView) {
+            WatchAmbientBackground(accent: ambientPrimary, secondary: ambientSecondary)
+        }
         .accessibilityIdentifier("watch.page.vitals")
     }
 
-    private var scrollContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
-                WatchSyncBanner()
-                WatchPageTitle(title: "Vitals & Radar", systemImage: "waveform.path.ecg", tint: WatchTheme.hrv)
-                if let snapshot = sync.snapshot {
-                    content(snapshot)
-                } else {
-                    WatchWaitingForPhoneView()
-                }
-            }
-            .padding(.horizontal, WatchTheme.Spacing.xs)
-        }
+    private var ambientPrimary: Color {
+        sync.snapshot?.radarStatusIsElevated == true ? WatchTheme.drain : WatchTheme.vitalsIndigo
+    }
+
+    private var ambientSecondary: Color {
+        sync.snapshot?.radarStatusIsElevated == true ? WatchTheme.low : WatchTheme.sleep
     }
 
     @ViewBuilder
     private func content(_ s: WatchSyncSnapshot) -> some View {
-        metricCard(
-            title: "Sono",
-            icon: "moon.zzz.fill",
-            tint: WatchTheme.sleep,
-            value: s.sleepScore.map { "\($0)" } ?? "--",
-            unit: "pts",
-            detail: s.formattedSleepDuration
-        )
+        // Grade Bento 2×2 compacta acima da dobra (colapsa para 1 coluna em Dynamic Type muito grande)
+        if dynamicTypeSize >= .xxxLarge {
+            bentoColumn(s)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                bentoGrid(s)
+                bentoColumn(s)
+            }
+        }
 
-        metricCard(
-            title: s.hrvLabel,
-            icon: "waveform.path.ecg",
-            tint: WatchTheme.hrv,
-            value: s.hrvValueMs.map { String(format: "%.0f", $0) } ?? "--",
-            unit: "ms",
-            detail: s.hrvStatusLabel
-        )
-
-        metricCard(
-            title: "FC Noturna",
-            icon: "heart.fill",
-            tint: WatchTheme.heart,
-            value: s.nocturnalLowestHRBpm.map { "\(Int($0.rounded()))" } ?? "--",
-            unit: "bpm",
-            detail: s.restingHRBpm.map { "Repouso \(Int($0.rounded())) bpm" }
-        )
-
-        radarSection(s)
+        // Abaixo da dobra: detalhamento do Radar Fisiológico
+        radarDetailSection(s)
             .id("radar")
+            .padding(.top, WatchTheme.Spacing.xs)
 
         Text("Indicadores de bem-estar comparados à sua faixa pessoal. Não é diagnóstico médico.")
             .font(.caption2)
-            .foregroundStyle(WatchTheme.textSecondary)
+            .foregroundStyle(WatchTheme.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
+
+        WatchSyncFooter(showRefreshButton: false)
     }
 
-    private func metricCard(
-        title: String,
-        icon: String,
-        tint: Color,
-        value: String,
-        unit: String,
-        detail: String?
-    ) -> some View {
-        WatchCard {
-            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
-                Label {
-                    Text(title)
+    // MARK: - Grade Bento 2×2
+
+    private func bentoGrid(_ s: WatchSyncSnapshot) -> some View {
+        Grid(horizontalSpacing: WatchTheme.Spacing.s, verticalSpacing: WatchTheme.Spacing.s) {
+            GridRow {
+                sleepTile(s)
+                hrvTile(s)
+            }
+            GridRow {
+                heartRateTile(s)
+                radarSummaryTile(s)
+            }
+        }
+    }
+
+    private func bentoColumn(_ s: WatchSyncSnapshot) -> some View {
+        VStack(spacing: WatchTheme.Spacing.s) {
+            sleepTile(s)
+            hrvTile(s)
+            heartRateTile(s)
+            radarSummaryTile(s)
+        }
+    }
+
+    private func sleepTile(_ s: WatchSyncSnapshot) -> some View {
+        let hasSleep = s.sleepScore != nil || (s.formattedSleepDuration != "0h 00m" && !s.formattedSleepDuration.isEmpty)
+        let durationText = hasSleep ? s.formattedSleepDuration : "--"
+        let scoreText = s.sleepScore.map { "\($0) pts" } ?? "--"
+
+        return bentoTile(
+            icon: "moon.zzz.fill",
+            iconTint: WatchTheme.sleep,
+            topTrailing: {
+                Text(scoreText)
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(s.sleepScore != nil ? WatchTheme.sleep : WatchTheme.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            },
+            value: durationText,
+            unit: nil,
+            valueColor: WatchTheme.textPrimary,
+            label: "Sono"
+        )
+    }
+
+    private func hrvTile(_ s: WatchSyncSnapshot) -> some View {
+        let dotColor = WatchTheme.hrvStatusColor(for: s.hrvStatusLabel, hasValue: s.hrvValueMs != nil)
+        let valueText = s.hrvValueMs.map { String(format: "%.0f", $0) } ?? "--"
+
+        return bentoTile(
+            icon: "waveform.path.ecg",
+            iconTint: WatchTheme.hrv,
+            topTrailing: {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: dotSize, height: dotSize)
+                    .shadow(color: dotColor.opacity(0.55), radius: 3)
+            },
+            value: valueText,
+            unit: s.hrvValueMs != nil ? "ms" : nil,
+            valueColor: WatchTheme.textPrimary,
+            label: s.hrvLabel
+        )
+    }
+
+    private func heartRateTile(_ s: WatchSyncSnapshot) -> some View {
+        let valueText = s.nocturnalLowestHRBpm.map { "\(Int($0.rounded()))" } ?? "--"
+
+        return bentoTile(
+            icon: "heart.fill",
+            iconTint: WatchTheme.heart,
+            topTrailing: { EmptyView() },
+            value: valueText,
+            unit: s.nocturnalLowestHRBpm != nil ? "bpm" : nil,
+            valueColor: WatchTheme.textPrimary,
+            label: "FC Noturna"
+        )
+    }
+
+    private func radarSummaryTile(_ s: WatchSyncSnapshot) -> some View {
+        let radarTint = s.radarStatusIsElevated ? WatchTheme.drain : WatchTheme.charge
+        let measured = s.radarCells.filter(\.hasData).count
+        let total = max(s.radarCells.count, 4)
+        let statusTitle = s.radarStatusIsElevated ? "Atenção" : "Estável"
+
+        return bentoTile(
+            icon: "dot.radiowaves.left.and.right",
+            iconTint: radarTint,
+            topTrailing: {
+                HStack(spacing: 3) {
+                    Text("\(measured)/\(total)")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(WatchTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: icon)
-                        .font(.caption2)
-                        .foregroundStyle(tint)
-                }
-                HStack(alignment: .firstTextBaseline, spacing: WatchTheme.Spacing.xs) {
-                    Text(value)
-                        .font(.system(.title3, design: .rounded).weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(WatchTheme.textPrimary)
+                        .foregroundStyle(WatchTheme.textSecondary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    Circle()
+                        .fill(radarTint)
+                        .frame(width: dotSize, height: dotSize)
+                }
+            },
+            value: statusTitle,
+            unit: nil,
+            valueColor: radarTint,
+            label: "Radar"
+        )
+    }
+
+    private func bentoTile<TopTrailing: View>(
+        icon: String,
+        iconTint: Color,
+        @ViewBuilder topTrailing: () -> TopTrailing,
+        value: String,
+        unit: String?,
+        valueColor: Color,
+        label: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: WatchTheme.Spacing.xs) {
+            HStack(alignment: .center, spacing: WatchTheme.Spacing.xs) {
+                Image(systemName: icon)
+                    .font(.caption.weight(.semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(iconTint)
+                Spacer(minLength: 2)
+                topTrailing()
+            }
+
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value)
+                    .font(.system(.headline, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(valueColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let unit {
                     Text(unit)
                         .font(.caption2)
                         .foregroundStyle(WatchTheme.textSecondary)
+                        .lineLimit(1)
                         .fixedSize()
                 }
-                if let detail {
-                    Text(detail)
-                        .font(.caption2)
-                        .monospacedDigit()
-                        .foregroundStyle(tint)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
+
+            Text(label)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(WatchTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
+        .padding(tilePadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .watchGlassCard()
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private func radarSection(_ s: WatchSyncSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: WatchTheme.Spacing.s) {
-            Text("Radar Fisiológico")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(WatchTheme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+    // MARK: - Radar Fisiológico Detalhado (barra lateral 3pt)
 
-            WatchPill(
-                text: s.radarStatusIsElevated
-                    ? "Carga elevada • \(s.radarConsecutiveNights) noites"
-                    : "Estável",
-                tint: s.radarStatusIsElevated ? WatchTheme.drain : WatchTheme.charge
-            )
+    @ViewBuilder
+    private func radarDetailSection(_ s: WatchSyncSnapshot) -> some View {
+        let radarTint = s.radarStatusIsElevated ? WatchTheme.drain : WatchTheme.charge
+
+        VStack(alignment: .leading, spacing: WatchTheme.Spacing.s) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: WatchTheme.Spacing.s) {
+                    Text("Radar Fisiológico")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(WatchTheme.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    WatchPill(
+                        text: s.radarStatusIsElevated ? "Atenção • \(s.radarConsecutiveNights)n" : "Estável",
+                        tint: radarTint
+                    )
+                }
+                VStack(alignment: .leading, spacing: WatchTheme.Spacing.xs) {
+                    Text("Radar Fisiológico")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(WatchTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    WatchPill(
+                        text: s.radarStatusIsElevated ? "Atenção • \(s.radarConsecutiveNights)n" : "Estável",
+                        tint: radarTint
+                    )
+                }
+            }
+            .accessibilityAddTraits(.isHeader)
 
             if let headline = s.radarHeadline, s.radarStatusIsElevated {
                 Text(headline)
@@ -140,67 +269,75 @@ struct WatchVitalsRadarPageView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            // Dynamic Type muito grande: lista vertical 1×4; senão 2×2 se couber na largura (42mm).
-            if dynamicTypeSize >= .xxxLarge {
-                radarList(s.radarCells)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    radarGrid(s.radarCells)
-                    radarList(s.radarCells)
+            VStack(spacing: WatchTheme.Spacing.s) {
+                ForEach(s.radarCells) { cell in
+                    radarDetailRow(cell)
                 }
             }
         }
     }
 
-    private func radarGrid(_ cells: [WatchRadarCell]) -> some View {
-        Grid(horizontalSpacing: WatchTheme.Spacing.s, verticalSpacing: WatchTheme.Spacing.s) {
-            ForEach(Array(stride(from: 0, to: cells.count, by: 2)), id: \.self) { start in
-                GridRow {
-                    radarCell(cells[start])
-                    if start + 1 < cells.count {
-                        radarCell(cells[start + 1])
-                    } else {
-                        Color.clear
-                    }
-                }
-            }
-        }
-    }
-
-    private func radarList(_ cells: [WatchRadarCell]) -> some View {
-        VStack(spacing: WatchTheme.Spacing.s) {
-            ForEach(cells) { cell in
-                radarCell(cell)
-            }
-        }
-    }
-
-    private func radarCell(_ cell: WatchRadarCell) -> some View {
+    private func radarDetailRow(_ cell: WatchRadarCell) -> some View {
         let tint: Color = !cell.hasData
-            ? WatchTheme.textSecondary
+            ? WatchTheme.textTertiary
             : (cell.isDeviating ? WatchTheme.drain : WatchTheme.charge)
-        return WatchCard(fill: WatchTheme.surfaceElevated) {
-            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
-                Text(cell.title)
-                    .font(.caption2)
-                    .foregroundStyle(WatchTheme.textSecondary)
-                    .fixedSize()
-                Text(cell.valueText)
-                    .font(.footnote.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundStyle(WatchTheme.textPrimary)
-                    .fixedSize()
-                HStack(spacing: WatchTheme.Spacing.xxs) {
-                    Circle()
-                        .fill(tint)
-                        .frame(width: dotSize, height: dotSize)
+        let formattedValue = displayValue(for: cell)
+
+        return HStack(spacing: WatchTheme.Spacing.m) {
+            Capsule(style: .continuous)
+                .fill(tint)
+                .frame(width: 3)
+                .padding(.vertical, 2)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: WatchTheme.Spacing.s) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(cell.title)
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(WatchTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(cell.statusText)
+                            .font(.caption2)
+                            .foregroundStyle(tint)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text(formattedValue)
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(WatchTheme.textPrimary)
+                        .fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(cell.title)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(WatchTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(formattedValue)
+                        .font(.system(.footnote, design: .rounded).weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(WatchTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(cell.statusText)
                         .font(.caption2)
                         .foregroundStyle(tint)
-                        .fixedSize()
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .padding(.horizontal, WatchTheme.Spacing.m)
+        .padding(.vertical, WatchTheme.Spacing.s)
+        .watchGlassCard(cornerRadius: WatchTheme.Radius.pill)
         .accessibilityElement(children: .combine)
+    }
+
+    private func displayValue(for cell: WatchRadarCell) -> String {
+        guard cell.hasData else { return "--" }
+        if cell.id == WatchRadarCell.respiratoryID {
+            return cell.valueText.replacingOccurrences(of: " rpm", with: " resp/min")
+        }
+        return cell.valueText
     }
 }

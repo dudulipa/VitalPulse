@@ -388,7 +388,33 @@ jobs:
               capture_watch "$udid" "screenshots/${prefix}_04_checkin_save.png" "checkin" -watchScrollTo save "$@"
             }
 
-            # Caixa adicional (42mm / 49mm): boot + install por UDID explícito; fallback limpo se indisponível.
+            # Auditoria dedicada 42mm (Apple Watch Series 11 42mm): 4 páginas + seções + estados de borda/vazio + xxxLarge.
+            capture_watch_42mm() {
+              local udid="${WATCH_SMALL_UDID:-$WATCH_UDID}"
+              local name="${WATCH_SMALL_NAME:-$WATCH_NAME}"
+              echo "=== Auditoria 42mm: $name ($udid) ==="
+              xcrun simctl boot "$udid" || true
+              xcrun simctl bootstatus "$udid" -b
+              xcrun simctl install "$udid" "$WATCH_SIM_APP"
+              xcrun simctl ui "$udid" appearance dark || true
+              xcrun simctl ui "$udid" content_size large || true
+              capture_watch "$udid" "screenshots/watch_42mm_01_battery.png" "battery"
+              capture_watch "$udid" "screenshots/watch_42mm_01_battery_factors.png" "battery" -watchScrollTo factors
+              capture_watch "$udid" "screenshots/watch_42mm_02_vitals.png" "vitals"
+              capture_watch "$udid" "screenshots/watch_42mm_02_vitals_radar.png" "vitals" -watchScrollTo radar
+              capture_watch "$udid" "screenshots/watch_42mm_03_stress.png" "stress"
+              capture_watch "$udid" "screenshots/watch_42mm_03_stress_empty.png" "stress" -watchMockEmptyStress
+              capture_watch "$udid" "screenshots/watch_42mm_04_checkin.png" "checkin"
+              capture_watch "$udid" "screenshots/watch_42mm_04_checkin_hooper.png" "checkin" -watchScrollTo hooper
+              capture_watch "$udid" "screenshots/watch_42mm_04_checkin_save.png" "checkin" -watchScrollTo save
+              capture_watch "$udid" "screenshots/watch_42mm_edge_calibrating.png" "battery" -watchMockEdgeState calibrating
+              capture_watch "$udid" "screenshots/watch_42mm_edge_waiting.png" "battery" -watchMockEdgeState waiting
+              capture_watch "$udid" "screenshots/watch_42mm_edge_disconnected.png" "battery" -watchMockEdgeState disconnected
+              capture_all_pages "$udid" "watch_42mm_xxl" -watchDynamicType xxxLarge
+              xcrun simctl shutdown "$udid" || true
+            }
+
+            # Caixa adicional (Ultra 49mm): boot + install por UDID explícito; fallback limpo se indisponível.
             capture_extra_watch() {
               local udid="$1" name="$2" prefix="$3"
               if [ -z "$udid" ]; then
@@ -434,8 +460,8 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_ax1_02_vitals_radar_grid.png" "vitals" -watchScrollTo radar -watchDynamicType accessibility1
             xcrun simctl shutdown "$WATCH_UDID" || true
 
-            echo "=== Caixas adicionais (menor largura + Ultra) ==="
-            capture_extra_watch "${WATCH_SMALL_UDID:-}" "${WATCH_SMALL_NAME:-}" "watch_small"               || echo "::warning::Falha ao capturar ${WATCH_SMALL_NAME:-caixa menor}."
+            echo "=== Caixas adicionais (42mm dedicado + Ultra 49mm) ==="
+            capture_watch_42mm
             capture_extra_watch "${WATCH_ULTRA_UDID:-}" "${WATCH_ULTRA_NAME:-}" "watch_ultra"               || echo "::warning::Falha ao capturar ${WATCH_ULTRA_NAME:-Ultra}."
 
             echo "=== Screenshots ==="

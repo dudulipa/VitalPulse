@@ -25,53 +25,112 @@ struct WatchRootPagerView: View {
     }
 }
 
-// MARK: - Componentes comuns
+// MARK: - Componentes comuns (Apple Vitals + Bevel, otimizados para 42mm)
 
-/// Banner discreto e não bloqueante com o tempo desde a última sincronização.
-/// Com o iPhone fora de alcance mostra o selo de cache, mantendo todos os cards visíveis.
-struct WatchSyncBanner: View {
+/// Micro-indicador discreto exibido no topo APENAS quando o iPhone está fora de alcance
+/// (mantendo todos os cards em cache visíveis sem roubar espaço em uso normal).
+struct WatchOfflineMicroBadge: View {
     @EnvironmentObject private var sync: WatchSyncManager
+
+    var body: some View {
+        if showsOfflineBadge {
+            HStack(spacing: WatchTheme.Spacing.xs) {
+                Image(systemName: "iphone.slash")
+                    .font(.caption2.weight(.semibold))
+                    .symbolRenderingMode(.hierarchical)
+                Text("Offline")
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(WatchTheme.drain)
+            .padding(.horizontal, WatchTheme.Spacing.m)
+            .padding(.vertical, 3)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(WatchTheme.drain.opacity(0.16))
+            )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(WatchTheme.drain.opacity(0.35), lineWidth: WatchTheme.glassStrokeWidth)
+            )
+            .accessibilityLabel("iPhone fora de alcance, exibindo último dado sincronizado")
+            .accessibilityIdentifier("watch.banner.offline")
+        }
+    }
+
+    private var showsOfflineBadge: Bool {
+        sync.snapshot != nil && sync.lastSyncedAt != nil && sync.isPhoneOffline
+    }
+}
+
+/// Rodapé sutil no final da rolagem com o tempo desde o último sync e botão compacto opcional.
+struct WatchSyncFooter: View {
+    @EnvironmentObject private var sync: WatchSyncManager
+    var showRefreshButton: Bool = false
     @ScaledMetric(relativeTo: .caption2) private var dotSize = WatchTheme.Metric.statusDot
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
-            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
-                HStack(alignment: .firstTextBaseline, spacing: WatchTheme.Spacing.xs) {
-                    Circle()
-                        .fill(dotColor)
-                        .frame(width: dotSize, height: dotSize)
-                    Text(WatchSyncStatusFormatter.bannerText(lastSyncedAt: sync.lastSyncedAt, now: context.date))
-                        .font(.caption2)
-                        .foregroundStyle(WatchTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if sync.snapshot?.isMock == true {
-                        Text("Demo")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(WatchTheme.drain)
-                            .fixedSize()
+            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xs) {
+                HStack(alignment: .center, spacing: WatchTheme.Spacing.s) {
+                    HStack(alignment: .center, spacing: WatchTheme.Spacing.xs) {
+                        Circle()
+                            .fill(dotColor)
+                            .frame(width: dotSize, height: dotSize)
+                        Text(statusText(now: context.date))
+                            .font(.caption2)
+                            .foregroundStyle(WatchTheme.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if showRefreshButton {
+                        Button {
+                            sync.requestSyncFromPhone()
+                        } label: {
+                            Group {
+                                if sync.syncState == .syncing {
+                                    ProgressView()
+                                        .scaleEffect(0.75)
+                                } else {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.caption2.weight(.semibold))
+                                        .symbolRenderingMode(.hierarchical)
+                                }
+                            }
+                            .foregroundStyle(WatchTheme.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(WatchTheme.glassFill))
+                            .overlay(Circle().strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(sync.syncState == .syncing)
+                        .accessibilityLabel("Sincronizar agora")
                     }
                 }
-                if showsOfflineBadge {
-                    Label {
-                        Text("iPhone fora de alcance")
-                            .font(.caption2.weight(.semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "iphone.slash")
-                            .font(.caption2)
-                    }
-                    .foregroundStyle(WatchTheme.drain)
-                    .accessibilityIdentifier("watch.banner.offline")
+
+                if sync.snapshot?.isMock == true {
+                    Text("Modo Demo")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(WatchTheme.drain.opacity(0.8))
+                }
+
+                if showRefreshButton, let message = sync.syncState.message, sync.syncState != .syncing {
+                    Text(message)
+                        .font(.caption2)
+                        .foregroundStyle(sync.syncState == .success ? WatchTheme.charge : WatchTheme.drain)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, WatchTheme.Spacing.xs)
         }
         .accessibilityElement(children: .combine)
     }
 
-    /// Só faz sentido com dados em cache: sem snapshot a tela de espera já explica o estado.
-    private var showsOfflineBadge: Bool {
-        sync.snapshot != nil && sync.lastSyncedAt != nil && sync.isPhoneOffline
+    private func statusText(now: Date) -> String {
+        WatchSyncStatusFormatter
+            .bannerText(lastSyncedAt: sync.lastSyncedAt, now: now)
+            .replacingOccurrences(of: "Atualizado", with: "Sincronizado")
     }
 
     private var dotColor: Color {
@@ -80,14 +139,23 @@ struct WatchSyncBanner: View {
     }
 }
 
-/// Cartão grafite com padding escalável (sem altura fixa).
+/// Cartão translúcido (Glass Card) com borda fina de 0.75pt e padding escalável (sem altura fixa).
 struct WatchCard<Content: View>: View {
     @ScaledMetric(relativeTo: .body) private var padding = WatchTheme.Metric.cardPadding
-    private let fill: Color
+    private let tint: Color?
+    private let cornerRadius: CGFloat
+    private let isSelected: Bool
     private let content: Content
 
-    init(fill: Color = WatchTheme.surface, @ViewBuilder content: () -> Content) {
-        self.fill = fill
+    init(
+        tint: Color? = nil,
+        cornerRadius: CGFloat = WatchTheme.Radius.card,
+        isSelected: Bool = false,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.tint = tint
+        self.cornerRadius = cornerRadius
+        self.isSelected = isSelected
         self.content = content()
     }
 
@@ -95,49 +163,11 @@ struct WatchCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: WatchTheme.Radius.card, style: .continuous)
-                    .fill(fill)
-            )
+            .watchGlassCard(tint: tint, cornerRadius: cornerRadius, isSelected: isSelected)
     }
 }
 
-/// Título de página em estilo dinâmico (ícone + texto; empilha em telas estreitas / Dynamic Type grande).
-struct WatchPageTitle: View {
-    let title: String
-    let systemImage: String
-    let tint: Color
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: WatchTheme.Spacing.s) {
-                icon
-                titleText.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
-                icon
-                titleText.fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-
-    private var icon: some View {
-        Image(systemName: systemImage)
-            .font(.headline)
-            .foregroundStyle(tint)
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .font(.headline)
-            .foregroundStyle(WatchTheme.textPrimary)
-    }
-}
-
-/// Pílula compacta (confiança, status do radar).
+/// Pílula translúcida compacta (confiança, status do radar, zona de stress).
 struct WatchPill: View {
     let text: String
     let tint: Color
@@ -148,30 +178,36 @@ struct WatchPill: View {
             .foregroundStyle(tint)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, WatchTheme.Spacing.m)
-            .padding(.vertical, WatchTheme.Spacing.xxs)
+            .padding(.vertical, 3)
             .background(
                 Capsule(style: .continuous)
                     .fill(tint.opacity(0.18))
             )
+            .overlay(
+                Capsule(style: .continuous)
+                    .strokeBorder(tint.opacity(0.32), lineWidth: WatchTheme.glassStrokeWidth)
+            )
     }
 }
 
-/// Estado de borda "Aguardando 1º Sync": instruções claras + "Sincronizar Agora".
+/// Estado de borda "Aguardando 1º Sync": instruções claras + botão translúcido "Sincronizar Agora".
 struct WatchWaitingForPhoneView: View {
     @EnvironmentObject private var sync: WatchSyncManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
-            WatchCard {
+            WatchCard(tint: WatchTheme.sleep) {
                 VStack(alignment: .leading, spacing: WatchTheme.Spacing.s) {
                     Image(systemName: "iphone.radiowaves.left.and.right")
                         .font(.title3)
+                        .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(WatchTheme.sleep)
                     Text("Aguardando 1º sync")
                         .font(.headline)
+                        .foregroundStyle(WatchTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Abra o VitalPulse no iPhone para sincronizar os dados do Apple Saúde com o relógio.")
-                        .font(.footnote)
+                        .font(.caption2)
                         .foregroundStyle(WatchTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -179,14 +215,15 @@ struct WatchWaitingForPhoneView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("watch.state.waiting")
 
-            WatchSyncNowButton()
+            WatchSyncNowButton(tint: WatchTheme.sleep)
         }
     }
 }
 
-/// Botão "Sincronizar Agora" com status do último pedido ao iPhone.
+/// Botão em cápsula translúcida com tint suave "Sincronizar Agora".
 struct WatchSyncNowButton: View {
     @EnvironmentObject private var sync: WatchSyncManager
+    var tint: Color = WatchTheme.sleep
 
     var body: some View {
         VStack(alignment: .leading, spacing: WatchTheme.Spacing.xs) {
@@ -198,16 +235,31 @@ struct WatchSyncNowButton: View {
                         ProgressView()
                     } else {
                         Image(systemName: "arrow.triangle.2.circlepath")
+                            .font(.footnote.weight(.semibold))
+                            .symbolRenderingMode(.hierarchical)
                     }
                     Text("Sincronizar Agora")
                         .font(.footnote.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .foregroundStyle(WatchTheme.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: WatchTheme.Metric.minTapTarget)
-                .foregroundStyle(WatchTheme.background)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [tint.opacity(0.32), tint.opacity(0.16)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(tint.opacity(0.50), lineWidth: WatchTheme.glassStrokeWidth)
+                )
             }
-            .buttonStyle(.borderedProminent)
-            .tint(WatchTheme.charge.opacity(0.85))
+            .buttonStyle(.plain)
             .disabled(sync.syncState == .syncing)
             .accessibilityIdentifier("watch.button.syncNow")
 
@@ -223,13 +275,19 @@ struct WatchSyncNowButton: View {
 
 /// Opções de lançamento usadas só nos screenshots do CI (`-useMockData`).
 enum WatchLaunchOptions {
-    /// `-watchScrollTo <radar|hooper|save>`: rola a página até a seção indicada.
+    /// `-watchScrollTo <factors|radar|hooper|save>`: rola a página até a seção indicada.
     static let scrollAnchor: String? = {
         let args = ProcessInfo.processInfo.arguments
         guard args.contains("-useMockData"),
               let index = args.firstIndex(of: "-watchScrollTo"),
               args.index(after: index) < args.endIndex else { return nil }
         return args[args.index(after: index)].lowercased()
+    }()
+
+    /// `-watchMockEmptyStress`: força estado vazio de blocos no gráfico de Stress (apenas `-useMockData`).
+    static let mockEmptyStress: Bool = {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-useMockData") && args.contains("-watchMockEmptyStress")
     }()
 }
 

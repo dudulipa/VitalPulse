@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// Design system exclusivo do watchOS (zero UIKit).
+/// Design system exclusivo do watchOS (zero UIKit), inspirado em Apple Sinais Vitais e Bevel.
 ///
-/// Fundo OLED preto puro (`#000000`, HIG watchOS) com cartões grafite (`#141619` / `#1C1F24`)
-/// e cores semânticas do VitalPulse. Tipografia sempre por estilos dinâmicos (Dynamic Type);
-/// medidas gráficas são *bases* para `@ScaledMetric` nas views, nunca alturas rígidas de texto.
+/// Fundo OLED preto puro (`#000000`) com brilho ambiente semântico por página via
+/// `.containerBackground(for: .tabView)`, superfícies translúcidas com borda fina de 0.75pt
+/// e tipografia `SF Rounded` escalável por Dynamic Type / `@ScaledMetric` (otimizada para 42mm).
 enum WatchTheme {
     enum Hex {
         static let background: UInt32 = 0x000000
@@ -12,31 +12,55 @@ enum WatchTheme {
         static let surfaceElevated: UInt32 = 0x1C1F24
         static let textPrimary: UInt32 = 0xFFFFFF
         static let textSecondary: UInt32 = 0xA3ABB6
-        static let charge: UInt32 = 0x5EE38A      // esmeralda / verde-lima: carga alta
-        static let drain: UInt32 = 0xFFB547       // âmbar: atenção / dreno
-        static let low: UInt32 = 0xFF6B5E         // carga baixa
-        static let sleep: UInt32 = 0x6FD3FF       // ciano: sono
-        static let hrv: UInt32 = 0xB49BFF         // violeta: VFC
-        static let heart: UInt32 = 0xFF6F91       // FC
-        static let stressRest: UInt32 = 0x4FA8FF
-        static let stressLow: UInt32 = 0xFFC857
-        static let stressMedium: UInt32 = 0xFF9446
-        static let stressHigh: UInt32 = 0xFF5A4E
-        static let workout: UInt32 = 0x3DD9C1
+
+        // Bateria Corporal (dinâmica por faixa)
+        static let charge: UInt32 = 0x2EE58B        // >= 70: verde-menta / esmeralda
+        static let drain: UInt32 = 0xFFB340         // 40–69: âmbar dourado
+        static let low: UInt32 = 0xFF6B4A           // < 40: coral / laranja quente
+
+        // Vitals & Radar
+        static let vitalsIndigo: UInt32 = 0x5E5CE6  // índigo profundo
+        static let sleep: UInt32 = 0x38BDF8         // ciano profundo
+        static let hrv: UInt32 = 0xA78BFA           // lavanda / VFC
+        static let heart: UInt32 = 0xFF6B6B         // coral cardíaco
+
+        // Stress 24h
+        static let stressRest: UInt32 = 0x38BDF8    // azul-calmo
+        static let stressLow: UInt32 = 0xFFD166     // amarelo suave
+        static let stressMedium: UInt32 = 0xFF9F0A  // laranja-âmbar
+        static let stressHigh: UInt32 = 0xFF5A4E    // coral alto
+        static let workout: UInt32 = 0x2DD4BF       // verde-água treino/EPOC
+
+        // Check-in Rápido
+        static let checkIn: UInt32 = 0x8B5CF6       // roxo-violeta suave
     }
 
+    // Cores base e hierarquia tipográfica
     static let background = Color(hex: Hex.background)
     static let surface = Color(hex: Hex.surface)
     static let surfaceElevated = Color(hex: Hex.surfaceElevated)
-    static let textPrimary = Color(hex: Hex.textPrimary)
-    static let textSecondary = Color(hex: Hex.textSecondary)
+    static let textPrimary = Color.white
+    static let textSecondary = Color.white.opacity(0.65)
+    static let textTertiary = Color.white.opacity(0.42)
+
+    // Cores semânticas vibrantes
     static let charge = Color(hex: Hex.charge)
     static let drain = Color(hex: Hex.drain)
     static let low = Color(hex: Hex.low)
+    static let vitalsIndigo = Color(hex: Hex.vitalsIndigo)
     static let sleep = Color(hex: Hex.sleep)
     static let hrv = Color(hex: Hex.hrv)
     static let heart = Color(hex: Hex.heart)
     static let workout = Color(hex: Hex.workout)
+    static let checkIn = Color(hex: Hex.checkIn)
+
+    // Superfícies translúcidas (Glass Cards)
+    static let glassFill = Color.white.opacity(0.07)
+    static let glassHighlight = Color.white.opacity(0.11)
+    static let glassStroke = Color.white.opacity(0.12)
+    static let glassStrokeTop = Color.white.opacity(0.20)
+    static let glassStrokeWidth: CGFloat = 0.75
+    static let trackFill = Color.white.opacity(0.12)
 
     enum Spacing {
         static let xxs: CGFloat = 2
@@ -44,33 +68,79 @@ enum WatchTheme {
         static let s: CGFloat = 6
         static let m: CGFloat = 8
         static let l: CGFloat = 12
+        /// Margem inferior generosa em todo ScrollView para evitar recorte nas curvas do 42mm.
+        static let scrollBottom: CGFloat = 20
     }
 
     enum Radius {
-        static let card: CGFloat = 14
-        static let pill: CGFloat = 10
+        static let card: CGFloat = 16
+        static let pill: CGFloat = 12
     }
 
-    /// Bases para `@ScaledMetric` (escalam com Dynamic Type).
+    /// Bases para `@ScaledMetric` (escalam com Dynamic Type, sem alturas fixas rígidas em cards de texto).
     enum Metric {
-        static let cardPadding: CGFloat = 8
-        static let ringDiameter: CGFloat = 92
-        static let ringLineWidth: CGFloat = 9
-        static let chartHeight: CGFloat = 64
+        static let cardPadding: CGFloat = 9
+        static let compactCardPadding: CGFloat = 7
+        static let ringDiameter: CGFloat = 108
+        static let ringLineWidth: CGFloat = 12.5
+        static let chartHeight: CGFloat = 70
         static let statusDot: CGFloat = 6
         /// Área de toque mínima confortável no pulso (HIG: >= 44 pt).
         static let minTapTarget: CGFloat = 44
-        /// Teto do anel para caber em 42mm mesmo com Dynamic Type grande.
+        /// Teto do arco para caber acima da dobra no 42mm mesmo com Dynamic Type grande.
         static let ringMaxDiameter: CGFloat = 132
     }
 
+    // MARK: - Bateria Corporal
+
     static func batteryColor(for level: Int) -> Color {
         switch level {
-        case 60...: return charge
-        case 30..<60: return drain
+        case 70...: return charge
+        case 40..<70: return drain
         default: return low
         }
     }
+
+    static func batteryStatusLabel(for level: Int) -> String {
+        switch level {
+        case 70...: return "Pronto"
+        case 40..<70: return "Moderada"
+        default: return "Recuperar"
+        }
+    }
+
+    /// Gradiente angular suave para o arco de 270° da Bateria Corporal.
+    static func batteryArcGradient(for level: Int) -> AngularGradient {
+        let stops: [Gradient.Stop]
+        switch level {
+        case 70...:
+            stops = [
+                .init(color: Color(hex: 0x10B981), location: 0.0),
+                .init(color: charge, location: 0.55),
+                .init(color: Color(hex: 0x6EF5B0), location: 1.0)
+            ]
+        case 40..<70:
+            stops = [
+                .init(color: Color(hex: 0xF59E0B), location: 0.0),
+                .init(color: drain, location: 0.55),
+                .init(color: Color(hex: 0xFFD166), location: 1.0)
+            ]
+        default:
+            stops = [
+                .init(color: Color(hex: 0xEF4444), location: 0.0),
+                .init(color: low, location: 0.55),
+                .init(color: Color(hex: 0xFF9470), location: 1.0)
+            ]
+        }
+        return AngularGradient(
+            stops: stops,
+            center: .center,
+            startAngle: .degrees(0),
+            endAngle: .degrees(270)
+        )
+    }
+
+    // MARK: - Stress 24h
 
     enum StressBand: String, CaseIterable, Sendable {
         case rest
@@ -91,7 +161,7 @@ enum WatchTheme {
             switch self {
             case .rest: return "Repouso"
             case .low: return "Baixo"
-            case .medium: return "Médio"
+            case .medium: return "Moderado"
             case .high: return "Alto"
             }
         }
@@ -111,6 +181,121 @@ enum WatchTheme {
     static func stressColor(for value: Int?) -> Color {
         guard let value else { return textSecondary }
         return StressBand(value: value).color
+    }
+
+    /// Cor do brilho ambiente da página de Stress: azul-calmo em repouso/baixo, laranja-âmbar em moderado/alto.
+    static func stressAmbientColor(for currentStress: Int?) -> Color {
+        guard let currentStress else { return Color(hex: Hex.stressRest) }
+        return currentStress >= 51 ? Color(hex: Hex.stressMedium) : Color(hex: Hex.stressRest)
+    }
+
+    // MARK: - VFC & Hooper
+
+    static func hrvStatusColor(for status: String, hasValue: Bool) -> Color {
+        guard hasValue else { return textTertiary }
+        let normalized = status.lowercased()
+        if normalized.contains("abaixo") || normalized.contains("fora") {
+            return low
+        }
+        if normalized.contains("calibr") {
+            return drain
+        }
+        return charge
+    }
+
+    /// Escala cromática do Índice de Hooper (1 verde-menta → 7 coral).
+    static func hooperColor(for value: Int?) -> Color {
+        guard let value else { return textTertiary }
+        switch value {
+        case 1...2: return charge
+        case 3...4: return Color(hex: Hex.stressLow)
+        case 5: return drain
+        default: return low
+        }
+    }
+}
+
+/// Fundo OLED com brilho ambiente sutil saindo do topo na cor semântica da página
+/// (~26% no topo → ~10% no meio → `#000000` puro na base), aplicado via `.containerBackground(for: .tabView)`.
+struct WatchAmbientBackground: View {
+    let accent: Color
+    var secondary: Color? = nil
+
+    var body: some View {
+        ZStack {
+            WatchTheme.background
+            LinearGradient(
+                stops: [
+                    .init(color: accent.opacity(0.28), location: 0.0),
+                    .init(color: (secondary ?? accent).opacity(0.11), location: 0.44),
+                    .init(color: WatchTheme.background, location: 0.88)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                stops: [
+                    .init(color: accent.opacity(0.22), location: 0.0),
+                    .init(color: .clear, location: 0.72)
+                ],
+                center: UnitPoint(x: 0.5, y: 0.04),
+                startRadius: 4,
+                endRadius: 150
+            )
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// Modificador de cartão translúcido (Glass Card) com borda especular fina de 0.75pt e cantos contínuos de 16pt.
+struct WatchGlassSurface: ViewModifier {
+    var tint: Color? = nil
+    var cornerRadius: CGFloat = WatchTheme.Radius.card
+    var isSelected: Bool = false
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background {
+                ZStack {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [
+                                WatchTheme.glassHighlight,
+                                WatchTheme.glassFill
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    if let tint {
+                        shape.fill(tint.opacity(isSelected ? 0.24 : 0.10))
+                    }
+                }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            isSelected ? (tint ?? WatchTheme.glassStrokeTop).opacity(0.85) : WatchTheme.glassStrokeTop,
+                            isSelected ? (tint ?? WatchTheme.glassStroke).opacity(0.35) : WatchTheme.glassStroke
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: isSelected ? 1.15 : WatchTheme.glassStrokeWidth
+                )
+            }
+    }
+}
+
+extension View {
+    func watchGlassCard(
+        tint: Color? = nil,
+        cornerRadius: CGFloat = WatchTheme.Radius.card,
+        isSelected: Bool = false
+    ) -> some View {
+        modifier(WatchGlassSurface(tint: tint, cornerRadius: cornerRadius, isSelected: isSelected))
     }
 }
 
