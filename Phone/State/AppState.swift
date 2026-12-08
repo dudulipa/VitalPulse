@@ -705,7 +705,27 @@ final class AppState {
         manager.onRefreshRequested = { [weak self] in
             self?.handleWatchRefreshRequest()
         }
+        manager.onCheckInReceived = { [weak self] payload in
+            self?.applyWatchCheckIn(payload) ?? false
+        }
         manager.activate()
+    }
+
+    /// Fase B2 — check-in vindo do Watch: merge não destrutivo no diário e republicação do snapshot.
+    /// Vai sempre ao diário real (o Watch é real), exceto quando o app foi lançado com `-useMockData`.
+    @discardableResult
+    func applyWatchCheckIn(_ payload: WatchCheckInPayload) -> Bool {
+        let store = launchedWithMockData ? mockJournalStore : realJournalStore
+        guard store.applyWatchCheckIn(payload) else { return false }
+        if store === activeJournalStore {
+            journalLastModifiedAt = store.lastModifiedAt
+            journalRevision += 1
+        }
+        PhoneWatchSyncManager.shared.publishJournalUpdate(
+            dayKey: payload.dayKey,
+            entry: store.entries[payload.dayKey]
+        )
+        return true
     }
 
     /// Dados reais sempre; mock apenas quando lançado com `-useMockData` (nunca sobrescreve o Watch com mock).

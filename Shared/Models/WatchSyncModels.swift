@@ -532,9 +532,110 @@ extension WatchSyncSnapshot {
     }
 }
 
+// MARK: - Fase B2: check-in rápido Watch → iPhone
+
+/// Check-in feito no pulso (Tags + Índice de Hooper 1–7) enviado ao `JournalStore` do iPhone.
+/// Só carrega os campos editáveis no relógio: `note` e sensações matinal/noturna nunca viajam.
+struct WatchCheckInPayload: Sendable, Codable, Equatable {
+    static let currentSchemaVersion = 1
+
+    var schemaVersion: Int = WatchCheckInPayload.currentSchemaVersion
+    var dayKey: String
+    var selectedTagIDs: [String]
+    var hooperCheckIn: HooperCheckIn?
+    /// Instante da ação no relógio (regra de conflito: aplica só se `>= updatedAt` do iPhone).
+    var clientTimestamp: Date
+
+    init(dayKey: String, selectedTagIDs: [String], hooperCheckIn: HooperCheckIn?, clientTimestamp: Date) {
+        self.schemaVersion = Self.currentSchemaVersion
+        self.dayKey = dayKey
+        var seen = Set<String>()
+        self.selectedTagIDs = selectedTagIDs.filter { seen.insert($0).inserted }
+        self.hooperCheckIn = (hooperCheckIn?.isEmpty ?? true) ? nil : hooperCheckIn
+        self.clientTimestamp = clientTimestamp
+    }
+
+    enum CodingKeys: String, CodingKey { case schemaVersion, dayKey, selectedTagIDs, hooperCheckIn, clientTimestamp }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            dayKey: try c.decodeIfPresent(String.self, forKey: .dayKey) ?? "",
+            selectedTagIDs: try c.decodeIfPresent([String].self, forKey: .selectedTagIDs) ?? [],
+            hooperCheckIn: try c.decodeIfPresent(HooperCheckIn.self, forKey: .hooperCheckIn),
+            clientTimestamp: try c.decodeIfPresent(Date.self, forKey: .clientTimestamp) ?? .distantPast
+        )
+        self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
+    }
+
+    var isValid: Bool { !dayKey.isEmpty && clientTimestamp > .distantPast }
+
+    func encodedJSON() throws -> Data {
+        try WatchSyncSnapshot.makeEncoder().encode(self)
+    }
+
+    static func decode(from data: Data) throws -> WatchCheckInPayload {
+        try WatchSyncSnapshot.makeDecoder().decode(WatchCheckInPayload.self, from: data)
+    }
+}
+
+extension WatchSyncSnapshot {
+    /// Atualização otimista no relógio: aplica o check-in local sem esperar o iPhone.
+    func applyingCheckIn(_ payload: WatchCheckInPayload) -> WatchSyncSnapshot {
+        guard payload.dayKey == dayKey else { return self }
+        var copy = self
+        copy.selectedTagIDs = payload.selectedTagIDs
+        copy.hooperCheckIn = payload.hooperCheckIn
+        copy.journalUpdatedAt = payload.clientTimestamp
+        return copy
+    }
+}
+
+// MARK: - Estados de borda determinísticos (`-watchMockEdgeState`)
+
+enum WatchMockEdgeState: String, CaseIterable, Sendable {
+    /// Mock padrão (conectado, sem borda).
+    case standard
+    /// Arranque Bayesiano: `Calibrando 4/14d` com Bateria Corporal provisória visível.
+    case calibrating
+    /// iPhone fora de alcance: cards visíveis com o cache de 18 min atrás.
+    case disconnected
+    /// Primeiro uso: nenhum snapshot recebido ainda.
+    case waiting
+
+    static func parse(from arguments: [String]) -> WatchMockEdgeState {
+        guard let flagIndex = arguments.firstIndex(of: "-watchMockEdgeState") else { return .standard }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return .standard }
+        return WatchMockEdgeState(rawValue: arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()) ?? .standard
+    }
+
+    /// Minutos desde a última sincronização simulada.
+    var mockMinutesSinceSync: Int { self == .disconnected ? 18 : 2 }
+}
+
 // MARK: - Dados determinísticos para `-useMockData` (screenshots do CI, zero dados reais)
 
 extension WatchSyncSnapshot {
+    /// Variante de borda do mock (`nil` em `.waiting`: nenhum snapshot ainda).
+    static func mockSample(for date: Date, edgeState: WatchMockEdgeState, calendar: Calendar = .current) -> WatchSyncSnapshot? {
+        var sample = mockSample(for: date, calendar: calendar)
+        switch edgeState {
+        case .standard, .disconnected:
+            return sample
+        case .waiting:
+            return nil
+        case .calibrating:
+            sample.isCalibrating = true
+            sample.calibrationProgressText = "Calibrando 4/14d"
+            sample.confidenceBadge = SignalConfidenceLevel.low.badgeText
+            sample.batteryLevel = 64
+            sample.hrvStatusLabel = "Calibrando"
+            sample.topContributors = Array(sample.topContributors.prefix(2))
+            return sample
+        }
+    }
+
     static func mockSample(for date: Date, calendar: Calendar = .current) -> WatchSyncSnapshot {
         let dayStart = calendar.startOfDay(for: date)
         let generatedAt = calendar.date(bySettingHour: 9, minute: 41, second: 0, of: dayStart)
@@ -611,7 +712,7 @@ extension WatchSyncSnapshot {
             highestStress: 68,
             epocActive: false,
             compactStressBlocks: stress,
-            selectedTagIDs: [],
+            selectedTagIDs: ["hydration_ok", "stretching_mobility"],
             hooperCheckIn: HooperCheckIn(fatigue: 3, stress: 2, soreness: 3, sleepQuality: 2),
             journalUpdatedAt: generatedAt
         )
@@ -650,6 +751,32 @@ enum WatchSyncTransport {
         guard let data = payload[snapshotKey] as? Data else { return nil }
         return try? WatchSyncSnapshot.decode(from: data)
     }
+
+    // MARK: Fase B2 — check-in Watch → iPhone (sendMessage / transferUserInfo)
+
+    static let checkInAction = "checkIn"
+    static let checkInKey = "checkIn"
+    static let statusApplied = "applied"
+    static let statusIgnoredOlder = "ignoredOlder"
+    static let statusInvalid = "invalid"
+
+    /// Dicionário plist-compatível (mesmo formato em `sendMessage` e `transferUserInfo`).
+    static func checkInMessage(_ payload: WatchCheckInPayload) -> [String: Any]? {
+        guard let data = try? payload.encodedJSON() else { return nil }
+        return [
+            actionKey: checkInAction,
+            schemaVersionKey: WatchCheckInPayload.currentSchemaVersion,
+            checkInKey: data
+        ]
+    }
+
+    static func checkIn(from message: [String: Any]) -> WatchCheckInPayload? {
+        guard (message[actionKey] as? String) == checkInAction,
+              let data = message[checkInKey] as? Data,
+              let payload = try? WatchCheckInPayload.decode(from: data),
+              payload.isValid else { return nil }
+        return payload
+    }
 }
 
 // MARK: - Texto do banner de sincronização no pulso
@@ -658,8 +785,8 @@ enum WatchSyncStatusFormatter {
     static func bannerText(lastSyncedAt: Date?, now: Date) -> String {
         guard let lastSyncedAt else { return "Aguardando iPhone" }
         let minutes = max(0, Int(now.timeIntervalSince(lastSyncedAt) / 60.0))
-        if minutes < 1 { return "Sincronizado agora" }
-        if minutes < 60 { return "Sincronizado há \(minutes)m" }
-        return "Sincronizado há \(DurationFormatter.formatHoursMinutes(totalMinutes: minutes))"
+        if minutes < 1 { return "Atualizado agora" }
+        if minutes < 60 { return "Atualizado há \(minutes)m" }
+        return "Atualizado há \(DurationFormatter.formatHoursMinutes(totalMinutes: minutes))"
     }
 }

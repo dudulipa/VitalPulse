@@ -13,10 +13,10 @@ struct WatchStressPageView: View {
                 WatchPageTitle(title: "Stress 24h", systemImage: "gauge.with.needle", tint: WatchTheme.drain)
                 if let snapshot = sync.snapshot {
                     content(snapshot)
+                    WatchSyncNowButton()
                 } else {
                     WatchWaitingForPhoneView()
                 }
-                syncButton
             }
             .padding(.horizontal, WatchTheme.Spacing.xs)
         }
@@ -152,38 +152,6 @@ struct WatchStressPageView: View {
                 .font(.caption2)
                 .foregroundStyle(WatchTheme.textSecondary)
                 .fixedSize()
-        }
-    }
-
-    private var syncButton: some View {
-        VStack(alignment: .leading, spacing: WatchTheme.Spacing.xs) {
-            Button {
-                sync.requestSyncFromPhone()
-            } label: {
-                HStack(spacing: WatchTheme.Spacing.s) {
-                    if sync.syncState == .syncing {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.triangle.2.circlepath")
-                    }
-                    Text("Sincronizar Agora")
-                        .font(.footnote.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity)
-                .foregroundStyle(WatchTheme.background)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(WatchTheme.charge.opacity(0.85))
-            .disabled(sync.syncState == .syncing)
-            .accessibilityIdentifier("watch.button.syncNow")
-
-            if let message = sync.syncState.message, sync.syncState != .syncing {
-                Text(message)
-                    .font(.caption2)
-                    .foregroundStyle(sync.syncState == .success ? WatchTheme.charge : WatchTheme.drain)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 }

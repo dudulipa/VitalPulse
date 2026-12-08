@@ -154,6 +154,39 @@ final class JournalStore: @unchecked Sendable {
         save(now: now)
     }
 
+    /// Fase B2 — merge não destrutivo de um check-in vindo do Apple Watch.
+    ///
+    /// Aplica Tags + Hooper somente se `clientTimestamp >= updatedAt` do registro existente
+    /// (registro ausente = `.distantPast`). `note`, `morningFeelingScore` e `eveningFeelingScore`
+    /// digitados no iPhone são SEMPRE preservados. Retorna `true` quando o diário mudou.
+    @discardableResult
+    func applyWatchCheckIn(_ payload: WatchCheckInPayload, now: Date = Date()) -> Bool {
+        guard payload.isValid else { return false }
+        let existing = entries[payload.dayKey]
+        guard payload.clientTimestamp >= (existing?.updatedAt ?? .distantPast) else { return false }
+
+        var merged = existing ?? DailyJournalEntry(dayKey: payload.dayKey, updatedAt: payload.clientTimestamp)
+        merged.selectedTagIDs = payload.selectedTagIDs
+        merged.hooperCheckIn = payload.hooperCheckIn.flatMap { hooper in
+            hooper.isEmpty ? nil : HooperCheckIn(
+                fatigue: hooper.fatigue,
+                stress: hooper.stress,
+                soreness: hooper.soreness,
+                sleepQuality: hooper.sleepQuality
+            )
+        }
+        // Carimbo da ação no relógio: mantém a ordenação determinística entre aparelhos.
+        merged.updatedAt = payload.clientTimestamp
+
+        if merged.isEmpty {
+            entries.removeValue(forKey: payload.dayKey)
+        } else {
+            entries[payload.dayKey] = merged
+        }
+        save(now: now)
+        return true
+    }
+
     func exportJSONData(now: Date = Date()) throws -> Data {
         let payload = JournalBackupPayload(
             schemaVersion: JournalBackupPayload.currentSchemaVersion,

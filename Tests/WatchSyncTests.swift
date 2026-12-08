@@ -369,8 +369,8 @@ final class WatchSyncTests: XCTestCase {
     func testSyncBannerText() {
         let now = referenceDate!
         XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: nil, now: now), "Aguardando iPhone")
-        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-30), now: now), "Sincronizado agora")
-        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-5 * 60), now: now), "Sincronizado há 5m")
-        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-125 * 60), now: now), "Sincronizado há 2h 05m")
+        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-30), now: now), "Atualizado agora")
+        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-18 * 60), now: now), "Atualizado há 18m")
+        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: now.addingTimeInterval(-125 * 60), now: now), "Atualizado há 2h 05m")
     }
 }

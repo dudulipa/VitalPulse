@@ -257,7 +257,7 @@ jobs:
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (iPhone Liquid Glass + Watch 3 páginas)
+    name: Simulator Screenshots (iPhone Liquid Glass + Watch 4 páginas 42/46/49mm)
     needs: unit-tests
     runs-on: macos-26
     timeout-minutes: 75
@@ -285,7 +285,7 @@ jobs:
       - name: Create and pair dedicated simulators (explicit UDIDs)
         run: |
           mkdir -p build/sim
-          python3 .github/scripts/create_simulators.py --pair | tee build/sim/simulator.log
+          python3 .github/scripts/create_simulators.py --pair --extra-watches | tee build/sim/simulator.log
 
       - name: Build Debug for paired simulators
         run: |
@@ -355,21 +355,51 @@ jobs:
               done
             }
 
+            # capture_watch <udid> <out.png> <page> [args extras...]  (UDID explícito, nunca 'booted')
             capture_watch() {
-              local out="$1" page="$2"
-              echo "--- Watch $out (page=$page) ---"
-              xcrun simctl terminate "$WATCH_UDID" "$WATCH_BUNDLE" 2>/dev/null || true
+              local udid="$1" out="$2" page="$3"
+              shift 3
+              echo "--- Watch $out (page=$page $*) ---"
+              xcrun simctl terminate "$udid" "$WATCH_BUNDLE" 2>/dev/null || true
               sleep 1
-              xcrun simctl launch "$WATCH_UDID" "$WATCH_BUNDLE" -useMockData -watchPage "$page"
+              xcrun simctl launch "$udid" "$WATCH_BUNDLE" -useMockData -watchPage "$page" "$@"
               sleep 7
-              xcrun simctl io "$WATCH_UDID" screenshot --display=internal --mask=black "$out"
+              xcrun simctl io "$udid" screenshot --display=internal --mask=black "$out"
               local attempt=1
               while [ "$(file_size "$out")" -lt 15000 ] && [ "$attempt" -le 2 ]; do
                 echo "Retry $out (attempt $attempt, $(file_size "$out") bytes)"
                 sleep 5
-                xcrun simctl io "$WATCH_UDID" screenshot --display=internal --mask=black "$out"
+                xcrun simctl io "$udid" screenshot --display=internal --mask=black "$out"
                 attempt=$((attempt + 1))
               done
+            }
+
+            # 4 páginas + seções inferiores do check-in (Hooper e Salvar) com um prefixo de arquivo.
+            capture_all_pages() {
+              local udid="$1" prefix="$2"
+              capture_watch "$udid" "screenshots/${prefix}_01_battery.png" "battery"
+              capture_watch "$udid" "screenshots/${prefix}_02_vitals_radar.png" "vitals"
+              capture_watch "$udid" "screenshots/${prefix}_03_stress.png" "stress"
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin.png" "checkin"
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin_hooper.png" "checkin" -watchScrollTo hooper
+              capture_watch "$udid" "screenshots/${prefix}_04_checkin_save.png" "checkin" -watchScrollTo save
+            }
+
+            # Caixa adicional (42mm / 49mm): boot + install por UDID explícito; fallback limpo se indisponível.
+            capture_extra_watch() {
+              local udid="$1" name="$2" prefix="$3"
+              if [ -z "$udid" ]; then
+                echo "::notice::$prefix indisponível neste runner; captura ignorada."
+                return 0
+              fi
+              echo "=== $name ($udid) ==="
+              xcrun simctl boot "$udid" || true
+              xcrun simctl bootstatus "$udid" -b
+              xcrun simctl install "$udid" "$WATCH_SIM_APP"
+              xcrun simctl ui "$udid" appearance dark || true
+              xcrun simctl ui "$udid" content_size large || true
+              capture_all_pages "$udid" "$prefix"
+              xcrun simctl shutdown "$udid" || true
             }
 
             echo "=== iPhone (Liquid Glass intacto) ==="
@@ -379,19 +409,29 @@ jobs:
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_vitals_dark_gray.png" "vitals" "darkGray"
             capture_phone "screenshots/iphone_timeline_dark_gray.png" "timeline" "darkGray"
+            capture_phone "screenshots/iphone_journal_mega_dark.png" "journal" "megaDark"
             capture_phone "screenshots/iphone_vitals_mega_dark.png" "vitals" "megaDark"
 
-            echo "=== Apple Watch: 3 páginas (Dynamic Type padrão) ==="
+            echo "=== Apple Watch $WATCH_NAME: 4 páginas (Dynamic Type padrão) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
-            capture_watch "screenshots/watch_01_battery.png" "battery"
-            capture_watch "screenshots/watch_02_vitals_radar.png" "vitals"
-            capture_watch "screenshots/watch_03_stress.png" "stress"
+            capture_all_pages "$WATCH_UDID" "watch"
 
-            echo "=== Apple Watch: Dynamic Type extra-extra-large ==="
+            echo "=== Apple Watch $WATCH_NAME: estados de borda ==="
+            capture_watch "$WATCH_UDID" "screenshots/watch_edge_calibrating.png" "battery" -watchMockEdgeState calibrating
+            capture_watch "$WATCH_UDID" "screenshots/watch_edge_disconnected.png" "battery" -watchMockEdgeState disconnected
+            capture_watch "$WATCH_UDID" "screenshots/watch_edge_disconnected_checkin_save.png" "checkin" -watchMockEdgeState disconnected -watchScrollTo save
+            capture_watch "$WATCH_UDID" "screenshots/watch_edge_waiting.png" "battery" -watchMockEdgeState waiting
+
+            echo "=== Apple Watch $WATCH_NAME: Dynamic Type extra-extra-large ==="
             xcrun simctl ui "$WATCH_UDID" content_size extra-extra-large || true
-            capture_watch "screenshots/watch_01_battery_xxl_type.png" "battery"
-            capture_watch "screenshots/watch_02_vitals_xxl_type.png" "vitals"
+            capture_all_pages "$WATCH_UDID" "watch_xxl"
+            xcrun simctl ui "$WATCH_UDID" content_size large || true
+            xcrun simctl shutdown "$WATCH_UDID" || true
+
+            echo "=== Caixas adicionais (menor largura + Ultra) ==="
+            capture_extra_watch "${WATCH_SMALL_UDID:-}" "${WATCH_SMALL_NAME:-}" "watch_small"               || echo "::warning::Falha ao capturar ${WATCH_SMALL_NAME:-caixa menor}."
+            capture_extra_watch "${WATCH_ULTRA_UDID:-}" "${WATCH_ULTRA_NAME:-}" "watch_ultra"               || echo "::warning::Falha ao capturar ${WATCH_ULTRA_NAME:-Ultra}."
 
             echo "=== Screenshots ==="
             ls -lh screenshots/

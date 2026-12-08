@@ -126,7 +126,8 @@ struct WatchVitalsRadarPageView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if dynamicTypeSize >= .xxLarge {
+            // Dynamic Type muito grande: lista vertical 1×4; senão 2×2 se couber na largura (42mm).
+            if dynamicTypeSize >= .xxxLarge {
                 radarList(s.radarCells)
             } else {
                 ViewThatFits(in: .horizontal) {

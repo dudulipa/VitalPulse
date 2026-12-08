@@ -41,10 +41,11 @@ struct WatchBatteryPageView: View {
             }
         }
 
-        WatchPill(
-            text: s.isCalibrating ? (s.calibrationProgressText ?? s.confidenceBadge) : s.confidenceBadge,
-            tint: s.isCalibrating ? WatchTheme.drain : WatchTheme.sleep
-        )
+        if s.isCalibrating {
+            calibrationBadge(s)
+        } else {
+            WatchPill(text: s.confidenceBadge, tint: WatchTheme.sleep)
+        }
 
         if !s.topContributors.isEmpty {
             WatchCard {
@@ -95,6 +96,30 @@ struct WatchBatteryPageView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Bateria Corporal")
         .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100" : "Sem dados")
+    }
+
+    /// Arranque Bayesiano: badge claro sem esconder a Bateria Corporal provisória (anel acima).
+    private func calibrationBadge(_ s: WatchSyncSnapshot) -> some View {
+        WatchCard(fill: WatchTheme.drain.opacity(0.16)) {
+            VStack(alignment: .leading, spacing: WatchTheme.Spacing.xxs) {
+                Label {
+                    Text(s.calibrationProgressText ?? "Calibrando")
+                        .font(.footnote.weight(.bold))
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "hourglass")
+                        .font(.footnote)
+                }
+                .foregroundStyle(WatchTheme.drain)
+                Text("Valor provisório enquanto sua faixa pessoal é aprendida.")
+                    .font(.caption2)
+                    .foregroundStyle(WatchTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("watch.badge.calibrating")
     }
 
     private func badge(value: String, label: String, tint: Color) -> some View {

@@ -2,11 +2,12 @@ import Foundation
 import WatchConnectivity
 import WatchKit
 
-/// Páginas verticais do app no pulso (`-watchPage <battery|vitals|stress>`).
+/// Páginas verticais do app no pulso (`-watchPage <battery|vitals|stress|checkin>`).
 enum WatchPage: String, CaseIterable, Hashable, Identifiable, Sendable {
     case battery
     case vitals
     case stress
+    case checkin
 
     var id: String { rawValue }
 
@@ -36,16 +37,37 @@ enum WatchSyncState: Equatable, Sendable {
     }
 }
 
+/// Estado de entrega do último check-in salvo no pulso.
+enum WatchCheckInDelivery: Equatable, Sendable {
+    case idle
+    case sending
+    /// Enfileirado no `transferUserInfo` (entrega FIFO do sistema ao reconectar).
+    case queued
+    case delivered
+    case failed(String)
+
+    var message: String? {
+        switch self {
+        case .idle: return nil
+        case .sending: return "Enviando ao iPhone…"
+        case .queued: return "Na fila para o iPhone"
+        case .delivered: return "Salvo no Diário do iPhone"
+        case .failed(let reason): return reason
+        }
+    }
+}
+
 /// Último snapshot recebido + horário de recebimento, persistido para abertura instantânea.
 struct WatchSnapshotCacheEnvelope: Codable, Equatable {
     let snapshot: WatchSyncSnapshot
     let receivedAt: Date
 }
 
-/// Lado watchOS da ponte WatchConnectivity (Fase B1).
+/// Lado watchOS da ponte WatchConnectivity (Fases B1/B2).
 ///
 /// O `WCSession` é a fonte autoritativa de dados no pulso: o iPhone roda os motores v3
-/// e envia o `WatchSyncSnapshot`. Singleton retido na raiz do `VitalPulseWatchApp`.
+/// e envia o `WatchSyncSnapshot`. O check-in do pulso volta ao iPhone por `sendMessage`
+/// (alcançável) ou `transferUserInfo` (fila FIFO do sistema). Singleton retido na raiz do app.
 @MainActor
 final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchSyncManager()
@@ -54,11 +76,22 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var lastSyncedAt: Date?
     @Published private(set) var isReachable = false
     @Published private(set) var syncState: WatchSyncState = .idle
+    @Published private(set) var checkInDelivery: WatchCheckInDelivery = .idle
+    /// Check-in salvo no pulso ainda sem confirmação do iPhone.
+    @Published private(set) var pendingCheckIn: WatchCheckInPayload?
 
     let isMockMode: Bool
     let initialPage: WatchPage
+    let mockEdgeState: WatchMockEdgeState
     private let cacheURL: URL
+    private let pendingCheckInURL: URL
     private var resetStateTask: Task<Void, Never>?
+    private var resetDeliveryTask: Task<Void, Never>?
+    private var sendTimeoutTask: Task<Void, Never>?
+    private var transferOnActivation = false
+
+    /// Tempo máximo do `sendMessage` antes do fallback para a fila `transferUserInfo`.
+    static let sendMessageTimeoutSeconds: UInt64 = 8
 
     static var defaultCacheURL: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -68,26 +101,42 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             .appendingPathComponent("watch-last-snapshot.json")
     }
 
+    /// Mostra o selo de iPhone fora de alcance (real ou simulado em `-watchMockEdgeState disconnected`).
+    var isPhoneOffline: Bool {
+        if isMockMode { return mockEdgeState == .disconnected }
+        return !isReachable
+    }
+
     init(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         cacheURL: URL? = nil,
         activateSession: Bool = true,
         now: Date = Date()
     ) {
-        self.isMockMode = arguments.contains("-useMockData")
+        let mockMode = arguments.contains("-useMockData")
+        self.isMockMode = mockMode
         self.initialPage = WatchPage.parse(from: arguments) ?? .battery
-        self.cacheURL = cacheURL ?? Self.defaultCacheURL
+        self.mockEdgeState = mockMode ? WatchMockEdgeState.parse(from: arguments) : .standard
+        let resolvedCacheURL = cacheURL ?? Self.defaultCacheURL
+        self.cacheURL = resolvedCacheURL
+        self.pendingCheckInURL = resolvedCacheURL
+            .deletingLastPathComponent()
+            .appendingPathComponent(resolvedCacheURL.deletingPathExtension().lastPathComponent + "-pending-checkin.json")
         super.init()
 
         if isMockMode {
             // Screenshots determinísticos do CI: zero dados reais, zero WCSession.
-            snapshot = WatchSyncSnapshot.mockSample(for: now)
-            lastSyncedAt = now.addingTimeInterval(-2 * 60)
+            snapshot = WatchSyncSnapshot.mockSample(for: now, edgeState: mockEdgeState)
+            lastSyncedAt = snapshot == nil
+                ? nil
+                : now.addingTimeInterval(-Double(mockEdgeState.mockMinutesSinceSync) * 60)
+            isReachable = mockEdgeState != .disconnected && mockEdgeState != .waiting
             return
         }
 
         // Cold start < 100 ms: JSON pequeno (< 32 KB) lido de forma síncrona do cachesDirectory.
         loadCachedSnapshot()
+        loadPendingCheckIn()
         if activateSession {
             activateSessionIfPossible()
         }
@@ -104,9 +153,36 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         lastSyncedAt = envelope.receivedAt
     }
 
+    private func loadPendingCheckIn() {
+        guard let data = try? Data(contentsOf: pendingCheckInURL),
+              let payload = try? WatchCheckInPayload.decode(from: data),
+              payload.isValid else {
+            return
+        }
+        pendingCheckIn = payload
+        // O `transferUserInfo` já está na fila do sistema (sobrevive ao encerramento do app).
+        checkInDelivery = .queued
+        if let current = snapshot {
+            snapshot = current.applyingCheckIn(payload)
+        }
+    }
+
     private func persist(_ envelope: WatchSnapshotCacheEnvelope) {
         guard let data = try? WatchSyncSnapshot.makeEncoder().encode(envelope) else { return }
-        let url = cacheURL
+        write(data, to: cacheURL)
+    }
+
+    private func persistPendingCheckIn(_ payload: WatchCheckInPayload?) {
+        let url = pendingCheckInURL
+        guard let payload else {
+            Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
+            return
+        }
+        guard let data = try? payload.encodedJSON() else { return }
+        write(data, to: url)
+    }
+
+    private func write(_ data: Data, to url: URL) {
         Task.detached(priority: .utility) {
             try? FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(),
@@ -126,9 +202,23 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             lastSyncedAt = receivedAt
             return
         }
-        snapshot = incoming
+
+        var resolved = incoming
+        if let pending = pendingCheckIn {
+            if let phoneUpdatedAt = incoming.journalUpdatedAt,
+               incoming.dayKey == pending.dayKey,
+               phoneUpdatedAt >= pending.clientTimestamp {
+                // O iPhone já gravou este check-in (ou um mais novo): confirmação implícita.
+                markCheckInDelivered(pending)
+            } else {
+                // Ainda na fila: mantém a atualização otimista sobre os dados do iPhone.
+                resolved = incoming.applyingCheckIn(pending)
+            }
+        }
+
+        snapshot = resolved
         lastSyncedAt = receivedAt
-        persist(WatchSnapshotCacheEnvelope(snapshot: incoming, receivedAt: receivedAt))
+        persist(WatchSnapshotCacheEnvelope(snapshot: resolved, receivedAt: receivedAt))
     }
 
     private func applyIncoming(_ data: Data?) {
@@ -196,6 +286,13 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func finishMockSync() {
+        if mockEdgeState == .disconnected {
+            finish(with: .unreachable, haptic: .failure)
+            return
+        }
+        if snapshot == nil {
+            snapshot = WatchSyncSnapshot.mockSample(for: Date())
+        }
         lastSyncedAt = Date()
         finish(with: .success, haptic: .success)
     }
@@ -226,6 +323,168 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         isReachable = reachable
     }
 
+    // MARK: - Check-in rápido (Fase B2)
+
+    /// Dia do check-in: sempre o dia local de hoje no relógio.
+    func checkInDayKey(now: Date = Date()) -> String {
+        if isMockMode, let snapshot { return snapshot.dayKey }
+        return DayKey.string(for: now)
+    }
+
+    /// "Salvar no Diário": grava otimista no cache local, toca `.success` e envia ao iPhone.
+    func saveCheckIn(selectedTagIDs: [String], hooper: HooperCheckIn?, now: Date = Date()) {
+        let payload = WatchCheckInPayload(
+            dayKey: checkInDayKey(now: now),
+            selectedTagIDs: selectedTagIDs,
+            hooperCheckIn: hooper,
+            clientTimestamp: now
+        )
+
+        // 1. Atualização otimista imediata (cache local do Watch).
+        if let current = snapshot, current.dayKey == payload.dayKey {
+            let updated = current.applyingCheckIn(payload)
+            snapshot = updated
+            if !isMockMode {
+                persist(WatchSnapshotCacheEnvelope(snapshot: updated, receivedAt: lastSyncedAt ?? now))
+            }
+        }
+        WKInterfaceDevice.current().play(.success)
+
+        // 2. Entrega ao iPhone.
+        if isMockMode {
+            deliverMock()
+            return
+        }
+        pendingCheckIn = payload
+        persistPendingCheckIn(payload)
+        deliver(payload)
+    }
+
+    private func deliverMock() {
+        guard mockEdgeState != .disconnected else {
+            setDelivery(.queued)
+            return
+        }
+        setDelivery(.sending)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            self?.setDelivery(.delivered)
+        }
+    }
+
+    private func deliver(_ payload: WatchCheckInPayload) {
+        guard WCSession.isSupported(),
+              let message = WatchSyncTransport.checkInMessage(payload) else {
+            setDelivery(.failed("Falha ao preparar o check-in."))
+            return
+        }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            enqueue(payload)
+            return
+        }
+
+        setDelivery(.sending)
+        session.sendMessage(
+            message,
+            replyHandler: { reply in
+                let status = reply[WatchSyncTransport.statusKey] as? String
+                let data = reply[WatchSyncTransport.snapshotKey] as? Data
+                Task { @MainActor in
+                    WatchSyncManager.shared.handleCheckInReply(status: status, snapshotData: data, for: payload)
+                }
+            },
+            errorHandler: { _ in
+                Task { @MainActor in
+                    WatchSyncManager.shared.fallbackToQueue(payload)
+                }
+            }
+        )
+
+        // Timeout próprio: se o iPhone não responder, cai na fila FIFO do sistema.
+        sendTimeoutTask?.cancel()
+        sendTimeoutTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: Self.sendMessageTimeoutSeconds * 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.fallbackToQueue(payload)
+        }
+    }
+
+    private func fallbackToQueue(_ payload: WatchCheckInPayload) {
+        guard pendingCheckIn == payload, checkInDelivery == .sending else { return }
+        enqueue(payload)
+    }
+
+    /// Enfileira no `transferUserInfo` (FIFO garantido pelo sistema, sem App Groups),
+    /// cancelando check-ins antigos ainda na fila: só o mais recente importa.
+    private func enqueue(_ payload: WatchCheckInPayload) {
+        sendTimeoutTask?.cancel()
+        guard WCSession.isSupported(),
+              let message = WatchSyncTransport.checkInMessage(payload) else {
+            setDelivery(.failed("Falha ao preparar o check-in."))
+            return
+        }
+        let session = WCSession.default
+        guard session.activationState == .activated else {
+            transferOnActivation = true
+            activateSessionIfPossible()
+            setDelivery(.queued)
+            return
+        }
+        for transfer in session.outstandingUserInfoTransfers
+        where (transfer.userInfo[WatchSyncTransport.actionKey] as? String) == WatchSyncTransport.checkInAction {
+            transfer.cancel()
+        }
+        session.transferUserInfo(message)
+        setDelivery(.queued)
+    }
+
+    private func handleCheckInReply(status: String?, snapshotData: Data?, for payload: WatchCheckInPayload) {
+        sendTimeoutTask?.cancel()
+        switch status {
+        case WatchSyncTransport.statusApplied, WatchSyncTransport.statusIgnoredOlder:
+            markCheckInDelivered(payload)
+            applyIncoming(snapshotData)
+        default:
+            fallbackToQueue(payload)
+        }
+    }
+
+    private func markCheckInDelivered(_ payload: WatchCheckInPayload) {
+        guard pendingCheckIn == payload else { return }
+        pendingCheckIn = nil
+        persistPendingCheckIn(nil)
+        setDelivery(.delivered)
+    }
+
+    private func handleUserInfoTransferFinished(_ payload: WatchCheckInPayload?, errorMessage: String?) {
+        guard let payload, pendingCheckIn == payload else { return }
+        if let errorMessage {
+            setDelivery(.failed("Falha ao enviar: \(errorMessage)"))
+        } else {
+            markCheckInDelivered(payload)
+        }
+    }
+
+    private func flushTransferOnActivation() {
+        guard transferOnActivation, let pending = pendingCheckIn else { return }
+        transferOnActivation = false
+        enqueue(pending)
+    }
+
+    private func setDelivery(_ state: WatchCheckInDelivery) {
+        checkInDelivery = state
+        resetDeliveryTask?.cancel()
+        guard state == .delivered else { return }
+        resetDeliveryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            if self.checkInDelivery == .delivered {
+                self.checkInDelivery = .idle
+            }
+        }
+    }
+
     // MARK: - WCSessionDelegate
 
     nonisolated func session(
@@ -239,6 +498,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             let manager = WatchSyncManager.shared
             manager.updateReachability(reachable)
             manager.applyIncoming(data)
+            manager.flushTransferOnActivation()
         }
     }
 
@@ -253,6 +513,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         let data = applicationContext[WatchSyncTransport.snapshotKey] as? Data
         Task { @MainActor in
             WatchSyncManager.shared.applyIncoming(data)
+        }
+    }
+
+    nonisolated func session(
+        _ session: WCSession,
+        didFinish userInfoTransfer: WCSessionUserInfoTransfer,
+        error: Error?
+    ) {
+        let payload = WatchSyncTransport.checkIn(from: userInfoTransfer.userInfo)
+        let message = error?.localizedDescription
+        Task { @MainActor in
+            WatchSyncManager.shared.handleUserInfoTransferFinished(payload, errorMessage: message)
         }
     }
 }

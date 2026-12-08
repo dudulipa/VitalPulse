@@ -2,10 +2,13 @@
 """Cria simuladores dedicados (iPhone + Apple Watch) com UDIDs explícitos.
 
 Nunca usa o alias `booted`: grava IPHONE_UDID / WATCH_UDID (e PAIR_ID com --pair) no $GITHUB_ENV.
-Uso: python3 .github/scripts/create_simulators.py [--pair]
+Com --extra-watches cria também a menor caixa disponível (WATCH_SMALL_*, alvo 42mm) e a
+Ultra (WATCH_ULTRA_*, alvo 49mm), vazios quando o runner não oferecer o modelo.
+Uso: python3 .github/scripts/create_simulators.py [--pair] [--extra-watches]
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -15,6 +18,42 @@ PREFERRED_WATCHES = [
     "Apple Watch Series 10 (46mm)",
     "Apple Watch Series 11 (42mm)",
 ]
+PREFERRED_SMALL_WATCHES = [
+    "Apple Watch Series 11 (42mm)",
+    "Apple Watch Series 10 (42mm)",
+    "Apple Watch SE 3 (40mm)",
+]
+PREFERRED_ULTRA_WATCHES = [
+    "Apple Watch Ultra 3 (49mm)",
+    "Apple Watch Ultra 3",
+    "Apple Watch Ultra 2 (49mm)",
+]
+
+
+def case_mm(device_type):
+    match = re.search(r"\((\d+)mm\)", device_type["name"])
+    return int(match.group(1)) if match else 999
+
+
+def pick_small_watch(runtime):
+    """Menor caixa moderna: 42mm preferida; senão o menor tamanho em mm do runtime."""
+    types = [t for t in runtime.get("supportedDeviceTypes", []) if t["name"].startswith("Apple Watch")]
+    by_name = {t["name"]: t for t in types}
+    for name in PREFERRED_SMALL_WATCHES:
+        if name in by_name:
+            return by_name[name]
+    sized = [t for t in types if case_mm(t) < 999]
+    return sorted(sized, key=case_mm)[0] if sized else None
+
+
+def pick_ultra_watch(runtime):
+    types = [t for t in runtime.get("supportedDeviceTypes", []) if t["name"].startswith("Apple Watch")]
+    by_name = {t["name"]: t for t in types}
+    for name in PREFERRED_ULTRA_WATCHES:
+        if name in by_name:
+            return by_name[name]
+    ultras = [t for t in types if "Ultra" in t["name"]]
+    return ultras[-1] if ultras else None
 
 
 def simctl_json(*args):
@@ -72,6 +111,16 @@ def main():
         f"WATCH_UDID={watch_udid}",
         f"WATCH_NAME={watch_type['name']}",
     ]
+
+    if "--extra-watches" in sys.argv[1:]:
+        for prefix, picked in (("WATCH_SMALL", pick_small_watch(watchos)), ("WATCH_ULTRA", pick_ultra_watch(watchos))):
+            if picked is None or picked["identifier"] == watch_type["identifier"]:
+                print(f"{prefix}: indisponível neste runner (fallback limpo, captura ignorada)")
+                env_lines += [f"{prefix}_UDID=", f"{prefix}_NAME="]
+                continue
+            udid = create(f"VitalPulse CI {prefix}", picked, watchos)
+            print(f"{prefix}: {picked['name']} | {watchos['name']} | UDID {udid}")
+            env_lines += [f"{prefix}_UDID={udid}", f"{prefix}_NAME={picked['name']}"]
 
     if pair:
         pair_id = subprocess.check_output(

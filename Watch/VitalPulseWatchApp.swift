@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// App nativo do Apple Watch (Fase B1). Dados vêm exclusivamente do iPhone via WatchConnectivity.
-/// Argumentos de lançamento (CI): `-useMockData` e `-watchPage <battery|vitals|stress>`.
+/// App nativo do Apple Watch (Fases B1/B2). Dados vêm exclusivamente do iPhone via WatchConnectivity;
+/// o check-in do pulso volta ao iPhone por `sendMessage` / `transferUserInfo`.
+/// Argumentos de lançamento (CI): `-useMockData`, `-watchPage <battery|vitals|stress|checkin>`,
+/// `-watchMockEdgeState <calibrating|disconnected|waiting>` e `-watchScrollTo <hooper|save>`.
 @main
 struct VitalPulseWatchApp: App {
     // Referência forte permanente ao WCSessionDelegate desde a subida do app.

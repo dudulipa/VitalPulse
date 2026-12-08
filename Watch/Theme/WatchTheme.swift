@@ -58,6 +58,8 @@ enum WatchTheme {
         static let ringLineWidth: CGFloat = 9
         static let chartHeight: CGFloat = 64
         static let statusDot: CGFloat = 6
+        /// Área de toque mínima confortável no pulso (HIG: >= 44 pt).
+        static let minTapTarget: CGFloat = 44
         /// Teto do anel para caber em 42mm mesmo com Dynamic Type grande.
         static let ringMaxDiameter: CGFloat = 132
     }

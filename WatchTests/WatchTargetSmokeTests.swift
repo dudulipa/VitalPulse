@@ -39,8 +39,64 @@ final class WatchTargetSmokeTests: XCTestCase {
     func testLaunchArgumentsSelectPageAndMockMode() {
         XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "vitals"]), .vitals)
         XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "STRESS"]), .stress)
+        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "checkin"]), .checkin)
+        XCTAssertEqual(WatchPage.allCases.count, 4)
         XCTAssertNil(WatchPage.parse(from: ["-watchPage"]))
         XCTAssertNil(WatchPage.parse(from: []))
+        XCTAssertGreaterThanOrEqual(WatchTheme.Metric.minTapTarget, 44)
+    }
+
+    // MARK: - Fase B2: estados de borda e check-in otimista
+
+    @MainActor
+    func testMockEdgeStatesDriveManagerState() {
+        let tmp = FileManager.default.temporaryDirectory
+        let calibrating = WatchSyncManager(
+            arguments: ["-useMockData", "-watchMockEdgeState", "calibrating"],
+            cacheURL: tmp.appendingPathComponent("edge-cal-\(UUID().uuidString).json"),
+            activateSession: false
+        )
+        XCTAssertEqual(calibrating.snapshot?.isCalibrating, true)
+        XCTAssertEqual(calibrating.snapshot?.calibrationProgressText, "Calibrando 4/14d")
+        XCTAssertFalse(calibrating.isPhoneOffline)
+
+        let now = Date()
+        let disconnected = WatchSyncManager(
+            arguments: ["-useMockData", "-watchMockEdgeState", "disconnected"],
+            cacheURL: tmp.appendingPathComponent("edge-off-\(UUID().uuidString).json"),
+            activateSession: false,
+            now: now
+        )
+        XCTAssertNotNil(disconnected.snapshot, "Cards continuam visíveis com dados em cache")
+        XCTAssertTrue(disconnected.isPhoneOffline)
+        XCTAssertEqual(
+            WatchSyncStatusFormatter.bannerText(lastSyncedAt: disconnected.lastSyncedAt, now: now),
+            "Atualizado há 18m"
+        )
+
+        let waiting = WatchSyncManager(
+            arguments: ["-useMockData", "-watchMockEdgeState", "waiting"],
+            cacheURL: tmp.appendingPathComponent("edge-wait-\(UUID().uuidString).json"),
+            activateSession: false
+        )
+        XCTAssertNil(waiting.snapshot)
+        XCTAssertNil(waiting.lastSyncedAt)
+    }
+
+    @MainActor
+    func testSaveCheckInUpdatesSnapshotOptimistically() {
+        let manager = WatchSyncManager(
+            arguments: ["-useMockData", "-watchMockEdgeState", "disconnected"],
+            cacheURL: FileManager.default.temporaryDirectory.appendingPathComponent("checkin-\(UUID().uuidString).json"),
+            activateSession: false
+        )
+        let hooper = HooperCheckIn(fatigue: 4, stress: 5, soreness: 6, sleepQuality: 7)
+        manager.saveCheckIn(selectedTagIDs: ["alcohol"], hooper: hooper)
+
+        XCTAssertEqual(manager.snapshot?.selectedTagIDs, ["alcohol"])
+        XCTAssertEqual(manager.snapshot?.hooperCheckIn?.totalScore, 22)
+        XCTAssertEqual(manager.checkInDelivery, .queued)
+        XCTAssertEqual(manager.checkInDelivery.message, "Na fila para o iPhone")
     }
 
     @MainActor
