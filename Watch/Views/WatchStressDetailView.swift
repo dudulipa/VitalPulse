@@ -12,7 +12,7 @@ struct WatchStressDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let snapshot = sync.snapshot {
                     content(snapshot)
                     WatchSyncNowButton(tint: ambientAccent)
@@ -75,21 +75,24 @@ struct WatchStressDetailView: View {
         }
     }
 
-    // MARK: - Hero: Gauge Semicircular + Badge de Zona + Méd/Pico
+    // MARK: - Hero: Gauge Semicircular + Méd/Pico (sem duplicar rótulo da zona)
 
     private func heroSection(current: Int?, average: Int?, peak: Int?) -> some View {
-        let band = current.map(WatchTheme.StressBand.init(value:))
-        return HStack(alignment: .center, spacing: 8) {
-            WatchSegmentedStressGauge(value: current, size: 84)
+        HStack(alignment: .center, spacing: 8) {
+            WatchSegmentedStressGauge(value: current, size: 76)
 
-            VStack(alignment: .leading, spacing: 6) {
-                if let band {
-                    WatchPill(text: band.label, tint: band.color)
-                } else {
-                    WatchPill(text: "Sem dado", tint: WatchTheme.textSecondary)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(WatchTheme.textTertiary)
+                    Text("Últimas 24h")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(WatchTheme.textTertiary)
+                        .lineLimit(1)
                 }
 
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     heroStatRow(label: "Méd", value: WatchFormat.integer(average))
                     heroStatRow(label: "Pico", value: WatchFormat.integer(peak))
                 }
@@ -129,7 +132,7 @@ struct WatchStressDetailView: View {
                 emptyChartView
             } else {
                 smoothStressChart(blocks)
-                    .frame(height: 86)
+                    .frame(height: 76)
             }
         }
         .padding(.horizontal, 8)

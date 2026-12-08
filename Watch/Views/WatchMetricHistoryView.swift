@@ -11,11 +11,11 @@ struct WatchMetricHistoryView: View {
         let accent = statusAccent(for: history)
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 if let history {
                     heroHeader(history, accent: accent)
 
-                    WatchHistoryChartCard(history: history, accent: accent)
+                    WatchHistoryChartCard(history: history, accent: accent, chartHeight: 84)
 
                     if let rangeText = history.rangeDisplayText {
                         rangePill(rangeText: rangeText, accent: accent)
@@ -91,22 +91,18 @@ struct WatchMetricHistoryView: View {
 
     private func heroHeader(_ h: WatchMetricHistory, accent: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .center, spacing: 5) {
-                Image(systemName: WatchTheme.metricSymbol(for: h.metricID))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(accent)
-                Text(h.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WatchTheme.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(h.currentDisplayValue)
+                    .font(.system(size: 27, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(WatchTheme.textPrimary)
                     .lineLimit(1)
-            }
+                    .minimumScaleFactor(0.72)
 
-            Text(h.currentDisplayValue)
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(WatchTheme.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
+                Image(systemName: WatchTheme.metricSymbol(for: h.metricID))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
 
             Text(h.statusText)
                 .font(.system(size: 12, weight: .semibold))
@@ -115,7 +111,6 @@ struct WatchMetricHistoryView: View {
                 .minimumScaleFactor(0.8)
         }
         .padding(.horizontal, 4)
-        .padding(.top, 2)
         .accessibilityElement(children: .combine)
     }
 

@@ -55,9 +55,10 @@ struct WatchRootDashboardView: View {
                                 .id("dashboard")
 
                             stressEnergyCard(snapshot)
-                                .id("monitor")
+                                .id("stressEnergy")
 
                             healthMonitorSection(snapshot)
+                                .id("monitor")
 
                             footerSection
                         } else {
@@ -89,10 +90,12 @@ struct WatchRootDashboardView: View {
                     } label: {
                         if sync.syncState == .syncing {
                             ProgressView()
+                                .tint(.white)
                                 .scaleEffect(0.75)
                         } else {
                             Image(systemName: "arrow.clockwise")
                                 .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white)
                         }
                     }
                     .disabled(sync.syncState == .syncing)
@@ -104,6 +107,7 @@ struct WatchRootDashboardView: View {
                     NavigationLink(value: WatchDestination.quickCheckIn) {
                         Image(systemName: "list.clipboard")
                             .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
                     }
                     .accessibilityLabel("Check-in Rápido")
                     .accessibilityIdentifier("watch.toolbar.checkin")
@@ -127,7 +131,6 @@ struct WatchRootDashboardView: View {
                 }
             }
         }
-        .tint(WatchTheme.charge)
         .accessibilityIdentifier("watch.screen.dashboard")
     }
 
@@ -214,7 +217,7 @@ struct WatchRootDashboardView: View {
     private func heroRingsSection(_ s: WatchSyncSnapshot) -> some View {
         let stressValue = s.currentStress
         let stressProgress = stressValue.map { Double($0) / 100.0 } ?? 0
-        let stressColor = WatchTheme.stressColor(for: stressValue)
+        let stressRingAccent = Color(hex: 0xFF9F0A)
 
         let batteryProgress = s.hasBiometricData ? Double(s.batteryLevel) / 100.0 : 0
         let batteryColor = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.textSecondary
@@ -233,7 +236,7 @@ struct WatchRootDashboardView: View {
                         colors: [Color(hex: 0xFF9F0A), Color(hex: 0xFF6B4A), Color(hex: 0xFFB340)],
                         center: .center
                     ),
-                    accent: stressColor,
+                    accent: stressRingAccent,
                     symbol: "flame.fill",
                     caption: "Stress"
                 )
