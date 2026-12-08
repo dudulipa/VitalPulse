@@ -150,7 +150,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {
+    nonisolated static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {
         guard let flagIndex = arguments.firstIndex(of: "-watchDynamicType") else { return nil }
         let valueIndex = arguments.index(after: flagIndex)
         guard valueIndex < arguments.endIndex else { return nil }
