@@ -57,6 +57,31 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         }
     }
 
+    /// Constrói e publica o `WatchSyncSnapshot` (incluindo resumos históricos compactos de 14 dias e tendências)
+    /// a partir dos motores v3 e do cache de histórico do iPhone.
+    func publishSnapshot(
+        summary: ComputedDaySummary,
+        rawMetrics: RawDayMetrics?,
+        journalEntry: DailyJournalEntry?,
+        hasBiometricData: Bool,
+        themeAccentModeRaw: String?,
+        historySamples: [DailyBaselineSample],
+        generatedAt: Date = Date(),
+        calendar: Calendar = .current
+    ) {
+        let snapshot = WatchSyncSnapshot.make(
+            summary: summary,
+            rawMetrics: rawMetrics,
+            journalEntry: journalEntry,
+            hasBiometricData: hasBiometricData,
+            themeAccentModeRaw: themeAccentModeRaw,
+            historySamples: historySamples,
+            generatedAt: generatedAt,
+            calendar: calendar
+        )
+        publish(snapshot)
+    }
+
     /// Publica o snapshot do dia atual. Coalescido pelo próprio `updateApplicationContext`.
     func publish(_ snapshot: WatchSyncSnapshot) {
         guard let data = try? snapshot.encodedJSON() else {

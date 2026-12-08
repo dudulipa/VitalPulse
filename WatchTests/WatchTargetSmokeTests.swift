@@ -13,6 +13,8 @@ final class WatchTargetSmokeTests: XCTestCase {
         XCTAssertEqual(mock.compactStressBlocks.count, 48)
         XCTAssertEqual(mock.compactBatterySeries.count, 48)
         XCTAssertEqual(mock.radarCells.count, 4)
+        XCTAssertEqual(mock.metricHistories?.count, 7)
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.sleepID))
         XCTAssertTrue(["VFC (RMSSD)", "VFC (SDNN)"].contains(mock.hrvLabel))
         XCTAssertNotNil(mock.formattedSleepDuration.range(of: "^[0-9]+h [0-9]{2}m$", options: .regularExpression))
         XCTAssertLessThan(try mock.encodedJSON().count, 32_768)
@@ -36,13 +38,15 @@ final class WatchTargetSmokeTests: XCTestCase {
         _ = WatchTheme.stressColor(for: nil)
     }
 
-    func testLaunchArgumentsSelectPageAndMockMode() {
-        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "vitals"]), .vitals)
-        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "STRESS"]), .stress)
-        XCTAssertEqual(WatchPage.parse(from: ["-watchPage", "checkin"]), .checkin)
-        XCTAssertEqual(WatchPage.allCases.count, 4)
-        XCTAssertNil(WatchPage.parse(from: ["-watchPage"]))
-        XCTAssertNil(WatchPage.parse(from: []))
+    func testLaunchArgumentsSelectScreenAndMockMode() {
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchScreen", "dashboard"]), .dashboard)
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchScreen", "monitor"]), .monitor)
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchScreen", "history_sleep"]), .historySleep)
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchScreen", "STRESS_DETAIL"]), .stressDetail)
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchScreen", "checkin"]), .checkin)
+        XCTAssertEqual(WatchScreen.parse(from: ["-watchPage", "stress"]), .stressDetail)
+        XCTAssertNil(WatchScreen.parse(from: ["-watchScreen"]))
+        XCTAssertNil(WatchScreen.parse(from: []))
         XCTAssertGreaterThanOrEqual(WatchTheme.Metric.minTapTarget, 44)
         XCTAssertEqual(WatchSyncManager.parseDynamicTypeSize(from: ["-watchDynamicType", "xxxLarge"]), .xxxLarge)
         XCTAssertEqual(WatchSyncManager.parseDynamicTypeSize(from: ["-watchDynamicType", "accessibility1"]), .accessibility1)
@@ -107,13 +111,13 @@ final class WatchTargetSmokeTests: XCTestCase {
         let cacheURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("watch-smoke-\(UUID().uuidString).json")
         let manager = WatchSyncManager(
-            arguments: ["-useMockData", "-watchPage", "stress"],
+            arguments: ["-useMockData", "-watchScreen", "stress_detail"],
             cacheURL: cacheURL,
             activateSession: false
         )
 
         XCTAssertTrue(manager.isMockMode)
-        XCTAssertEqual(manager.initialPage, .stress)
+        XCTAssertEqual(manager.initialScreen, .stressDetail)
         XCTAssertNotNil(manager.snapshot)
         XCTAssertNotNil(manager.lastSyncedAt)
         XCTAssertEqual(manager.syncState, .idle)
@@ -126,7 +130,7 @@ final class WatchTargetSmokeTests: XCTestCase {
         let manager = WatchSyncManager(arguments: [], cacheURL: cacheURL, activateSession: false)
 
         XCTAssertFalse(manager.isMockMode)
-        XCTAssertEqual(manager.initialPage, .battery)
+        XCTAssertEqual(manager.initialScreen, .dashboard)
         XCTAssertNil(manager.snapshot)
         XCTAssertNil(manager.lastSyncedAt)
         XCTAssertEqual(

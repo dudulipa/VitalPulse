@@ -43,6 +43,8 @@ final class WatchSyncTests: XCTestCase {
         XCTAssertTrue(decoded.radarCells.isEmpty)
         XCTAssertNil(decoded.hooperCheckIn)
         XCTAssertNil(decoded.journalUpdatedAt)
+        XCTAssertNil(decoded.metricHistories)
+        XCTAssertNil(decoded.wristTempCelsius)
         XCTAssertTrue(decoded.hasBiometricData)
         XCTAssertFalse(decoded.epocActive)
     }
@@ -117,13 +119,16 @@ final class WatchSyncTests: XCTestCase {
             compactStressBlocks: stress,
             selectedTagIDs: ["alcohol", "late_meal", "caffeine", "travel"],
             hooperCheckIn: HooperCheckIn(fatigue: 4, stress: 3, soreness: 5, sleepQuality: 2),
-            journalUpdatedAt: referenceDate
+            journalUpdatedAt: referenceDate,
+            metricHistories: WatchSyncSnapshot.mockMetricHistories()
         )
 
         XCTAssertEqual(snapshot.compactStressBlocks.count, 48, "Máx. 48 blocos de 30 min")
         XCTAssertEqual(snapshot.compactBatterySeries.count, 48, "Máx. 48 pontos de 30 min")
         XCTAssertEqual(snapshot.topContributors.count, 3, "Máx. Top 3 fatores")
         XCTAssertEqual(snapshot.radarCells.count, 4)
+        XCTAssertEqual(snapshot.metricHistories?.count, 7)
+        XCTAssertTrue(snapshot.metricHistories?.allSatisfy { $0.recentPoints.count <= 14 && $0.trends.count <= 5 } ?? false)
 
         let data = try snapshot.encodedJSON()
         XCTAssertLessThan(data.count, 32_768, "Payload completo deve ficar < 32 KB (atual: \(data.count) bytes)")
@@ -143,6 +148,16 @@ final class WatchSyncTests: XCTestCase {
         XCTAssertEqual(mock.compactBatterySeries.count, 48)
         XCTAssertEqual(mock.topContributors.count, 3)
         XCTAssertEqual(mock.radarCells.count, 4)
+        XCTAssertEqual(mock.metricHistories?.count, 7)
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.sleepID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.hrvID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.restingHRID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.respiratoryRateID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.wristTempID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.batteryID))
+        XCTAssertNotNil(mock.history(for: WatchMetricHistory.stressID))
+        XCTAssertEqual(mock.history(for: WatchMetricHistory.sleepID)?.recentPoints.count, 14)
+        XCTAssertEqual(mock.history(for: WatchMetricHistory.sleepID)?.trends.count, 5)
         XCTAssertTrue((5...100).contains(mock.batteryLevel))
         XCTAssertTrue(mock.compactBatterySeries.allSatisfy { (5...100).contains($0.level) })
         XCTAssertLessThan(try mock.encodedJSON().count, 32_768)
@@ -238,6 +253,7 @@ final class WatchSyncTests: XCTestCase {
             journalEntry: journal,
             hasBiometricData: true,
             themeAccentModeRaw: "darkGray",
+            historySamples: history,
             generatedAt: referenceDate,
             calendar: calendar
         )
@@ -264,6 +280,13 @@ final class WatchSyncTests: XCTestCase {
         XCTAssertEqual(snapshot.hooperCheckIn?.totalScore, 10)
         XCTAssertEqual(snapshot.journalUpdatedAt, referenceDate)
         XCTAssertEqual(snapshot.themeAccentModeRaw, "darkGray")
+        XCTAssertEqual(snapshot.metricHistories?.count, 7)
+        let hrvHist = try XCTUnwrap(snapshot.history(for: WatchMetricHistory.hrvID))
+        XCTAssertTrue(["VFC (RMSSD)", "VFC (SDNN)"].contains(hrvHist.title))
+        XCTAssertEqual(hrvHist.recentPoints.count, 14)
+        XCTAssertEqual(hrvHist.trends.count, 5)
+        let sleepHist = try XCTUnwrap(snapshot.history(for: WatchMetricHistory.sleepID))
+        XCTAssertNotNil(sleepHist.currentDisplayValue.range(of: durationPattern, options: .regularExpression))
         XCTAssertLessThan(try snapshot.encodedJSON().count, 32_768)
     }
 

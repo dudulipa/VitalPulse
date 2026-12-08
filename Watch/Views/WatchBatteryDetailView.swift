@@ -1,43 +1,31 @@
 import SwiftUI
 
-/// Página 1 — Bateria Corporal v3: arco aberto 270° estilo Bevel, micro-cápsulas ↗/↘,
-/// selo de confiança/calibração e Principais Fatores (Top 3).
-struct WatchBatteryPageView: View {
+/// Tela Detalhada de Bateria Corporal (Drill-Down ao tocar no anel central da tela inicial).
+/// Exibe arco aberto 270°, +Carga / -Dreno, Confiança/Calibração, Top 3 Fatores e histórico de 14 dias.
+struct WatchBatteryDetailView: View {
     @EnvironmentObject private var sync: WatchSyncManager
-    @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 42
+    @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var ringDiameter = WatchTheme.Metric.ringDiameter
     @ScaledMetric(relativeTo: .title) private var ringLineWidth = WatchTheme.Metric.ringLineWidth
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .center, spacing: WatchTheme.Spacing.m) {
-                        WatchOfflineMicroBadge()
-                        if let snapshot = sync.snapshot {
-                            content(snapshot)
-                        } else {
-                            WatchWaitingForPhoneView()
-                        }
-                    }
-                    .padding(.horizontal, WatchTheme.Spacing.xs)
-                    .padding(.bottom, WatchTheme.Spacing.scrollBottom)
-                }
-                .onAppear {
-                    if let anchor = WatchLaunchOptions.scrollAnchor {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            proxy.scrollTo(anchor, anchor: .top)
-                        }
-                    }
+        ScrollView {
+            VStack(alignment: .center, spacing: 10) {
+                if let snapshot = sync.snapshot {
+                    content(snapshot)
+                } else {
+                    WatchWaitingForPhoneView()
                 }
             }
-            .navigationTitle("Bateria")
-            .navigationBarTitleDisplayMode(.inline)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 18)
         }
-        .containerBackground(for: .tabView) {
-            WatchAmbientBackground(accent: ambientAccent)
+        .navigationTitle("Bateria")
+        .navigationBarTitleDisplayMode(.inline)
+        .containerBackground(for: .navigation) {
+            WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
         }
-        .accessibilityIdentifier("watch.page.battery")
+        .accessibilityIdentifier("watch.screen.batteryDetail")
     }
 
     private var ambientAccent: Color {
@@ -50,19 +38,13 @@ struct WatchBatteryPageView: View {
     @ViewBuilder
     private func content(_ s: WatchSyncSnapshot) -> some View {
         let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.textSecondary
-        let compactHero = s.isCalibrating || sync.isPhoneOffline
 
-        if s.isCalibrating {
-            calibrationMicroPill(s)
-        }
-
-        heroGauge(s, accent: accent, compact: compactHero)
+        heroGauge(s, accent: accent)
 
         deltaRow(s)
-            .padding(.top, compactHero ? -6 : -8)
+            .padding(.top, -6)
 
-        // Abaixo da dobra (rolando com a Coroa Digital)
-        VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
+        VStack(alignment: .leading, spacing: 10) {
             if s.isCalibrating {
                 calibrationDetailCard(s)
             } else {
@@ -71,27 +53,32 @@ struct WatchBatteryPageView: View {
 
             if !s.topContributors.isEmpty {
                 contributorsSection(s.topContributors)
-                    .id("factors")
+            }
+
+            if let batteryHistory = s.history(for: WatchMetricHistory.batteryID) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Últimos 14 dias")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(WatchTheme.textSecondary)
+                        .padding(.horizontal, 2)
+                    WatchHistoryChartCard(history: batteryHistory, accent: accent, chartHeight: 82)
+                }
             }
 
             WatchSyncFooter(showRefreshButton: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, WatchTheme.Spacing.xs)
     }
 
     // MARK: - Hero Gauge 270°
 
-    private func heroGauge(_ s: WatchSyncSnapshot, accent: Color, compact: Bool) -> some View {
-        let baseDiameter = compact ? min(ringDiameter, 100) : ringDiameter
-        let diameter = min(baseDiameter, WatchTheme.Metric.ringMaxDiameter)
-        let lineWidth = min(max(ringLineWidth, 12), diameter * 0.13)
+    private func heroGauge(_ s: WatchSyncSnapshot, accent: Color) -> some View {
+        let diameter = min(ringDiameter, 114)
+        let lineWidth = min(max(ringLineWidth, 11), diameter * 0.125)
         let progress = s.hasBiometricData ? max(0.03, min(1.0, Double(s.batteryLevel) / 100.0)) : 0
-        let numberSize = min(heroNumberSize, compact ? 38 : 42)
         let statusLabel = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
 
         return ZStack {
-            // Trilho translúcido (arco aberto de 270°)
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(
@@ -100,7 +87,6 @@ struct WatchBatteryPageView: View {
                 )
                 .rotationEffect(.degrees(135))
 
-            // Arco preenchido com gradiente angular semântico + brilho suave
             if progress > 0 {
                 Circle()
                     .trim(from: 0, to: 0.75 * progress)
@@ -112,10 +98,9 @@ struct WatchBatteryPageView: View {
                     .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
             }
 
-            // Centro do gauge: número gigante + estado dinâmico colorido
             VStack(spacing: -2) {
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                    .font(.system(size: numberSize, weight: .bold, design: .rounded))
+                    .font(.system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(WatchTheme.textPrimary)
@@ -132,62 +117,34 @@ struct WatchBatteryPageView: View {
             .offset(y: -2)
         }
         .frame(width: diameter, height: diameter)
-        .padding(.top, compact ? 0 : 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Bateria Corporal")
         .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100, \(statusLabel)" : "Sem dados")
     }
 
-    // MARK: - Micro-cápsulas ↗ Carga / ↘ Dreno
+    // MARK: - +Carga / -Dreno
 
     private func deltaRow(_ s: WatchSyncSnapshot) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: WatchTheme.Spacing.s) {
-                deltaCapsule(
-                    symbol: "arrow.up.right",
-                    value: "+\(s.batteryCharged)",
-                    tint: WatchTheme.charge,
-                    accessibilityLabel: "Carga +\(s.batteryCharged)"
-                )
-                deltaCapsule(
-                    symbol: "arrow.down.right",
-                    value: "-\(s.batteryDrained)",
-                    tint: WatchTheme.drain,
-                    accessibilityLabel: "Dreno -\(s.batteryDrained)"
-                )
+                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: WatchTheme.charge)
+                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: WatchTheme.drain)
             }
             VStack(spacing: WatchTheme.Spacing.xs) {
-                deltaCapsule(
-                    symbol: "arrow.up.right",
-                    value: "+\(s.batteryCharged)",
-                    tint: WatchTheme.charge,
-                    accessibilityLabel: "Carga +\(s.batteryCharged)"
-                )
-                deltaCapsule(
-                    symbol: "arrow.down.right",
-                    value: "-\(s.batteryDrained)",
-                    tint: WatchTheme.drain,
-                    accessibilityLabel: "Dreno -\(s.batteryDrained)"
-                )
+                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: WatchTheme.charge)
+                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: WatchTheme.drain)
             }
         }
     }
 
-    private func deltaCapsule(
-        symbol: String,
-        value: String,
-        tint: Color,
-        accessibilityLabel: String
-    ) -> some View {
+    private func deltaCapsule(symbol: String, value: String, tint: Color) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.caption2.weight(.bold))
-                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(tint)
             Text(value)
                 .font(.system(.footnote, design: .rounded).weight(.bold))
                 .monospacedDigit()
-                .contentTransition(.numericText())
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .fixedSize()
@@ -203,36 +160,14 @@ struct WatchBatteryPageView: View {
             Capsule(style: .continuous)
                 .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
         )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
     }
 
     // MARK: - Confiança & Calibração
-
-    private func calibrationMicroPill(_ s: WatchSyncSnapshot) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "hourglass")
-                .font(.caption2.weight(.semibold))
-                .symbolRenderingMode(.hierarchical)
-            Text(s.calibrationProgressText ?? "Calibrando")
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundStyle(WatchTheme.drain)
-        .padding(.horizontal, WatchTheme.Spacing.m)
-        .padding(.vertical, 3)
-        .background(Capsule(style: .continuous).fill(WatchTheme.drain.opacity(0.18)))
-        .overlay(Capsule(style: .continuous).strokeBorder(WatchTheme.drain.opacity(0.36), lineWidth: WatchTheme.glassStrokeWidth))
-        .accessibilityIdentifier("watch.badge.calibrating")
-    }
 
     private func confidenceRow(_ s: WatchSyncSnapshot) -> some View {
         HStack(spacing: WatchTheme.Spacing.xs) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.caption2)
-                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(WatchTheme.sleep)
             Text(s.confidenceBadge)
                 .font(.caption2.weight(.semibold))
@@ -251,7 +186,6 @@ struct WatchBatteryPageView: View {
                 HStack(spacing: WatchTheme.Spacing.xs) {
                     Image(systemName: "hourglass")
                         .font(.caption2.weight(.semibold))
-                        .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(WatchTheme.drain)
                     Text(s.calibrationProgressText ?? "Calibrando")
                         .font(.caption2.weight(.bold))
@@ -264,11 +198,9 @@ struct WatchBatteryPageView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("watch.badge.calibratingDetail")
     }
 
-    // MARK: - Principais Fatores (Top 3)
+    // MARK: - Top 3 Fatores
 
     private func contributorsSection(_ contributors: [BatteryContributor]) -> some View {
         VStack(alignment: .leading, spacing: WatchTheme.Spacing.s) {
@@ -298,11 +230,9 @@ struct WatchBatteryPageView: View {
         let tint = c.pointsDelta >= 0 ? WatchTheme.charge : WatchTheme.low
         return HStack(alignment: .center, spacing: WatchTheme.Spacing.m) {
             ZStack {
-                Circle()
-                    .fill(tint.opacity(0.18))
+                Circle().fill(tint.opacity(0.18))
                 Image(systemName: c.symbolName)
                     .font(.caption2.weight(.semibold))
-                    .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(tint)
             }
             .frame(width: 22, height: 22)

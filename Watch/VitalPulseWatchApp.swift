@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// App nativo do Apple Watch (Fases B1/B2). Dados vêm exclusivamente do iPhone via WatchConnectivity;
-/// o check-in do pulso volta ao iPhone por `sendMessage` / `transferUserInfo`.
-/// Argumentos de lançamento (CI): `-useMockData`, `-watchPage <battery|vitals|stress|checkin>`,
+/// App nativo do Apple Watch (UI v2 — Tela Única Contínua + Drill-Down de Histórico + Stress 24h).
+/// Dados vêm exclusivamente do iPhone via WatchConnectivity; check-in volta por `sendMessage` / `transferUserInfo`.
+/// Argumentos de lançamento (CI): `-useMockData`,
+/// `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`,
 /// `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <hooper|save>` e
-/// `-watchDynamicType <xxxLarge|accessibility1|...>` (o `simctl ui content_size` não chega ao watchOS).
+/// `-watchDynamicType <xxxLarge|accessibility1|...>`.
 @main
 struct VitalPulseWatchApp: App {
     // Referência forte permanente ao WCSessionDelegate desde a subida do app.
@@ -12,7 +13,7 @@ struct VitalPulseWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchRootPagerView(initialPage: syncManager.initialPage)
+            WatchRootDashboardView(initialScreen: syncManager.initialScreen)
                 .environmentObject(syncManager)
                 .modifier(MockDynamicTypeOverride(size: syncManager.mockDynamicTypeSize))
         }

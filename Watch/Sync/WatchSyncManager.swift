@@ -3,20 +3,41 @@ import SwiftUI
 import WatchConnectivity
 import WatchKit
 
-/// Páginas verticais do app no pulso (`-watchPage <battery|vitals|stress|checkin>`).
-enum WatchPage: String, CaseIterable, Hashable, Identifiable, Sendable {
-    case battery
-    case vitals
-    case stress
+/// Telas e destinos determinísticos de lançamento para captura no CI (`-watchScreen <valor>`).
+enum WatchScreen: String, CaseIterable, Hashable, Identifiable, Sendable {
+    case dashboard
+    case monitor
+    case historySleep = "history_sleep"
+    case stressDetail = "stress_detail"
     case checkin
+    case batteryDetail = "battery_detail"
 
     var id: String { rawValue }
 
-    static func parse(from arguments: [String]) -> WatchPage? {
-        guard let flagIndex = arguments.firstIndex(of: "-watchPage") else { return nil }
-        let valueIndex = arguments.index(after: flagIndex)
-        guard valueIndex < arguments.endIndex else { return nil }
-        return WatchPage(rawValue: arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    static func parse(from arguments: [String]) -> WatchScreen? {
+        if let flagIndex = arguments.firstIndex(of: "-watchScreen") {
+            let valueIndex = arguments.index(after: flagIndex)
+            if valueIndex < arguments.endIndex {
+                let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if let parsed = WatchScreen(rawValue: raw) {
+                    return parsed
+                }
+            }
+        }
+        // Fallback legado para `-watchPage`
+        if let flagIndex = arguments.firstIndex(of: "-watchPage") {
+            let valueIndex = arguments.index(after: flagIndex)
+            if valueIndex < arguments.endIndex {
+                switch arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+                case "battery": return .dashboard
+                case "vitals": return .monitor
+                case "stress": return .stressDetail
+                case "checkin": return .checkin
+                default: break
+                }
+            }
+        }
+        return nil
     }
 }
 
@@ -82,7 +103,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var pendingCheckIn: WatchCheckInPayload?
 
     let isMockMode: Bool
-    let initialPage: WatchPage
+    let initialScreen: WatchScreen
     let mockEdgeState: WatchMockEdgeState
     /// `-watchDynamicType <tamanho>` (apenas `-useMockData`): Dynamic Type determinístico no CI.
     let mockDynamicTypeSize: DynamicTypeSize?
@@ -118,7 +139,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     ) {
         let mockMode = arguments.contains("-useMockData")
         self.isMockMode = mockMode
-        self.initialPage = WatchPage.parse(from: arguments) ?? .battery
+        self.initialScreen = WatchScreen.parse(from: arguments) ?? .dashboard
         self.mockEdgeState = mockMode ? WatchMockEdgeState.parse(from: arguments) : .standard
         self.mockDynamicTypeSize = mockMode ? Self.parseDynamicTypeSize(from: arguments) : nil
         let resolvedCacheURL = cacheURL ?? Self.defaultCacheURL

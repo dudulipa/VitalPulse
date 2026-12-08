@@ -100,6 +100,148 @@ struct WatchRadarCell: Sendable, Codable, Equatable, Identifiable {
     }
 }
 
+/// Tendência compacta de uma métrica em uma janela temporal (3d, 7d, 14d, 30d, 60d).
+struct WatchMetricTrendDelta: Sendable, Codable, Equatable, Identifiable {
+    static let directionUp = "up"
+    static let directionFlat = "flat"
+    static let directionDown = "down"
+
+    let windowLabel: String
+    let deltaText: String
+    /// `"up"` / `"flat"` / `"down"`.
+    let directionRaw: String
+    /// `true` = favorável, `false` = desfavorável, `nil` = neutro/estável.
+    let isPositive: Bool?
+
+    var id: String { windowLabel }
+
+    init(
+        windowLabel: String,
+        deltaText: String,
+        directionRaw: String,
+        isPositive: Bool? = nil
+    ) {
+        self.windowLabel = windowLabel
+        self.deltaText = deltaText
+        let normalized = directionRaw.lowercased()
+        if normalized == Self.directionUp || normalized == Self.directionDown {
+            self.directionRaw = normalized
+        } else {
+            self.directionRaw = Self.directionFlat
+        }
+        self.isPositive = isPositive
+    }
+
+    enum CodingKeys: String, CodingKey { case windowLabel, deltaText, directionRaw, isPositive }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            windowLabel: try c.decodeIfPresent(String.self, forKey: .windowLabel) ?? "",
+            deltaText: try c.decodeIfPresent(String.self, forKey: .deltaText) ?? "--",
+            directionRaw: try c.decodeIfPresent(String.self, forKey: .directionRaw) ?? Self.directionFlat,
+            isPositive: try c.decodeIfPresent(Bool.self, forKey: .isPositive)
+        )
+    }
+}
+
+/// Resumo histórico compacto (14 dias + faixa pessoal + até 5 tendências) para drill-down no Watch.
+struct WatchMetricHistory: Sendable, Codable, Equatable, Identifiable {
+    static let sleepID = "sleep"
+    static let hrvID = "hrv"
+    static let restingHRID = "restingHR"
+    static let respiratoryRateID = "respiratoryRate"
+    static let wristTempID = "wristTemp"
+    static let batteryID = "battery"
+    static let stressID = "stress"
+
+    static let toneOptimal = "optimal"
+    static let toneNormal = "normal"
+    static let toneWarning = "warning"
+    static let toneNeutral = "neutral"
+
+    static let maxRecentPoints = 14
+    static let maxTrends = 5
+
+    let metricID: String
+    let title: String
+    let unit: String
+    let currentDisplayValue: String
+    let statusText: String
+    /// `"optimal"` / `"normal"` / `"warning"` / `"neutral"`.
+    let statusToneRaw: String
+    /// Últimos 14 dias cronológicos (mais antigo → hoje).
+    let recentPoints: [Double?]
+    let baselineMin: Double?
+    let baselineMax: Double?
+    let rangeDisplayText: String?
+    /// Até 5 janelas: 3 dias, 7 dias, 14 dias, 30 dias, 60 dias.
+    let trends: [WatchMetricTrendDelta]
+
+    var id: String { metricID }
+
+    init(
+        metricID: String,
+        title: String,
+        unit: String,
+        currentDisplayValue: String,
+        statusText: String,
+        statusToneRaw: String,
+        recentPoints: [Double?],
+        baselineMin: Double? = nil,
+        baselineMax: Double? = nil,
+        rangeDisplayText: String? = nil,
+        trends: [WatchMetricTrendDelta] = []
+    ) {
+        self.metricID = metricID
+        self.title = title
+        self.unit = unit
+        self.currentDisplayValue = currentDisplayValue
+        self.statusText = statusText
+        let tone = statusToneRaw.lowercased()
+        switch tone {
+        case Self.toneOptimal, Self.toneNormal, Self.toneWarning, Self.toneNeutral:
+            self.statusToneRaw = tone
+        default:
+            self.statusToneRaw = Self.toneNeutral
+        }
+        let places = (metricID == Self.sleepID || metricID == Self.wristTempID) ? 2 : 1
+        self.recentPoints = Array(recentPoints.suffix(Self.maxRecentPoints)).map { Self.roundOptional($0, places: places) }
+        self.baselineMin = Self.roundOptional(baselineMin, places: places)
+        self.baselineMax = Self.roundOptional(baselineMax, places: places)
+        self.rangeDisplayText = rangeDisplayText
+        self.trends = Array(trends.prefix(Self.maxTrends))
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case metricID, title, unit, currentDisplayValue, statusText, statusToneRaw
+        case recentPoints, baselineMin, baselineMax, rangeDisplayText, trends
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            metricID: try c.decodeIfPresent(String.self, forKey: .metricID) ?? "",
+            title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
+            unit: try c.decodeIfPresent(String.self, forKey: .unit) ?? "",
+            currentDisplayValue: try c.decodeIfPresent(String.self, forKey: .currentDisplayValue) ?? "--",
+            statusText: try c.decodeIfPresent(String.self, forKey: .statusText) ?? "Sem leitura",
+            statusToneRaw: try c.decodeIfPresent(String.self, forKey: .statusToneRaw) ?? Self.toneNeutral,
+            recentPoints: try c.decodeIfPresent([Double?].self, forKey: .recentPoints) ?? [],
+            baselineMin: try c.decodeIfPresent(Double.self, forKey: .baselineMin),
+            baselineMax: try c.decodeIfPresent(Double.self, forKey: .baselineMax),
+            rangeDisplayText: try c.decodeIfPresent(String.self, forKey: .rangeDisplayText),
+            trends: try c.decodeIfPresent([WatchMetricTrendDelta].self, forKey: .trends) ?? []
+        )
+    }
+
+    private static func roundOptional(_ value: Double?, places: Int) -> Double? {
+        guard let value, value.isFinite else { return nil }
+        let factor = pow(10.0, Double(places))
+        return (value * factor).rounded() / factor
+    }
+}
+
 struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     static let currentSchemaVersion = 1
     /// Orçamento rígido do `updateApplicationContext` (muito abaixo do teto ~65,5 KB do watchOS).
@@ -142,6 +284,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     var nocturnalLowestHRBpm: Double?
     var respiratoryRateBrpm: Double?
     var wristTempDeltaCelsius: Double?
+    /// Temperatura absoluta do pulso em °C quando disponível (opcional, retrocompatível).
+    var wristTempCelsius: Double?
 
     // Radar Fisiológico 2×2
     var radarStatusIsElevated: Bool
@@ -160,6 +304,9 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     var selectedTagIDs: [String]
     var hooperCheckIn: HooperCheckIn?
     var journalUpdatedAt: Date?
+
+    // UI v2 — resumos históricos compactos (14 dias + tendências) para drill-down no Watch
+    var metricHistories: [WatchMetricHistory]?
 
     init(
         dayKey: String,
@@ -184,6 +331,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         nocturnalLowestHRBpm: Double? = nil,
         respiratoryRateBrpm: Double? = nil,
         wristTempDeltaCelsius: Double? = nil,
+        wristTempCelsius: Double? = nil,
         radarStatusIsElevated: Bool = false,
         radarConsecutiveNights: Int = 0,
         radarHeadline: String? = nil,
@@ -195,7 +343,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         compactStressBlocks: [CompactStressPoint] = [],
         selectedTagIDs: [String] = [],
         hooperCheckIn: HooperCheckIn? = nil,
-        journalUpdatedAt: Date? = nil
+        journalUpdatedAt: Date? = nil,
+        metricHistories: [WatchMetricHistory]? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.dayKey = dayKey
@@ -220,6 +369,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.nocturnalLowestHRBpm = Self.rounded(nocturnalLowestHRBpm)
         self.respiratoryRateBrpm = Self.rounded(respiratoryRateBrpm)
         self.wristTempDeltaCelsius = Self.rounded(wristTempDeltaCelsius, places: 2)
+        self.wristTempCelsius = Self.rounded(wristTempCelsius, places: 1)
         self.radarStatusIsElevated = radarStatusIsElevated
         self.radarConsecutiveNights = max(0, radarConsecutiveNights)
         self.radarHeadline = radarHeadline
@@ -232,6 +382,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.selectedTagIDs = selectedTagIDs
         self.hooperCheckIn = (hooperCheckIn?.isEmpty ?? true) ? nil : hooperCheckIn
         self.journalUpdatedAt = journalUpdatedAt
+        self.metricHistories = metricHistories.map { Array($0.prefix(7)) }
     }
 
     // MARK: Codable tolerante (decodeIfPresent em todos os campos)
@@ -241,10 +392,11 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         case batteryLevel, batteryCharged, batteryDrained, confidenceBadge, isCalibrating
         case calibrationProgressText, topContributors, compactBatterySeries
         case sleepScore, formattedSleepDuration, hrvLabel, hrvValueMs, hrvStatusLabel
-        case restingHRBpm, nocturnalLowestHRBpm, respiratoryRateBrpm, wristTempDeltaCelsius
+        case restingHRBpm, nocturnalLowestHRBpm, respiratoryRateBrpm, wristTempDeltaCelsius, wristTempCelsius
         case radarStatusIsElevated, radarConsecutiveNights, radarHeadline, radarCells
         case currentStress, averageStress, highestStress, epocActive, compactStressBlocks
         case selectedTagIDs, hooperCheckIn, journalUpdatedAt
+        case metricHistories
     }
 
     init(from decoder: Decoder) throws {
@@ -273,6 +425,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
             nocturnalLowestHRBpm: try c.decodeIfPresent(Double.self, forKey: .nocturnalLowestHRBpm),
             respiratoryRateBrpm: try c.decodeIfPresent(Double.self, forKey: .respiratoryRateBrpm),
             wristTempDeltaCelsius: try c.decodeIfPresent(Double.self, forKey: .wristTempDeltaCelsius),
+            wristTempCelsius: try c.decodeIfPresent(Double.self, forKey: .wristTempCelsius),
             radarStatusIsElevated: try c.decodeIfPresent(Bool.self, forKey: .radarStatusIsElevated) ?? false,
             radarConsecutiveNights: try c.decodeIfPresent(Int.self, forKey: .radarConsecutiveNights) ?? 0,
             radarHeadline: try c.decodeIfPresent(String.self, forKey: .radarHeadline),
@@ -284,7 +437,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
             compactStressBlocks: try c.decodeIfPresent([CompactStressPoint].self, forKey: .compactStressBlocks) ?? [],
             selectedTagIDs: try c.decodeIfPresent([String].self, forKey: .selectedTagIDs) ?? [],
             hooperCheckIn: try c.decodeIfPresent(HooperCheckIn.self, forKey: .hooperCheckIn),
-            journalUpdatedAt: try c.decodeIfPresent(Date.self, forKey: .journalUpdatedAt)
+            journalUpdatedAt: try c.decodeIfPresent(Date.self, forKey: .journalUpdatedAt),
+            metricHistories: try c.decodeIfPresent([WatchMetricHistory].self, forKey: .metricHistories)
         )
         // Preserva a versão recebida (permite ao Watch detectar payloads mais novos).
         self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
@@ -339,6 +493,10 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
 
     var stressRangeIsEmpty: Bool { compactStressBlocks.allSatisfy { $0.value == nil } }
 
+    func history(for metricID: String) -> WatchMetricHistory? {
+        metricHistories?.first { $0.metricID == metricID }
+    }
+
     private static func rounded(_ value: Double?, places: Int = 1) -> Double? {
         guard let value, value.isFinite else { return nil }
         let factor = pow(10.0, Double(places))
@@ -364,6 +522,7 @@ extension WatchSyncSnapshot {
         journalEntry: DailyJournalEntry?,
         hasBiometricData: Bool,
         themeAccentModeRaw: String?,
+        historySamples: [DailyBaselineSample] = [],
         generatedAt: Date = Date(),
         calendar: Calendar = .current
     ) -> WatchSyncSnapshot {
@@ -389,8 +548,9 @@ extension WatchSyncSnapshot {
 
         let nocturnalHR = night?.nightLowest30mHRBpm ?? raw?.sleepHeartRateAvgBpm
         let respiratory = raw?.respiratoryRateSummary.avg
+        let wristTempAbs = raw?.wristTemperatureCelsius
         let wristDelta: Double? = {
-            guard let temp = raw?.wristTemperatureCelsius,
+            guard let temp = wristTempAbs,
                   let mean = summary.baselines.recoveryBaselines.wristTemperature60Mean else { return nil }
             return temp - mean
         }()
@@ -412,6 +572,22 @@ extension WatchSyncSnapshot {
         let stress = summary.stress
         let latestStressBlock = stress.fiveMinuteBlocks.last { $0.avgHeartRateBpm != nil }
         let epocActive = (latestStressBlock?.epocBufferBpm ?? 0) > 0.5
+
+        let histories = buildMetricHistories(
+            summary: summary,
+            raw: raw,
+            hrvLabel: hrvLabel,
+            hrvValue: hrvValue,
+            hrvStatus: hrvStatus,
+            nocturnalHR: nocturnalHR,
+            respiratory: respiratory,
+            wristTempAbs: wristTempAbs,
+            wristDelta: wristDelta,
+            hasBiometricData: hasBiometricData,
+            historySamples: historySamples,
+            dayStart: dayStart,
+            calendar: calendar
+        )
 
         return WatchSyncSnapshot(
             dayKey: summary.dayKey,
@@ -438,6 +614,7 @@ extension WatchSyncSnapshot {
             nocturnalLowestHRBpm: nocturnalHR,
             respiratoryRateBrpm: respiratory,
             wristTempDeltaCelsius: wristDelta,
+            wristTempCelsius: wristTempAbs,
             radarStatusIsElevated: radar.status.isElevated,
             radarConsecutiveNights: radar.consecutiveElevatedNights,
             radarHeadline: radar.headline,
@@ -449,8 +626,443 @@ extension WatchSyncSnapshot {
             compactStressBlocks: compactStressBlocks(from: stress.blocks, dayStart: dayStart),
             selectedTagIDs: journalEntry?.selectedTagIDs ?? [],
             hooperCheckIn: journalEntry?.hooperCheckIn,
-            journalUpdatedAt: journalEntry?.updatedAt
+            journalUpdatedAt: journalEntry?.updatedAt,
+            metricHistories: histories
         )
+    }
+
+    // MARK: - Construção dos históricos compactos (UI v2 — 14d + 5 tendências)
+
+    static func buildMetricHistories(
+        summary: ComputedDaySummary,
+        raw: RawDayMetrics?,
+        hrvLabel: String,
+        hrvValue: Double?,
+        hrvStatus: String,
+        nocturnalHR: Double?,
+        respiratory: Double?,
+        wristTempAbs: Double?,
+        wristDelta: Double?,
+        hasBiometricData: Bool,
+        historySamples: [DailyBaselineSample],
+        dayStart: Date,
+        calendar: Calendar
+    ) -> [WatchMetricHistory] {
+        let pastByKey: [String: DailyBaselineSample] = Dictionary(
+            historySamples.map { ($0.dayKey, $0) },
+            uniquingKeysWith: { _, latest in latest }
+        )
+
+        // 60 dias anteriores ao dia atual + hoje (índice 0 = -60d ... último = hoje).
+        let past60Keys: [String] = stride(from: 60, through: 1, by: -1).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { return nil }
+            return DayKey.string(for: date, calendar: calendar)
+        }
+        let recent13Keys = Array(past60Keys.suffix(WatchMetricHistory.maxRecentPoints - 1))
+
+        let baselines = summary.baselines
+        let rec = baselines.recoveryBaselines
+        let isRMSSD = hrvLabel == rmssdLabel
+
+        // 1. Sono (em horas no gráfico, texto "Xh YYm")
+        let todaySleepHours: Double? = summary.sleepScore.totalAsleepMinutes > 0
+            ? Double(summary.sleepScore.totalAsleepMinutes) / 60.0
+            : nil
+        let sleepRecent = recent13Keys.map { key -> Double? in
+            guard let mins = pastByKey[key]?.totalSleepMinutes, mins > 0 else { return nil }
+            return Double(mins) / 60.0
+        } + [todaySleepHours]
+        let sleepPast60 = past60Keys.map { key -> Double? in
+            guard let mins = pastByKey[key]?.totalSleepMinutes, mins > 0 else { return nil }
+            return Double(mins) / 60.0
+        }
+        let sleepMinH = baselines.sleepMinutes.lowerBound.map { $0 / 60.0 }
+            ?? rec.sleepDuration60Mean.flatMap { mean in rec.sleepDuration60StdDev.map { max(3.5, (mean - $0) / 60.0) } }
+        let sleepMaxH = baselines.sleepMinutes.upperBound.map { $0 / 60.0 }
+            ?? rec.sleepDuration60Mean.flatMap { mean in rec.sleepDuration60StdDev.map { min(11.0, (mean + $0) / 60.0) } }
+        let sleepRangeText: String? = {
+            guard let lo = sleepMinH, let hi = sleepMaxH else { return nil }
+            let loMin = Int((lo * 60.0).rounded())
+            let hiMin = Int((hi * 60.0).rounded())
+            return "\(formatDuration(minutes: loMin))–\(formatDuration(minutes: hiMin))"
+        }()
+        let (sleepStatusText, sleepTone) = statusDisplay(
+            value: todaySleepHours,
+            lower: sleepMinH,
+            upper: sleepMaxH,
+            higherIsBetter: true,
+            fallbackStatus: baselines.sleepMinutes.status
+        )
+        let sleepHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.sleepID,
+            title: "Sono",
+            unit: "h",
+            currentDisplayValue: todaySleepHours != nil
+                ? formatDuration(minutes: summary.sleepScore.totalAsleepMinutes)
+                : "--",
+            statusText: sleepStatusText,
+            statusToneRaw: sleepTone,
+            recentPoints: sleepRecent,
+            baselineMin: sleepMinH,
+            baselineMax: sleepMaxH,
+            rangeDisplayText: sleepRangeText,
+            trends: computeTrends(
+                todayValue: todaySleepHours,
+                past60Values: sleepPast60,
+                flatThreshold: 0.08,
+                higherIsBetter: true,
+                formatDelta: Self.formatSleepDelta
+            )
+        )
+
+        // 2. VFC (explicitamente RMSSD ou SDNN)
+        let hrvExtractor: (DailyBaselineSample) -> Double? = { sample in
+            if isRMSSD {
+                return sample.nightLnRMSSD.map { exp($0) }
+            }
+            if let ln = sample.nightLnSDNN { return exp(ln) }
+            return sample.hrvSdnAvgMs
+        }
+        let hrvRecent = recent13Keys.map { pastByKey[$0].flatMap(hrvExtractor) } + [hrvValue]
+        let hrvPast60 = past60Keys.map { pastByKey[$0].flatMap(hrvExtractor) }
+        let hrvMin: Double? = {
+            if isRMSSD {
+                if let lo = rec.rmssdSWCLowerMs { return lo }
+                if let mean = rec.rmssdPosteriorMeanLn, let sd = rec.rmssdPosteriorStdLn { return exp(mean - sd) }
+                return nil
+            }
+            if let lo = rec.sdnnSWCLowerMs { return lo }
+            if let mean = rec.sdnnPosteriorMeanLn, let sd = rec.sdnnPosteriorStdLn { return exp(mean - sd) }
+            return baselines.hrvSdnnMs.lowerBound
+        }()
+        let hrvMax: Double? = {
+            if isRMSSD {
+                if let hi = rec.rmssdSWCUpperMs { return hi }
+                if let mean = rec.rmssdPosteriorMeanLn, let sd = rec.rmssdPosteriorStdLn { return exp(mean + sd) }
+                return nil
+            }
+            if let hi = rec.sdnnSWCUpperMs { return hi }
+            if let mean = rec.sdnnPosteriorMeanLn, let sd = rec.sdnnPosteriorStdLn { return exp(mean + sd) }
+            return baselines.hrvSdnnMs.upperBound
+        }()
+        let hrvRangeText = rangeText(min: hrvMin, max: hrvMax, format: "%.0f", unit: " ms")
+        let hrvTone: String = {
+            guard hrvValue != nil else { return WatchMetricHistory.toneNeutral }
+            let low = hrvStatus.lowercased()
+            if low.contains("acima") { return WatchMetricHistory.toneOptimal }
+            if low.contains("abaixo") || low.contains("fora") { return WatchMetricHistory.toneWarning }
+            if low.contains("calibr") { return WatchMetricHistory.toneNeutral }
+            return WatchMetricHistory.toneNormal
+        }()
+        let hrvHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.hrvID,
+            title: hrvLabel,
+            unit: "ms",
+            currentDisplayValue: hrvValue.map { String(format: "%.1f ms", $0) } ?? "--",
+            statusText: hrvStatus,
+            statusToneRaw: hrvTone,
+            recentPoints: hrvRecent,
+            baselineMin: hrvMin,
+            baselineMax: hrvMax,
+            rangeDisplayText: hrvRangeText,
+            trends: computeTrends(
+                todayValue: hrvValue,
+                past60Values: hrvPast60,
+                flatThreshold: 1.5,
+                higherIsBetter: true,
+                formatDelta: { String(format: "%+.0f ms", $0) }
+            )
+        )
+
+        // 3. FC Noturna
+        let hrExtractor: (DailyBaselineSample) -> Double? = {
+            $0.nightLowest30mHRBpm ?? $0.sleepHeartRateAvgBpm ?? $0.restingHeartRateBpm
+        }
+        let hrRecent = recent13Keys.map { pastByKey[$0].flatMap(hrExtractor) } + [nocturnalHR]
+        let hrPast60 = past60Keys.map { pastByKey[$0].flatMap(hrExtractor) }
+        let hrMin = rec.rhr60Mean.flatMap { m in rec.rhr60StdDev.map { m - $0 } }
+            ?? baselines.sleepHeartRateBpm.lowerBound
+            ?? baselines.restingHeartRateBpm.lowerBound
+        let hrMax = rec.rhr60Mean.flatMap { m in rec.rhr60StdDev.map { m + $0 } }
+            ?? baselines.sleepHeartRateBpm.upperBound
+            ?? baselines.restingHeartRateBpm.upperBound
+        let (hrStatus, hrTone) = statusDisplay(
+            value: nocturnalHR,
+            lower: hrMin,
+            upper: hrMax,
+            higherIsBetter: false,
+            fallbackStatus: baselines.sleepHeartRateBpm.status
+        )
+        let hrHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.restingHRID,
+            title: "FC Noturna",
+            unit: "bpm",
+            currentDisplayValue: nocturnalHR.map { String(format: "%.1f bpm", $0) } ?? "--",
+            statusText: hrStatus,
+            statusToneRaw: hrTone,
+            recentPoints: hrRecent,
+            baselineMin: hrMin,
+            baselineMax: hrMax,
+            rangeDisplayText: rangeText(min: hrMin, max: hrMax, format: "%.0f", unit: " bpm"),
+            trends: computeTrends(
+                todayValue: nocturnalHR,
+                past60Values: hrPast60,
+                flatThreshold: 0.8,
+                higherIsBetter: false,
+                formatDelta: { String(format: "%+.1f bpm", $0) }
+            )
+        )
+
+        // 4. Frequência Respiratória
+        let respRecent = recent13Keys.map { pastByKey[$0]?.respiratoryRateAvg } + [respiratory]
+        let respPast60 = past60Keys.map { pastByKey[$0]?.respiratoryRateAvg }
+        let respMin = rec.respiratoryRate60Mean.flatMap { m in rec.respiratoryRate60StdDev.map { m - $0 } }
+            ?? baselines.respiratoryRate.lowerBound
+        let respMax = rec.respiratoryRate60Mean.flatMap { m in rec.respiratoryRate60StdDev.map { m + $0 } }
+            ?? baselines.respiratoryRate.upperBound
+        let (respStatus, respTone) = statusDisplay(
+            value: respiratory,
+            lower: respMin,
+            upper: respMax,
+            higherIsBetter: nil,
+            fallbackStatus: baselines.respiratoryRate.status
+        )
+        let respHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.respiratoryRateID,
+            title: "Resp.",
+            unit: "rpm",
+            currentDisplayValue: respiratory.map { String(format: "%.1f rpm", $0) } ?? "--",
+            statusText: respStatus,
+            statusToneRaw: respTone,
+            recentPoints: respRecent,
+            baselineMin: respMin,
+            baselineMax: respMax,
+            rangeDisplayText: rangeText(min: respMin, max: respMax, format: "%.1f", unit: ""),
+            trends: computeTrends(
+                todayValue: respiratory,
+                past60Values: respPast60,
+                flatThreshold: 0.15,
+                higherIsBetter: nil,
+                formatDelta: { String(format: "%+.1f rpm", $0) }
+            )
+        )
+
+        // 5. Temperatura do Pulso
+        let tempRecent = recent13Keys.map { pastByKey[$0]?.wristTemperatureCelsius } + [wristTempAbs]
+        let tempPast60 = past60Keys.map { pastByKey[$0]?.wristTemperatureCelsius }
+        let tempMin = rec.wristTemperature60Mean.flatMap { m in rec.wristTemperature60StdDev.map { m - $0 } }
+            ?? baselines.wristTemperatureCelsius.lowerBound
+        let tempMax = rec.wristTemperature60Mean.flatMap { m in rec.wristTemperature60StdDev.map { m + $0 } }
+            ?? baselines.wristTemperatureCelsius.upperBound
+        let tempDisplay: String = {
+            if let absTemp = wristTempAbs { return String(format: "%.1f °C", absTemp) }
+            if let delta = wristDelta { return String(format: "%+.1f °C", delta) }
+            return "--"
+        }()
+        let (tempStatus, tempTone) = statusDisplay(
+            value: wristTempAbs,
+            lower: tempMin,
+            upper: tempMax,
+            higherIsBetter: nil,
+            fallbackStatus: baselines.wristTemperatureCelsius.status
+        )
+        let tempHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.wristTempID,
+            title: "Temp.",
+            unit: "°C",
+            currentDisplayValue: tempDisplay,
+            statusText: tempStatus,
+            statusToneRaw: tempTone,
+            recentPoints: tempRecent,
+            baselineMin: tempMin,
+            baselineMax: tempMax,
+            rangeDisplayText: rangeText(min: tempMin, max: tempMax, format: "%.1f", unit: ""),
+            trends: computeTrends(
+                todayValue: wristTempAbs,
+                past60Values: tempPast60,
+                flatThreshold: 0.08,
+                higherIsBetter: nil,
+                formatDelta: { String(format: "%+.1f°C", $0) }
+            )
+        )
+
+        // 6. Bateria Corporal
+        let todayBattery: Double? = hasBiometricData ? Double(summary.bodyBattery.left) : nil
+        let batteryRecent = recent13Keys.map { key -> Double? in
+            guard let level = pastByKey[key]?.bodyBatteryLeft ?? pastByKey[key]?.batteryEndOfDay else { return nil }
+            return Double(level)
+        } + [todayBattery]
+        let batteryPast60 = past60Keys.map { key -> Double? in
+            guard let level = pastByKey[key]?.bodyBatteryLeft ?? pastByKey[key]?.batteryEndOfDay else { return nil }
+            return Double(level)
+        }
+        let batteryTone: String = {
+            guard hasBiometricData else { return WatchMetricHistory.toneNeutral }
+            if summary.bodyBattery.left >= 70 { return WatchMetricHistory.toneOptimal }
+            if summary.bodyBattery.left >= 40 { return WatchMetricHistory.toneNormal }
+            return WatchMetricHistory.toneWarning
+        }()
+        let batteryStatus: String = {
+            guard hasBiometricData else { return "Sem leitura" }
+            if summary.bodyBattery.left >= 70 { return "Pronto" }
+            if summary.bodyBattery.left >= 40 { return "Moderada" }
+            return "Recuperar"
+        }()
+        let batteryHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.batteryID,
+            title: "Bateria",
+            unit: "pts",
+            currentDisplayValue: hasBiometricData ? "\(summary.bodyBattery.left)" : "--",
+            statusText: batteryStatus,
+            statusToneRaw: batteryTone,
+            recentPoints: batteryRecent,
+            baselineMin: 50,
+            baselineMax: 85,
+            rangeDisplayText: "50–85",
+            trends: computeTrends(
+                todayValue: todayBattery,
+                past60Values: batteryPast60,
+                flatThreshold: 2.0,
+                higherIsBetter: true,
+                formatDelta: { String(format: "%+.0f pts", $0) }
+            )
+        )
+
+        // 7. Stress (resumo histórico)
+        let todayStress: Double? = summary.stress.average.map(Double.init) ?? summary.stress.current.map(Double.init)
+        let stressRecent = recent13Keys.map { pastByKey[$0]?.stressAverage } + [todayStress]
+        let stressPast60 = past60Keys.map { pastByKey[$0]?.stressAverage }
+        let stressTone: String = {
+            guard let val = summary.stress.current ?? summary.stress.average else { return WatchMetricHistory.toneNeutral }
+            if val <= 25 { return WatchMetricHistory.toneOptimal }
+            if val <= 50 { return WatchMetricHistory.toneNormal }
+            return WatchMetricHistory.toneWarning
+        }()
+        let stressStatus: String = {
+            guard let val = summary.stress.current ?? summary.stress.average else { return "Sem leitura" }
+            switch val {
+            case ..<26: return "Repouso"
+            case 26..<51: return "Baixo"
+            case 51..<76: return "Moderado"
+            default: return "Alto"
+            }
+        }()
+        let stressHistory = WatchMetricHistory(
+            metricID: WatchMetricHistory.stressID,
+            title: "Stress",
+            unit: "pts",
+            currentDisplayValue: (summary.stress.current ?? summary.stress.average).map(String.init) ?? "--",
+            statusText: stressStatus,
+            statusToneRaw: stressTone,
+            recentPoints: stressRecent,
+            baselineMin: 10,
+            baselineMax: 45,
+            rangeDisplayText: "10–45",
+            trends: computeTrends(
+                todayValue: todayStress,
+                past60Values: stressPast60,
+                flatThreshold: 2.0,
+                higherIsBetter: false,
+                formatDelta: { String(format: "%+.0f pts", $0) }
+            )
+        )
+
+        return [sleepHistory, hrvHistory, hrHistory, respHistory, tempHistory, batteryHistory, stressHistory]
+    }
+
+    private static func computeTrends(
+        todayValue: Double?,
+        past60Values: [Double?],
+        flatThreshold: Double,
+        higherIsBetter: Bool?,
+        formatDelta: (Double) -> String
+    ) -> [WatchMetricTrendDelta] {
+        let windows: [(days: Int, label: String)] = [
+            (3, "3 dias"),
+            (7, "7 dias"),
+            (14, "14 dias"),
+            (30, "30 dias"),
+            (60, "60 dias")
+        ]
+        return windows.map { window in
+            let slice = past60Values.suffix(window.days).compactMap { $0 }.filter(\.isFinite)
+            guard let today = todayValue, today.isFinite, !slice.isEmpty else {
+                return WatchMetricTrendDelta(
+                    windowLabel: window.label,
+                    deltaText: "--",
+                    directionRaw: WatchMetricTrendDelta.directionFlat,
+                    isPositive: nil
+                )
+            }
+            let mean = slice.reduce(0.0, +) / Double(slice.count)
+            let delta = today - mean
+            if abs(delta) < flatThreshold {
+                return WatchMetricTrendDelta(
+                    windowLabel: window.label,
+                    deltaText: formatDelta(0),
+                    directionRaw: WatchMetricTrendDelta.directionFlat,
+                    isPositive: nil
+                )
+            }
+            let isUp = delta > 0
+            let direction = isUp ? WatchMetricTrendDelta.directionUp : WatchMetricTrendDelta.directionDown
+            let positive: Bool? = higherIsBetter.map { $0 ? isUp : !isUp }
+            return WatchMetricTrendDelta(
+                windowLabel: window.label,
+                deltaText: formatDelta(delta),
+                directionRaw: direction,
+                isPositive: positive
+            )
+        }
+    }
+
+    private static func formatSleepDelta(_ deltaHours: Double) -> String {
+        let totalMinutes = Int((deltaHours * 60.0).rounded())
+        if totalMinutes == 0 { return "0m" }
+        let sign = totalMinutes > 0 ? "+" : "-"
+        let absMins = abs(totalMinutes)
+        if absMins < 60 {
+            return "\(sign)\(absMins)m"
+        }
+        return "\(sign)\(formatDuration(minutes: absMins))"
+    }
+
+    private static func rangeText(min lo: Double?, max hi: Double?, format: String, unit: String) -> String? {
+        guard let lo, let hi, lo.isFinite, hi.isFinite else { return nil }
+        return "\(String(format: format, lo))–\(String(format: format, hi))\(unit)"
+    }
+
+    private static func statusDisplay(
+        value: Double?,
+        lower: Double?,
+        upper: Double?,
+        higherIsBetter: Bool?,
+        fallbackStatus: MetricStatus
+    ) -> (text: String, tone: String) {
+        guard let value, value.isFinite else {
+            return ("Sem leitura", WatchMetricHistory.toneNeutral)
+        }
+        if let lo = lower, let hi = upper, lo.isFinite, hi.isFinite {
+            if value > hi {
+                if higherIsBetter == true {
+                    return ("Acima do normal", WatchMetricHistory.toneOptimal)
+                }
+                return ("Acima do normal", WatchMetricHistory.toneWarning)
+            }
+            if value < lo {
+                if higherIsBetter == false {
+                    return ("Abaixo da faixa", WatchMetricHistory.toneOptimal)
+                }
+                return ("Atenção", WatchMetricHistory.toneWarning)
+            }
+            return ("Na faixa", WatchMetricHistory.toneNormal)
+        }
+        switch fallbackStatus {
+        case .optimal: return ("Ótimo", WatchMetricHistory.toneOptimal)
+        case .normal: return ("Na faixa", WatchMetricHistory.toneNormal)
+        case .low, .high: return ("Atenção", WatchMetricHistory.toneWarning)
+        case .insufficientData: return ("Calibrando", WatchMetricHistory.toneNeutral)
+        }
     }
 
     static func makeRadarCells(
@@ -680,6 +1292,8 @@ extension WatchSyncSnapshot {
             deviatingMarkers: markers
         )
 
+        let histories = mockMetricHistories()
+
         return WatchSyncSnapshot(
             dayKey: DayKey.string(for: dayStart, calendar: calendar),
             generatedAt: generatedAt,
@@ -703,6 +1317,7 @@ extension WatchSyncSnapshot {
             nocturnalLowestHRBpm: 49,
             respiratoryRateBrpm: 14.2,
             wristTempDeltaCelsius: 0.4,
+            wristTempCelsius: 36.1,
             radarStatusIsElevated: false,
             radarConsecutiveNights: 0,
             radarHeadline: nil,
@@ -714,8 +1329,147 @@ extension WatchSyncSnapshot {
             compactStressBlocks: stress,
             selectedTagIDs: ["hydration_ok", "stretching_mobility"],
             hooperCheckIn: HooperCheckIn(fatigue: 3, stress: 2, soreness: 3, sleepQuality: 2),
-            journalUpdatedAt: generatedAt
+            journalUpdatedAt: generatedAt,
+            metricHistories: histories
         )
+    }
+
+    static func mockMetricHistories() -> [WatchMetricHistory] {
+        [
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.sleepID,
+                title: "Sono",
+                unit: "h",
+                currentDisplayValue: formatDuration(minutes: 452),
+                statusText: "Na faixa",
+                statusToneRaw: WatchMetricHistory.toneNormal,
+                recentPoints: [6.8, 7.1, 7.4, 6.5, 7.2, 7.8, 7.0, 6.9, 7.5, 7.1, 6.7, 7.3, 7.2, 7.53],
+                baselineMin: 6.67,
+                baselineMax: 7.83,
+                rangeDisplayText: "6h 40m–7h 50m",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+23m", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+18m", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+14m", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+9m", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "-4m", directionRaw: "flat", isPositive: nil)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.hrvID,
+                title: rmssdLabel,
+                unit: "ms",
+                currentDisplayValue: "52.4 ms",
+                statusText: "Na faixa",
+                statusToneRaw: WatchMetricHistory.toneNormal,
+                recentPoints: [46.2, 49.0, 51.5, 44.8, 48.3, 54.0, 50.2, 47.6, 53.1, 51.0, 49.5, 50.8, 51.4, 52.4],
+                baselineMin: 45.0,
+                baselineMax: 56.0,
+                rangeDisplayText: "45–56 ms",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+2 ms", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+3 ms", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+2 ms", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+1 ms", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "+4 ms", directionRaw: "up", isPositive: true)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.restingHRID,
+                title: "FC Noturna",
+                unit: "bpm",
+                currentDisplayValue: "49.0 bpm",
+                statusText: "Na faixa",
+                statusToneRaw: WatchMetricHistory.toneOptimal,
+                recentPoints: [52, 51, 50, 53, 51, 49, 50, 51, 49, 50, 51, 50, 49.5, 49.0],
+                baselineMin: 47.0,
+                baselineMax: 53.0,
+                rangeDisplayText: "47–53 bpm",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "-1.2 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-1.0 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "-1.5 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0.8 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0.0 bpm", directionRaw: "flat", isPositive: nil)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.respiratoryRateID,
+                title: "Resp.",
+                unit: "rpm",
+                currentDisplayValue: "14.2 rpm",
+                statusText: "Na faixa",
+                statusToneRaw: WatchMetricHistory.toneNormal,
+                recentPoints: [14.1, 14.3, 14.0, 14.5, 14.2, 13.9, 14.1, 14.4, 14.2, 14.0, 14.3, 14.1, 14.2, 14.2],
+                baselineMin: 13.8,
+                baselineMax: 14.6,
+                rangeDisplayText: "13.8–14.6",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "0.0 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-0.1 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0.1 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0.2 rpm", directionRaw: "down", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0.0 rpm", directionRaw: "flat", isPositive: nil)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.wristTempID,
+                title: "Temp.",
+                unit: "°C",
+                currentDisplayValue: "36.1 °C",
+                statusText: "Acima do normal",
+                statusToneRaw: WatchMetricHistory.toneWarning,
+                recentPoints: [35.7, 35.8, 35.7, 35.9, 35.8, 35.7, 35.8, 35.8, 35.7, 35.9, 35.8, 35.9, 36.0, 36.1],
+                baselineMin: 35.6,
+                baselineMax: 36.0,
+                rangeDisplayText: "35.6–36.0",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+0.2°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+0.3°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0.3°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+0.2°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "+0.4°C", directionRaw: "up", isPositive: false)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.batteryID,
+                title: "Bateria",
+                unit: "pts",
+                currentDisplayValue: "72",
+                statusText: "Pronto",
+                statusToneRaw: WatchMetricHistory.toneOptimal,
+                recentPoints: [64, 68, 74, 58, 62, 76, 70, 66, 78, 72, 65, 69, 71, 72],
+                baselineMin: 50,
+                baselineMax: 85,
+                rangeDisplayText: "50–85",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+3 pts", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+2 pts", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+4 pts", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+5 pts", directionRaw: "up", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "+1 pts", directionRaw: "flat", isPositive: nil)
+                ]
+            ),
+            WatchMetricHistory(
+                metricID: WatchMetricHistory.stressID,
+                title: "Stress",
+                unit: "pts",
+                currentDisplayValue: "24",
+                statusText: "Repouso",
+                statusToneRaw: WatchMetricHistory.toneOptimal,
+                recentPoints: [34, 31, 28, 42, 37, 26, 30, 35, 29, 32, 38, 33, 29, 31],
+                baselineMin: 10,
+                baselineMax: 45,
+                rangeDisplayText: "10–45",
+                trends: [
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "-2 pts", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-3 pts", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "-1 pts", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-4 pts", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "-2 pts", directionRaw: "down", isPositive: true)
+                ]
+            )
+        ]
     }
 }
 

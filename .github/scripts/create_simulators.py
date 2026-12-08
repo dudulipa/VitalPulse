@@ -14,9 +14,9 @@ import sys
 
 PREFERRED_IPHONES = ["iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro"]
 PREFERRED_WATCHES = [
-    "Apple Watch Series 11 (46mm)",
-    "Apple Watch Series 10 (46mm)",
     "Apple Watch Series 11 (42mm)",
+    "Apple Watch Series 10 (42mm)",
+    "Apple Watch Series 11 (46mm)",
 ]
 PREFERRED_SMALL_WATCHES = [
     "Apple Watch Series 11 (42mm)",

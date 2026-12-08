@@ -132,6 +132,7 @@ final class AppState {
     private var shouldAutoOpenReadinessSheet: Bool
     private var pendingLaunchHistoryMetric: HistoryMetricKind?
     private var loadedHistoryAnchorKey: String?
+    private var watchSyncHistorySamples: [DailyBaselineSample] = []
 
     private let persistence: AppPersistence
     private let healthKitSource: HealthKitDataSource
@@ -642,6 +643,9 @@ final class AppState {
         guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
         let orderedHistory = expectedKeys.compactMap { mergedByKey[$0] }
+        if targetDayKey == todayDayKey {
+            watchSyncHistorySamples = orderedHistory
+        }
         let previousBattery: Int?
         if useDiskCache {
             previousBattery = await Task.detached(priority: .userInitiated) {
@@ -753,16 +757,33 @@ final class AppState {
            last.isMock == summary.isMock {
             return
         }
-        let snapshot = WatchSyncSnapshot.make(
+        let historyForWatch: [DailyBaselineSample]
+        if !watchSyncHistorySamples.isEmpty {
+            historyForWatch = watchSyncHistorySamples
+        } else if !historyBaselineSamples.isEmpty {
+            historyForWatch = historyBaselineSamples
+        } else {
+            let dayStart = calendar.startOfDay(for: summary.date)
+            let keys: [String] = stride(from: 60, through: 1, by: -1).compactMap { offset in
+                guard let d = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { return nil }
+                return DayKey.string(for: d, calendar: calendar)
+            }
+            let cached = summaryCache.loadBaselineSamples(for: keys, isMock: summary.isMock)
+            historyForWatch = keys.compactMap { cached[$0] }
+            if !historyForWatch.isEmpty {
+                watchSyncHistorySamples = historyForWatch
+            }
+        }
+        manager.publishSnapshot(
             summary: summary,
             rawMetrics: rawMetrics,
             journalEntry: activeJournalStore.entry(for: summary.dayKey),
             hasBiometricData: currentDayHasBiometricData,
             themeAccentModeRaw: selectedTheme.rawValue,
+            historySamples: historyForWatch,
             generatedAt: Date(),
             calendar: calendar
         )
-        manager.publish(snapshot)
     }
 
     private func publishWatchJournalIfEligible() {
@@ -873,6 +894,10 @@ final class AppState {
         historyBaselineSamples = expectedKeys.compactMap { mergedByKey[$0] }
         historyDailySummaries = cachedSummaries
         loadedHistoryAnchorKey = anchorKey
+        if DayKey.string(for: targetDate, calendar: cal) == todayDayKey {
+            watchSyncHistorySamples = historyBaselineSamples
+            publishWatchSnapshotIfEligible()
+        }
     }
 
     func buildHistorySeries(
@@ -1122,6 +1147,7 @@ final class AppState {
         activeHistoryRequest = nil
         historyBaselineSamples = []
         historyDailySummaries = [:]
+        watchSyncHistorySamples = []
         loadedHistoryAnchorKey = nil
         loadedDayKey = nil
         loadedDayMockMode = nil
@@ -1138,6 +1164,7 @@ final class AppState {
         computedSummary = nil
         historyBaselineSamples = []
         historyDailySummaries = [:]
+        watchSyncHistorySamples = []
         loadedHistoryAnchorKey = nil
         loadedDayKey = nil
         loadedActivityKey = nil

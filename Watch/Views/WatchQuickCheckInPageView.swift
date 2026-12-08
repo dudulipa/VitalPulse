@@ -20,47 +20,45 @@ struct WatchQuickCheckInPageView: View {
     ]
 
     var body: some View {
-        NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
-                        WatchOfflineMicroBadge()
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: WatchTheme.Spacing.m) {
+                    WatchOfflineMicroBadge()
 
-                        sectionTitle("Tags Rápidas")
-                        tagsGrid
+                    sectionTitle("Tags Rápidas")
+                    tagsGrid
 
-                        hooperHeader
-                            .id("hooper")
-                            .padding(.top, WatchTheme.Spacing.xs)
-                        VStack(spacing: WatchTheme.Spacing.s) {
-                            ForEach(Self.axes) { axis in
-                                hooperRow(axis)
-                            }
+                    hooperHeader
+                        .id("hooper")
+                        .padding(.top, WatchTheme.Spacing.xs)
+                    VStack(spacing: WatchTheme.Spacing.s) {
+                        ForEach(Self.axes) { axis in
+                            hooperRow(axis)
                         }
-
-                        saveSection
-                            .id("save")
-                            .padding(.top, WatchTheme.Spacing.xs)
-
-                        WatchSyncFooter(showRefreshButton: false)
                     }
-                    .padding(.horizontal, WatchTheme.Spacing.xs)
-                    .padding(.bottom, WatchTheme.Spacing.scrollBottom)
+
+                    saveSection
+                        .id("save")
+                        .padding(.top, WatchTheme.Spacing.xs)
+
+                    WatchSyncFooter(showRefreshButton: false)
                 }
-                .onAppear {
-                    loadFromSnapshotIfNeeded()
-                    if let anchor = WatchLaunchOptions.scrollAnchor {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                            proxy.scrollTo(anchor, anchor: .top)
-                        }
+                .padding(.horizontal, WatchTheme.Spacing.xs)
+                .padding(.bottom, WatchTheme.Spacing.scrollBottom)
+            }
+            .onAppear {
+                loadFromSnapshotIfNeeded()
+                if let anchor = WatchLaunchOptions.scrollAnchor {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        proxy.scrollTo(anchor, anchor: .top)
                     }
                 }
             }
-            .navigationTitle("Check-in")
-            .navigationBarTitleDisplayMode(.inline)
         }
-        .containerBackground(for: .tabView) {
-            WatchAmbientBackground(accent: WatchTheme.checkIn)
+        .navigationTitle("Check-in")
+        .navigationBarTitleDisplayMode(.inline)
+        .containerBackground(for: .navigation) {
+            WatchAmbientBackground(accent: WatchTheme.checkIn, topOpacity: 0.22)
         }
         .accessibilityIdentifier("watch.page.checkin")
         .onChange(of: sync.snapshot?.journalUpdatedAt) { _, _ in

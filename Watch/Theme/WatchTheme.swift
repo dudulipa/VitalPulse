@@ -3,7 +3,7 @@ import SwiftUI
 /// Design system exclusivo do watchOS (zero UIKit), inspirado em Apple Sinais Vitais e Bevel.
 ///
 /// Fundo OLED preto puro (`#000000`) com brilho ambiente semântico por página via
-/// `.containerBackground(for: .tabView)`, superfícies translúcidas com borda fina de 0.75pt
+/// `.containerBackground(for: .navigation)`, superfícies translúcidas com borda fina de 0.75pt
 /// e tipografia `SF Rounded` escalável por Dynamic Type / `@ScaledMetric` (otimizada para 42mm).
 enum WatchTheme {
     enum Hex {
@@ -74,6 +74,7 @@ enum WatchTheme {
 
     enum Radius {
         static let card: CGFloat = 16
+        static let heroCard: CGFloat = 18
         static let pill: CGFloat = 12
     }
 
@@ -213,29 +214,89 @@ enum WatchTheme {
         default: return low
         }
     }
+
+    // MARK: - Tons de Status & Tendências (UI v2)
+
+    static func statusColor(for toneRaw: String) -> Color {
+        switch toneRaw.lowercased() {
+        case WatchMetricHistory.toneOptimal: return sleep
+        case WatchMetricHistory.toneNormal: return charge
+        case WatchMetricHistory.toneWarning: return drain
+        default: return textTertiary
+        }
+    }
+
+    static func metricAccentColor(for metricID: String, statusToneRaw: String) -> Color {
+        if statusToneRaw.lowercased() == WatchMetricHistory.toneWarning {
+            return drain
+        }
+        switch metricID {
+        case WatchMetricHistory.sleepID: return sleep
+        case WatchMetricHistory.hrvID: return hrv
+        case WatchMetricHistory.restingHRID: return heart
+        case WatchMetricHistory.respiratoryRateID: return workout
+        case WatchMetricHistory.wristTempID: return drain
+        case WatchMetricHistory.batteryID: return charge
+        case WatchMetricHistory.stressID: return Color(hex: Hex.stressMedium)
+        default: return statusColor(for: statusToneRaw)
+        }
+    }
+
+    static func trendColor(for trend: WatchMetricTrendDelta) -> Color {
+        if trend.directionRaw == WatchMetricTrendDelta.directionFlat {
+            return textSecondary
+        }
+        switch trend.isPositive {
+        case true: return charge
+        case false: return low
+        case nil: return sleep
+        }
+    }
+
+    static func trendSymbol(for trend: WatchMetricTrendDelta) -> String {
+        switch trend.directionRaw {
+        case WatchMetricTrendDelta.directionUp: return "arrow.up"
+        case WatchMetricTrendDelta.directionDown: return "arrow.down"
+        default: return "arrow.right"
+        }
+    }
+
+    static func metricSymbol(for metricID: String) -> String {
+        switch metricID {
+        case WatchMetricHistory.sleepID: return "moon.zzz.fill"
+        case WatchMetricHistory.hrvID: return "waveform.path.ecg"
+        case WatchMetricHistory.restingHRID: return "heart.fill"
+        case WatchMetricHistory.respiratoryRateID: return "lungs.fill"
+        case WatchMetricHistory.wristTempID: return "thermometer.medium"
+        case WatchMetricHistory.batteryID: return "bolt.fill"
+        case WatchMetricHistory.stressID: return "gauge.with.needle.fill"
+        default: return "chart.xyaxis.line"
+        }
+    }
 }
 
-/// Fundo OLED com brilho ambiente sutil saindo do topo na cor semântica da página
-/// (~26% no topo → ~10% no meio → `#000000` puro na base), aplicado via `.containerBackground(for: .tabView)`.
+/// Fundo OLED com brilho ambiente sutil saindo do topo na cor semântica da tela
+/// (`topOpacity` no topo → `#000000` puro na base), aplicado via `.containerBackground(for: .navigation)`.
 struct WatchAmbientBackground: View {
     let accent: Color
     var secondary: Color? = nil
+    var topOpacity: Double = 0.24
 
     var body: some View {
         ZStack {
             WatchTheme.background
             LinearGradient(
                 stops: [
-                    .init(color: accent.opacity(0.28), location: 0.0),
-                    .init(color: (secondary ?? accent).opacity(0.11), location: 0.44),
-                    .init(color: WatchTheme.background, location: 0.88)
+                    .init(color: accent.opacity(topOpacity), location: 0.0),
+                    .init(color: (secondary ?? accent).opacity(topOpacity * 0.40), location: 0.42),
+                    .init(color: WatchTheme.background, location: 0.86)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
             RadialGradient(
                 stops: [
-                    .init(color: accent.opacity(0.22), location: 0.0),
+                    .init(color: accent.opacity(topOpacity * 0.82), location: 0.0),
                     .init(color: .clear, location: 0.72)
                 ],
                 center: UnitPoint(x: 0.5, y: 0.04),
