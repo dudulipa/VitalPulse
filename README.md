@@ -8,40 +8,47 @@ O app é compilado na nuvem pelo GitHub Actions, sem precisar de um Mac, e pode 
 
 ## Funcionalidades
 
-O app tem um cabeçalho global com a **Bateria Corporal** (arco preenchido de ~235° que acompanha o scroll) e 5 abas. No iOS 26 a barra de abas é a nativa, com Liquid Glass, e se recolhe ao rolar a tela. Tocar em qualquer card abre o **histórico de 7, 30 e 90 dias** daquela métrica.
+O app (Mobile v4) tem 4 abas na barra nativa do iOS 26, com Liquid Glass, que se recolhe ao rolar a tela. Tocar em qualquer métrica abre o **histórico de 7, 30 e 90 dias** dela.
 
 | Aba | O que mostra |
 |-----|--------------|
-| **Vitals** | Cards de Sono, Fadiga, VFC (SDNN), FC de sono, Respiração e Temperatura do pulso, em grade ou lista compacta, cada um com cápsula vertical comparando o valor ao seu baseline de 60 dias. Quando o Radar Fisiológico dispara, aparece um aviso discreto e recolhível. |
-| **Journal** | Resumo do dia (Sono, Passos, Calorias Ativas, Treino) com anéis de meta, **Índice de Hooper** (fadiga, estresse, dor muscular e qualidade do sono, de 1 a 7), check-in rápido por tags, nota do dia e backup/restauração em JSON. |
-| **Timeline** | Gráficos interativos de 24h (00h–24h) em Swift Charts, com inspeção por toque e arrasto. |
+| **Home** | Seletor de data, saudação, 3 anéis (Esforço, Bateria e Sono), card de insight da IA, **Metas Diárias** (Sono, Passos, Calorias Ativas e Treino) e o **Monitor de Saúde**: grade 2x3 com VFC, FC de repouso, Frequência Respiratória, SpO2, Temperatura do pulso e Sono, cada um com uma barra vertical da sua faixa pessoal de 60 dias. Quando o Radar Fisiológico dispara, aparece um aviso discreto e recolhível. |
+| **Biology** | **Idade Biológica** estimada no aparelho, com velocímetro do Ritmo de Envelhecimento (*Pace of Aging*), fatores que aumentam ou diminuem a idade e uma visão geral com tendência e 3 pilares (Sono, Cardiorrespiratório e Atividade/Força). A calibração com exames de sangue (PhenoAge) é opcional. |
 | **Stress** | Curva de estresse de 24h, 4 personagens de humor, matriz semanal 7×12, gráfico de rosca e os horários mais estressantes. |
 | **Activity** | Treinos com filtro de período (7, 30, 90 dias, Tudo) e detalhe de treino com mapa GPS em destaque (MapKit), zonas cardíacas Z1–Z5, TRIMP, baseline por esporte e recuperação cardíaca de 1 minuto. |
 
 Também no app:
 
-- **Readiness:** tocar na Bateria Corporal abre a folha de prontidão do dia (`ReadinessEngine`).
-- **Assistente de IA:** o botão ✨ no cabeçalho abre um chat sobre seus dados (veja abaixo).
-- **Saída explicável:** cada card mostra as entradas usadas, a confiança do sinal (alta, média, baixa ou calibrando) e os 3 fatores que mais pesaram no dia (por exemplo, `Sono +62`, `Treino -24`).
-- **Ícones próprios:** 78 ícones originais no estilo *vitalpulse-solid* usados nas telas e cards (fonte em [`Design/Icons/`](Design/Icons/README.md)). A barra de abas nativa do iOS 26 usa SF Symbols.
-- **3 temas:** Claro (branco suave), Escuro (cinza grafite) e Mega Escuro (preto profundo), escolhidos em Perfil > Aparência, com Liquid Glass nativo no iOS 26.
-- Dynamic Type, VoiceOver e paisagem.
+- **Bateria Corporal:** tocar no anel abre o detalhe com a curva de energia do dia (sono, treinos e cochilos marcados) e a timeline de eventos.
+- **Activity Status:** cápsula no topo da Home para marcar Ativo, Doente, Lesionado ou Em Pausa, por hoje ou até uma data. O assistente de IA leva esse status em conta.
+- **Chat IA:** o card de insight da Home abre o chat sobre seus dados (veja abaixo).
+- **Journal:** fica em Perfil, com o **Índice de Hooper** (fadiga, estresse, dor muscular e qualidade do sono, de 1 a 7), check-in por tags, nota do dia e backup/restauração em JSON.
+- **Saída explicável:** as métricas mostram as entradas usadas, a confiança do sinal (alta, média, baixa ou calibrando) e os fatores que mais pesaram no dia (por exemplo, `Sono +62`, `Treino -24`).
+- **Ícones próprios:** 78 ícones originais no estilo *vitalpulse-solid* (fonte em [`Design/Icons/`](Design/Icons/README.md)). A barra de abas nativa usa SF Symbols.
+- **3 temas:** Claro (branco suave), Escuro (cinza grafite) e Mega Escuro (preto profundo), escolhidos em Perfil > Aparência.
+- Dynamic Type e VoiceOver.
 - **Tela de conferência** dos dados brutos do HealthKit, para auditar o que o app leu.
+
+### Idade Biológica
+
+O `BiologicalAgeEngine` estima a idade biológica como indicador de bem-estar, sem diagnóstico. Ele converte cada fator (sono, exercício, passos, força, VFC, FC de repouso, VO2 máx. e massa magra) em risco relativo pela transformação de Gompertz, usa a equação NTNU/HUNT para o condicionamento cardiorrespiratório e olha janelas de 90 a 180 dias, com os últimos 30 dias para o Ritmo de Envelhecimento. Quem quiser pode informar 9 exames de rotina (em unidades brasileiras) para calibrar com o PhenoAge de Levine (2018). A metodologia completa aparece numa folha dentro da aba Biology.
 
 ### Apple Watch (VitalPulseWatch)
 
-App nativo de watchOS 11+, embutido no app do iPhone, com 4 páginas verticais e tema OLED pensado para telas de 42, 46 e 49 mm:
+App nativo de watchOS 11+, embutido no app do iPhone, com fundo OLED e otimizado para a caixa de 42 mm. É uma tela única que rola, com:
 
-1. **Bateria:** anel da Bateria Corporal com os fatores do dia e o selo "Calibrando X/14d" enquanto os baselines se formam.
-2. **Vitals e Radar:** grade 2x2 com os principais sinais vitais e o Radar 2x2 (vira 1x4 com fontes grandes).
-3. **Stress:** curva de estresse de 24h.
-4. **Check-in:** tags rápidas e Índice de Hooper (1–7) com háptico, salvos no Journal do iPhone.
+1. Botões de Sincronizar e Check-in rápido no topo.
+2. Trio de anéis: Stress, Bateria Corporal e Sono.
+3. Cartão "Stress & Energia", com medidor de estresse e barra de energia.
+4. **Monitor de Saúde**: grade de métricas em que cada card abre o histórico de 14 dias. O estresse de 24h, a Bateria e o Radar 2x2 também têm telas de detalhe.
 
-O Watch não lê o HealthKit nem calcula nada: o iPhone envia um resumo pronto (`WatchSyncSnapshot`, menos de 32 KB) por WatchConnectivity, e o Watch guarda o último recebido. O check-in vai na hora quando o iPhone está ao alcance e, se não estiver, entra numa fila ("Na fila para o iPhone") e é mesclado no Journal sem apagar a nota nem as sensações do dia.
+O check-in rápido envia tags e o Índice de Hooper (1–7) para o Journal do iPhone. O selo "Calibrando X/14d" aparece enquanto os baselines se formam.
+
+O Watch não lê o HealthKit nem calcula nada: o iPhone envia um resumo pronto (`WatchSyncSnapshot`) por WatchConnectivity, e o Watch guarda o último recebido. O check-in vai na hora quando o iPhone está ao alcance e, se não estiver, entra numa fila ("Na fila para o iPhone") e é mesclado no Journal sem apagar a nota nem as sensações do dia.
 
 ### Dados lidos do HealthKit
 
-Passos, calorias ativas e basais, frequência cardíaca (em blocos de 5 minutos), FC de repouso, VFC (SDNN), séries de batimentos (intervalos R-R, para calcular o RMSSD), frequência respiratória, temperatura do pulso durante o sono, recuperação cardíaca de 1 minuto, sono (janela 18h→14h, com prioridade para o Apple Watch), treinos, rotas GPS, sexo biológico e data de nascimento (usados para os valores de referência iniciais e a FC máxima). O acesso é **somente leitura**: o app não grava nada no app Saúde.
+Passos, calorias ativas e basais, tempo de exercício, frequência cardíaca (em blocos de 5 minutos), FC de repouso, VFC (SDNN), SpO2, VO2 máx., massa magra, circunferência da cintura, séries de batimentos (intervalos R-R, para calcular o RMSSD), frequência respiratória, temperatura do pulso durante o sono, recuperação cardíaca de 1 minuto, sono (janela 18h→14h, com prioridade para o Apple Watch), treinos, rotas GPS, sexo biológico e data de nascimento (usados para os valores de referência iniciais, a FC máxima e a Idade Biológica; dá para informá-los em Perfil se faltarem no app Saúde). O acesso é **somente leitura**: o app não grava nada no app Saúde.
 
 ### Como as métricas são calculadas
 
@@ -63,7 +70,7 @@ Os números são aproximações próprias baseadas em literatura pública e não
 
 ## Assistente de IA
 
-O assistente responde perguntas sobre os dados **agregados** do app. Antes de cada pergunta, o `HealthContextBuilder` monta um resumo em texto (prontidão, Bateria Corporal com confiança e fatores do dia, sono, VFC, fadiga, estresse, Radar 2x2, treinos e Journal com o Índice de Hooper) no escopo de 7, 30 ou 90 dias. O assistente é instruído a explicar os números já calculados pelo app, sem recalcular a bateria nem dar diagnóstico. **Coordenadas GPS nunca entram no contexto.**
+O assistente responde perguntas sobre os dados **agregados** do app. Antes de cada pergunta, o `HealthContextBuilder` monta um resumo em texto (Activity Status, prontidão, Bateria Corporal com confiança e fatores do dia, sono, VFC, fadiga, estresse, Radar 2x2, treinos e Journal com o Índice de Hooper) no escopo de 7, 30 ou 90 dias. O assistente é instruído a explicar os números já calculados pelo app, sem recalcular a bateria nem dar diagnóstico. **Coordenadas GPS nunca entram no contexto.**
 
 Há dois modos, escolhidos em Perfil > Assistente IA:
 
@@ -88,7 +95,7 @@ Design/      Fonte e gerador da biblioteca de ícones
 
 - `Shared/` importa apenas `Foundation`, `HealthKit` e `CoreLocation` (sem UIKit, SwiftUI, Charts ou MapKit) e é compilado também no target do Watch. O MLX entra só no iPhone.
 - A sincronização fica em `Phone/Sync/PhoneWatchSyncManager.swift` (publica o snapshot e recebe o check-in) e `Watch/Sync/WatchSyncManager.swift`.
-- Os motores em `Shared/Engines/` são funções puras e testáveis: `RMSSDEngine`, `BaselineEngine`, `StressEngine`, `BodyBatteryEngine`, `SleepScoreEngine`, `FatigueEngine`, `PhysiologicalRadarEngine`, `ReadinessEngine`, `ActivityEngine`, `HistoryEngine`, `StressAnalyticsEngine` e `ChartSeriesBuilder`, orquestrados pelo `BiometricPipeline`.
+- Os motores em `Shared/Engines/` são funções puras e testáveis: `RMSSDEngine`, `BaselineEngine`, `StressEngine`, `BodyBatteryEngine`, `SleepScoreEngine`, `FatigueEngine`, `PhysiologicalRadarEngine`, `BiologicalAgeEngine`, `ReadinessEngine`, `ActivityEngine`, `HistoryEngine`, `StressAnalyticsEngine` e `ChartSeriesBuilder`, orquestrados pelo `BiometricPipeline`.
 - `HealthDataSource` tem duas implementações: `HealthKitDataSource` (dados reais) e `MockDataSource` (dados de exemplo, ativados com o argumento `-useMockData`).
 - O cache diário guarda até 60 dias de resumos biométricos no aparelho (pode ser limpo em Perfil > Fonte de Dados & Cache).
 - Estado reativo com `@Observable` em `Phone/State/AppState.swift`.
@@ -116,8 +123,8 @@ Para testar sem dados reais, adicione `-useMockData` nos argumentos de execuçã
 
 - `-mockScenario <normal|empty|calibrating>`: cenário dos dados de exemplo (dia normal, sem dados ou baselines ainda calibrando).
 - `-appTheme <light|darkGray|megaDark>`: tema inicial.
-- `-initialTab <vitals|journal|timeline|stress|activity>`, `-openHistoryMetric <métrica>`, `-openFirstWorkoutDetail` e `-openReadinessSheet`.
-- No Watch (com `-useMockData`): `-watchPage <battery|vitals|stress|checkin>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
+- `-initialTab <home|biology|stress|activity>`, `-biologySection <seção>`, `-openHistoryMetric <métrica>`, `-openBatteryDetail`, `-openAIChat`, `-openActivityStatusSheet`, `-openDatePickerSheet` e `-openFirstWorkoutDetail`.
+- No Watch (com `-useMockData`): `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
 
 Para rodar os testes:
 
@@ -137,7 +144,7 @@ O workflow [`build.yml`](.github/workflows/build.yml) roda a cada push na `main`
 
 1. **`unit-tests`:** cria simuladores dedicados e roda a suíte `VitalPulseTests` no iPhone (incluindo os Motores v3, a Bateria Corporal e a sincronização com o Watch) e a `VitalPulseWatchTests` no Apple Watch. Em caso de falha, publica `unit-tests-logs`.
 2. **`build-ipa`:** gera o `.ipa` em Release sem assinatura, confere que o app do Watch está embutido, assina com `ldid` primeiro o Watch e depois o iPhone (com o entitlement `com.apple.developer.healthkit`), audita os entitlements e publica o artefato `VitalPulse-Watch`.
-3. **`simulator-screenshots`:** depois dos testes, captura o iPhone e as 4 páginas do Watch em 42, 46 e 49 mm, incluindo fontes grandes e estados de borda (artefato `VitalPulse-Watch-Screenshots`).
+3. **`simulator-screenshots`:** depois dos testes, captura as telas do iPhone e do Watch de 42 mm com dados de exemplo (artefato `VitalPulse-Watch-Screenshots`).
 
 ## Privacidade
 
