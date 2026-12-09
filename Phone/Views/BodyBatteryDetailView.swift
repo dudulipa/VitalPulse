@@ -786,23 +786,17 @@ struct BodyBatteryDetailView: View {
         let id: Int
         let isGap: Bool
         let points: [TimelineChartPoint]
+        let minLevel: Int
     }
 
     private func curveStroke(for segment: CurveSegment) -> LinearGradient {
-        let minLevel = segment.points.map(\.batteryValue).min() ?? 50
-        if minLevel < 45 {
-            return LinearGradient(
-                stops: [
-                    .init(color: theme.chartCurveLime, location: 0.0),
-                    .init(color: theme.chartCurveLime, location: 0.55),
-                    .init(color: theme.chartCurveAmber, location: 1.0)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
+        let bottomColor = segment.minLevel < 45 ? theme.chartCurveAmber : theme.batteryRingEnd
         return LinearGradient(
-            colors: [theme.chartCurveLime, theme.batteryRingEnd],
+            stops: [
+                .init(color: theme.chartCurveLime, location: 0.0),
+                .init(color: theme.chartCurveLime, location: 0.55),
+                .init(color: bottomColor, location: 1.0)
+            ],
             startPoint: .top,
             endPoint: .bottom
         )
@@ -822,14 +816,16 @@ struct BodyBatteryDetailView: View {
             } else {
                 // Conecta visualmente o ponto de fronteira para não deixar fenda abrupta
                 buffer.append(pt)
-                result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer))
+                let minVal = buffer.map(\.batteryValue).min() ?? 50
+                result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer, minLevel: minVal))
                 nextID += 1
                 currentIsGap = pt.isGap
                 buffer = [pt]
             }
         }
         if !buffer.isEmpty {
-            result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer))
+            let minVal = buffer.map(\.batteryValue).min() ?? 50
+            result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer, minLevel: minVal))
         }
         return result
     }

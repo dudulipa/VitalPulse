@@ -345,15 +345,23 @@ jobs:
               xcrun simctl terminate "$IPHONE_UDID" "$PHONE_BUNDLE" 2>/dev/null || true
               sleep 1
               xcrun simctl launch "$IPHONE_UDID" "$PHONE_BUNDLE" -useMockData -screenshotFullDay -initialTab "$tab" -appTheme "$theme" "$@"
-              sleep 7
+              sleep 10
               xcrun simctl io "$IPHONE_UDID" screenshot "$out"
               local attempt=1
-              while [ "$(file_size "$out")" -lt 90000 ] && [ "$attempt" -le 2 ]; do
+              while [ "$(file_size "$out")" -lt 120000 ] && [ "$attempt" -le 5 ]; do
                 echo "Retry $out (attempt $attempt, $(file_size "$out") bytes)"
-                sleep 4
+                sleep 6
                 xcrun simctl io "$IPHONE_UDID" screenshot "$out"
                 attempt=$((attempt + 1))
               done
+              if [ "$(file_size "$out")" -lt 120000 ]; then
+                echo "::warning::$out ainda abaixo de 120KB ($(file_size "$out") bytes) — relançando app uma vez"
+                xcrun simctl terminate "$IPHONE_UDID" "$PHONE_BUNDLE" 2>/dev/null || true
+                sleep 2
+                xcrun simctl launch "$IPHONE_UDID" "$PHONE_BUNDLE" -useMockData -screenshotFullDay -initialTab "$tab" -appTheme "$theme" "$@"
+                sleep 14
+                xcrun simctl io "$IPHONE_UDID" screenshot "$out"
+              fi
             }
 
             # capture_watch <udid> <out.png> <screen> [args extras...]  (UDID explícito, nunca 'booted')
