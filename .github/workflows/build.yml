@@ -61,15 +61,26 @@ jobs:
         run: |
           set -o pipefail
           echo "=== $WATCH_NAME ($WATCH_UDID) ===" | tee build/watch-tests.log
-          xcodebuild test \
-            -project VitalPulse.xcodeproj \
-            -scheme VitalPulseWatch \
-            -skipMacroValidation \
-            -skipPackagePluginValidation \
-            -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/watch-tests.log
+          run_watch_tests() {
+            xcodebuild test \
+              -project VitalPulse.xcodeproj \
+              -scheme VitalPulseWatch \
+              -skipMacroValidation \
+              -skipPackagePluginValidation \
+              -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" 2>&1 | tee -a build/watch-tests.log
+          }
+          if run_watch_tests; then exit 0; fi
+          # Só repete se o simulador não conseguiu abrir o app (falha de infra, ex.: "Busy").
+          # Teste que falha de verdade continua vermelho.
+          if ! grep -q "Failed to install or launch the test runner" build/watch-tests.log; then exit 1; fi
+          echo "=== Simulador do Watch não abriu o app; reiniciando e tentando de novo ===" | tee -a build/watch-tests.log
+          xcrun simctl shutdown "$WATCH_UDID" || true
+          xcrun simctl boot "$WATCH_UDID" || true
+          xcrun simctl bootstatus "$WATCH_UDID" -b || true
+          run_watch_tests
 
       - name: Upload unit tests logs on failure
         if: failure()
