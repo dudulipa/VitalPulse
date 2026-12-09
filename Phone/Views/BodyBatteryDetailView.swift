@@ -1,0 +1,830 @@
+import Charts
+import SwiftUI
+
+/// Tela de Detalhe da Bateria Corporal aberta ao tocar no anel de Bateria na `Home`.
+/// Reúne o gráfico `NÍVEL DE ENERGIA` (bandas de Sono Principal, Treinos e Cochilos, curva suave
+/// com ponto luminoso atual e barra inferior de recarga `⚡`) e o card `Timeline` de eventos do dia.
+struct BodyBatteryDetailView: View {
+    @Bindable var appState: AppState
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var selectedHour: Double?
+    @State private var isFullTimelineExpanded: Bool = false
+    @State private var expandedEventID: String?
+    @State private var showCalculationDetails: Bool = false
+    @State private var presentedWorkout: RawWorkoutSummary?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                    if let summary = appState.computedSummary, let raw = appState.rawMetrics {
+                        if !appState.currentDayHasBiometricData {
+                            VitalEmptyStateView(
+                                icon: "bolt.slash.fill",
+                                title: "Sem dados de Bateria em \(appState.formattedSelectedDate)",
+                                message: "A curva de 24 horas da Bateria Corporal precisa de registros de sono, frequência cardíaca ou atividade física neste dia."
+                            )
+                        } else {
+                            let series = ChartSeriesBuilder.buildTimeline(summary: summary, rawMetrics: raw)
+                            energyChartCard(summary: summary, series: series)
+                            timelineEventsSection(summary: summary, raw: raw)
+
+                            if isFullTimelineExpanded {
+                                contributorsAndFormulaSection(summary.bodyBattery)
+                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                            }
+                        }
+                    } else {
+                        LoadingStateView(
+                            message: "Calculando curva de energia…",
+                            cardCount: 2
+                        )
+                    }
+                }
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.top, Theme.Spacing.xs)
+                .padding(.bottom, Theme.Spacing.xl)
+            }
+            .background(theme.background.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    VStack(spacing: 1) {
+                        Text(appState.formattedFullLongDate)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                        Text("Bateria Corporal")
+                            .font(Theme.Typography.subheadline)
+                            .fontWeight(.bold)
+                            .foregroundStyle(theme.textPrimary)
+                    }
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                            .frame(width: 32, height: 32)
+                            .vitalGlassCircle(interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Fechar Bateria Corporal")
+                }
+            }
+            .sheet(item: $presentedWorkout) { workout in
+                WorkoutDetailView(appState: appState, workout: workout)
+                    .environment(\.vitalTheme, appState.themePalette)
+                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(Theme.Radius.sheet)
+    }
+
+    // MARK: - 1. Card Gráfico NÍVEL DE ENERGIA
+
+    private func energyChartCard(summary: ComputedDaySummary, series: TimelineSeriesData) -> some View {
+        let battery = summary.bodyBattery
+        let inspectedPoint = selectedHour.flatMap { series.nearestPoint(toHour: $0) }
+        let shadow = theme.cardShadow
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            // Cabeçalho editorial: data por extenso + "NÍVEL DE ENERGIA" + saldo atual
+            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(appState.formattedFullLongDate)
+                        .font(Theme.Typography.subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(theme.textPrimary)
+
+                    Text("NÍVEL DE ENERGIA")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .tracking(1.1)
+                        .foregroundStyle(theme.textSecondary)
+                }
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(battery.left)%")
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .foregroundStyle(theme.batteryColor(for: battery.left))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Text("+\(battery.charged)")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(theme.chargeStripActive)
+                            .monospacedDigit()
+                        Text("-\(battery.drained)")
+                            .font(Theme.Typography.captionBold)
+                            .foregroundStyle(theme.chartWorkoutBar)
+                            .monospacedDigit()
+                    }
+                }
+            }
+
+            if let pt = inspectedPoint {
+                inspectionPill(for: pt)
+            }
+
+            if series.points.isEmpty {
+                emptyChartPlaceholder
+            } else {
+                VStack(spacing: 4) {
+                    energyLevelMainChart(series: series, inspectedPoint: inspectedPoint)
+                    rechargeBottomStrip(series: series)
+                }
+            }
+
+            // Legenda limpa das faixas + recarga
+            chartLegendRow(series: series, battery: battery)
+        }
+        .padding(Theme.Spacing.md)
+        .background(theme.surface)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous)
+                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        )
+        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+    }
+
+    private func energyLevelMainChart(
+        series: TimelineSeriesData,
+        inspectedPoint: TimelineChartPoint?
+    ) -> some View {
+        let curveSegments = splitSegments(points: series.points)
+        let currentPoint = series.points.last(where: { !$0.isGap }) ?? series.points.last
+
+        return Chart {
+            // 1. Faixa vertical do Sono Principal + barra azul no topo + ícone moon.stars.fill
+            if let sleepRange = series.sleepWindowHours {
+                let mid = (sleepRange.lowerBound + sleepRange.upperBound) / 2.0
+                RectangleMark(
+                    xStart: .value("Sono Início", sleepRange.lowerBound),
+                    xEnd: .value("Sono Fim", sleepRange.upperBound),
+                    yStart: .value("Base", 0),
+                    yEnd: .value("Topo", 100)
+                )
+                .foregroundStyle(theme.chartSleepBandFill)
+
+                RectangleMark(
+                    xStart: .value("Sono Cap Início", sleepRange.lowerBound),
+                    xEnd: .value("Sono Cap Fim", sleepRange.upperBound),
+                    yStart: .value("Cap Base", 97),
+                    yEnd: .value("Cap Topo", 100)
+                )
+                .foregroundStyle(theme.chartSleepBar)
+                .cornerRadius(2)
+
+                PointMark(
+                    x: .value("Sono Ícone", mid),
+                    y: .value("Ícone Y", 107)
+                )
+                .symbol {
+                    Image(systemName: "moon.stars.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.chartSleepBar)
+                }
+            }
+
+            // 2. Faixas verticais de Treinos + barra laranja no topo + ícone do esporte
+            ForEach(series.workoutIntervals) { band in
+                let mid = (band.startHour + band.endHour) / 2.0
+                let widthSafeEnd = max(band.endHour, band.startHour + 0.35)
+                RectangleMark(
+                    xStart: .value("Treino Início", band.startHour),
+                    xEnd: .value("Treino Fim", widthSafeEnd),
+                    yStart: .value("Base", 0),
+                    yEnd: .value("Topo", 100)
+                )
+                .foregroundStyle(theme.chartWorkoutBandFill)
+
+                RectangleMark(
+                    xStart: .value("Treino Cap Início", band.startHour),
+                    xEnd: .value("Treino Cap Fim", widthSafeEnd),
+                    yStart: .value("Cap Base", 97),
+                    yEnd: .value("Cap Topo", 100)
+                )
+                .foregroundStyle(theme.chartWorkoutBar)
+                .cornerRadius(2)
+
+                PointMark(
+                    x: .value("Treino Ícone", mid),
+                    y: .value("Ícone Y", 107)
+                )
+                .symbol {
+                    Image(systemName: band.symbolName)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.chartWorkoutBar)
+                }
+            }
+
+            // 3. Faixas verticais de Cochilos (Naps) + barra índigo-azul no topo + ícone moon.fill
+            ForEach(series.napIntervals) { nap in
+                let mid = (nap.startHour + nap.endHour) / 2.0
+                let widthSafeEnd = max(nap.endHour, nap.startHour + 0.35)
+                RectangleMark(
+                    xStart: .value("Cochilo Início", nap.startHour),
+                    xEnd: .value("Cochilo Fim", widthSafeEnd),
+                    yStart: .value("Base", 0),
+                    yEnd: .value("Topo", 100)
+                )
+                .foregroundStyle(theme.chartNapBandFill)
+
+                RectangleMark(
+                    xStart: .value("Cochilo Cap Início", nap.startHour),
+                    xEnd: .value("Cochilo Cap Fim", widthSafeEnd),
+                    yStart: .value("Cap Base", 97),
+                    yEnd: .value("Cap Topo", 100)
+                )
+                .foregroundStyle(theme.chartNapBar)
+                .cornerRadius(2)
+
+                PointMark(
+                    x: .value("Cochilo Ícone", mid),
+                    y: .value("Ícone Y", 107)
+                )
+                .symbol {
+                    Image(systemName: "moon.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(theme.chartNapBar)
+                }
+            }
+
+            // 4. Área suave em gradiente + curva lime → âmbar (e tracejada suave em lacunas)
+            ForEach(curveSegments) { segment in
+                ForEach(segment.points) { point in
+                    if !segment.isGap {
+                        AreaMark(
+                            x: .value("Hora", point.hourOfDay),
+                            yStart: .value("Base", 0),
+                            yEnd: .value("Energia", point.batteryValue),
+                            series: .value("SegArea", segment.id)
+                        )
+                        .interpolationMethod(.monotone)
+                        .foregroundStyle(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
+                                    .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
+                                    .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        LineMark(
+                            x: .value("Hora", point.hourOfDay),
+                            y: .value("Energia", point.batteryValue),
+                            series: .value("SegLine", segment.id)
+                        )
+                        .interpolationMethod(.monotone)
+                        .lineStyle(StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
+                        .foregroundStyle(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: theme.chartCurveLime, location: 0.0),
+                                    .init(color: theme.chartCurveLime, location: 0.62),
+                                    .init(color: theme.chartCurveAmber, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    } else {
+                        LineMark(
+                            x: .value("Hora", point.hourOfDay),
+                            y: .value("Energia", point.batteryValue),
+                            series: .value("SegGap", segment.id)
+                        )
+                        .interpolationMethod(.linear)
+                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 4]))
+                        .foregroundStyle(theme.chartCurveLime.opacity(0.45))
+                    }
+                }
+            }
+
+            // 5. Ponto verde luminoso no valor atual
+            if let current = currentPoint {
+                PointMark(
+                    x: .value("Atual", current.hourOfDay),
+                    y: .value("Energia", current.batteryValue)
+                )
+                .symbol {
+                    ZStack {
+                        Circle()
+                            .fill(theme.chartCurveLime.opacity(0.28))
+                            .frame(width: 18, height: 18)
+                        Circle()
+                            .fill(theme.chartCurveLime)
+                            .frame(width: 9, height: 9)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(theme.rangeIndicatorDotCenter, lineWidth: 1.75)
+                            )
+                    }
+                }
+            }
+
+            // 6. Regra interativa de inspeção ao arrastar
+            if let pt = inspectedPoint {
+                RuleMark(x: .value("Inspecionar", pt.hourOfDay))
+                    .lineStyle(StrokeStyle(lineWidth: 1.25, dash: [3, 3]))
+                    .foregroundStyle(theme.chartSelectionLine)
+
+                PointMark(
+                    x: .value("Inspecionar", pt.hourOfDay),
+                    y: .value("Energia", pt.batteryValue)
+                )
+                .symbolSize(48)
+                .foregroundStyle(theme.batteryColor(for: pt.batteryValue))
+            }
+        }
+        .chartXScale(domain: 0...24)
+        .chartYScale(domain: 0...115)
+        .chartXSelection(value: $selectedHour)
+        .chartXAxis {
+            AxisMarks(values: [0, 6, 12, 18, 24]) { value in
+                if let hour = value.as(Int.self) {
+                    AxisValueLabel {
+                        Text(String(format: "%02d:00", hour))
+                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .foregroundStyle(theme.chartAxisLabel)
+                            .monospacedDigit()
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            // Grade horizontal tracejada (0, 25, 50, 75, 100) com rótulos à DIREITA
+            AxisMarks(position: .trailing, values: [0, 25, 50, 75, 100]) { value in
+                AxisGridLine(
+                    stroke: StrokeStyle(lineWidth: 0.85, dash: [3, 4])
+                )
+                .foregroundStyle(theme.chartGridLine)
+                if let level = value.as(Int.self) {
+                    AxisValueLabel {
+                        Text("\(level)")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(theme.chartAxisLabel)
+                            .monospacedDigit()
+                            .frame(width: 24, alignment: .trailing)
+                    }
+                }
+            }
+        }
+        .frame(height: 236)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Gráfico Nível de Energia de 24 horas")
+    }
+
+    /// Barra inferior de recarga diretamente abaixo da linha `0`, alinhada ao eixo X 0–24h,
+    /// destacando em verde brilhante + ícone `⚡` todos os períodos de recarga (Sono Principal, repouso e Cochilo).
+    private func rechargeBottomStrip(series: TimelineSeriesData) -> some View {
+        Chart {
+            // Trilha fina horizontal contínua (0h–24h)
+            RectangleMark(
+                xStart: .value("Início", 0.0),
+                xEnd: .value("Fim", 24.0),
+                yStart: .value("Min", 0.34),
+                yEnd: .value("Max", 0.66)
+            )
+            .foregroundStyle(theme.chargeStripTrack)
+            .cornerRadius(3)
+
+            // Segmentos verdes brilhantes + raio ⚡ exatamente sob os períodos de recarga
+            ForEach(series.chargingIntervals) { band in
+                let safeEnd = max(band.endHour, band.startHour + 0.35)
+                let mid = (band.startHour + safeEnd) / 2.0
+
+                RectangleMark(
+                    xStart: .value("Recarga Início", band.startHour),
+                    xEnd: .value("Recarga Fim", safeEnd),
+                    yStart: .value("Min", 0.24),
+                    yEnd: .value("Max", 0.76)
+                )
+                .foregroundStyle(theme.chargeStripActive)
+                .cornerRadius(4)
+
+                PointMark(
+                    x: .value("Raio", mid),
+                    y: .value("Centro", 0.5)
+                )
+                .symbol {
+                    ZStack {
+                        Circle()
+                            .fill(theme.surface)
+                            .frame(width: 15, height: 15)
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(theme.chargeStripActive)
+                    }
+                }
+            }
+        }
+        .chartXScale(domain: 0...24)
+        .chartYScale(domain: 0...1)
+        .chartXAxis(.hidden)
+        .chartYAxis {
+            // Espaçador invisível à direita para manter alinhamento exato com o eixo Y (0–100) do gráfico acima
+            AxisMarks(position: .trailing, values: [0.5]) { _ in
+                AxisValueLabel {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(theme.chargeStripActive)
+                        .frame(width: 24, alignment: .trailing)
+                }
+            }
+        }
+        .frame(height: 22)
+        .accessibilityLabel("Faixa de períodos de recarga da Bateria Corporal")
+    }
+
+    private func inspectionPill(for point: TimelineChartPoint) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            Text(Self.formatTime(point.date))
+                .font(Theme.Typography.mono)
+                .foregroundStyle(theme.textSecondary)
+
+            Text(point.phase.label)
+                .font(Theme.Typography.captionBold)
+                .foregroundStyle(theme.textPrimary)
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            Text("\(point.batteryValue)%")
+                .font(Theme.Typography.subheadline)
+                .fontWeight(.bold)
+                .foregroundStyle(theme.batteryColor(for: point.batteryValue))
+                .monospacedDigit()
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(theme.surfaceElevated, in: Capsule())
+    }
+
+    private func chartLegendRow(series: TimelineSeriesData, battery: BodyBatteryResult) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            legendBadge(icon: "moon.stars.fill", label: "Sono", color: theme.chartSleepBar)
+            if !series.workoutIntervals.isEmpty {
+                legendBadge(icon: "figure.run", label: "Treino", color: theme.chartWorkoutBar)
+            }
+            if !series.napIntervals.isEmpty {
+                legendBadge(icon: "moon.fill", label: "Cochilo", color: theme.chartNapBar)
+            }
+            legendBadge(icon: "bolt.fill", label: "Recarga", color: theme.chargeStripActive)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, 2)
+    }
+
+    private func legendBadge(icon: String, label: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(color)
+            Text(label)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+        }
+    }
+
+    private var emptyChartPlaceholder: some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            Image(systemName: "chart.xyaxis.line")
+                .font(Theme.Typography.title)
+                .foregroundStyle(theme.textSecondary)
+            Text("Sem registros suficientes para traçar a curva de energia.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 160)
+        .background(theme.surfaceElevated, in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+    }
+
+    // MARK: - 2. Card Timeline de Eventos do Dia
+
+    private func timelineEventsSection(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
+        let allEvents = summary.timelineEvents
+        let visibleEvents = isFullTimelineExpanded ? allEvents : Array(allEvents.prefix(5))
+        let countText = "\(allEvents.count) \(allEvents.count == 1 ? "evento" : "eventos")"
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Timeline")
+                    .font(Theme.Typography.title)
+                    .foregroundStyle(theme.textPrimary)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                Text(countText)
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textSecondary)
+                    .monospacedDigit()
+            }
+
+            if allEvents.isEmpty {
+                Text("Nenhum episódio de sono, treino ou cochilo registrado em \(appState.formattedSelectedDate).")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                    .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(visibleEvents.enumerated()), id: \.element.id) { index, event in
+                        timelineEventRow(event, raw: raw)
+                        if index < visibleEvents.count - 1 {
+                            VitalHairlineDivider(leadingInset: 64)
+                        }
+                    }
+
+                    // Botão inferior em pílula macia "Ver timeline completa"
+                    VitalHairlineDivider()
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.85)) {
+                            isFullTimelineExpanded.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: Theme.Spacing.xs) {
+                            Text(isFullTimelineExpanded ? "Recolher detalhes" : "Ver timeline completa")
+                                .font(Theme.Typography.subheadline)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(theme.textPrimary)
+                            Image(systemName: isFullTimelineExpanded ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(theme.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(theme.surfaceElevated, in: Capsule())
+                        .padding(.horizontal, Theme.Spacing.md)
+                        .padding(.vertical, Theme.Spacing.sm)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+            }
+        }
+    }
+
+    private func timelineEventRow(_ event: DailyTimelineEvent, raw: RawDayMetrics) -> some View {
+        let accent = eventAccentColor(for: event.kind)
+        let isExpanded = expandedEventID == event.id
+        let matchedWorkout = event.workoutID.flatMap { id in
+            raw.workouts.first(where: { $0.id == id })
+        }
+
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if let workout = matchedWorkout {
+                    presentedWorkout = workout
+                } else {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.86)) {
+                        expandedEventID = isExpanded ? nil : event.id
+                    }
+                }
+            } label: {
+                HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+                    // Círculo pastel à esquerda com ícone colorido
+                    ZStack {
+                        Circle()
+                            .fill(accent.opacity(theme.mode == .light ? 0.14 : 0.22))
+                        Image(systemName: event.symbolName)
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(accent)
+                    }
+                    .frame(width: 42, height: 42)
+
+                    // Centro: horário em cinza, título em negrito, métricas inline
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(Self.formatTime(event.displayTimeDate))
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .monospacedDigit()
+
+                        Text(event.title)
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+
+                        HStack(spacing: 8) {
+                            inlineMetricChip(icon: "clock", text: event.formattedDuration)
+
+                            if let pct = event.scoreOrStrainPercent {
+                                let icon = event.kind == .workout ? "flame.fill" : "sparkles"
+                                inlineMetricChip(icon: icon, text: "\(pct)%")
+                            }
+
+                            if let kcal = event.activeCaloriesKcal, kcal > 0 {
+                                inlineMetricChip(icon: "bolt.fill", text: "\(kcal) kcal")
+                            }
+
+                            batteryDeltaBadge(delta: event.batteryDelta)
+                        }
+                    }
+
+                    Spacer(minLength: Theme.Spacing.xs)
+
+                    Image(systemName: matchedWorkout != nil ? "arrow.right" : (isExpanded ? "chevron.up" : "arrow.right"))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(theme.textSecondary.opacity(0.8))
+                }
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if isExpanded {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Intervalo: \(Self.formatTime(event.startDate)) – \(Self.formatTime(event.endDate)) (\(event.formattedDuration))")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .monospacedDigit()
+                    if let detail = event.detailSubtitle, !detail.isEmpty {
+                        Text(detail)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textPrimary)
+                    }
+                }
+                .padding(.leading, 70)
+                .padding(.trailing, Theme.Spacing.md)
+                .padding(.bottom, 12)
+                .transition(.opacity)
+            }
+        }
+    }
+
+    private func inlineMetricChip(icon: String, text: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(theme.textSecondary)
+            Text(text)
+                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .foregroundStyle(theme.textSecondary)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+    }
+
+    private func batteryDeltaBadge(delta: Int) -> some View {
+        let isPositive = delta >= 0
+        let tint = isPositive ? theme.chargeStripActive : theme.chartWorkoutBar
+        return Text(delta >= 0 ? "+\(delta)" : "\(delta)")
+            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .foregroundStyle(tint)
+            .monospacedDigit()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(tint.opacity(0.15), in: Capsule())
+    }
+
+    private func eventAccentColor(for kind: DailyTimelineEventKind) -> Color {
+        switch kind {
+        case .primarySleep: return theme.chartSleepBar
+        case .workout: return theme.chartWorkoutBar
+        case .nap: return theme.chartNapBar
+        }
+    }
+
+    // MARK: - 3. Detalhes Stock-and-Flow & Contribuidores (quando expandido)
+
+    private func contributorsAndFormulaSection(_ battery: BodyBatteryResult) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            if !battery.topContributors.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text("Principais Fatores do Dia")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(theme.textPrimary)
+
+                    VStack(spacing: 0) {
+                        ForEach(Array(battery.topContributors.enumerated()), id: \.element.id) { idx, item in
+                            HStack(spacing: Theme.Spacing.sm) {
+                                Image(systemName: item.symbolName)
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(item.pointsDelta >= 0 ? theme.chargeStripActive : theme.chartWorkoutBar)
+                                    .frame(width: 28, height: 28)
+                                    .background(
+                                        (item.pointsDelta >= 0 ? theme.chargeStripActive : theme.chartWorkoutBar).opacity(0.14),
+                                        in: Circle()
+                                    )
+
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.label)
+                                        .font(Theme.Typography.subheadline)
+                                        .foregroundStyle(theme.textPrimary)
+                                    if let detail = item.detailText {
+                                        Text(detail)
+                                            .font(Theme.Typography.caption)
+                                            .foregroundStyle(theme.textSecondary)
+                                            .monospacedDigit()
+                                    }
+                                }
+
+                                Spacer()
+
+                                Text(item.formattedDelta)
+                                    .font(Theme.Typography.subheadline)
+                                    .fontWeight(.bold)
+                                    .foregroundStyle(item.pointsDelta >= 0 ? theme.chargeStripActive : theme.chartWorkoutBar)
+                                    .monospacedDigit()
+                            }
+                            .padding(.horizontal, Theme.Spacing.md)
+                            .padding(.vertical, 10)
+
+                            if idx < battery.topContributors.count - 1 {
+                                VitalHairlineDivider(leadingInset: 54)
+                            }
+                        }
+                    }
+                    .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+                }
+            }
+
+            DisclosureGroup(isExpanded: $showCalculationDetails) {
+                VStack(spacing: 0) {
+                    ForEach(Array(battery.inputsBreakdown.enumerated()), id: \.element.id) { idx, item in
+                        if idx == 0 { VitalHairlineDivider() }
+                        HStack {
+                            Text(item.label)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(theme.textSecondary)
+                            Spacer()
+                            Text(item.value)
+                                .font(Theme.Typography.captionBold)
+                                .foregroundStyle(theme.textPrimary)
+                                .monospacedDigit()
+                        }
+                        .padding(.vertical, 7)
+                        if idx < battery.inputsBreakdown.count - 1 { VitalHairlineDivider() }
+                    }
+                }
+                .padding(.top, Theme.Spacing.xs)
+            } label: {
+                Text("Detalhes do cálculo (Stock-and-Flow 5m)")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textPrimary)
+            }
+            .tint(theme.textSecondary)
+            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+
+            Text("O VitalPulse não é um dispositivo médico e não substitui orientação profissional.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .padding(.horizontal, Theme.Spacing.xs)
+        }
+    }
+
+    // MARK: - Helpers
+
+    private struct CurveSegment: Identifiable {
+        let id: Int
+        let isGap: Bool
+        let points: [TimelineChartPoint]
+    }
+
+    private func splitSegments(points: [TimelineChartPoint]) -> [CurveSegment] {
+        guard !points.isEmpty else { return [] }
+        var result: [CurveSegment] = []
+        var currentIsGap = points[0].isGap
+        var buffer: [TimelineChartPoint] = [points[0]]
+        var nextID = 0
+
+        for idx in 1..<points.count {
+            let pt = points[idx]
+            if pt.isGap == currentIsGap {
+                buffer.append(pt)
+            } else {
+                // Conecta visualmente o ponto de fronteira para não deixar fenda abrupta
+                buffer.append(pt)
+                result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer))
+                nextID += 1
+                currentIsGap = pt.isGap
+                buffer = [pt]
+            }
+        }
+        if !buffer.isEmpty {
+            result.append(CurveSegment(id: nextID, isGap: currentIsGap, points: buffer))
+        }
+        return result
+    }
+
+    private static func formatTime(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
+    }
+}

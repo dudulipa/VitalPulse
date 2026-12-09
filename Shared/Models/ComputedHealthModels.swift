@@ -89,6 +89,7 @@ struct BaselineReport: Sendable, Codable, Equatable {
     let wristTemperatureCelsius: MetricBaseline
     let dailyTrainingLoad: MetricBaseline
     let recoveryBaselines: RecoveryBaselineStats
+    let oxygenSaturationPercent: MetricBaseline?
 
     init(
         calibrationStatus: CalibrationStatus,
@@ -100,7 +101,8 @@ struct BaselineReport: Sendable, Codable, Equatable {
         respiratoryRate: MetricBaseline,
         wristTemperatureCelsius: MetricBaseline,
         dailyTrainingLoad: MetricBaseline,
-        recoveryBaselines: RecoveryBaselineStats = .empty
+        recoveryBaselines: RecoveryBaselineStats = .empty,
+        oxygenSaturationPercent: MetricBaseline? = nil
     ) {
         self.calibrationStatus = calibrationStatus
         self.validHistoryDays = validHistoryDays
@@ -112,6 +114,7 @@ struct BaselineReport: Sendable, Codable, Equatable {
         self.wristTemperatureCelsius = wristTemperatureCelsius
         self.dailyTrainingLoad = dailyTrainingLoad
         self.recoveryBaselines = recoveryBaselines
+        self.oxygenSaturationPercent = oxygenSaturationPercent
     }
 
     var vitalBaselines: [MetricBaseline] {
@@ -383,6 +386,42 @@ struct BatteryPoint: Sendable, Codable, Identifiable, Equatable {
     let timestamp: Date
     let level: Int
     let delta: Double
+    let isCharging: Bool
+    let isNapCharging: Bool
+    let isGap: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, timestamp, level, delta, isCharging, isNapCharging, isGap
+    }
+
+    init(
+        id: Int,
+        timestamp: Date,
+        level: Int,
+        delta: Double,
+        isCharging: Bool = false,
+        isNapCharging: Bool = false,
+        isGap: Bool = false
+    ) {
+        self.id = id
+        self.timestamp = timestamp
+        self.level = level
+        self.delta = delta
+        self.isCharging = isCharging
+        self.isNapCharging = isNapCharging
+        self.isGap = isGap
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(Int.self, forKey: .id)
+        self.timestamp = try c.decode(Date.self, forKey: .timestamp)
+        self.level = try c.decode(Int.self, forKey: .level)
+        self.delta = try c.decode(Double.self, forKey: .delta)
+        self.isCharging = try c.decodeIfPresent(Bool.self, forKey: .isCharging) ?? (self.delta > 0)
+        self.isNapCharging = try c.decodeIfPresent(Bool.self, forKey: .isNapCharging) ?? false
+        self.isGap = try c.decodeIfPresent(Bool.self, forKey: .isGap) ?? false
+    }
 }
 
 typealias BodyBatterySummary = BodyBatteryResult
@@ -419,6 +458,8 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
     let confidenceReason: String?
     let topContributors: [BatteryContributor]
     let divergenceHighlight: String?
+    let naps: [NapSession]
+    let workoutDrainsByID: [UUID: Int]
 
     init(
         startLevel: Int,
@@ -448,7 +489,9 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         confidenceLevel: SignalConfidenceLevel = .high,
         confidenceReason: String? = nil,
         topContributors: [BatteryContributor] = [],
-        divergenceHighlight: String? = nil
+        divergenceHighlight: String? = nil,
+        naps: [NapSession] = [],
+        workoutDrainsByID: [UUID: Int] = [:]
     ) {
         self.startLevel = startLevel
         self.charged = charged
@@ -478,6 +521,8 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         self.confidenceReason = confidenceReason
         self.topContributors = topContributors
         self.divergenceHighlight = divergenceHighlight
+        self.naps = naps
+        self.workoutDrainsByID = workoutDrainsByID
     }
 }
 
@@ -491,6 +536,8 @@ struct ComputedDaySummary: Sendable, Codable, Equatable {
     let stress: StressDayResult
     let bodyBattery: BodyBatteryResult
     let physiologicalRadar: PhysiologicalRadarResult
+    let timelineEvents: [DailyTimelineEvent]
+    let dailyStrainPercent: Int
     let computedAt: Date
     let cachedHistoryDaysCount: Int
     let fetchedHistoryDaysCount: Int
@@ -505,6 +552,8 @@ struct ComputedDaySummary: Sendable, Codable, Equatable {
         stress: StressDayResult,
         bodyBattery: BodyBatteryResult,
         physiologicalRadar: PhysiologicalRadarResult = .stable,
+        timelineEvents: [DailyTimelineEvent] = [],
+        dailyStrainPercent: Int = 0,
         computedAt: Date,
         cachedHistoryDaysCount: Int,
         fetchedHistoryDaysCount: Int
@@ -518,6 +567,8 @@ struct ComputedDaySummary: Sendable, Codable, Equatable {
         self.stress = stress
         self.bodyBattery = bodyBattery
         self.physiologicalRadar = physiologicalRadar
+        self.timelineEvents = timelineEvents
+        self.dailyStrainPercent = min(100, max(0, dailyStrainPercent))
         self.computedAt = computedAt
         self.cachedHistoryDaysCount = cachedHistoryDaysCount
         self.fetchedHistoryDaysCount = fetchedHistoryDaysCount

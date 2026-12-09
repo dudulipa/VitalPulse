@@ -340,14 +340,15 @@ jobs:
 
             capture_phone() {
               local out="$1" tab="$2" theme="$3"
-              echo "--- iPhone $out (tab=$tab, theme=$theme) ---"
+              shift 3
+              echo "--- iPhone $out (tab=$tab, theme=$theme $*) ---"
               xcrun simctl terminate "$IPHONE_UDID" "$PHONE_BUNDLE" 2>/dev/null || true
               sleep 1
-              xcrun simctl launch "$IPHONE_UDID" "$PHONE_BUNDLE" -useMockData -initialTab "$tab" -appTheme "$theme"
-              sleep 6
+              xcrun simctl launch "$IPHONE_UDID" "$PHONE_BUNDLE" -useMockData -screenshotFullDay -initialTab "$tab" -appTheme "$theme" "$@"
+              sleep 7
               xcrun simctl io "$IPHONE_UDID" screenshot "$out"
               local attempt=1
-              while [ "$(file_size "$out")" -lt 120000 ] && [ "$attempt" -le 2 ]; do
+              while [ "$(file_size "$out")" -lt 90000 ] && [ "$attempt" -le 2 ]; do
                 echo "Retry $out (attempt $attempt, $(file_size "$out") bytes)"
                 sleep 4
                 xcrun simctl io "$IPHONE_UDID" screenshot "$out"
@@ -374,12 +375,19 @@ jobs:
               done
             }
 
-            echo "=== iPhone (Liquid Glass intacto) ==="
+            echo "=== iPhone Mobile v4 (Liquid Glass + 3 Temas + Modais + Biology) ==="
             xcrun simctl ui "$IPHONE_UDID" content_size large || true
             xcrun simctl ui "$IPHONE_UDID" appearance light
-            capture_phone "screenshots/iphone_vitals_light.png" "vitals" "light"
+            capture_phone "screenshots/iphone_home_light.png" "home" "light"
+            capture_phone "screenshots/iphone_activity_status_modal.png" "home" "light" -openActivityStatusSheet
+            capture_phone "screenshots/iphone_battery_detail_nap.png" "home" "light" -openBatteryDetail
+            capture_phone "screenshots/iphone_ai_chat.png" "home" "light" -openAIChat
+            capture_phone "screenshots/iphone_biology_hero.png" "biology" "light" -biologySection bioAge
+
             xcrun simctl ui "$IPHONE_UDID" appearance dark
-            capture_phone "screenshots/iphone_vitals_mega_dark.png" "vitals" "megaDark"
+            capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
+            capture_phone "screenshots/iphone_home_monitor_mega_dark.png" "home" "megaDark" -homeScrollToMonitor
+            capture_phone "screenshots/iphone_biology_drivers.png" "biology" "darkGray" -biologySection drivers
 
             echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true

@@ -4,6 +4,7 @@ import Foundation
 
 enum TimelinePointPhase: String, Sendable, Equatable {
     case sleepCharge
+    case napCharge
     case awake
     case workout
     case restCharge
@@ -11,6 +12,7 @@ enum TimelinePointPhase: String, Sendable, Equatable {
     var label: String {
         switch self {
         case .sleepCharge: return "Sono"
+        case .napCharge: return "Cochilo"
         case .awake: return "Acordado"
         case .workout: return "Treino"
         case .restCharge: return "Repouso"
@@ -23,6 +25,21 @@ struct WorkoutChartBand: Sendable, Identifiable, Equatable {
     let startHour: Double
     let endHour: Double
     let label: String
+    let symbolName: String
+
+    init(
+        id: String,
+        startHour: Double,
+        endHour: Double,
+        label: String,
+        symbolName: String = "figure.run"
+    ) {
+        self.id = id
+        self.startHour = startHour
+        self.endHour = endHour
+        self.label = label
+        self.symbolName = symbolName
+    }
 }
 
 struct ChartTimeBand: Sendable, Identifiable, Equatable {
@@ -39,16 +56,65 @@ struct TimelineChartPoint: Sendable, Identifiable, Equatable {
     let batteryValue: Int
     let deltaFromStart: Int
     let phase: TimelinePointPhase
+    let isCharging: Bool
+    let isGap: Bool
+
+    init(
+        id: Int,
+        hourOfDay: Double,
+        date: Date,
+        batteryValue: Int,
+        deltaFromStart: Int,
+        phase: TimelinePointPhase,
+        isCharging: Bool = false,
+        isGap: Bool = false
+    ) {
+        self.id = id
+        self.hourOfDay = hourOfDay
+        self.date = date
+        self.batteryValue = batteryValue
+        self.deltaFromStart = deltaFromStart
+        self.phase = phase
+        self.isCharging = isCharging
+        self.isGap = isGap
+    }
 }
 
 struct TimelineSeriesData: Sendable, Equatable {
     let points: [TimelineChartPoint]
     let sleepWindowHours: ClosedRange<Double>?
+    let napIntervals: [ChartTimeBand]
     let workoutIntervals: [WorkoutChartBand]
+    let chargingIntervals: [ChartTimeBand]
+    let gapIntervals: [ChartTimeBand]
     let peakValue: Int?
     let peakTime: Date?
     let troughValue: Int?
     let troughTime: Date?
+
+    init(
+        points: [TimelineChartPoint],
+        sleepWindowHours: ClosedRange<Double>?,
+        napIntervals: [ChartTimeBand] = [],
+        workoutIntervals: [WorkoutChartBand],
+        chargingIntervals: [ChartTimeBand] = [],
+        gapIntervals: [ChartTimeBand] = [],
+        peakValue: Int?,
+        peakTime: Date?,
+        troughValue: Int?,
+        troughTime: Date?
+    ) {
+        self.points = points
+        self.sleepWindowHours = sleepWindowHours
+        self.napIntervals = napIntervals
+        self.workoutIntervals = workoutIntervals
+        self.chargingIntervals = chargingIntervals
+        self.gapIntervals = gapIntervals
+        self.peakValue = peakValue
+        self.peakTime = peakTime
+        self.troughValue = troughValue
+        self.troughTime = troughTime
+    }
 
     func nearestPoint(toHour hour: Double) -> TimelineChartPoint? {
         points.min { abs($0.hourOfDay - hour) < abs($1.hourOfDay - hour) }
@@ -153,7 +219,24 @@ enum ChartSeriesBuilder {
                 id: workout.id.uuidString,
                 startHour: startH,
                 endHour: endH,
-                label: workout.activityName
+                label: workout.activityName,
+                symbolName: workout.sportSymbolName
+            )
+        }.sorted { $0.startHour < $1.startHour }
+
+        let allNaps = battery.naps.isEmpty ? rawMetrics.naps : battery.naps
+        let napIntervals: [ChartTimeBand] = allNaps.compactMap { nap in
+            let clampedStart = max(nap.startDate, dayStart)
+            let clampedEnd = min(nap.endDate, dayEnd)
+            guard clampedEnd > clampedStart else { return nil }
+            let startH = clampedHours(clampedStart.timeIntervalSince(dayStart) / 3600.0)
+            let endH = clampedHours(clampedEnd.timeIntervalSince(dayStart) / 3600.0)
+            guard endH > startH else { return nil }
+            return ChartTimeBand(
+                id: "nap-\(nap.id.uuidString)",
+                startHour: startH,
+                endHour: endH,
+                durationMinutes: nap.durationMinutes
             )
         }.sorted { $0.startHour < $1.startHour }
 
@@ -162,9 +245,13 @@ enum ChartSeriesBuilder {
             .map { pt in
                 let hour = clampedHours(pt.timestamp.timeIntervalSince(dayStart) / 3600.0)
                 let phase: TimelinePointPhase
-                if let block5 = fiveMinByID[pt.id], abs(block5.startDate.timeIntervalSince(pt.timestamp)) < 60 {
+                if pt.isNapCharging || allNaps.contains(where: { pt.timestamp >= $0.startDate && pt.timestamp < $0.endDate }) {
+                    phase = .napCharge
+                } else if let block5 = fiveMinByID[pt.id], abs(block5.startDate.timeIntervalSince(pt.timestamp)) < 60 {
                     if block5.isWorkout {
                         phase = .workout
+                    } else if block5.isNapCharging || block5.sleepStage == .nap {
+                        phase = .napCharge
                     } else if block5.isSleep {
                         phase = .sleepCharge
                     } else if pt.delta > 0 {
@@ -191,9 +278,57 @@ enum ChartSeriesBuilder {
                     date: pt.timestamp,
                     batteryValue: min(100, max(0, pt.level)),
                     deltaFromStart: pt.level - battery.startLevel,
-                    phase: phase
+                    phase: phase,
+                    isCharging: pt.isCharging || pt.delta > 0.01 || phase == .napCharge,
+                    isGap: pt.isGap
                 )
             }
+
+        // Agrupa faixas contínuas de recarga (barra inferior com ícone ⚡) e lacunas sem leitura
+        var chargingIntervals: [ChartTimeBand] = []
+        var gapIntervals: [ChartTimeBand] = []
+
+        func collectBands(prefix: String, matching predicate: (TimelineChartPoint) -> Bool) -> [ChartTimeBand] {
+            var result: [ChartTimeBand] = []
+            var runStart: TimelineChartPoint?
+            var runEnd: TimelineChartPoint?
+            var count = 0
+
+            func flush() {
+                guard let s = runStart, let e = runEnd else { return }
+                let endH = min(24.0, e.hourOfDay + (5.0 / 60.0))
+                if endH > s.hourOfDay {
+                    result.append(
+                        ChartTimeBand(
+                            id: "\(prefix)-\(s.id)-\(e.id)",
+                            startHour: s.hourOfDay,
+                            endHour: endH,
+                            durationMinutes: max(5, count * 5)
+                        )
+                    )
+                }
+                runStart = nil
+                runEnd = nil
+                count = 0
+            }
+
+            for pt in points {
+                if predicate(pt) {
+                    if runStart == nil {
+                        runStart = pt
+                    }
+                    runEnd = pt
+                    count += 1
+                } else {
+                    flush()
+                }
+            }
+            flush()
+            return result
+        }
+
+        chargingIntervals = collectBands(prefix: "charge") { $0.isCharging || $0.phase == .sleepCharge || $0.phase == .napCharge }
+        gapIntervals = collectBands(prefix: "gap") { $0.isGap }
 
         let peak = points.max { a, b in
             if a.batteryValue != b.batteryValue { return a.batteryValue < b.batteryValue }
@@ -207,7 +342,10 @@ enum ChartSeriesBuilder {
         return TimelineSeriesData(
             points: points,
             sleepWindowHours: sleepWindowHours,
+            napIntervals: napIntervals,
             workoutIntervals: workoutIntervals,
+            chargingIntervals: chargingIntervals,
+            gapIntervals: gapIntervals,
             peakValue: peak?.batteryValue,
             peakTime: peak?.date,
             troughValue: trough?.batteryValue,

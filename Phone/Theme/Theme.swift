@@ -208,6 +208,41 @@ struct ThemePalette: Equatable, Sendable {
     let noteFieldBackground: Color
     let badgeForeground: Color
 
+    // v4 Editorial Home Rings, Activity Status, Energy Detail, AI Chat & Biology
+    let strainStart: Color
+    let strainEnd: Color
+    let batteryRingStart: Color
+    let batteryRingEnd: Color
+    let sleepRingStart: Color
+    let sleepRingEnd: Color
+    let statusActiveMint: Color
+    let statusSickAmber: Color
+    let statusInjuredCoral: Color
+    let statusBreakBlue: Color
+    let chartNapBandFill: Color
+    let chartSleepBar: Color
+    let chartWorkoutBar: Color
+    let chartNapBar: Color
+    let chargeStripActive: Color
+    let chargeStripTrack: Color
+    let chartCurveLime: Color
+    let chartCurveAmber: Color
+    let chatAmbientTop: Color
+    let chatAmbientMid: Color
+    let chatComposerStripBg: Color
+    let chatAccent: Color
+    let chatOrbCore: Color
+    let chatOrbHalo: Color
+    let biologyYoungStart: Color
+    let biologyYoungEnd: Color
+    let biologyAlignedStart: Color
+    let biologyAlignedEnd: Color
+    let biologyOlderStart: Color
+    let biologyOlderEnd: Color
+    let rangeIndicatorTrack: Color
+    let rangeIndicatorTick: Color
+    let rangeIndicatorDotCenter: Color
+
     // Elevation shadow
     let cardShadow: ShadowStyle
 
@@ -341,6 +376,39 @@ struct ThemePalette: Equatable, Sendable {
         modalCloseBackground: hex(0xE2E8F0, alpha: 0.85),
         noteFieldBackground: hex(0xFFFFFF),
         badgeForeground: hex(0xFFFFFF),
+        strainStart: hex(0xF5B800),
+        strainEnd: hex(0xF97316),
+        batteryRingStart: hex(0x65C800),
+        batteryRingEnd: hex(0x059669),
+        sleepRingStart: hex(0x38BDF8),
+        sleepRingEnd: hex(0x6366F1),
+        statusActiveMint: hex(0x10B981),
+        statusSickAmber: hex(0xF59E0B),
+        statusInjuredCoral: hex(0xEF4444),
+        statusBreakBlue: hex(0x3B82F6),
+        chartNapBandFill: hex(0x6366F1, alpha: 0.16),
+        chartSleepBar: hex(0x4F46E5),
+        chartWorkoutBar: hex(0xF97316),
+        chartNapBar: hex(0x6366F1),
+        chargeStripActive: hex(0x22C55E),
+        chargeStripTrack: hex(0xCBD5E1, alpha: 0.45),
+        chartCurveLime: hex(0x52B700),
+        chartCurveAmber: hex(0xEA8C00),
+        chatAmbientTop: hex(0xA78BFA, alpha: 0.24),
+        chatAmbientMid: hex(0xC4B5FD, alpha: 0.10),
+        chatComposerStripBg: hex(0xEDE9FE, alpha: 0.92),
+        chatAccent: hex(0x7C3AED),
+        chatOrbCore: hex(0xA78BFA),
+        chatOrbHalo: hex(0x6366F1, alpha: 0.45),
+        biologyYoungStart: hex(0x38BDF8),
+        biologyYoungEnd: hex(0x818CF8),
+        biologyAlignedStart: hex(0x10B981),
+        biologyAlignedEnd: hex(0x06B6D4),
+        biologyOlderStart: hex(0xF59E0B),
+        biologyOlderEnd: hex(0xF43F5E),
+        rangeIndicatorTrack: hex(0xE2E8F0, alpha: 0.85),
+        rangeIndicatorTick: hex(0x94A3B8, alpha: 0.65),
+        rangeIndicatorDotCenter: hex(0xFFFFFF),
         cardShadow: ShadowStyle(
             color: hex(0x0F172A, alpha: 0.06),
             radius: 12,
@@ -464,6 +532,39 @@ struct ThemePalette: Equatable, Sendable {
         modalCloseBackground: hex(0x363A44, alpha: 0.88),
         noteFieldBackground: hex(0x292B31),
         badgeForeground: hex(0xFFFFFF),
+        strainStart: hex(0xFFD60A),
+        strainEnd: hex(0xFF7A1A),
+        batteryRingStart: hex(0xA8F724),
+        batteryRingEnd: hex(0x2EE8A5),
+        sleepRingStart: hex(0x5AC8FA),
+        sleepRingEnd: hex(0x818CF8),
+        statusActiveMint: hex(0x34D399),
+        statusSickAmber: hex(0xFBBF24),
+        statusInjuredCoral: hex(0xFB7185),
+        statusBreakBlue: hex(0x60A5FA),
+        chartNapBandFill: hex(0x818CF8, alpha: 0.22),
+        chartSleepBar: hex(0x818CF8),
+        chartWorkoutBar: hex(0xFF8A2B),
+        chartNapBar: hex(0xA5B4FC),
+        chargeStripActive: hex(0x34D399),
+        chargeStripTrack: hex(0xFFFFFF, alpha: 0.12),
+        chartCurveLime: hex(0x8CE82C),
+        chartCurveAmber: hex(0xFFA726),
+        chatAmbientTop: hex(0x8B5CF6, alpha: 0.26),
+        chatAmbientMid: hex(0x6D28D9, alpha: 0.10),
+        chatComposerStripBg: hex(0x3B2F63, alpha: 0.62),
+        chatAccent: hex(0xA78BFA),
+        chatOrbCore: hex(0xC4B5FD),
+        chatOrbHalo: hex(0x8B5CF6, alpha: 0.50),
+        biologyYoungStart: hex(0x5AC8FA),
+        biologyYoungEnd: hex(0xA78BFA),
+        biologyAlignedStart: hex(0x2EE8A5),
+        biologyAlignedEnd: hex(0x38BDF8),
+        biologyOlderStart: hex(0xFBBF24),
+        biologyOlderEnd: hex(0xFB7185),
+        rangeIndicatorTrack: hex(0x1E2026, alpha: 0.92),
+        rangeIndicatorTick: hex(0x94A3B8, alpha: 0.50),
+        rangeIndicatorDotCenter: hex(0xF8FAFC),
         cardShadow: ShadowStyle(
             color: hex(0x000000, alpha: 0.24),
             radius: 10,
@@ -587,6 +688,39 @@ struct ThemePalette: Equatable, Sendable {
         modalCloseBackground: hex(0x1E293B, alpha: 0.85),
         noteFieldBackground: hex(0x121722),
         badgeForeground: hex(0xFFFFFF),
+        strainStart: hex(0xFFD60A),
+        strainEnd: hex(0xFF7A1A),
+        batteryRingStart: hex(0xA8F724),
+        batteryRingEnd: hex(0x2EE8A5),
+        sleepRingStart: hex(0x5AC8FA),
+        sleepRingEnd: hex(0x818CF8),
+        statusActiveMint: hex(0x34D399),
+        statusSickAmber: hex(0xFBBF24),
+        statusInjuredCoral: hex(0xFB7185),
+        statusBreakBlue: hex(0x60A5FA),
+        chartNapBandFill: hex(0x818CF8, alpha: 0.20),
+        chartSleepBar: hex(0x818CF8),
+        chartWorkoutBar: hex(0xFF8A2B),
+        chartNapBar: hex(0xA5B4FC),
+        chargeStripActive: hex(0x34D399),
+        chargeStripTrack: hex(0xFFFFFF, alpha: 0.10),
+        chartCurveLime: hex(0x8CE82C),
+        chartCurveAmber: hex(0xFFA726),
+        chatAmbientTop: hex(0x7C3AED, alpha: 0.28),
+        chatAmbientMid: hex(0x4C1D95, alpha: 0.11),
+        chatComposerStripBg: hex(0x261E42, alpha: 0.78),
+        chatAccent: hex(0xA78BFA),
+        chatOrbCore: hex(0xC4B5FD),
+        chatOrbHalo: hex(0x7C3AED, alpha: 0.52),
+        biologyYoungStart: hex(0x5AC8FA),
+        biologyYoungEnd: hex(0xA78BFA),
+        biologyAlignedStart: hex(0x2EE8A5),
+        biologyAlignedEnd: hex(0x38BDF8),
+        biologyOlderStart: hex(0xFBBF24),
+        biologyOlderEnd: hex(0xFB7185),
+        rangeIndicatorTrack: hex(0x0D121D, alpha: 0.95),
+        rangeIndicatorTick: hex(0x64748B, alpha: 0.58),
+        rangeIndicatorDotCenter: hex(0xF8FAFC),
         cardShadow: ShadowStyle(
             color: hex(0x000000, alpha: 0.38),
             radius: 10,
@@ -874,6 +1008,56 @@ struct ThemePalette: Equatable, Sendable {
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
+    }
+
+    func activityStatusColor(for status: ActivityStatus) -> Color {
+        switch status {
+        case .active: return statusActiveMint
+        case .sick: return statusSickAmber
+        case .injured: return statusInjuredCoral
+        case .onABreak: return statusBreakBlue
+        }
+    }
+
+    func chatAmbientBackground() -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: chatAmbientTop, location: 0.0),
+                .init(color: chatAmbientMid, location: 0.26),
+                .init(color: background, location: 0.60),
+                .init(color: background, location: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    func biologyArcGradient(for deltaYears: Double) -> LinearGradient {
+        if deltaYears < -0.25 {
+            return LinearGradient(
+                colors: [biologyYoungStart, biologyYoungEnd],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        } else if deltaYears > 0.25 {
+            return LinearGradient(
+                colors: [biologyOlderStart, biologyOlderEnd],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        } else {
+            return LinearGradient(
+                colors: [biologyAlignedStart, biologyAlignedEnd],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+        }
+    }
+
+    func biologyAccentColor(for deltaYears: Double) -> Color {
+        if deltaYears < -0.25 { return biologyYoungStart }
+        if deltaYears > 0.25 { return biologyOlderEnd }
+        return biologyAlignedStart
     }
 }
 

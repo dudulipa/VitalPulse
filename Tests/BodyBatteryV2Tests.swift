@@ -703,7 +703,8 @@ final class BodyBatteryV2Tests: XCTestCase {
     func testBiometricProfileMaxHRPriorityAndCacheSchemaVersionBumped() {
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 186, userEditedMaxHeartRateBpm: 178, ageYears: 40), 186)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: 178, ageYears: 40), 178)
-        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: 40), 180)
+        // Nes/HUNT: 211 - 0.64 * 40 = 185.4 -> 185 bpm (nunca 220 - idade)
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: nil), 190)
         XCTAssertGreaterThanOrEqual(DailySummaryCache.currentSchemaVersion, 3)
     }

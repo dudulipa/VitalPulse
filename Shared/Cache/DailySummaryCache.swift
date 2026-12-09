@@ -1,7 +1,7 @@
 import Foundation
 
 final class DailySummaryCache: @unchecked Sendable {
-    static let currentSchemaVersion: Int = 4
+    static let currentSchemaVersion: Int = 5
 
     private struct CacheEnvelope<T: Codable>: Codable {
         let cacheSchemaVersion: Int

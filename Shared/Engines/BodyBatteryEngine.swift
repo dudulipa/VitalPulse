@@ -229,11 +229,16 @@ struct BodyBatteryEngine: Sendable {
             ?? rawMetrics.sleepSummary.wakeTimeEnd.map { NightRecoveryMetrics.localHourDecimal($0, calendar: calendar) }
             ?? 7.0
 
-        // Classificação dos blocos de sono: sono principal vs. sesta diurna (15 min a 3 h)
-        let sleepClassification = classifySleepBlocks(orderedBlocks)
+        // Classificação dos blocos de sono: sono principal vs. cochilo diurno/vespertino (naps explícitos + blocos)
+        let sleepClassification = classifySleepBlocks(
+            orderedBlocks,
+            explicitNaps: rawMetrics.naps,
+            isMock: rawMetrics.naps.first?.isMock ?? false
+        )
         let mainSleepIndices = sleepClassification.mainSleepIndices
         let napIndices = sleepClassification.napIndices
         let mainSleepOrderMap = sleepClassification.mainSleepOrderMap
+        let napSessionsBase = sleepClassification.napSessions
         let totalMainSleepInDayCount = mainSleepIndices.count
 
         // Avaliar cobertura noturna (regra 6: lacunas noturnas > 25% sem FC/sono sinalizam confiança baixa)
@@ -317,9 +322,13 @@ struct BodyBatteryEngine: Sendable {
 
         var timeline: [BatteryPoint] = []
         timeline.reserveCapacity(orderedBlocks.count)
+        var napGainBySessionID: [UUID: Double] = [:]
+        var workoutDrainByID: [UUID: Double] = [:]
 
         for (arrayPos, block) in orderedBlocks.enumerated() {
             let stressBlock = stress5mByID[block.index]
+            let isNapBlock = napIndices.contains(block.index) || block.isNapCharging
+            let isPrimarySleepBlock = !isNapBlock && (block.isSleep || mainSleepIndices.contains(block.index))
             let blockStressValue: Double? = {
                 if let sb = stressBlock, let v = sb.value {
                     return v
@@ -347,18 +356,39 @@ struct BodyBatteryEngine: Sendable {
 
             var delta: Double = 0.0
             var bucket: FlowAttributionBucket = .basal
+            var matchedWorkoutID: UUID?
+            var isGapBlock = false
 
-            if block.isSleep {
+            if isNapBlock {
+                // Recarga positiva real de cochilo diurno/vespertino (respeitando saturação suave até 100
+                // e sem sobrescrever o sono principal noturno nem herdar penalidades de lacuna noturna).
                 consecutiveRestBlocks = 0
-                let isNap = napIndices.contains(block.index)
+                let sVal = blockStressValue ?? 10.0
+                let napSession = napSessionsBase.first { $0.startDate < block.endDate && $0.endDate > block.startDate }
+                let hrForNap = block.avgHeartRateBpm ?? napSession?.averageHR
+                let hrQualityFactor: Double = {
+                    guard let hr = hrForNap, hr.isFinite, hr > 25.0 else { return 0.92 }
+                    let excess = max(0.0, hr - rhrBase)
+                    return clamp(1.10 - (excess / 28.0) * 0.45, min: 0.55, max: 1.12)
+                }()
+
+                if sVal < 55.0 {
+                    let stressAttenuation = max(0.35, 1.0 - min(45.0, sVal) / 70.0)
+                    let hourlyRate = kSleep * napMultiplier * mANS * satC * stressAttenuation * hrQualityFactor
+                    delta = hourlyRate * dtHours
+                    bucket = .nap
+                } else {
+                    delta = -1.5 * ((sVal - 55.0) / 45.0) * satD * dtHours
+                    bucket = .stress
+                }
+            } else if isPrimarySleepBlock {
+                consecutiveRestBlocks = 0
                 let sVal = blockStressValue ?? (hasNightSensorSummary ? 10.0 : 12.0)
 
                 if sVal < sleepSympatheticStressThreshold {
-                    // Lei 1: Sono / Sesta com Baixo Stress (S < 35)
+                    // Lei 1: Sono Principal com Baixo Stress (S < 35)
                     let mStage: Double
-                    if isNap {
-                        mStage = napMultiplier
-                    } else if let stage = block.sleepStage {
+                    if let stage = block.sleepStage {
                         switch stage {
                         case .deep: mStage = 1.25
                         case .rem, .core: mStage = 0.95
@@ -373,11 +403,9 @@ struct BodyBatteryEngine: Sendable {
                     }
 
                     let hourlyRate = kSleep * mStage * mANS * satC * (1.0 - sVal / 70.0) * nightCoverageScale
-                    if !isNap {
-                        sleepRechargeHourRates.append(hourlyRate)
-                    }
+                    sleepRechargeHourRates.append(hourlyRate)
                     delta = hourlyRate * dtHours
-                    bucket = isNap ? .nap : .sleep
+                    bucket = .sleep
                 } else {
                     // Lei 2: Sono sob Dominância Simpática (S >= 35 — álcool, febre, stress agudo noturno)
                     delta = -2.0 * ((sVal - sleepSympatheticStressThreshold) / 65.0) * satD * dtHours
@@ -406,6 +434,7 @@ struct BodyBatteryEngine: Sendable {
                     // Soma componente neuromuscular quando o bloco pertence a treino de força/funcional/HIIT/Core
                     if block.isWorkout,
                        let workout = rawMetrics.workouts.first(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
+                        matchedWorkoutID = workout.id
                         let neuroRate = FatigueEngine.neuromuscularRatePerMinute(for: workout.activityTypeCode)
                         if neuroRate > 0 {
                             let rpeScale = workout.sessionRPE.map { clamp(Double($0) / 6.0, min: 0.5, max: 1.65) } ?? 1.0
@@ -420,6 +449,7 @@ struct BodyBatteryEngine: Sendable {
                     // Lei 6: Relógio fora do pulso acordado (.noData)
                     consecutiveRestBlocks = 0
                     awakeMissingHRBlocks += 1
+                    isGapBlock = true
                     let runLen = awakeNoDataRunLengths[arrayPos]
                     if runLen < daytimeShortGapMaxBlocks {
                         let stepsFactor = min(3.5, Double(block.steps) * 0.012)
@@ -472,10 +502,17 @@ struct BodyBatteryEngine: Sendable {
             if appliedDelta > 0 {
                 effectiveChargedTotal += appliedDelta
                 switch bucket {
-                case .sleep: sleepGainAccum += appliedDelta
-                case .nap: napGainAccum += appliedDelta
-                case .restCharge: restGainAccum += appliedDelta
-                default: sleepGainAccum += appliedDelta
+                case .sleep:
+                    sleepGainAccum += appliedDelta
+                case .nap:
+                    napGainAccum += appliedDelta
+                    if let napSession = napSessionsBase.first(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
+                        napGainBySessionID[napSession.id, default: 0.0] += appliedDelta
+                    }
+                case .restCharge:
+                    restGainAccum += appliedDelta
+                default:
+                    sleepGainAccum += appliedDelta
                 }
             } else if appliedDelta < 0 {
                 let loss = -appliedDelta
@@ -483,6 +520,9 @@ struct BodyBatteryEngine: Sendable {
                 switch bucket {
                 case .workout:
                     workoutDrainAccum += loss
+                    if let workoutID = matchedWorkoutID {
+                        workoutDrainByID[workoutID, default: 0.0] += loss
+                    }
                 case .stress:
                     stressDrainAccum += loss
                 case .mixedBasalAndStress(let basalShare):
@@ -501,10 +541,20 @@ struct BodyBatteryEngine: Sendable {
                     id: block.index,
                     timestamp: block.startDate,
                     level: clampInt(Int(runningLevel.rounded()), min: Int(minLevel), max: Int(maxLevel)),
-                    delta: appliedDelta
+                    delta: appliedDelta,
+                    isCharging: appliedDelta > 0.01,
+                    isNapCharging: isNapBlock && appliedDelta > 0.0,
+                    isGap: isGapBlock
                 )
             )
         }
+
+        let enrichedNaps: [NapSession] = napSessionsBase.map { nap in
+            let rawGain = napGainBySessionID[nap.id] ?? 0.0
+            let intGain = rawGain >= 0.35 ? max(1, Int(rawGain.rounded())) : Int(rawGain.rounded())
+            return nap.withBatteryGain(intGain)
+        }
+        let roundedWorkoutDrains: [UUID: Int] = workoutDrainByID.mapValues { max(1, Int($0.rounded())) }
 
         // Fonte única de verdade: `left` é EXATAMENTE o último ponto da timeline (5...100)
         let finalLeft = timeline.last?.level
@@ -545,9 +595,11 @@ struct BodyBatteryEngine: Sendable {
             orderedBlocksCount: orderedBlocks.count
         )
 
+        let totalNapMinutes = enrichedNaps.reduce(0) { $0 + $1.durationMinutes }
         let topContributors = buildTopContributors(
             sleepGain: sleepGain,
             napGain: napGain,
+            napDurationMinutes: totalNapMinutes,
             restGain: restGain,
             workoutDrain: workoutDrain,
             stressDrain: stressDrain,
@@ -612,7 +664,10 @@ struct BodyBatteryEngine: Sendable {
             MetricInputItem(label: "Saldo final (5–100)", value: "\(finalLeft)%")
         ]
         if napGain > 0 {
-            inputs.append(MetricInputItem(label: "Ganho em sesta diurna", value: "+\(napGain) pts"))
+            let napDetail = totalNapMinutes > 0
+                ? "\(DurationFormatter.formatHoursMinutes(totalMinutes: totalNapMinutes)) • +\(napGain) pts"
+                : "+\(napGain) pts"
+            inputs.append(MetricInputItem(label: "Ganho em cochilo", value: napDetail))
         }
         if let cv = rec.rmssdWeeklyCVPercent ?? rec.sdnnWeeklyCVPercent {
             inputs.append(MetricInputItem(label: "CV semanal da VFC", value: String(format: "%.1f%%%@", cv, cv > BaselineEngine.autonomicInstabilityCVThresholdPercent ? " (instabilidade)" : "")))
@@ -646,7 +701,9 @@ struct BodyBatteryEngine: Sendable {
             confidenceLevel: confidenceLevel,
             confidenceReason: confidenceReason,
             topContributors: topContributors,
-            divergenceHighlight: divergenceHighlight
+            divergenceHighlight: divergenceHighlight,
+            naps: enrichedNaps,
+            workoutDrainsByID: roundedWorkoutDrains
         )
     }
 
@@ -666,20 +723,54 @@ struct BodyBatteryEngine: Sendable {
         let mainSleepIndices: Set<Int>
         let napIndices: Set<Int>
         let mainSleepOrderMap: [Int: Int]
+        let napSessions: [NapSession]
     }
 
-    /// Separa blocos de sono principal noturno de sestas diurnas (15 min a 3 h).
-    private static func classifySleepBlocks(_ blocks: [FiveMinuteActivityBlock]) -> SleepBlockClassification {
-        // Agrupa execuções contíguas de `isSleep == true` (tolerando até 2 blocos acordados curtos de micro-despertar)
+    /// Separa blocos de sono principal noturno de cochilos diurnos/vespertinos (`>= 15 min`),
+    /// respeitando `explicitNaps` (classificados pelo `SleepEpisodeClassifier` via HealthKit)
+    /// e também detectando cochilos presentes diretamente nos blocos de 5 minutos.
+    private static func classifySleepBlocks(
+        _ blocks: [FiveMinuteActivityBlock],
+        explicitNaps: [NapSession] = [],
+        isMock: Bool = false
+    ) -> SleepBlockClassification {
+        var napIndices: Set<Int> = []
+        var napSessions: [NapSession] = explicitNaps
+
+        // 1. Qualquer bloco pertencente a um `NapSession` explícito ou marcado `isNapCharging` é cochilo
+        if !explicitNaps.isEmpty {
+            for block in blocks {
+                if block.isNapCharging || explicitNaps.contains(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
+                    napIndices.insert(block.index)
+                }
+            }
+        }
+
+        // 2. Agrupa runs de `isSleep == true` ainda não atribuídos a `explicitNaps`
+        //    unindo micro-interrupções < 15 min (< 3 blocos de 5 min) dentro do mesmo episódio.
         var runs: [[FiveMinuteActivityBlock]] = []
         var current: [FiveMinuteActivityBlock] = []
+        var gapCount = 0
 
         for block in blocks {
-            if block.isSleep {
+            if napIndices.contains(block.index) {
+                if !current.isEmpty {
+                    runs.append(current)
+                    current = []
+                    gapCount = 0
+                }
+                continue
+            }
+            if block.isSleep || block.isNapCharging {
                 current.append(block)
+                gapCount = 0
             } else if !current.isEmpty {
-                runs.append(current)
-                current = []
+                gapCount += 1
+                if gapCount >= 3 {
+                    runs.append(current)
+                    current = []
+                    gapCount = 0
+                }
             }
         }
         if !current.isEmpty {
@@ -687,14 +778,11 @@ struct BodyBatteryEngine: Sendable {
         }
 
         var mainIndices: Set<Int> = []
-        var napIndices: Set<Int> = []
-
-        // Determina o bloco mais longo (ou qualquer bloco noturno 00:00–09:00) como sono principal
         let longestRunIdx = runs.enumerated().max(by: { $0.element.count < $1.element.count })?.offset
 
         for (runIdx, run) in runs.enumerated() {
-            let explicitlyNap = run.allSatisfy { $0.sleepStage == .nap }
-            let startsDaytime = (run.first?.index ?? 0) >= 120 && (run.last?.index ?? 0) <= 252 // 10:00–21:00
+            let explicitlyNap = run.allSatisfy { $0.sleepStage == .nap || $0.isNapCharging }
+            let startsDaytime = (run.first?.index ?? 0) >= 120 && (run.last?.index ?? 0) <= 264 // 10:00–22:00
             let isNapDuration = run.count >= napMinBlocks && run.count <= napMaxBlocks
 
             let isNap: Bool
@@ -710,10 +798,29 @@ struct BodyBatteryEngine: Sendable {
 
             if isNap {
                 for b in run { napIndices.insert(b.index) }
+                if let first = run.first, let last = run.last {
+                    let alreadyCovered = napSessions.contains { $0.startDate < last.endDate && $0.endDate > first.startDate }
+                    if !alreadyCovered {
+                        let hrs = run.compactMap(\.avgHeartRateBpm).filter { $0.isFinite && $0 > 25 }
+                        let avgHR: Double? = hrs.isEmpty ? nil : (hrs.reduce(0.0, +) / Double(hrs.count))
+                        napSessions.append(
+                            NapSession(
+                                startDate: first.startDate,
+                                endDate: last.endDate,
+                                durationMinutes: run.count * 5,
+                                batteryGain: 0,
+                                averageHR: avgHR,
+                                isMock: isMock
+                            )
+                        )
+                    }
+                }
             } else {
                 for b in run { mainIndices.insert(b.index) }
             }
         }
+
+        napSessions.sort { $0.startDate < $1.startDate }
 
         let orderedMain = blocks.filter { mainIndices.contains($0.index) }
         var orderMap: [Int: Int] = [:]
@@ -725,7 +832,8 @@ struct BodyBatteryEngine: Sendable {
         return SleepBlockClassification(
             mainSleepIndices: mainIndices,
             napIndices: napIndices,
-            mainSleepOrderMap: orderMap
+            mainSleepOrderMap: orderMap,
+            napSessions: napSessions
         )
     }
 
@@ -802,6 +910,7 @@ struct BodyBatteryEngine: Sendable {
     private static func buildTopContributors(
         sleepGain: Int,
         napGain: Int,
+        napDurationMinutes: Int = 0,
         restGain: Int,
         workoutDrain: Int,
         stressDrain: Int,
@@ -828,10 +937,12 @@ struct BodyBatteryEngine: Sendable {
             candidates.append(
                 BatteryContributor(
                     id: "nap",
-                    label: "Sesta",
-                    symbolName: "bed.double.fill",
+                    label: "Cochilo",
+                    symbolName: "moon.fill",
                     pointsDelta: napGain,
-                    detailText: "Recarga diurna"
+                    detailText: napDurationMinutes > 0
+                        ? DurationFormatter.formatHoursMinutes(totalMinutes: napDurationMinutes)
+                        : "Recarga diurna"
                 )
             )
         }
@@ -973,6 +1084,7 @@ struct BodyBatteryEngine: Sendable {
         calendar: Calendar
     ) -> [FiveMinuteActivityBlock] {
         let hasAnyActivityOrSleep = rawMetrics.sleepSummary.totalAsleepMinutes > 0
+            || !rawMetrics.naps.isEmpty
             || !rawMetrics.heartRateSamples.isEmpty
             || !rawMetrics.workouts.isEmpty
             || (rawMetrics.steps ?? 0) > 0
@@ -1010,12 +1122,15 @@ struct BodyBatteryEngine: Sendable {
             let bStart = dayStart.addingTimeInterval(Double(idx) * 300.0)
             let bEnd = bStart.addingTimeInterval(300.0)
 
-            let isSleep: Bool = {
+            let isPrimarySleep: Bool = {
                 guard let s = sleepStart, let e = sleepEnd, rawMetrics.sleepSummary.totalAsleepMinutes > 0 else {
                     return false
                 }
                 return bStart < e && bEnd > s
             }()
+            let matchingNap = rawMetrics.naps.first { $0.startDate < bEnd && $0.endDate > bStart }
+            let isNap = matchingNap != nil
+            let isSleep = isPrimarySleep || isNap
 
             let matchingWorkout = rawMetrics.workouts.first { $0.startDate < bEnd && $0.endDate > bStart }
             let isWorkout = matchingWorkout != nil
@@ -1027,7 +1142,10 @@ struct BodyBatteryEngine: Sendable {
                 if let workoutHR = matchingWorkout?.avgHeartRateBpm {
                     return workoutHR
                 }
-                if isSleep, let sleepHR = rawMetrics.sleepHeartRateAvgBpm {
+                if let napHR = matchingNap?.averageHR {
+                    return napHR
+                }
+                if isPrimarySleep, let sleepHR = rawMetrics.sleepHeartRateAvgBpm {
                     return sleepHR
                 }
                 return nil
@@ -1041,7 +1159,9 @@ struct BodyBatteryEngine: Sendable {
                     avgHeartRateBpm: avgHR,
                     steps: 0,
                     isSleep: isSleep,
-                    isWorkout: isWorkout
+                    isWorkout: isWorkout,
+                    sleepStage: isNap ? .nap : nil,
+                    isNapCharging: isNap
                 )
             )
         }

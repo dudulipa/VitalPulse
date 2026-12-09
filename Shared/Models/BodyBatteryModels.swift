@@ -59,8 +59,13 @@ struct BiometricProfile: Sendable, Codable, Equatable {
         self.observedWorkoutMaxHR30dBpm = try container.decodeIfPresent(Int.self, forKey: .observedWorkoutMaxHR30dBpm).map(Self.clampMaxHR)
     }
 
+    /// Equação de Nes/HUNT (`211 - 0.64 × Idade`) — nunca usar `220 - idade`.
+    static func nesHuntMaxHeartRate(ageYears: Int) -> Int {
+        clampMaxHR(Int((211.0 - 0.64 * Double(ageYears)).rounded()))
+    }
+
     /// Prioridade: maior FC vista em treinos nos últimos 30 dias -> UserGoals.maxHeartRateBpm (se editado)
-    /// -> 220 - idade -> fallback 190.
+    /// -> equação de Nes/HUNT (`211 - 0.64 × Idade`) -> fallback 190.
     static func resolveMaxHeartRate(
         observedWorkoutMaxHR30d: Double?,
         userEditedMaxHeartRateBpm: Int?,
@@ -75,7 +80,7 @@ struct BiometricProfile: Sendable, Codable, Equatable {
             return clampMaxHR(edited)
         }
         if let age = ageYears, age > 0, age < 120 {
-            return clampMaxHR(220 - age)
+            return nesHuntMaxHeartRate(ageYears: age)
         }
         return defaultMaxHeartRateBpm
     }
@@ -92,7 +97,7 @@ struct BiometricProfile: Sendable, Codable, Equatable {
             return Self.clampMaxHR(maxHeartRateBpm)
         }
         if let age = ageYears, age > 0, age < 120 {
-            return Self.clampMaxHR(220 - age)
+            return Self.nesHuntMaxHeartRate(ageYears: age)
         }
         return Self.clampMaxHR(maxHeartRateBpm)
     }
@@ -119,6 +124,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
     let isSleep: Bool
     let isWorkout: Bool
     let sleepStage: SleepBlockStage?
+    let isNapCharging: Bool
 
     var id: Int { index }
 
@@ -131,6 +137,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         case isSleep
         case isWorkout
         case sleepStage
+        case isNapCharging
     }
 
     init(
@@ -141,7 +148,8 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         steps: Int,
         isSleep: Bool,
         isWorkout: Bool,
-        sleepStage: SleepBlockStage? = nil
+        sleepStage: SleepBlockStage? = nil,
+        isNapCharging: Bool = false
     ) {
         self.index = index
         self.startDate = startDate
@@ -151,6 +159,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         self.isSleep = isSleep
         self.isWorkout = isWorkout
         self.sleepStage = sleepStage
+        self.isNapCharging = isNapCharging || (isSleep && sleepStage == .nap)
     }
 
     init(from decoder: Decoder) throws {
@@ -163,6 +172,8 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         self.isSleep = try c.decodeIfPresent(Bool.self, forKey: .isSleep) ?? false
         self.isWorkout = try c.decodeIfPresent(Bool.self, forKey: .isWorkout) ?? false
         self.sleepStage = try c.decodeIfPresent(SleepBlockStage.self, forKey: .sleepStage)
+        let decodedNap = try c.decodeIfPresent(Bool.self, forKey: .isNapCharging) ?? false
+        self.isNapCharging = decodedNap || (self.isSleep && self.sleepStage == .nap)
     }
 }
 

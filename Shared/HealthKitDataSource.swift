@@ -26,6 +26,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             HKQuantityType(.respiratoryRate),
             HKQuantityType(.appleSleepingWristTemperature),
             HKQuantityType(.heartRateRecoveryOneMinute),
+            HKQuantityType(.oxygenSaturation),
+            HKQuantityType(.vo2Max),
+            HKQuantityType(.leanBodyMass),
+            HKQuantityType(.appleExerciseTime),
+            HKQuantityType(.waistCircumference),
             HKCategoryType(.sleepAnalysis),
             HKObjectType.workoutType(),
             HKSeriesType.workoutRoute(),
@@ -108,8 +113,10 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let previousDay = calendar.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart.addingTimeInterval(-86_400)
         let sleepStart = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: previousDay)
             ?? dayStart.addingTimeInterval(-6 * 3600)
-        let sleepEnd = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: dayStart)
+        let nightSleepEnd = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: dayStart)
             ?? dayStart.addingTimeInterval(14 * 3600)
+        // Janela completa de sono cobrindo sono principal noturno + cochilos diurnos/vespertinos do dia todo
+        let fullSleepQueryEnd = calendar.isDateInToday(date) ? max(dayEnd, nightSleepEnd) : nextDayStart
 
         guard HKHealthStore.isHealthDataAvailable(), let store else {
             return RawDayMetrics.unavailable(
@@ -117,6 +124,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 errorMessage: "HealthKit indisponível neste dispositivo."
             )
         }
+
+        let biologyLookbackStart = calendar.date(byAdding: .day, value: -180, to: dayStart)
+            ?? dayStart.addingTimeInterval(-180 * 86_400)
+        let waistLookbackStart = calendar.date(byAdding: .day, value: -365, to: dayStart)
+            ?? dayStart.addingTimeInterval(-365 * 86_400)
 
         async let stepsTask = fetchCumulativeSum(
             store: store,
@@ -163,24 +175,24 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             startDate: min(sleepStart, dayStart),
             endDate: dayEnd
         )
-        async let sleepTask = fetchSleepSummary(
+        async let sleepRawTask = fetchSleepSamplesWithError(
             store: store,
             windowStart: sleepStart,
-            windowEnd: sleepEnd
+            windowEnd: fullSleepQueryEnd
         )
         async let respiratoryTask = fetchRespiratorySummary(
             store: store,
             dayStart: dayStart,
             dayEnd: dayEnd,
             sleepStart: sleepStart,
-            sleepEnd: sleepEnd
+            sleepEnd: nightSleepEnd
         )
         async let wristTempTask = fetchLatestQuantitySample(
             store: store,
             quantityType: HKQuantityType(.appleSleepingWristTemperature),
             unit: .degreeCelsius(),
             startDate: sleepStart,
-            endDate: sleepEnd
+            endDate: nightSleepEnd
         )
         async let hrRecoveryTask = fetchLatestQuantitySample(
             store: store,
@@ -188,6 +200,42 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             unit: Self.bpmUnit,
             startDate: dayStart,
             endDate: dayEnd
+        )
+        async let spo2Task = fetchLatestQuantitySample(
+            store: store,
+            quantityType: HKQuantityType(.oxygenSaturation),
+            unit: .percent(),
+            startDate: min(sleepStart, dayStart),
+            endDate: dayEnd
+        )
+        async let vo2MaxTask = fetchLatestQuantitySample(
+            store: store,
+            quantityType: HKQuantityType(.vo2Max),
+            unit: Self.vo2MaxUnit,
+            startDate: biologyLookbackStart,
+            endDate: dayEnd
+        )
+        async let leanBodyMassTask = fetchLatestQuantitySample(
+            store: store,
+            quantityType: HKQuantityType(.leanBodyMass),
+            unit: .gramUnit(with: .kilo),
+            startDate: biologyLookbackStart,
+            endDate: dayEnd
+        )
+        async let waistTask = fetchLatestQuantitySample(
+            store: store,
+            quantityType: HKQuantityType(.waistCircumference),
+            unit: .meterUnit(with: .centi),
+            startDate: waistLookbackStart,
+            endDate: dayEnd
+        )
+        async let exerciseMinutesTask = fetchCumulativeSum(
+            store: store,
+            quantityType: HKQuantityType(.appleExerciseTime),
+            unit: .minute(),
+            startDate: dayStart,
+            endDate: dayEnd,
+            reportNoDataAsError: false
         )
         async let workoutsTask = fetchWorkouts(
             store: store,
@@ -222,14 +270,34 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let restingHRResult = await restingHRTask
         let heartRateWindowResult = await heartRateWindowTask
         let hrvResult = await hrvTask
-        let sleepResult = await sleepTask
+        let sleepRawResult = await sleepRawTask
         let respiratoryResult = await respiratoryTask
         let wristTempResult = await wristTempTask
         let hrRecoveryResult = await hrRecoveryTask
+        let spo2Result = await spo2Task
+        let vo2MaxResult = await vo2MaxTask
+        let leanBodyMassResult = await leanBodyMassTask
+        let waistResult = await waistTask
+        let exerciseMinutesResult = await exerciseMinutesTask
         let workoutsResult = await workoutsTask
         let fiveMinHRMap = await fiveMinHRTask
         let fiveMinStepsMap = await fiveMinStepsTask
         let biometricProfile = await biometricProfileTask
+
+        let sleepInputs = Self.mapSleepInputs(sleepRawResult.samples)
+        let sleepClassification = SleepEpisodeClassifier.classify(
+            samples: sleepInputs,
+            dayStart: dayStart,
+            dayEnd: fullSleepQueryEnd,
+            heartRateSamples: heartRateWindowResult.samples,
+            isMock: false,
+            calendar: calendar
+        )
+        let primarySleepSummary = sleepClassification.primarySummary
+        let spo2Percent: Double? = spo2Result.value.map { raw in
+            let pct = raw <= 1.0 ? raw * 100.0 : raw
+            return min(100.0, max(50.0, pct))
+        }
 
         // Filtrar amostras de FC do dia selecionado em ordem cronológica ascendente
         let dayHRSamplesDesc = heartRateWindowResult.samples.filter {
@@ -254,10 +322,10 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             $0.date >= dayStart && $0.date <= dayEnd
         }
 
-        // Calcular FC média durante a janela de sono detectada
+        // Calcular FC média durante a janela do sono principal detectada
         let sleepHRAvg: Double?
-        if let bedStart = sleepResult.summary.bedtimeStart,
-           let wakeEnd = sleepResult.summary.wakeTimeEnd {
+        if let bedStart = primarySleepSummary.bedtimeStart,
+           let wakeEnd = primarySleepSummary.wakeTimeEnd {
             let sleepHRSamples = heartRateWindowResult.samples.filter {
                 $0.date >= bedStart && $0.date <= wakeEnd
             }
@@ -270,36 +338,36 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             sleepHRAvg = nil
         }
 
-        // Recuperação noturna (Fase 1 + Fase 3 RMSSD apenas para a janela de sono do dia selecionado)
+        // Recuperação noturna (Fase 1 + Fase 3 RMSSD apenas para a janela de sono principal do dia selecionado)
         let nightSDNN = NightRecoveryMetrics.computeNightSDNN(
             hrvSamples: hrvResult.samples,
-            sleepStart: sleepResult.summary.bedtimeStart,
-            sleepEnd: sleepResult.summary.wakeTimeEnd
+            sleepStart: primarySleepSummary.bedtimeStart,
+            sleepEnd: primarySleepSummary.wakeTimeEnd
         )
         let nightLowest30mHR = NightRecoveryMetrics.computeLowest30MinHR(
             samples: heartRateWindowResult.samples,
-            sleepStart: sleepResult.summary.bedtimeStart,
-            sleepEnd: sleepResult.summary.wakeTimeEnd,
+            sleepStart: primarySleepSummary.bedtimeStart,
+            sleepEnd: primarySleepSummary.wakeTimeEnd,
             fallbackRestingHR: restingHRResult.value
         )
         let minSleepHRPt = NightRecoveryMetrics.computeMinSleepHRPoint(
             samples: heartRateWindowResult.samples,
-            sleepStart: sleepResult.summary.bedtimeStart,
-            sleepEnd: sleepResult.summary.wakeTimeEnd
+            sleepStart: primarySleepSummary.bedtimeStart,
+            sleepEnd: primarySleepSummary.wakeTimeEnd
         )
         let nightRMSSD: (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool)
-        if let bedStart = sleepResult.summary.bedtimeStart,
-           let wakeEnd = sleepResult.summary.wakeTimeEnd,
-           sleepResult.summary.totalAsleepMinutes > 0 {
+        if let bedStart = primarySleepSummary.bedtimeStart,
+           let wakeEnd = primarySleepSummary.wakeTimeEnd,
+           primarySleepSummary.totalAsleepMinutes > 0 {
             nightRMSSD = await fetchNightRMSSDAnalysis(store: store, sleepStart: bedStart, sleepEnd: wakeEnd)
         } else {
             nightRMSSD = (nil, nil, nil, false)
         }
 
-        let hoursSlept = Double(sleepResult.summary.totalAsleepMinutes) / 60.0
+        let hoursSlept = Double(primarySleepSummary.totalAsleepMinutes) / 60.0
         let sleepEfficiency = NightRecoveryMetrics.computeSleepEfficiency(
-            asleepMinutes: sleepResult.summary.totalAsleepMinutes,
-            awakeMinutes: sleepResult.summary.awakeMinutes
+            asleepMinutes: primarySleepSummary.totalAsleepMinutes,
+            awakeMinutes: primarySleepSummary.awakeMinutes
         )
         let nightRecovery = NightRecoveryMetrics(
             nightLnSDNN: nightSDNN.lnMedian,
@@ -330,10 +398,17 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         for idx in 0..<blockCount {
             let bStart = dayStart.addingTimeInterval(Double(idx) * 300.0)
             let bEnd = bStart.addingTimeInterval(300.0)
-            let isSleep = sleepResult.asleepIntervals.contains { $0.0 < bEnd && $0.1 > bStart }
-            let sleepStage: SleepBlockStage? = isSleep
-                ? sleepResult.stageIntervals.first(where: { $0.start < bEnd && $0.end > bStart })?.stage
-                : nil
+            let isNap = sleepClassification.napIntervals.contains { $0.0 < bEnd && $0.1 > bStart }
+            let isPrimarySleep = !isNap && sleepClassification.primaryAsleepIntervals.contains { $0.0 < bEnd && $0.1 > bStart }
+            let isSleep = isPrimarySleep || isNap
+            let sleepStage: SleepBlockStage?
+            if isNap {
+                sleepStage = .nap
+            } else if isPrimarySleep {
+                sleepStage = sleepClassification.primaryStageSegments.first(where: { $0.startDate < bEnd && $0.endDate > bStart })?.stage
+            } else {
+                sleepStage = nil
+            }
             let isWorkout = workoutsResult.dayWorkouts.contains { $0.startDate < bEnd && $0.endDate > bStart }
             let avgHR = fiveMinHRMap[idx]
             let blockSteps = Int((fiveMinStepsMap[idx] ?? 0.0).rounded())
@@ -346,7 +421,8 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     steps: blockSteps,
                     isSleep: isSleep,
                     isWorkout: isWorkout,
-                    sleepStage: sleepStage
+                    sleepStage: sleepStage,
+                    isNapCharging: isNap
                 )
             )
         }
@@ -358,7 +434,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         if let err = restingHRResult.error { errors["FC em Repouso"] = err }
         if let err = heartRateWindowResult.error { errors["Frequência Cardíaca"] = err }
         if let err = hrvResult.error { errors["VFC (SDNN)"] = err }
-        if let err = sleepResult.error { errors["Sono"] = err }
+        if let err = sleepRawResult.error { errors["Sono"] = err }
         if let err = respiratoryResult.error { errors["Frequência Respiratória"] = err }
         if let err = wristTempResult.error { errors["Temperatura do Pulso"] = err }
         if let err = hrRecoveryResult.error { errors["Recuperação Cardíaca"] = err }
@@ -376,7 +452,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             heartRateSamples: dayHRSamplesAsc,
             sleepHeartRateAvgBpm: sleepHRAvg,
             hrvSamples: dayHRVSamples,
-            sleepSummary: sleepResult.summary,
+            sleepSummary: primarySleepSummary,
             respiratoryRateSummary: respiratoryResult.summary,
             wristTemperatureCelsius: wristTempResult.value,
             wristTemperatureDate: wristTempResult.date,
@@ -388,7 +464,13 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             fetchedAt: Date(),
             fiveMinuteBlocks: fiveMinuteBlocks,
             nightRecovery: nightRecovery,
-            biometricProfile: biometricProfile
+            biometricProfile: biometricProfile,
+            naps: sleepClassification.naps,
+            oxygenSaturationPercent: spo2Percent,
+            vo2MaxMlKgMin: vo2MaxResult.value,
+            leanBodyMassKg: leanBodyMassResult.value,
+            waistCircumferenceCm: waistResult.value,
+            appleExerciseMinutes: exerciseMinutesResult.value
         )
     }
 
@@ -463,10 +545,31 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         async let sleepRawTask = fetchRawSleepCategorySamples(
             store: store,
             startDate: sleepBatchStart,
-            endDate: targetDayStart.addingTimeInterval(14 * 3600)
+            endDate: targetDayStart.addingTimeInterval(24 * 3600)
         )
         async let workoutsRawTask = fetchLightweightWorkouts(
             store: store,
+            startDate: historyStart,
+            endDate: targetDayStart
+        )
+        async let spo2SamplesTask = fetchQuantitySamples(
+            store: store,
+            quantityType: HKQuantityType(.oxygenSaturation),
+            unit: .percent(),
+            startDate: historyStart,
+            endDate: targetDayStart
+        )
+        async let vo2SamplesTask = fetchQuantitySamples(
+            store: store,
+            quantityType: HKQuantityType(.vo2Max),
+            unit: Self.vo2MaxUnit,
+            startDate: historyStart,
+            endDate: targetDayStart
+        )
+        async let exerciseMapTask = fetchDailyCumulativeSums(
+            store: store,
+            quantityType: HKQuantityType(.appleExerciseTime),
+            unit: .minute(),
             startDate: historyStart,
             endDate: targetDayStart
         )
@@ -481,6 +584,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let tempSamples = await tempSamplesTask.samples
         let allSleepSamples = await sleepRawTask
         let lightweightWorkouts = await workoutsRawTask
+        let spo2Samples = await spo2SamplesTask.samples
+        let vo2Samples = await vo2SamplesTask.samples
+        let exerciseMinutesByDay = await exerciseMapTask
 
         let rhrByDay = Dictionary(grouping: rhrSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let hrvByDay = Dictionary(grouping: hrvSamples) { DayKey.string(for: $0.date, calendar: calendar) }
@@ -488,6 +594,8 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let respByDay = Dictionary(grouping: respSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let tempByDay = Dictionary(grouping: tempSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let workoutsByDay = Dictionary(grouping: lightweightWorkouts) { DayKey.string(for: $0.startDate, calendar: calendar) }
+        let spo2ByDay = Dictionary(grouping: spo2Samples) { DayKey.string(for: $0.date, calendar: calendar) }
+        let vo2ByDay = Dictionary(grouping: vo2Samples) { DayKey.string(for: $0.date, calendar: calendar) }
 
         let activeValues = activeEnergyByDay.values.filter { $0 > 0 }
         let avgActiveEnergy: Double? = activeValues.isEmpty
@@ -512,11 +620,19 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             let prevKey = DayKey.string(for: prevDay, calendar: calendar)
             let wStart = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: prevDay)
                 ?? dayStart.addingTimeInterval(-6 * 3600)
-            let wEnd = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: dayStart)
-                ?? dayStart.addingTimeInterval(14 * 3600)
+            let dayEndLimit = calendar.date(byAdding: .day, value: 1, to: dayStart)
+                ?? dayStart.addingTimeInterval(24 * 3600)
 
-            let daySleepSamples = allSleepSamples.filter { $0.endDate > wStart && $0.startDate < wEnd }
-            let sleepSummary = Self.aggregateSleepSamples(daySleepSamples, windowStart: wStart, windowEnd: wEnd).summary
+            let daySleepSamples = allSleepSamples.filter { $0.endDate > wStart && $0.startDate < dayEndLimit }
+            let daySleepClassification = SleepEpisodeClassifier.classify(
+                samples: Self.mapSleepInputs(daySleepSamples),
+                dayStart: dayStart,
+                dayEnd: dayEndLimit,
+                isMock: false,
+                calendar: calendar
+            )
+            let sleepSummary = daySleepClassification.primarySummary
+            let dayNapMinutes = daySleepClassification.naps.reduce(0) { $0 + $1.durationMinutes }
 
             let rhr = rhrByDay[key]?.first?.value
             let hrvAvg: Double? = {
@@ -567,6 +683,14 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             let stepsCount = stepsByDay[key].map { Int($0.rounded()) }
             let dayWorkouts = workoutsByDay[key] ?? []
             let workoutMins = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+            let strengthMins = Int((dayWorkouts.filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+            let spo2Avg: Double? = {
+                guard let arr = spo2ByDay[key], !arr.isEmpty else { return nil }
+                let avg = arr.reduce(0.0) { $0 + ($1.value <= 1.0 ? $1.value * 100.0 : $1.value) } / Double(arr.count)
+                return min(100.0, max(50.0, avg))
+            }()
+            let vo2Val = vo2ByDay[key]?.first?.value
+            let exerciseMins = exerciseMinutesByDay[key]
             let workoutKcalValues = dayWorkouts.compactMap(\.activeEnergyKcal)
             let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
                 ? (dayWorkouts.isEmpty ? 0.0 : nil)
@@ -638,7 +762,13 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     },
                     wakeHourLocal: sleepSummary.wakeTimeEnd.map {
                         NightRecoveryMetrics.localHourDecimal($0, calendar: calendar)
-                    }
+                    },
+                    oxygenSaturationPercent: spo2Avg,
+                    vo2MaxMlKgMin: vo2Val,
+                    leanBodyMassKg: nil,
+                    appleExerciseMinutes: exerciseMins,
+                    strengthWorkoutMinutes: strengthMins > 0 ? strengthMins : nil,
+                    napMinutes: dayNapMinutes > 0 ? dayNapMinutes : nil
                 )
             )
         }
@@ -1169,19 +1299,13 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         return (summary, nil)
     }
 
-    // MARK: - Sleep Analysis (Watch Priority + Interval Merging)
+    // MARK: - Sleep Analysis (Watch Priority + Primary vs Nap Separation)
 
-    private struct SleepStageInterval {
-        let start: Date
-        let end: Date
-        let stage: SleepBlockStage
-    }
-
-    private func fetchSleepSummary(
+    private func fetchSleepSamplesWithError(
         store: HKHealthStore,
         windowStart: Date,
         windowEnd: Date
-    ) async -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)], stageIntervals: [SleepStageInterval], error: String?) {
+    ) async -> (samples: [HKCategorySample], error: String?) {
         let sleepType = HKCategoryType(.sleepAnalysis)
         let predicate = HKQuery.predicateForSamples(
             withStart: windowStart,
@@ -1199,143 +1323,42 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             ) { _, samples, error in
                 if let error {
                     if Self.isNoDataError(error) {
-                        continuation.resume(returning: (.empty, [], [], nil))
+                        continuation.resume(returning: ([], nil))
                     } else {
-                        continuation.resume(returning: (.empty, [], [], Self.formatError(error)))
+                        continuation.resume(returning: ([], Self.formatError(error)))
                     }
                     return
                 }
-
                 let allSamples = (samples as? [HKCategorySample]) ?? []
-                let aggregated = Self.aggregateSleepSamples(
-                    allSamples,
-                    windowStart: windowStart,
-                    windowEnd: windowEnd
-                )
-                continuation.resume(returning: (aggregated.summary, aggregated.asleepIntervals, aggregated.stageIntervals, nil))
+                continuation.resume(returning: (allSamples, nil))
             }
             store.execute(query)
         }
     }
 
-    private static func aggregateSleepSamples(
-        _ allSamples: [HKCategorySample],
-        windowStart: Date,
-        windowEnd: Date
-    ) -> (summary: RawSleepSummary, asleepIntervals: [(Date, Date)], stageIntervals: [SleepStageInterval]) {
-        guard !allSamples.isEmpty else {
-            return (.empty, [], [])
-        }
-
-        let watchSamples = allSamples.filter { sample in
-            sample.sourceRevision.productType?.hasPrefix("Watch") == true
-        }
-
-        let selectedSamples: [HKCategorySample]
-        let sourceDescription: String
-        if !watchSamples.isEmpty {
-            selectedSamples = watchSamples
-            sourceDescription = "Apple Watch (prioritário)"
-        } else {
-            selectedSamples = allSamples
-            sourceDescription = "Todas as fontes (fallback)"
-        }
-
-        var remIntervals: [(Date, Date)] = []
-        var coreIntervals: [(Date, Date)] = []
-        var deepIntervals: [(Date, Date)] = []
-        var unspecifiedIntervals: [(Date, Date)] = []
-        var awakeIntervals: [(Date, Date)] = []
-        var inBedIntervals: [(Date, Date)] = []
-        var stageIntervals: [SleepStageInterval] = []
-
-        for sample in selectedSamples {
-            let clampedStart = max(sample.startDate, windowStart)
-            let clampedEnd = min(sample.endDate, windowEnd)
-            guard clampedEnd > clampedStart else { continue }
-            let interval = (clampedStart, clampedEnd)
-
+    private static func mapSleepInputs(_ samples: [HKCategorySample]) -> [SleepSampleInput] {
+        samples.compactMap { sample in
             guard let stage = HKCategoryValueSleepAnalysis(rawValue: sample.value) else {
-                continue
+                return nil
             }
-
+            let mappedStage: RawSleepSampleStage
             switch stage {
-            case .asleepREM:
-                remIntervals.append(interval)
-                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .rem))
-            case .asleepCore:
-                coreIntervals.append(interval)
-                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .core))
-            case .asleepDeep:
-                deepIntervals.append(interval)
-                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .deep))
-            case .asleepUnspecified:
-                unspecifiedIntervals.append(interval)
-                stageIntervals.append(SleepStageInterval(start: clampedStart, end: clampedEnd, stage: .unspecified))
-            case .awake:
-                awakeIntervals.append(interval)
-            case .inBed:
-                inBedIntervals.append(interval)
-            @unknown default:
-                break
+            case .asleepREM: mappedStage = .rem
+            case .asleepCore: mappedStage = .core
+            case .asleepDeep: mappedStage = .deep
+            case .asleepUnspecified: mappedStage = .unspecified
+            case .awake: mappedStage = .awake
+            case .inBed: mappedStage = .inBed
+            @unknown default: return nil
             }
+            let isWatch = sample.sourceRevision.productType?.hasPrefix("Watch") == true
+            return SleepSampleInput(
+                startDate: sample.startDate,
+                endDate: sample.endDate,
+                stage: mappedStage,
+                isWatchSource: isWatch
+            )
         }
-
-        let remMinutes = mergedDurationMinutes(remIntervals)
-        let coreMinutes = mergedDurationMinutes(coreIntervals)
-        let deepMinutes = mergedDurationMinutes(deepIntervals)
-        let unspecifiedMinutes = mergedDurationMinutes(unspecifiedIntervals)
-        let awakeMinutes = mergedDurationMinutes(awakeIntervals)
-        let inBedMinutes = mergedDurationMinutes(inBedIntervals)
-
-        let allAsleepIntervals = remIntervals + coreIntervals + deepIntervals + unspecifiedIntervals
-        let mergedAsleep = mergedIntervals(allAsleepIntervals)
-        let totalAsleepMinutes = durationMinutes(of: mergedAsleep)
-
-        let boundsSource = mergedAsleep.isEmpty ? inBedIntervals : mergedAsleep
-        let bedtimeStart = boundsSource.map(\.0).min()
-        let wakeTimeEnd = boundsSource.map(\.1).max()
-
-        let summary = RawSleepSummary(
-            totalAsleepMinutes: totalAsleepMinutes,
-            remMinutes: remMinutes,
-            coreMinutes: coreMinutes,
-            deepMinutes: deepMinutes,
-            unspecifiedMinutes: unspecifiedMinutes,
-            awakeMinutes: awakeMinutes,
-            inBedMinutes: inBedMinutes,
-            bedtimeStart: bedtimeStart,
-            wakeTimeEnd: wakeTimeEnd,
-            selectedSourceDescription: sourceDescription,
-            rawSampleCount: selectedSamples.count
-        )
-        return (summary, mergedAsleep, stageIntervals)
-    }
-
-    private static func mergedIntervals(_ intervals: [(Date, Date)]) -> [(Date, Date)] {
-        guard !intervals.isEmpty else { return [] }
-        let sorted = intervals.sorted { $0.0 < $1.0 }
-        var merged: [(Date, Date)] = []
-
-        for interval in sorted {
-            if let last = merged.last, interval.0 <= last.1 {
-                merged[merged.count - 1] = (last.0, max(last.1, interval.1))
-            } else {
-                merged.append(interval)
-            }
-        }
-        return merged
-    }
-
-    private static func durationMinutes(of merged: [(Date, Date)]) -> Int {
-        let totalSeconds = merged.reduce(0.0) { partial, interval in
-            partial + interval.1.timeIntervalSince(interval.0)
-        }
-        return Int((totalSeconds / 60.0).rounded())
-    }
-
-    private static func mergedDurationMinutes(_ intervals: [(Date, Date)]) -> Int {
-        durationMinutes(of: mergedIntervals(intervals))
     }
 
     // MARK: - Workouts & GPS Routes
@@ -1882,6 +1905,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
 
     private static var bpmUnit: HKUnit {
         HKUnit.count().unitDivided(by: .minute())
+    }
+
+    private static var vo2MaxUnit: HKUnit {
+        HKUnit.literUnit(with: .milli)
+            .unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
     }
 
     private static func isNoDataError(_ error: Error) -> Bool {

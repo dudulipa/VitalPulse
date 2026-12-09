@@ -103,6 +103,16 @@ struct BaselineEngine: Sendable {
         polarity: .neutralRange
     )
 
+    private static let spo2Config = MetricConfig(
+        id: "spo2",
+        name: "SpO2",
+        unit: "%",
+        minSpread: 1.0,
+        fallbackLower: 95.0,
+        fallbackUpper: 100.0,
+        polarity: .higherIsBetter
+    )
+
     // MARK: - Tabela de Priors Demográficos Lifelines (Tegegne et al., 2020)
 
     /// Lookup interpolado linearmente por idade e sexo para `RMSSD_prior` (ms) da coorte Lifelines.
@@ -266,6 +276,7 @@ struct BaselineEngine: Sendable {
         let respValues = prior60.compactMap(\.respiratoryRateAvg).filter(\.isFinite)
         let tempValues = prior60.compactMap(\.wristTemperatureCelsius).filter(\.isFinite)
         let loadValues = prior60.compactMap { $0.dailyTrainingLoad > 0 ? $0.dailyTrainingLoad : nil }
+        let spo2Values = prior60.compactMap(\.oxygenSaturationPercent).filter { $0.isFinite && $0 >= 70.0 && $0 <= 100.0 }
 
         let todaySleep: Double? = rawMetrics.sleepSummary.totalAsleepMinutes > 0
             ? Double(rawMetrics.sleepSummary.totalAsleepMinutes)
@@ -408,7 +419,8 @@ struct BaselineEngine: Sendable {
             respiratoryRate: buildBaseline(config: respConfig, values: respValues, todayValue: rawMetrics.respiratoryRateSummary.avg),
             wristTemperatureCelsius: buildBaseline(config: wristTempConfig, values: tempValues, todayValue: rawMetrics.wristTemperatureCelsius),
             dailyTrainingLoad: buildBaseline(config: loadConfig, values: loadValues, todayValue: todayDailyLoad),
-            recoveryBaselines: recoveryBaselines
+            recoveryBaselines: recoveryBaselines,
+            oxygenSaturationPercent: buildBaseline(config: spo2Config, values: spo2Values, todayValue: rawMetrics.oxygenSaturationPercent)
         )
     }
 

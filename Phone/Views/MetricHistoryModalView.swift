@@ -479,7 +479,12 @@ struct MetricHistoryModalView: View {
     @ViewBuilder
     private var contextualInsightsSection: some View {
         if let summary = appState.computedSummary {
-            if request.metric == .bodyBatteryLeft
+            if request.metric == .oxygenSaturation {
+            let low = min(92.0, floor(minV - 1.0))
+            return low...100.0
+        }
+
+        if request.metric == .bodyBatteryLeft
                 || request.metric == .bodyBatteryCharged
                 || request.metric == .bodyBatteryDrained {
                 batteryExplainabilityCard(summary.bodyBattery)
@@ -667,7 +672,12 @@ struct MetricHistoryModalView: View {
                     }
                 }
 
-                if request.metric == .bodyBatteryLeft
+                if request.metric == .oxygenSaturation {
+            let low = min(92.0, floor(minV - 1.0))
+            return low...100.0
+        }
+
+        if request.metric == .bodyBatteryLeft
                     || request.metric == .bodyBatteryCharged
                     || request.metric == .bodyBatteryDrained {
                     VitalHairlineDivider()
@@ -734,7 +744,7 @@ struct MetricHistoryModalView: View {
             theme.metricCalories
         case .workoutDuration:
             theme.metricTime
-        case .respiratoryRate, .stressDailyLowest, .steps, .workoutCount:
+        case .respiratoryRate, .oxygenSaturation, .stressDailyLowest, .steps, .workoutCount:
             theme.metricDistance
         default:
             theme.accent
@@ -780,6 +790,11 @@ struct MetricHistoryModalView: View {
             return 0...upper
         }
 
+        if request.metric == .oxygenSaturation {
+            let low = min(92.0, floor(minV - 1.0))
+            return low...100.0
+        }
+
         if request.metric == .bodyBatteryLeft
             || request.metric == .stressDailyAverage
             || request.metric == .stressDailyPeak
@@ -799,6 +814,9 @@ struct MetricHistoryModalView: View {
         }
         if request.metric == .wristTemperature {
             return String(format: "%.1f", value)
+        }
+        if request.metric == .oxygenSaturation {
+            return "\(Int(value.rounded()))%"
         }
         if request.metric.isBinaryHabit {
             return value >= 0.5 ? "Sim" : "0"

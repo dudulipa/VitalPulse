@@ -13,6 +13,16 @@ struct MainShellView: View {
         rootTabView
             .environment(\.vitalTheme, appState.themePalette)
             .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+            .sheet(isPresented: $appState.isActivityStatusSheetPresented) {
+                ActivityStatusSheetView(appState: appState)
+                    .environment(\.vitalTheme, appState.themePalette)
+                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+            }
+            .sheet(isPresented: $appState.isBodyBatteryDetailPresented) {
+                BodyBatteryDetailView(appState: appState)
+                    .environment(\.vitalTheme, appState.themePalette)
+                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+            }
             .sheet(isPresented: $appState.isProfileSheetPresented) {
                 ProfileSheetView(appState: appState, assistant: assistant)
                     .environment(\.vitalTheme, appState.themePalette)
@@ -24,7 +34,7 @@ struct MainShellView: View {
                     .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
             }
             .sheet(isPresented: $appState.isAssistantSheetPresented) {
-                AssistantSheetView(appState: appState, assistant: assistant)
+                AssistantChatView(appState: appState, assistant: assistant)
                     .environment(\.vitalTheme, appState.themePalette)
                     .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
             }
@@ -46,25 +56,24 @@ struct MainShellView: View {
             }
     }
 
+    // MARK: - 4-Tab Native Liquid Glass Dock (`Home` | `Biology` | `Stress` | `Activity`)
+
     @ViewBuilder
     private var rootTabView: some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             TabView(selection: $appState.selectedTab) {
-                Tab("Vitals", systemImage: "heart.text.square.fill", value: VitalTab.vitals) {
-                    tabScrollPage { VitalsView(appState: appState) }
+                Tab("Home", systemImage: "house.fill", value: VitalTab.home) {
+                    homeScrollPage
                 }
-                Tab("Journal", systemImage: "book.closed", value: VitalTab.journal) {
-                    tabScrollPage { JournalView(appState: appState) }
-                }
-                Tab("Timeline", systemImage: "waveform.path", value: VitalTab.timeline) {
-                    tabScrollPage { TimelineView(appState: appState) }
+                Tab("Biology", systemImage: "figure.mind.and.body", value: VitalTab.biology) {
+                    BiologyView(appState: appState)
                 }
                 Tab("Stress", systemImage: "waveform.path.ecg", value: VitalTab.stress) {
-                    tabScrollPage { StressView(appState: appState) }
+                    standardTabScrollPage { StressView(appState: appState) }
                 }
                 Tab("Activity", systemImage: "figure.run", value: VitalTab.activity) {
-                    tabScrollPage { ActivityView(appState: appState) }
+                    standardTabScrollPage { ActivityView(appState: appState) }
                 }
             }
             .tint(theme.accent)
@@ -79,41 +88,60 @@ struct MainShellView: View {
 
     private var legacyTabView: some View {
         TabView(selection: $appState.selectedTab) {
-            tabScrollPage { VitalsView(appState: appState) }
-                .tabItem { Label("Vitals", systemImage: "heart.text.square.fill") }
-                .tag(VitalTab.vitals)
+            homeScrollPage
+                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tag(VitalTab.home)
 
-            tabScrollPage { JournalView(appState: appState) }
-                .tabItem { Label("Journal", systemImage: "book.closed") }
-                .tag(VitalTab.journal)
+            BiologyView(appState: appState)
+                .tabItem { Label("Biology", systemImage: "figure.mind.and.body") }
+                .tag(VitalTab.biology)
 
-            tabScrollPage { TimelineView(appState: appState) }
-                .tabItem { Label("Timeline", systemImage: "waveform.path") }
-                .tag(VitalTab.timeline)
-
-            tabScrollPage { StressView(appState: appState) }
+            standardTabScrollPage { StressView(appState: appState) }
                 .tabItem { Label("Stress", systemImage: "waveform.path.ecg") }
                 .tag(VitalTab.stress)
 
-            tabScrollPage { ActivityView(appState: appState) }
+            standardTabScrollPage { ActivityView(appState: appState) }
                 .tabItem { Label("Activity", systemImage: "figure.run") }
                 .tag(VitalTab.activity)
         }
         .tint(theme.accent)
     }
 
-    /// ScrollView edge-to-edge passando por trás da TabView Liquid Glass nativa (sem recortes sólidos embaixo),
-    /// mantendo o arco da Bateria Corporal acompanhando o scroll e a barra superior flutuante em vidro líquido.
-    private func tabScrollPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                BodyBatteryHeroView(appState: appState)
-                content()
+    /// ScrollView edge-to-edge para a aba `Home` editorial (cabeçalho próprio com Data + Activity Status + Perfil).
+    private var homeScrollPage: some View {
+        ScrollViewReader { proxy in
+            ScrollView(showsIndicators: false) {
+                HomeView(appState: appState)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.top, Theme.Spacing.xs)
+                    .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.top, Theme.Spacing.xs)
-            .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.background.ignoresSafeArea())
+            .refreshable {
+                await appState.refreshCurrentTab()
+            }
+            .onChange(of: appState.computedSummary?.dayKey) { _, newVal in
+                if newVal != nil && appState.shouldScrollHomeToMonitor {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            proxy.scrollTo("health_monitor_section", anchor: .top)
+                        }
+                        appState.shouldScrollHomeToMonitor = false
+                    }
+                }
+            }
+        }
+    }
+
+    /// ScrollView edge-to-edge passando por trás da TabView Liquid Glass nativa para `Stress` e `Activity`.
+    private func standardTabScrollPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            content()
+                .padding(.horizontal, Theme.Spacing.md)
+                .padding(.top, Theme.Spacing.xs)
+                .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             TopNavigationBarView(appState: appState)

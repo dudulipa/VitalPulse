@@ -2,9 +2,8 @@ import Foundation
 import Observation
 
 enum VitalTab: String, CaseIterable, Identifiable, Sendable {
-    case vitals
-    case journal
-    case timeline
+    case home
+    case biology
     case stress
     case activity
 
@@ -12,9 +11,8 @@ enum VitalTab: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .vitals: return "Vitals"
-        case .journal: return "Journal"
-        case .timeline: return "Timeline"
+        case .home: return "Home"
+        case .biology: return "Biology"
         case .stress: return "Stress"
         case .activity: return "Activity"
         }
@@ -22,13 +20,19 @@ enum VitalTab: String, CaseIterable, Identifiable, Sendable {
 
     var systemImage: String {
         switch self {
-        case .vitals: return "heart.text.square.fill"
-        case .journal: return "book.closed.fill"
-        case .timeline: return "bolt.horizontal.fill"
+        case .home: return "house.fill"
+        case .biology: return "figure.mind.and.body"
         case .stress: return VitalIcon.stress.rawValue
         case .activity: return "figure.run"
         }
     }
+}
+
+enum BiologySection: String, CaseIterable, Identifiable, Sendable {
+    case overview
+    case biologicalAge
+
+    var id: String { rawValue }
 }
 
 enum VitalsLayoutMode: String, Sendable {
@@ -73,11 +77,42 @@ final class AppState {
     var isProfileSheetPresented: Bool = false
     var isReadinessSheetPresented: Bool = false
     var isAssistantSheetPresented: Bool = false
+    var isActivityStatusSheetPresented: Bool = false
+    var isBodyBatteryDetailPresented: Bool = false
+    var selectedBiologySection: BiologySection = .biologicalAge
+    var shouldScrollBiologyToDrivers: Bool = false
+    var shouldScrollHomeToMonitor: Bool = false
+    var shouldShowMockChatPreview: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
     var selectedWorkoutForDetail: RawWorkoutSummary?
     var activeHistoryRequest: HistoryModalRequest?
     var selectedHistoryRange: HistoryRange = .days30
+    var activityStatusRecord: ActivityStatusRecord {
+        didSet {
+            if !launchedWithMockData {
+                activityStatusRecord.save(to: defaults)
+            }
+        }
+    }
+    var localProfile: BiologyLocalProfile {
+        didSet {
+            if !launchedWithMockData {
+                localProfile.save(to: defaults)
+            }
+        }
+    }
+    var phenoAgeLabInput: PhenoAgeLabInput? {
+        didSet {
+            if !launchedWithMockData {
+                if let input = phenoAgeLabInput {
+                    input.save(to: defaults)
+                } else {
+                    PhenoAgeLabInput.clear(from: defaults)
+                }
+            }
+        }
+    }
     var vitalsLayoutMode: VitalsLayoutMode {
         didSet {
             defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
@@ -130,8 +165,12 @@ final class AppState {
     private let launchedWithMockData: Bool
     private var shouldAutoOpenFirstWorkoutDetail: Bool
     private var shouldAutoOpenReadinessSheet: Bool
+    private var shouldAutoOpenActivityStatusSheet: Bool
+    private var shouldAutoOpenBatteryDetail: Bool
+    private var shouldAutoOpenAIChat: Bool
     private var pendingLaunchHistoryMetric: HistoryMetricKind?
     private var loadedHistoryAnchorKey: String?
+    private var loadedHistoryDays: Int = 0
     private var watchSyncHistorySamples: [DailyBaselineSample] = []
 
     private let persistence: AppPersistence
@@ -155,7 +194,21 @@ final class AppState {
     private static let ptBRDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "dd MMM"
+        formatter.dateFormat = "d MMM"
+        return formatter
+    }()
+
+    private static let ptBRFullLongDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.dateFormat = "d 'de' MMMM 'de' yyyy"
+        return formatter
+    }()
+
+    private static let ptBRWeekdayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "pt_BR")
+        formatter.dateFormat = "EEEE"
         return formatter
     }()
 
@@ -188,10 +241,21 @@ final class AppState {
         self.selectedDate = calendar.startOfDay(for: Date())
         self.isMockMode = mockEnabled
         self.launchedWithMockData = mockEnabled
-        self.selectedTab = Self.parseInitialTab(from: arguments) ?? .vitals
+        self.selectedTab = Self.parseInitialTab(from: arguments) ?? .home
         self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
         self.shouldAutoOpenReadinessSheet = arguments.contains("-openReadinessSheet")
+        self.shouldAutoOpenActivityStatusSheet = arguments.contains("-openActivityStatusSheet")
+        self.shouldAutoOpenBatteryDetail = arguments.contains("-openBatteryDetail")
+        self.shouldAutoOpenAIChat = arguments.contains("-openAIChat")
+        self.shouldShowMockChatPreview = mockEnabled && arguments.contains("-openAIChat")
         self.pendingLaunchHistoryMetric = Self.parseOpenHistoryMetric(from: arguments)
+        let parsedBioArg = Self.parseBiologySection(from: arguments)
+        self.selectedBiologySection = parsedBioArg.section
+        self.shouldScrollBiologyToDrivers = parsedBioArg.scrollToDrivers
+        self.shouldScrollHomeToMonitor = arguments.contains("-homeScrollToMonitor")
+        self.activityStatusRecord = mockEnabled ? .default : ActivityStatusRecord.load(from: defaults)
+        self.localProfile = mockEnabled ? .default : BiologyLocalProfile.load(from: defaults)
+        self.phenoAgeLabInput = mockEnabled ? nil : PhenoAgeLabInput.load(from: defaults)
         self.persistenceSnapshot = persistence.snapshot()
 
         if let rawLayout = defaults.string(forKey: Self.layoutModeKey),
@@ -236,15 +300,60 @@ final class AppState {
     var currentDayHasBiometricData: Bool {
         guard let raw = rawMetrics else { return false }
         return raw.sleepSummary.totalAsleepMinutes > 0
+            || !raw.naps.isEmpty
             || raw.restingHeartRateBpm != nil
             || raw.sleepHeartRateAvgBpm != nil
             || !raw.hrvSamples.isEmpty
             || raw.heartRateSummary.sampleCount > 0
             || raw.respiratoryRateSummary.sampleCount > 0
+            || raw.oxygenSaturationPercent != nil
             || raw.wristTemperatureCelsius != nil
             || (raw.steps ?? 0) > 0
             || (raw.activeEnergyKcal ?? 0) > 0
             || !raw.workouts.isEmpty
+    }
+
+    var effectiveActivityStatus: ActivityStatus {
+        activityStatusRecord.effectiveStatus(on: selectedDate, calendar: calendar)
+    }
+
+    var formattedHeaderDayLabel: String {
+        if calendar.isDateInToday(selectedDate) {
+            return "Hoje"
+        }
+        if calendar.isDateInYesterday(selectedDate) {
+            return "Ontem"
+        }
+        return Self.ptBRWeekdayFormatter.string(from: selectedDate).capitalized
+    }
+
+    var formattedHeaderDayMonth: String {
+        Self.ptBRDateFormatter.string(from: selectedDate)
+            .replacingOccurrences(of: ".", with: "")
+    }
+
+    var formattedFullLongDate: String {
+        Self.ptBRFullLongDateFormatter.string(from: selectedDate)
+    }
+
+    func dynamicGreeting(now: Date = Date()) -> String {
+        let hour = calendar.component(.hour, from: now)
+        let prefix: String
+        switch hour {
+        case 5..<12: prefix = "Bom dia"
+        case 12..<18: prefix = "Boa tarde"
+        default: prefix = "Boa noite"
+        }
+        let firstName = localProfile.trimmedFirstName
+        return firstName.isEmpty ? "\(prefix)!" : "\(prefix), \(firstName)!"
+    }
+
+    func updateActivityStatus(_ status: ActivityStatus, duration: ActivityStatusDuration) {
+        activityStatusRecord = ActivityStatusRecord(
+            status: status,
+            duration: duration,
+            updatedAt: Date()
+        )
     }
 
     var selectedDayKey: String {
@@ -448,10 +557,13 @@ final class AppState {
         loadDayTask?.cancel()
         loadedDayKey = nil
         loadedHistoryAnchorKey = nil
+        loadedHistoryDays = 0
         await loadRawMetrics(force: true)
         if selectedTab == .activity {
             loadedActivityKey = nil
             await loadActivityWorkouts(force: true)
+        } else if selectedTab == .biology {
+            await ensureHistoryLoaded(days: 180)
         }
     }
 
@@ -615,7 +727,14 @@ final class AppState {
                             sleepEfficiency: candidate.sleepEfficiency,
                             batteryEndOfDay: candidate.batteryEndOfDay,
                             bedtimeOffsetMinutes: candidate.bedtimeOffsetMinutes,
-                            wakeHourLocal: candidate.wakeHourLocal
+                            wakeHourLocal: candidate.wakeHourLocal,
+                            oxygenSaturationPercent: candidate.oxygenSaturationPercent,
+                            vo2MaxMlKgMin: candidate.vo2MaxMlKgMin,
+                            leanBodyMassKg: candidate.leanBodyMassKg,
+                            appleExerciseMinutes: candidate.appleExerciseMinutes,
+                            strengthWorkoutMinutes: candidate.strengthWorkoutMinutes,
+                            napMinutes: candidate.napMinutes,
+                            sleepScore: candidate.sleepScore
                         )
                         mergedByKey[candidate.dayKey] = enriched
                         if let idx = newlyFetched.firstIndex(where: { $0.dayKey == candidate.dayKey }) {
@@ -825,7 +944,7 @@ final class AppState {
         let cache = summaryCache
         let cal = calendar
         let anchorKey = "\(DayKey.string(for: targetDate, calendar: cal))-\(targetMock)-\(manualReloadNonce)"
-        if loadedHistoryAnchorKey == anchorKey && (!historyBaselineSamples.isEmpty || !useDiskCache) {
+        if loadedHistoryAnchorKey == anchorKey && loadedHistoryDays >= days && (!historyBaselineSamples.isEmpty || !useDiskCache) {
             return
         }
 
@@ -894,10 +1013,23 @@ final class AppState {
         historyBaselineSamples = expectedKeys.compactMap { mergedByKey[$0] }
         historyDailySummaries = cachedSummaries
         loadedHistoryAnchorKey = anchorKey
+        loadedHistoryDays = days
         if DayKey.string(for: targetDate, calendar: cal) == todayDayKey {
             watchSyncHistorySamples = historyBaselineSamples
             publishWatchSnapshotIfEligible()
         }
+    }
+
+    func buildBiologicalAgeResult() -> BiologicalAgeResult {
+        let baseHistory = historyBaselineSamples.isEmpty ? watchSyncHistorySamples : historyBaselineSamples
+        return BiologicalAgeEngine.compute(
+            rawMetrics: rawMetrics,
+            summary: computedSummary,
+            history: baseHistory,
+            localProfile: localProfile,
+            phenoAgeInput: phenoAgeLabInput,
+            calendar: calendar
+        )
     }
 
     func buildHistorySeries(
@@ -961,6 +1093,12 @@ final class AppState {
         let dayStart = calendar.startOfDay(for: raw.date)
         let key = DayKey.string(for: dayStart, calendar: calendar)
         let workoutMins = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+        let strengthMins = Int(
+            (raw.workouts
+                .filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }
+                .reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded()
+        )
+        let napMins = raw.naps.reduce(0) { $0 + $1.durationMinutes }
         let workoutKcalValues = raw.workouts.compactMap(\.activeEnergyKcal)
         let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
             ? (raw.workouts.isEmpty ? 0.0 : nil)
@@ -1000,7 +1138,14 @@ final class AppState {
             },
             wakeHourLocal: raw.sleepSummary.wakeTimeEnd.map {
                 NightRecoveryMetrics.localHourDecimal($0, calendar: calendar)
-            }
+            },
+            oxygenSaturationPercent: raw.oxygenSaturationPercent,
+            vo2MaxMlKgMin: raw.vo2MaxMlKgMin,
+            leanBodyMassKg: raw.leanBodyMassKg,
+            appleExerciseMinutes: raw.appleExerciseMinutes,
+            strengthWorkoutMinutes: strengthMins > 0 ? strengthMins : nil,
+            napMinutes: napMins > 0 ? napMins : nil,
+            sleepScore: summary?.sleepScore.score
         )
     }
 
@@ -1031,11 +1176,27 @@ final class AppState {
             history: historyBaselineSamples,
             journalEntries: activeJournalStore.entries,
             goals: userGoals,
-            workouts: workouts
+            workouts: workouts,
+            activityStatus: activityStatusRecord
         )
     }
 
     private func maybeOpenPendingLaunchHistory() async {
+        if shouldAutoOpenActivityStatusSheet {
+            shouldAutoOpenActivityStatusSheet = false
+            isActivityStatusSheetPresented = true
+            return
+        }
+        if shouldAutoOpenBatteryDetail {
+            shouldAutoOpenBatteryDetail = false
+            isBodyBatteryDetailPresented = true
+            return
+        }
+        if shouldAutoOpenAIChat {
+            shouldAutoOpenAIChat = false
+            isAssistantSheetPresented = true
+            return
+        }
         if shouldAutoOpenReadinessSheet {
             shouldAutoOpenReadinessSheet = false
             isReadinessSheetPresented = true
@@ -1149,6 +1310,7 @@ final class AppState {
         historyDailySummaries = [:]
         watchSyncHistorySamples = []
         loadedHistoryAnchorKey = nil
+        loadedHistoryDays = 0
         loadedDayKey = nil
         loadedDayMockMode = nil
         loadedActivityKey = nil
@@ -1166,6 +1328,7 @@ final class AppState {
         historyDailySummaries = [:]
         watchSyncHistorySamples = []
         loadedHistoryAnchorKey = nil
+        loadedHistoryDays = 0
         loadedDayKey = nil
         loadedActivityKey = nil
         triggerManualReload()
@@ -1182,7 +1345,34 @@ final class AppState {
         let valueIndex = arguments.index(after: flagIndex)
         guard valueIndex < arguments.endIndex else { return nil }
         let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return VitalTab(rawValue: raw)
+        switch raw {
+        case "home", "vitals":
+            return .home
+        case "biology", "bio":
+            return .biology
+        case "stress":
+            return .stress
+        case "activity":
+            return .activity
+        default:
+            return VitalTab(rawValue: raw)
+        }
+    }
+
+    private static func parseBiologySection(from arguments: [String]) -> (section: BiologySection, scrollToDrivers: Bool) {
+        guard let flagIndex = arguments.firstIndex(of: "-biologySection") else {
+            return (.biologicalAge, false)
+        }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return (.biologicalAge, false) }
+        switch arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "overview", "visao":
+            return (.overview, false)
+        case "drivers", "fatores":
+            return (.biologicalAge, true)
+        default:
+            return (.biologicalAge, false)
+        }
     }
 
     private static func parseOpenHistoryMetric(from arguments: [String]) -> HistoryMetricKind? {

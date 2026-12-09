@@ -28,6 +28,33 @@ struct AssistantDataSnapshot: Sendable {
     let journalEntries: [String: DailyJournalEntry]
     let goals: UserGoals
     let workouts: [RawWorkoutSummary]
+    let activityStatus: ActivityStatusRecord
+
+    init(
+        referenceDate: Date,
+        isToday: Bool,
+        isMock: Bool,
+        todaySummary: ComputedDaySummary?,
+        todayRaw: RawDayMetrics?,
+        readiness: ReadinessBreakdown?,
+        history: [DailyBaselineSample],
+        journalEntries: [String: DailyJournalEntry],
+        goals: UserGoals,
+        workouts: [RawWorkoutSummary],
+        activityStatus: ActivityStatusRecord = .default
+    ) {
+        self.referenceDate = referenceDate
+        self.isToday = isToday
+        self.isMock = isMock
+        self.todaySummary = todaySummary
+        self.todayRaw = todayRaw
+        self.readiness = readiness
+        self.history = history
+        self.journalEntries = journalEntries
+        self.goals = goals
+        self.workouts = workouts
+        self.activityStatus = activityStatus
+    }
 }
 
 /// Construtor puro de contexto biométrico anonimizado para agentes locais (Qwen) e em nuvem (OpenAI-compatible).
@@ -115,6 +142,8 @@ enum HealthContextBuilder {
         let refKey = DayKey.string(for: snapshot.referenceDate, calendar: calendar)
 
         lines.append("DATA DE REFERÊNCIA: \(refKey)\(snapshot.isToday ? " (hoje)" : "")")
+        let effectiveStatus = snapshot.activityStatus.effectiveStatus(on: snapshot.referenceDate, calendar: calendar)
+        lines.append("STATUS DE ATIVIDADE: \(effectiveStatus.title) (\(snapshot.activityStatus.duration.displayLabel)) — \(effectiveStatus.assistantGuidanceContext)")
         if snapshot.isMock {
             lines.append("AVISO: o app está em modo de dados simulados (demonstração).")
         }
@@ -156,7 +185,12 @@ enum HealthContextBuilder {
         }
 
         let battery = summary.bodyBattery
-        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged) (sono +\(battery.sleepGain)), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100) • \(battery.confidenceLevel.badgeText)")
+        let napSuffix = battery.napGain > 0 ? ", cochilos +\(battery.napGain)" : ""
+        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged) (sono +\(battery.sleepGain)\(napSuffix)), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100) • \(battery.confidenceLevel.badgeText)")
+        if !battery.naps.isEmpty {
+            let napTexts = battery.naps.map { "\($0.formattedDuration) (+\($0.batteryGain) pts)" }.joined(separator: ", ")
+            lines.append("  cochilos detectados: \(napTexts)")
+        }
         var batteryFactors: [String] = []
         batteryFactors.append("M_ANS \(fmt(battery.autonomicMultiplierMANS, 2))x")
         if let q = battery.recoveryFactorQ {

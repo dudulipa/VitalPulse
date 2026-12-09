@@ -182,6 +182,10 @@ enum HistoryEngine {
             let val = summary?.baselines.wristTemperatureCelsius.todayValue ?? sample?.wristTemperatureCelsius
             return (sanitizedPositive(val), nil)
 
+        case .oxygenSaturation:
+            let val = summary?.baselines.oxygenSaturationPercent?.todayValue ?? sample?.oxygenSaturationPercent
+            return (sanitizedPositive(val), nil)
+
         case .steps:
             guard let steps = sample?.steps else { return (nil, nil) }
             return (Double(max(0, steps)), nil)
@@ -382,6 +386,8 @@ enum HistoryEngine {
             candidate = baselines.respiratoryRate
         case .wristTemperature:
             candidate = baselines.wristTemperatureCelsius
+        case .oxygenSaturation:
+            candidate = baselines.oxygenSaturationPercent
         default:
             candidate = nil
         }
@@ -434,6 +440,8 @@ enum HistoryEngine {
             return "\(formatDecimal(value, digits: 1)) resp/min"
         case .wristTemperature:
             return "\(formatDecimal(value, digits: 2)) °C"
+        case .oxygenSaturation:
+            return "\(formatDecimal(value, digits: 1)) %"
         case .steps:
             return formatInteger(Int(value.rounded()))
         case .activeEnergy, .workoutActiveCalories:

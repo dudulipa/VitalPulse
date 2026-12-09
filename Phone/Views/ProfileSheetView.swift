@@ -29,6 +29,7 @@ struct ProfileSheetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                     appearanceCard
+                    personalProfileCard
                     goalsCard
                     aiAssistantSettingsCard
                     backupAndRestoreCard
@@ -225,6 +226,137 @@ struct ProfileSheetView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Tema \(mode.title), \(mode.subtitle)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    // MARK: - 0B. Perfil Pessoal & Biologia (Local no Aparelho)
+
+    private var personalProfileCard: some View {
+        let nameBinding = Binding<String>(
+            get: { appState.localProfile.firstName },
+            set: { newVal in
+                var updated = appState.localProfile
+                updated.firstName = newVal
+                appState.localProfile = updated
+            }
+        )
+        let ageValueBinding = Binding<Int>(
+            get: { appState.localProfile.ageYearsOverride ?? appState.rawMetrics?.biometricProfile.ageYears ?? 32 },
+            set: { newAge in
+                var updated = appState.localProfile
+                updated.ageYearsOverride = newAge
+                appState.localProfile = updated
+            }
+        )
+        let sexBinding = Binding<BiologicalSexOption>(
+            get: { appState.localProfile.biologicalSexOverride ?? appState.rawMetrics?.biometricProfile.biologicalSex ?? .unspecified },
+            set: { newSex in
+                var updated = appState.localProfile
+                updated.biologicalSexOverride = newSex
+                appState.localProfile = updated
+            }
+        )
+        let waistBinding = Binding<Int>(
+            get: { Int((appState.localProfile.waistCircumferenceCm ?? appState.rawMetrics?.waistCircumferenceCm ?? 85.0).rounded()) },
+            set: { newWaist in
+                var updated = appState.localProfile
+                updated.waistCircumferenceCm = Double(newWaist)
+                appState.localProfile = updated
+            }
+        )
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Label("Perfil & Biologia", systemImage: "person.text.rectangle.fill")
+                .font(Theme.Typography.headline)
+                .foregroundStyle(theme.textPrimary)
+
+            Text("Salvo apenas no seu aparelho. Usado na saudação da Home e como fallback caso idade, sexo ou cintura não estejam preenchidos no Apple Saúde.")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("Primeiro nome (opcional)")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textSecondary)
+
+                TextField("Ex.: Alex", text: nameBinding)
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textPrimary)
+                    .textInputAutocapitalization(.words)
+                    .padding(Theme.Spacing.sm)
+                    .background(theme.surfaceElevated)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+                    )
+            }
+
+            Stepper(value: ageValueBinding, in: 15...100, step: 1) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Idade (fallback Biologia)")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textPrimary)
+                    Text("\(ageValueBinding.wrappedValue) anos • FCmáx Nes/HUNT: \(Int(BiologicalAgeEngine.nesHuntMaxHeartRate(ageYears: Double(ageValueBinding.wrappedValue)).rounded())) bpm")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.accent)
+                        .monospacedDigit()
+                }
+            }
+            .padding(Theme.Spacing.sm)
+            .background(theme.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            HStack(spacing: Theme.Spacing.xs) {
+                Text("Sexo biológico")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textPrimary)
+                Spacer(minLength: Theme.Spacing.xs)
+                Picker("Sexo biológico", selection: sexBinding) {
+                    Text("Não inf.").tag(BiologicalSexOption.unspecified)
+                    Text("Masculino").tag(BiologicalSexOption.male)
+                    Text("Feminino").tag(BiologicalSexOption.female)
+                }
+                .pickerStyle(.menu)
+                .tint(theme.accent)
+            }
+            .padding(Theme.Spacing.sm)
+            .background(theme.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            Stepper(value: waistBinding, in: 55...150, step: 1) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Circunferência abdominal (NTNU/HUNT)")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textPrimary)
+                    Text("\(waistBinding.wrappedValue) cm")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.metricDistance)
+                        .monospacedDigit()
+                }
+            }
+            .padding(Theme.Spacing.sm)
+            .background(theme.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+
+            NavigationLink {
+                ScrollView {
+                    JournalView(appState: appState)
+                        .padding(Theme.Spacing.md)
+                }
+                .background(theme.background)
+                .navigationTitle("Diário & Check-in")
+                .navigationBarTitleDisplayMode(.inline)
+            } label: {
+                auditNavRow(
+                    title: "Diário, Check-in & Hooper (Watch)",
+                    subtitle: "Tags diárias, notas e sincronização com o Apple Watch",
+                    icon: "book.closed.fill"
+                )
+            }
+            .buttonStyle(.plain)
+        }
+        .vitalCard()
     }
 
     // MARK: - 1. Metas Pessoais

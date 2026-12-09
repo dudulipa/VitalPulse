@@ -228,6 +228,15 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     /// Hora local habitual de acordar (ex.: 6.75 = 06:45).
     let wakeHourLocal: Double?
 
+    // Campos estendidos Mobile v4 (Health Monitor SpO2 + Motor Biology / Idade Biológica + Cochilos)
+    let oxygenSaturationPercent: Double?
+    let vo2MaxMlKgMin: Double?
+    let leanBodyMassKg: Double?
+    let appleExerciseMinutes: Double?
+    let strengthWorkoutMinutes: Int?
+    let napMinutes: Int?
+    let sleepScore: Int?
+
     enum CodingKeys: String, CodingKey {
         case dayKey
         case date
@@ -259,6 +268,13 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         case batteryEndOfDay
         case bedtimeOffsetMinutes
         case wakeHourLocal
+        case oxygenSaturationPercent
+        case vo2MaxMlKgMin
+        case leanBodyMassKg
+        case appleExerciseMinutes
+        case strengthWorkoutMinutes
+        case napMinutes
+        case sleepScore
     }
 
     init(
@@ -291,7 +307,14 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         sleepEfficiency: Double? = nil,
         batteryEndOfDay: Int? = nil,
         bedtimeOffsetMinutes: Double? = nil,
-        wakeHourLocal: Double? = nil
+        wakeHourLocal: Double? = nil,
+        oxygenSaturationPercent: Double? = nil,
+        vo2MaxMlKgMin: Double? = nil,
+        leanBodyMassKg: Double? = nil,
+        appleExerciseMinutes: Double? = nil,
+        strengthWorkoutMinutes: Int? = nil,
+        napMinutes: Int? = nil,
+        sleepScore: Int? = nil
     ) {
         self.dayKey = dayKey
         self.date = date
@@ -323,6 +346,13 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         self.batteryEndOfDay = batteryEndOfDay ?? bodyBatteryLeft
         self.bedtimeOffsetMinutes = bedtimeOffsetMinutes
         self.wakeHourLocal = wakeHourLocal
+        self.oxygenSaturationPercent = oxygenSaturationPercent
+        self.vo2MaxMlKgMin = vo2MaxMlKgMin
+        self.leanBodyMassKg = leanBodyMassKg
+        self.appleExerciseMinutes = appleExerciseMinutes
+        self.strengthWorkoutMinutes = strengthWorkoutMinutes
+        self.napMinutes = napMinutes
+        self.sleepScore = sleepScore
     }
 
     init(from decoder: Decoder) throws {
@@ -358,6 +388,13 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         self.batteryEndOfDay = try c.decodeIfPresent(Int.self, forKey: .batteryEndOfDay) ?? leftVal
         self.bedtimeOffsetMinutes = try c.decodeIfPresent(Double.self, forKey: .bedtimeOffsetMinutes)
         self.wakeHourLocal = try c.decodeIfPresent(Double.self, forKey: .wakeHourLocal)
+        self.oxygenSaturationPercent = try c.decodeIfPresent(Double.self, forKey: .oxygenSaturationPercent)
+        self.vo2MaxMlKgMin = try c.decodeIfPresent(Double.self, forKey: .vo2MaxMlKgMin)
+        self.leanBodyMassKg = try c.decodeIfPresent(Double.self, forKey: .leanBodyMassKg)
+        self.appleExerciseMinutes = try c.decodeIfPresent(Double.self, forKey: .appleExerciseMinutes)
+        self.strengthWorkoutMinutes = try c.decodeIfPresent(Int.self, forKey: .strengthWorkoutMinutes)
+        self.napMinutes = try c.decodeIfPresent(Int.self, forKey: .napMinutes)
+        self.sleepScore = try c.decodeIfPresent(Int.self, forKey: .sleepScore)
     }
 
     var hasAnyBiometricData: Bool {
@@ -399,6 +436,12 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
     let fiveMinuteBlocks: [FiveMinuteActivityBlock]
     let nightRecovery: NightRecoveryMetrics?
     let biometricProfile: BiometricProfile
+    let naps: [NapSession]
+    let oxygenSaturationPercent: Double?
+    let vo2MaxMlKgMin: Double?
+    let leanBodyMassKg: Double?
+    let waistCircumferenceCm: Double?
+    let appleExerciseMinutes: Double?
 
     init(
         date: Date,
@@ -422,7 +465,13 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
         fetchedAt: Date,
         fiveMinuteBlocks: [FiveMinuteActivityBlock] = [],
         nightRecovery: NightRecoveryMetrics? = nil,
-        biometricProfile: BiometricProfile = .default
+        biometricProfile: BiometricProfile = .default,
+        naps: [NapSession] = [],
+        oxygenSaturationPercent: Double? = nil,
+        vo2MaxMlKgMin: Double? = nil,
+        leanBodyMassKg: Double? = nil,
+        waistCircumferenceCm: Double? = nil,
+        appleExerciseMinutes: Double? = nil
     ) {
         self.date = date
         self.steps = steps
@@ -446,6 +495,12 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
         self.fiveMinuteBlocks = fiveMinuteBlocks
         self.nightRecovery = nightRecovery
         self.biometricProfile = biometricProfile
+        self.naps = naps
+        self.oxygenSaturationPercent = oxygenSaturationPercent
+        self.vo2MaxMlKgMin = vo2MaxMlKgMin
+        self.leanBodyMassKg = leanBodyMassKg
+        self.waistCircumferenceCm = waistCircumferenceCm
+        self.appleExerciseMinutes = appleExerciseMinutes
     }
 
     var hrvAverageMs: Double? {

@@ -27,13 +27,14 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
     case bodyBatteryCharged
     case bodyBatteryDrained
 
-    // Aba Vitals
+    // Aba Vitals / Home Health Monitor
     case sleepDuration
     case fatigueATL
     case hrvSdnn
     case sleepHeartRate
     case respiratoryRate
     case wristTemperature
+    case oxygenSaturation
 
     // Aba Journal
     case steps
@@ -61,6 +62,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .sleepHeartRate: return "sleepHeartRate"
         case .respiratoryRate: return "respiratoryRate"
         case .wristTemperature: return "wristTemperature"
+        case .oxygenSaturation: return "oxygenSaturation"
         case .steps: return "steps"
         case .activeEnergy: return "activeEnergy"
         case .workoutDuration: return "workoutDuration"
@@ -84,6 +86,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .sleepHeartRate: return "FC no Sono / Repouso"
         case .respiratoryRate: return "Frequência Respiratória"
         case .wristTemperature: return "Temperatura do Pulso"
+        case .oxygenSaturation: return "Oxigênio no Sangue (SpO2)"
         case .steps: return "Passos"
         case .activeEnergy: return "Calorias Ativas"
         case .workoutDuration: return "Tempo de Treino"
@@ -107,6 +110,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .sleepHeartRate: return "Média durante o sono ou FC em repouso"
         case .respiratoryRate: return "Média noturna (respirações por minuto)"
         case .wristTemperature: return "Temperatura noturna medida no pulso"
+        case .oxygenSaturation: return "Saturação de oxigênio medida pelo Apple Watch (%)"
         case .steps: return "Passos acumulados por dia"
         case .activeEnergy: return "Energia ativa diária"
         case .workoutDuration: return "Duração somada dos treinos (Xh YYm)"
@@ -128,6 +132,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .sleepHeartRate: return "bpm"
         case .respiratoryRate: return "resp/min"
         case .wristTemperature: return "°C"
+        case .oxygenSaturation: return "%"
         case .steps: return "passos"
         case .activeEnergy, .workoutActiveCalories: return "kcal"
         case .habitTag: return "dias"
@@ -154,6 +159,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
              .sleepHeartRate,
              .respiratoryRate,
              .wristTemperature,
+             .oxygenSaturation,
              .stressDailyAverage,
              .stressDailyPeak,
              .stressDailyLowest:
@@ -172,6 +178,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .sleepHeartRate: return "heart.fill"
         case .respiratoryRate: return "wind"
         case .wristTemperature: return "thermometer.medium"
+        case .oxygenSaturation: return "lungs.fill"
         case .steps: return "figure.walk"
         case .activeEnergy: return "flame.fill"
         case .workoutDuration: return "clock.fill"
@@ -202,6 +209,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case "sleepHeartRate": return .sleepHeartRate
         case "respiratoryRate": return .respiratoryRate
         case "wristTemperature": return .wristTemperature
+        case "oxygenSaturation": return .oxygenSaturation
         case "steps": return .steps
         case "activeEnergy": return .activeEnergy
         case "workoutDuration": return .workoutDuration

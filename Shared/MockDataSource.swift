@@ -19,9 +19,14 @@ enum MockDataScenario: String, Sendable {
 struct MockDataSource: HealthDataSource {
     let isMock: Bool = true
     let scenario: MockDataScenario
+    let simulateFullDay: Bool
 
-    init(scenario: MockDataScenario = .normal) {
+    init(
+        scenario: MockDataScenario = .normal,
+        simulateFullDay: Bool = ProcessInfo.processInfo.arguments.contains("-screenshotFullDay")
+    ) {
         self.scenario = scenario
+        self.simulateFullDay = simulateFullDay
     }
 
     func requestAuthorization() async -> HealthAuthResult {
@@ -144,8 +149,13 @@ struct MockDataSource: HealthDataSource {
         // - Bloco 23 (11:30–12:00): lacuna isolada de 30 min -> .interpolated
         // - Blocos 28, 29, 30 (14:00–15:30): lacuna de 90 min simulando relógio carregando -> .noData ("Sem dados")
         var hrSamples: [TimedMetricSample] = []
-        let now = Date()
         let isToday = calendar.isDateInToday(date)
+        let now: Date = {
+            if isToday && simulateFullDay {
+                return calendar.date(bySettingHour: 19, minute: 30, second: 0, of: dayStart) ?? Date()
+            }
+            return Date()
+        }()
         for blockIdx in 0..<48 {
             if blockIdx == 23 { continue }
             if blockIdx >= 28 && blockIdx <= 30 { continue }
@@ -326,12 +336,30 @@ struct MockDataSource: HealthDataSource {
         let biometricProfile = BiometricProfile(
             biologicalSex: .male,
             ageYears: 32,
-            maxHeartRateBpm: 188,
+            maxHeartRateBpm: BiometricProfile.nesHuntMaxHeartRate(ageYears: 32),
             observedWorkoutMaxHR30dBpm: 180
         )
 
+        // Cochilo vespertino sintético (16:00–16:45, 0h 45m) para demonstrar recarga positiva + ⚡ na Timeline
+        let napStart = calendar.date(bySettingHour: 16, minute: 0, second: 0, of: dayStart) ?? dayStart.addingTimeInterval(16 * 3600)
+        let napEnd = napStart.addingTimeInterval(45 * 60)
+        let includeNap = !isToday || now >= napEnd
+        let mockNaps: [NapSession] = includeNap
+            ? [
+                NapSession(
+                    id: UUID(uuidString: "00000000-0000-0000-0000-000000000901")!,
+                    startDate: napStart,
+                    endDate: napEnd,
+                    durationMinutes: 45,
+                    batteryGain: 0,
+                    averageHR: rhr + 1.0,
+                    isMock: true
+                )
+            ]
+            : []
+
         // Blocos de 5 minutos realistas (sono noturno, treino com FC alta, período parado estressado,
-        // período de repouso profundo >= 20 min e lacuna de 90 min sem leitura de FC)
+        // lacuna de 90 min sem leitura de FC e cochilo vespertino de 45 min recarregando bateria)
         let blockCount: Int
         if isToday {
             let elapsedBlocks = Int(floor(max(0.0, now.timeIntervalSince(dayStart)) / 300.0)) + 1
@@ -345,17 +373,24 @@ struct MockDataSource: HealthDataSource {
         for idx in 0..<blockCount {
             let bStart = dayStart.addingTimeInterval(Double(idx) * 300.0)
             let bEnd = bStart.addingTimeInterval(300.0)
-            let isSleep: Bool = {
+            let isPrimarySleep: Bool = {
                 guard let bed = bedtime, let wake = wakeTime else { return idx < 84 }
                 return bStart < wake && bEnd > bed
             }()
+            let isNap = includeNap && (bStart < napEnd && bEnd > napStart)
+            let isSleep = isPrimarySleep || isNap
             let isWorkout = dayWorkouts.contains { $0.startDate < bEnd && $0.endDate > bStart }
 
             let avgHR: Double?
             let blockSteps: Int
             let sleepStage: SleepBlockStage?
 
-            if isSleep {
+            if isNap {
+                // 16:00–16:45 (9 blocos = 45 min): cochilo vespertino recarregando a Bateria Corporal
+                avgHR = rhr + 1.0 + Double(idx % 2)
+                blockSteps = 0
+                sleepStage = .nap
+            } else if isPrimarySleep {
                 avgHR = sleepHRTable[seed] + Double(idx % 3) - 1.0
                 blockSteps = 0
                 if idx < 36 {
@@ -385,11 +420,6 @@ struct MockDataSource: HealthDataSource {
                 avgHR = rhr + 26.0 + Double(idx % 5)
                 blockSteps = 12
                 sleepStage = nil
-            } else if idx >= 192 && idx < 201 {
-                // 16:00–16:45 (9 blocos = 45 min): repouso profundo sustentado (FC <= rhr + 8, passos < 20)
-                avgHR = rhr + 4.0 + Double(idx % 3)
-                blockSteps = 4
-                sleepStage = nil
             } else {
                 // Rotina acordada normal
                 avgHR = rhr + 12.0 + Double((idx + seed) % 7)
@@ -406,11 +436,13 @@ struct MockDataSource: HealthDataSource {
                     steps: blockSteps,
                     isSleep: isSleep,
                     isWorkout: isWorkout,
-                    sleepStage: sleepStage
+                    sleepStage: sleepStage,
+                    isNapCharging: isNap
                 )
             )
         }
 
+        let spo2Table = [96.8, 97.4, 96.1, 97.1, 98.0, 95.9, 97.2]
         return RawDayMetrics(
             date: dayStart,
             steps: stepsTable[seed],
@@ -430,10 +462,16 @@ struct MockDataSource: HealthDataSource {
             workouts: dayWorkouts,
             recentWorkouts: recentWorkouts,
             metricErrors: [:],
-            fetchedAt: Date(),
+            fetchedAt: now,
             fiveMinuteBlocks: fiveMinuteBlocks,
             nightRecovery: nightRecovery,
-            biometricProfile: biometricProfile
+            biometricProfile: biometricProfile,
+            naps: mockNaps,
+            oxygenSaturationPercent: spo2Table[seed],
+            vo2MaxMlKgMin: 49.4 + Double(seed % 3) * 0.4,
+            leanBodyMassKg: 62.5,
+            waistCircumferenceCm: 81.0,
+            appleExerciseMinutes: 54.0 + Double(seed * 4)
         )
     }
 
@@ -579,7 +617,14 @@ struct MockDataSource: HealthDataSource {
                     sleepEfficiency: sleepEff,
                     batteryEndOfDay: left,
                     bedtimeOffsetMinutes: -50.0 + Double((offset % 5) - 2) * 8.0,
-                    wakeHourLocal: 6.8 + Double((offset % 3) - 1) * 0.25
+                    wakeHourLocal: 6.8 + Double((offset % 3) - 1) * 0.25,
+                    oxygenSaturationPercent: ((96.9 + longWave * 0.5) * 10.0).rounded() / 10.0,
+                    vo2MaxMlKgMin: ((48.8 + recentBoost * 1.1 + longWave * 0.4) * 10.0).rounded() / 10.0,
+                    leanBodyMassKg: 62.4,
+                    appleExerciseMinutes: Double(max(18, workoutMinPattern[idx] + 12)),
+                    strengthWorkoutMinutes: (idx == 1 || idx == 4) ? 45 : 0,
+                    napMinutes: (idx == 0) ? 35 : nil,
+                    sleepScore: min(94, max(62, Int((Double(sleepMin) / 480.0 * 80.0 + longWave * 6.0).rounded())))
                 )
             )
         }
