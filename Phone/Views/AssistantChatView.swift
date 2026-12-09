@@ -299,6 +299,7 @@ struct AssistantChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: displayedMessages.last?.text) { _, _ in
+                guard assistant.isGenerating || displayedMessages.count > 2 else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
                     proxy.scrollTo("chat_footer", anchor: .bottom)
                 }

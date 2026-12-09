@@ -391,7 +391,7 @@ struct HomeView: View {
         }
 
         let referenceTime = summary.bodyBattery.timeline.last?.timestamp ?? summary.computedAt
-        let timestamp = referenceTime.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
+        let timestamp = Self.formatTime24h(referenceTime)
         return (title, body, timestamp)
     }
 
@@ -709,6 +709,17 @@ struct HomeView: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Theme.Radius.sheet)
+    }
+
+    private static let time24hFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
+    private static func formatTime24h(_ date: Date) -> String {
+        time24hFormatter.string(from: date)
     }
 
     private static let intFormatter: NumberFormatter = {

@@ -342,7 +342,7 @@ struct BiologyView: View {
                     Image(systemName: "speedometer")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(accent)
-                    Text(String(format: "Ritmo %.1fx • %@", result.paceOfAging, result.paceLabel))
+                    Text(String(format: "%.1fx • %@", result.paceOfAging, result.paceLabel))
                         .font(.system(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()

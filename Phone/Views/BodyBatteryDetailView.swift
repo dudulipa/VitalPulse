@@ -291,17 +291,7 @@ struct BodyBatteryDetailView: View {
                         )
                         .interpolationMethod(.monotone)
                         .lineStyle(StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
-                        .foregroundStyle(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: theme.chartCurveLime, location: 0.0),
-                                    .init(color: theme.chartCurveLime, location: 0.62),
-                                    .init(color: theme.chartCurveAmber, location: 1.0)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .foregroundStyle(curveStroke(for: segment))
                     } else {
                         LineMark(
                             x: .value("Hora", point.hourOfDay),
@@ -798,6 +788,26 @@ struct BodyBatteryDetailView: View {
         let points: [TimelineChartPoint]
     }
 
+    private func curveStroke(for segment: CurveSegment) -> LinearGradient {
+        let minLevel = segment.points.map(\.batteryValue).min() ?? 50
+        if minLevel < 45 {
+            return LinearGradient(
+                stops: [
+                    .init(color: theme.chartCurveLime, location: 0.0),
+                    .init(color: theme.chartCurveLime, location: 0.55),
+                    .init(color: theme.chartCurveAmber, location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [theme.chartCurveLime, theme.batteryRingEnd],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
     private func splitSegments(points: [TimelineChartPoint]) -> [CurveSegment] {
         guard !points.isEmpty else { return [] }
         var result: [CurveSegment] = []
@@ -824,7 +834,14 @@ struct BodyBatteryDetailView: View {
         return result
     }
 
+    private static let time24hFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.dateFormat = "HH:mm"
+        return f
+    }()
+
     private static func formatTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
+        time24hFormatter.string(from: date)
     }
 }
