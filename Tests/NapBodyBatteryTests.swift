@@ -229,10 +229,10 @@ final class NapBodyBatteryTests: XCTestCase {
         XCTAssertEqual(nap.formattedDuration, "0h 45m")
         XCTAssertGreaterThan(nap.batteryGain, 0, "Cochilo em asleepUnspecified deve gerar ganho positivo na Bateria Corporal")
 
-        let pointsBeforeNap = summary.bodyBattery.points.filter { $0.date <= scenario.napStart }
-        let pointsAtEndOfNap = summary.bodyBattery.points.filter { $0.date >= scenario.napStart && $0.date <= scenario.napEnd }
-        let batteryBeforeNap = try XCTUnwrap(pointsBeforeNap.last?.value)
-        let batteryAfterNap = try XCTUnwrap(pointsAtEndOfNap.last?.value)
+        let pointsBeforeNap = summary.bodyBattery.timeline.filter { $0.timestamp <= scenario.napStart }
+        let pointsAtEndOfNap = summary.bodyBattery.timeline.filter { $0.timestamp >= scenario.napStart && $0.timestamp <= scenario.napEnd }
+        let batteryBeforeNap = try XCTUnwrap(pointsBeforeNap.last?.level)
+        let batteryAfterNap = try XCTUnwrap(pointsAtEndOfNap.last?.level)
 
         XCTAssertGreaterThan(
             batteryAfterNap,
@@ -283,8 +283,8 @@ final class NapBodyBatteryTests: XCTestCase {
         XCTAssertEqual(nap.formattedDuration, "0h 45m")
         XCTAssertGreaterThan(nap.batteryGain, 0)
 
-        let batteryBeforeNap = try XCTUnwrap(summary.bodyBattery.points.filter { $0.date <= scenario.napStart }.last?.value)
-        let batteryAfterNap = try XCTUnwrap(summary.bodyBattery.points.filter { $0.date >= scenario.napStart && $0.date <= scenario.napEnd }.last?.value)
+        let batteryBeforeNap = try XCTUnwrap(summary.bodyBattery.timeline.filter { $0.timestamp <= scenario.napStart }.last?.level)
+        let batteryAfterNap = try XCTUnwrap(summary.bodyBattery.timeline.filter { $0.timestamp >= scenario.napStart && $0.timestamp <= scenario.napEnd }.last?.level)
         XCTAssertGreaterThan(batteryAfterNap, batteryBeforeNap)
 
         let napEvents = summary.timelineEvents.filter { $0.kind == .nap }

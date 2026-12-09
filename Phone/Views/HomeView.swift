@@ -354,7 +354,7 @@ struct HomeView: View {
     ) -> (title: String, body: String, timestamp: String) {
         let status = appState.effectiveActivityStatus
         let battery = summary.bodyBattery.left
-        let sleepScore = summary.sleepScore.score
+        let sleepScore = summary.sleepScore.score ?? 0
         let sleepDur = raw.sleepSummary.formattedTotalAsleep
         let napMinutes = summary.bodyBattery.naps.reduce(0) { $0 + $1.durationMinutes }
         let napGain = summary.bodyBattery.naps.reduce(0) { $0 + $1.batteryGain }
@@ -390,7 +390,7 @@ struct HomeView: View {
             }
         }
 
-        let referenceTime = summary.bodyBattery.points.last?.date ?? summary.computedAt
+        let referenceTime = summary.bodyBattery.timeline.last?.timestamp ?? summary.computedAt
         let timestamp = referenceTime.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
         return (title, body, timestamp)
     }

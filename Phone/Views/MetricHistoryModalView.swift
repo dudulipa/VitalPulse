@@ -479,12 +479,7 @@ struct MetricHistoryModalView: View {
     @ViewBuilder
     private var contextualInsightsSection: some View {
         if let summary = appState.computedSummary {
-            if request.metric == .oxygenSaturation {
-            let low = min(92.0, floor(minV - 1.0))
-            return low...100.0
-        }
-
-        if request.metric == .bodyBatteryLeft
+            if request.metric == .bodyBatteryLeft
                 || request.metric == .bodyBatteryCharged
                 || request.metric == .bodyBatteryDrained {
                 batteryExplainabilityCard(summary.bodyBattery)
@@ -672,12 +667,7 @@ struct MetricHistoryModalView: View {
                     }
                 }
 
-                if request.metric == .oxygenSaturation {
-            let low = min(92.0, floor(minV - 1.0))
-            return low...100.0
-        }
-
-        if request.metric == .bodyBatteryLeft
+                if request.metric == .bodyBatteryLeft
                     || request.metric == .bodyBatteryCharged
                     || request.metric == .bodyBatteryDrained {
                     VitalHairlineDivider()
