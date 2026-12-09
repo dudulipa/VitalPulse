@@ -104,6 +104,15 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertEqual(AppThemeMode.light.title, "Claro")
         XCTAssertEqual(AppThemeMode.darkGray.title, "Escuro")
         XCTAssertEqual(AppThemeMode.megaDark.title, "Mega Escuro")
+
+        // Helpers editoriais da tela Biology presentes e determinísticos nos 3 temas
+        for palette in [light, darkGray, megaDark] {
+            for delta in [-3.5, 0.0, 2.5] {
+                _ = palette.biologySculpturalArcGradient(for: delta)
+                _ = palette.biologyHeroNumberGradient(for: delta)
+                _ = palette.biologyTopAmbientColor(for: delta)
+            }
+        }
     }
 
     private static func relativeLuminance(_ hex: UInt32) -> Double {

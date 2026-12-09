@@ -79,6 +79,7 @@ final class AppState {
     var isAssistantSheetPresented: Bool = false
     var isActivityStatusSheetPresented: Bool = false
     var isBodyBatteryDetailPresented: Bool = false
+    var isDatePickerSheetPresented: Bool = false
     var selectedBiologySection: BiologySection = .biologicalAge
     var shouldScrollBiologyToDrivers: Bool = false
     var shouldScrollHomeToMonitor: Bool = false
@@ -168,6 +169,7 @@ final class AppState {
     private var shouldAutoOpenActivityStatusSheet: Bool
     private var shouldAutoOpenBatteryDetail: Bool
     private var shouldAutoOpenAIChat: Bool
+    private var shouldAutoOpenDatePickerSheet: Bool
     private var pendingLaunchHistoryMetric: HistoryMetricKind?
     private var loadedHistoryAnchorKey: String?
     private var loadedHistoryDays: Int = 0
@@ -247,6 +249,7 @@ final class AppState {
         self.shouldAutoOpenActivityStatusSheet = arguments.contains("-openActivityStatusSheet")
         self.shouldAutoOpenBatteryDetail = arguments.contains("-openBatteryDetail")
         self.shouldAutoOpenAIChat = arguments.contains("-openAIChat")
+        self.shouldAutoOpenDatePickerSheet = arguments.contains("-openDatePickerSheet")
         self.shouldShowMockChatPreview = mockEnabled && arguments.contains("-openAIChat")
         self.pendingLaunchHistoryMetric = Self.parseOpenHistoryMetric(from: arguments)
         let parsedBioArg = Self.parseBiologySection(from: arguments)
@@ -1195,6 +1198,11 @@ final class AppState {
         if shouldAutoOpenAIChat {
             shouldAutoOpenAIChat = false
             isAssistantSheetPresented = true
+            return
+        }
+        if shouldAutoOpenDatePickerSheet {
+            shouldAutoOpenDatePickerSheet = false
+            isDatePickerSheetPresented = true
             return
         }
         if shouldAutoOpenReadinessSheet {

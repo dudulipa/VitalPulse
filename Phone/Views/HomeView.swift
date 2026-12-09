@@ -13,7 +13,6 @@ struct HomeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var isDatePickerPresented: Bool = false
     @State private var isRadarBannerExpanded: Bool = false
 
     var body: some View {
@@ -81,7 +80,7 @@ struct HomeView: View {
                 )
             }
         }
-        .sheet(isPresented: $isDatePickerPresented) {
+        .sheet(isPresented: $appState.isDatePickerSheetPresented) {
             datePickerSheet
         }
         .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
@@ -92,7 +91,7 @@ struct HomeView: View {
     private var editorialTopHeader: some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             Button {
-                isDatePickerPresented = true
+                appState.isDatePickerSheetPresented = true
             } label: {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: Theme.Spacing.xs) {
@@ -647,66 +646,113 @@ struct HomeView: View {
         )
 
         return NavigationStack {
-            VStack(spacing: Theme.Spacing.md) {
-                HStack(spacing: Theme.Spacing.sm) {
-                    Button {
-                        appState.goToPreviousDay()
-                    } label: {
-                        Label("Dia anterior", systemImage: "chevron.left")
-                            .font(Theme.Typography.captionBold)
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: Theme.Spacing.sm) {
+                    // Barra de atalhos separada do cabeçalho, logo abaixo do título e acima do calendário
+                    HStack(spacing: Theme.Spacing.xs) {
+                        Button {
+                            appState.goToPreviousDay()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "chevron.left")
+                                    .font(.caption.weight(.semibold))
+                                Text("Dia anterior")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(theme.textPrimary)
                             .frame(maxWidth: .infinity)
-                    }
-                    .vitalGlassButtonStyle()
+                            .padding(.vertical, 9)
+                            .padding(.horizontal, 8)
+                            .background(theme.surfaceElevated, in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+                            )
+                        }
+                        .buttonStyle(.plain)
 
-                    Button {
-                        appState.selectedDate = todayStart
-                    } label: {
-                        Text("Hoje")
-                            .font(Theme.Typography.captionBold)
+                        Button {
+                            appState.selectedDate = todayStart
+                        } label: {
+                            Text("Hoje")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(appState.isToday ? theme.onAccent : theme.textPrimary)
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .padding(.horizontal, 8)
+                                .background(
+                                    appState.isToday ? theme.accent : theme.surfaceElevated,
+                                    in: Capsule()
+                                )
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(
+                                            appState.isToday ? theme.accent.opacity(0.45) : theme.border,
+                                            lineWidth: Theme.Sizes.softBorderWidth
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            appState.goToNextDay()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text("Próximo")
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.82)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(theme.textPrimary)
+                            .opacity(appState.isToday ? Theme.Sizes.disabledOpacity : 1.0)
                             .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .padding(.horizontal, 8)
+                            .background(theme.surfaceElevated, in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(appState.isToday)
                     }
-                    .vitalGlassButtonStyle(prominent: appState.isToday)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.top, Theme.Spacing.xs)
+
+                    DatePicker(
+                        "Selecionar data",
+                        selection: dateBinding,
+                        in: ...todayStart,
+                        displayedComponents: .date
+                    )
+                    .datePickerStyle(.graphical)
                     .tint(theme.accent)
-
-                    Button {
-                        appState.goToNextDay()
-                    } label: {
-                        Label("Próximo", systemImage: "chevron.right")
-                            .font(Theme.Typography.captionBold)
-                            .frame(maxWidth: .infinity)
-                    }
-                    .vitalGlassButtonStyle()
-                    .disabled(appState.isToday)
+                    .padding(.horizontal, Theme.Spacing.md)
                 }
-                .padding(.horizontal, Theme.Spacing.md)
-
-                DatePicker(
-                    "Selecionar data",
-                    selection: dateBinding,
-                    in: ...todayStart,
-                    displayedComponents: .date
-                )
-                .datePickerStyle(.graphical)
-                .tint(theme.accent)
-                .padding(.horizontal, Theme.Spacing.md)
-
-                Spacer(minLength: 0)
+                .padding(.bottom, Theme.Spacing.md)
             }
-            .padding(.top, Theme.Spacing.sm)
+            .scrollBounceBehavior(.basedOnSize)
             .background(theme.background.ignoresSafeArea())
             .navigationTitle("Escolher Data")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("OK") {
-                        isDatePickerPresented = false
+                        appState.isDatePickerSheetPresented = false
                     }
-                    .font(Theme.Typography.subheadline)
-                    .vitalGlassButtonStyle()
+                    .fontWeight(.semibold)
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .environment(\.vitalTheme, appState.themePalette)
+        .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+        .presentationDetents([.height(480), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Theme.Radius.sheet)
     }

@@ -1054,6 +1054,81 @@ struct ThemePalette: Equatable, Sendable {
         }
     }
 
+    /// Gradiente angular multi-stop rico ao longo do arco escultórico de 270° da tela Biology.
+    /// - Mais jovem: lavanda suave → azul-safira → ciano luminoso
+    /// - Alinhada: azul-petróleo suave → esmeralda vibrante → ciano luminoso
+    /// - Mais velho: âmbar dourado → laranja-coral → coral rosado
+    func biologySculpturalArcGradient(for deltaYears: Double) -> AngularGradient {
+        let stops: [Gradient.Stop]
+        if deltaYears < -0.25 {
+            switch mode {
+            case .light:
+                stops = [
+                    .init(color: Color(.sRGB, red: 0.62, green: 0.56, blue: 0.96, opacity: 1.0), location: 0.0),
+                    .init(color: Color(.sRGB, red: 0.20, green: 0.46, blue: 0.94, opacity: 1.0), location: 0.45),
+                    .init(color: Color(.sRGB, red: 0.06, green: 0.68, blue: 0.92, opacity: 1.0), location: 0.82),
+                    .init(color: Color(.sRGB, red: 0.14, green: 0.80, blue: 0.94, opacity: 1.0), location: 1.0)
+                ]
+            case .darkGray, .megaDark:
+                stops = [
+                    .init(color: Color(.sRGB, red: 0.67, green: 0.60, blue: 0.98, opacity: 1.0), location: 0.0),
+                    .init(color: Color(.sRGB, red: 0.24, green: 0.52, blue: 0.98, opacity: 1.0), location: 0.46),
+                    .init(color: Color(.sRGB, red: 0.22, green: 0.78, blue: 0.98, opacity: 1.0), location: 0.84),
+                    .init(color: Color(.sRGB, red: 0.40, green: 0.90, blue: 0.99, opacity: 1.0), location: 1.0)
+                ]
+            }
+        } else if deltaYears > 0.25 {
+            stops = [
+                .init(color: biologyOlderStart, location: 0.0),
+                .init(color: Color(.sRGB, red: 0.98, green: 0.45, blue: 0.28, opacity: 1.0), location: 0.52),
+                .init(color: biologyOlderEnd, location: 1.0)
+            ]
+        } else {
+            stops = [
+                .init(color: Color(.sRGB, red: 0.18, green: 0.72, blue: 0.82, opacity: 1.0), location: 0.0),
+                .init(color: biologyAlignedStart, location: 0.50),
+                .init(color: biologyAlignedEnd, location: 1.0)
+            ]
+        }
+
+        return AngularGradient(
+            gradient: Gradient(stops: stops),
+            center: .center,
+            startAngle: .degrees(0),
+            endAngle: .degrees(270)
+        )
+    }
+
+    /// Gradiente editorial para o número gigante central da Idade Biológica.
+    func biologyHeroNumberGradient(for deltaYears: Double) -> LinearGradient {
+        if deltaYears < -0.25 {
+            let topColor = mode == .light
+                ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
+                : Color(.sRGB, red: 0.44, green: 0.88, blue: 1.0, opacity: 1.0)
+            let bottomColor = mode == .light
+                ? Color(.sRGB, red: 0.22, green: 0.42, blue: 0.88, opacity: 1.0)
+                : Color(.sRGB, red: 0.36, green: 0.64, blue: 0.98, opacity: 1.0)
+            return LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom)
+        } else if deltaYears > 0.25 {
+            return LinearGradient(colors: [biologyOlderStart, biologyOlderEnd], startPoint: .top, endPoint: .bottom)
+        } else {
+            return LinearGradient(colors: [biologyAlignedEnd, biologyAlignedStart], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    /// Atmosfera editorial de topo para a aba Biology, dissolvendo suavemente no fundo do tema ativo.
+    func biologyTopAmbientColor(for deltaYears: Double) -> Color {
+        if deltaYears < -0.25 {
+            return mode == .light
+                ? Color(.sRGB, red: 0.14, green: 0.58, blue: 0.94, opacity: 1.0)
+                : Color(.sRGB, red: 0.20, green: 0.62, blue: 0.98, opacity: 1.0)
+        } else if deltaYears > 0.25 {
+            return biologyOlderStart
+        } else {
+            return biologyAlignedStart
+        }
+    }
+
     func biologyAccentColor(for deltaYears: Double) -> Color {
         if deltaYears < -0.25 { return biologyYoungStart }
         if deltaYears > 0.25 { return biologyOlderEnd }

@@ -1,11 +1,12 @@
+import Charts
 import SwiftUI
 
-/// Nova aba `Biology` (v4):
-/// - Seletor superior duplo em cápsulas Liquid Glass (`Visão Geral` | `Idade Biológica`)
-/// - Hero Semicírculo / Arco Aberto (~280°) da Idade Biológica com tracinho superior `|` (`0.0`),
-///   ponto posicionado ao longo do arco, delta gigante colorido, título editorial, rodapé 2 colunas
-///   (`Idade Biológica` / `"Abaixo de 18"` | `Idade Atual`), Ritmo de Envelhecimento e botão PhenoAge
-/// - Seções transparentes de fatores: `Aumentando sua Idade Biológica` e `Diminuindo sua Idade Biológica`
+/// Aba `Biology` editorial premium (inspirada em WHOOP Healthspan, Bevel Longevity e Apple Health):
+/// - Atmosfera limpa sem caixa pesada no Hero, com brilho ambiente semântico dissolvendo no fundo dos 3 temas
+/// - Seletor superior duplo em cápsulas translúcidas (`Visão Geral` | `Idade Biológica`) com borda especular
+/// - Hero Gauge escultórico (`28pt`, `242pt`, `270°`) com bolinha matematicamente cravada no centro do traço
+/// - Comparativo 2 colunas, velocímetro visual de Ritmo de Envelhecimento (`Pace of Aging`) e card PhenoAge
+/// - Cards elevados suaves de fatores com micro-barra de progresso rumo à meta saudável de longevidade
 struct BiologyView: View {
     @Bindable var appState: AppState
     @Environment(\.vitalTheme) private var theme
@@ -17,41 +18,54 @@ struct BiologyView: View {
 
     var body: some View {
         let result = appState.buildBiologicalAgeResult()
+        let ambientColor = theme.biologyTopAmbientColor(for: result.deltaYears)
 
-        ScrollViewReader { proxy in
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                    topHeaderRow
-                    dualGlassSectionSelector(result: result)
+        ZStack(alignment: .top) {
+            theme.background.ignoresSafeArea()
 
-                    if appState.selectedBiologySection == .biologicalAge {
-                        biologicalAgeHeroCard(result: result)
+            editorialTopAtmosphere(color: ambientColor)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
-                        driverSections(result: result)
-                            .id("biology_drivers")
-                    } else {
-                        overviewSection(result: result)
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                        topHeaderRow
+                        dualGlassSectionSelector(result: result)
+
+                        if appState.selectedBiologySection == .biologicalAge {
+                            biologicalAgeEditorialHero(result: result)
+                                .transition(.opacity)
+
+                            driverSections(result: result)
+                                .id("biology_drivers")
+                                .transition(.opacity)
+                        } else {
+                            overviewSection(result: result)
+                                .transition(.opacity)
+                        }
+
+                        Text(result.wellnessDisclaimer)
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary.opacity(0.80))
+                            .lineSpacing(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, Theme.Spacing.xxs)
                     }
-
-                    Text(result.wellnessDisclaimer)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary.opacity(0.85))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Theme.Spacing.xxs)
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .padding(.top, Theme.Spacing.xs)
+                    .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
                 }
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.top, Theme.Spacing.xs)
-                .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
-            }
-            .background(theme.background.ignoresSafeArea())
-            .refreshable {
-                await appState.refreshCurrentTab()
-            }
-            .onAppear {
-                scrollToDriversIfNeeded(proxy: proxy)
-            }
-            .onChange(of: appState.historyBaselineSamples.count) { _, _ in
-                scrollToDriversIfNeeded(proxy: proxy)
+                .refreshable {
+                    await appState.refreshCurrentTab()
+                }
+                .onAppear {
+                    scrollToDriversIfNeeded(proxy: proxy)
+                }
+                .onChange(of: appState.historyBaselineSamples.count) { _, _ in
+                    scrollToDriversIfNeeded(proxy: proxy)
+                }
             }
         }
         .sensoryFeedback(.selection, trigger: appState.selectedBiologySection)
@@ -71,6 +85,51 @@ struct BiologyView: View {
         }
     }
 
+    // MARK: - A. Atmosfera Editorial de Topo
+
+    private func editorialTopAtmosphere(color: Color) -> some View {
+        let topRadialOpacity: Double = switch theme.mode {
+        case .light: 0.16
+        case .darkGray: 0.22
+        case .megaDark: 0.26
+        }
+        let midRadialOpacity: Double = switch theme.mode {
+        case .light: 0.06
+        case .darkGray: 0.09
+        case .megaDark: 0.11
+        }
+        let linearTopOpacity: Double = switch theme.mode {
+        case .light: 0.10
+        case .darkGray: 0.14
+        case .megaDark: 0.16
+        }
+
+        return ZStack(alignment: .top) {
+            LinearGradient(
+                stops: [
+                    .init(color: color.opacity(linearTopOpacity), location: 0.0),
+                    .init(color: color.opacity(linearTopOpacity * 0.35), location: 0.38),
+                    .init(color: theme.background.opacity(0.0), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 440)
+
+            RadialGradient(
+                stops: [
+                    .init(color: color.opacity(topRadialOpacity), location: 0.0),
+                    .init(color: color.opacity(midRadialOpacity), location: 0.45),
+                    .init(color: color.opacity(0.0), location: 1.0)
+                ],
+                center: UnitPoint(x: 0.5, y: 0.34),
+                startRadius: 12,
+                endRadius: 310
+            )
+            .frame(height: 480)
+        }
+    }
+
     // MARK: - Top Header
 
     private var topHeaderRow: some View {
@@ -79,12 +138,13 @@ struct BiologyView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text("Biology")
                         .font(Theme.Typography.largeTitle)
+                        .tracking(-0.5)
                         .foregroundStyle(theme.textPrimary)
 
                     if appState.isLoadingHistory {
                         ProgressView()
                             .tint(theme.accent)
-                            .scaleEffect(0.85)
+                            .scaleEffect(0.82)
                     }
                 }
                 Text("Longevidade, hábitos e condicionamento")
@@ -99,7 +159,7 @@ struct BiologyView: View {
             } label: {
                 ZStack {
                     Circle()
-                        .fill(theme.surfaceElevated)
+                        .fill(theme.surfaceElevated.opacity(theme.mode == .light ? 0.85 : 0.72))
                     if let initials = appState.localProfile.initials {
                         Text(initials)
                             .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -118,151 +178,207 @@ struct BiologyView: View {
         }
     }
 
-    // MARK: - 1. Seletor Superior Duplo em Cápsulas Glass (`Visão Geral` | `Idade Biológica`)
+    // MARK: - B. Seletor Superior Duplo em Cápsulas Translúcidas (`Visão Geral` | `Idade Biológica`)
 
     private func dualGlassSectionSelector(result: BiologicalAgeResult) -> some View {
         let isOverview = appState.selectedBiologySection == .overview
         let isBioAge = appState.selectedBiologySection == .biologicalAge
         let bioAccent = theme.biologyAccentColor(for: result.deltaYears)
+        let selectorShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
-        return VitalGlassContainer(spacing: Theme.Spacing.sm) {
-            HStack(spacing: Theme.Spacing.sm) {
-                // Cápsula Esquerda: Visão Geral
-                Button {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.85)) {
-                        appState.selectedBiologySection = .overview
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        multicolorFloralIcon
-                            .frame(width: 32, height: 32)
-
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Visão Geral")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(1)
-                            Text(result.overviewCapsuleSummary)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundStyle(theme.statusGood)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        isOverview ? theme.surface : theme.surface.opacity(0.45),
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                isOverview ? theme.accent.opacity(0.65) : theme.border,
-                                lineWidth: isOverview ? 1.5 : Theme.Sizes.borderWidth
-                            )
-                    )
-                    .vitalGlassCapsule(interactive: true)
+        return HStack(spacing: Theme.Spacing.sm) {
+            // Cápsula Esquerda: Visão Geral
+            Button {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
+                    appState.selectedBiologySection = .overview
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOverview ? .isSelected : [])
+            } label: {
+                HStack(spacing: 10) {
+                    multicolorLongevityIcon
+                        .frame(width: 34, height: 34)
 
-                // Cápsula Direita: Idade Biológica
-                Button {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.85)) {
-                        appState.selectedBiologySection = .biologicalAge
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Visão Geral")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+                        Text(result.overviewCapsuleSummary)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(theme.statusGood)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
-                } label: {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Circle()
-                                .fill(bioAccent.opacity(0.16))
-                            miniArcIcon(accent: bioAccent)
-                                .frame(width: 18, height: 18)
-                        }
-                        .frame(width: 32, height: 32)
 
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Idade Biológica")
-                                .font(.system(size: 13, weight: .bold, design: .rounded))
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                            Text(result.capsuleDeltaText)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundStyle(bioAccent)
-                                .monospacedDigit()
-                                .lineLimit(1)
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(
-                        isBioAge ? theme.surface : theme.surface.opacity(0.45),
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                isBioAge ? bioAccent.opacity(0.70) : theme.border,
-                                lineWidth: isBioAge ? 1.5 : Theme.Sizes.borderWidth
-                            )
-                    )
-                    .vitalGlassCapsule(interactive: true)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isBioAge ? .isSelected : [])
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(
+                    selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood),
+                    in: selectorShape
+                )
+                .overlay(
+                    selectorShape
+                        .strokeBorder(
+                            specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
+                            lineWidth: isOverview ? 1.25 : 0.75
+                        )
+                )
+                .shadow(
+                    color: isOverview ? theme.cardShadow.color : .clear,
+                    radius: isOverview ? 10 : 0,
+                    x: 0,
+                    y: isOverview ? 4 : 0
+                )
+                .contentShape(selectorShape)
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isOverview ? .isSelected : [])
+
+            // Cápsula Direita: Idade Biológica
+            Button {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
+                    appState.selectedBiologySection = .biologicalAge
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(bioAccent.opacity(theme.mode == .light ? 0.14 : 0.20))
+                        miniSculpturalArcIcon(deltaYears: result.deltaYears)
+                            .frame(width: 19, height: 19)
+                    }
+                    .frame(width: 34, height: 34)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Idade Biológica")
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                        Text(result.capsuleDeltaText)
+                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .foregroundStyle(bioAccent)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity)
+                .background(
+                    selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent),
+                    in: selectorShape
+                )
+                .overlay(
+                    selectorShape
+                        .strokeBorder(
+                            specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
+                            lineWidth: isBioAge ? 1.25 : 0.75
+                        )
+                )
+                .shadow(
+                    color: isBioAge ? theme.cardShadow.color : .clear,
+                    radius: isBioAge ? 10 : 0,
+                    x: 0,
+                    y: isBioAge ? 4 : 0
+                )
+                .contentShape(selectorShape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isBioAge ? .isSelected : [])
         }
     }
 
-    private var multicolorFloralIcon: some View {
+    private func selectorCapsuleFill(isSelected: Bool, accent: Color) -> LinearGradient {
+        switch theme.mode {
+        case .light:
+            let top = isSelected ? Color.white.opacity(0.95) : Color.white.opacity(0.62)
+            let bottom = isSelected ? accent.opacity(0.06) : Color.white.opacity(0.45)
+            return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .darkGray:
+            let top = isSelected ? theme.surface.opacity(0.96) : theme.surface.opacity(0.54)
+            let bottom = isSelected ? theme.surfaceElevated.opacity(0.82) : theme.surface.opacity(0.38)
+            return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .megaDark:
+            let top = isSelected ? theme.surfaceElevated.opacity(0.92) : theme.surface.opacity(0.55)
+            let bottom = isSelected ? theme.surface.opacity(0.88) : theme.surface.opacity(0.36)
+            return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+    }
+
+    private func specularBorderGradient(isSelected: Bool, accent: Color) -> LinearGradient {
+        let topLeadingColor: Color
+        if isSelected {
+            topLeadingColor = theme.mode == .light
+                ? accent.opacity(0.45)
+                : Color.white.opacity(0.30)
+        } else {
+            topLeadingColor = theme.mode == .light
+                ? Color.white.opacity(0.85)
+                : Color.white.opacity(0.16)
+        }
+
+        let midColor = isSelected ? accent.opacity(theme.mode == .light ? 0.22 : 0.36) : Color.white.opacity(0.04)
+
+        return LinearGradient(
+            stops: [
+                .init(color: topLeadingColor, location: 0.0),
+                .init(color: midColor, location: 0.48),
+                .init(color: Color.clear, location: 1.0)
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    private var multicolorLongevityIcon: some View {
         ZStack {
             Circle()
-                .fill(theme.surfaceElevated)
+                .fill(theme.surfaceElevated.opacity(theme.mode == .light ? 0.95 : 0.72))
             Circle()
                 .stroke(
                     AngularGradient(
                         colors: [
+                            theme.biologyYoungEnd,
                             theme.biologyYoungStart,
                             theme.statusGood,
                             theme.strainStart,
-                            theme.biologyYoungEnd,
-                            theme.biologyYoungStart
+                            theme.biologyYoungEnd
                         ],
                         center: .center
                     ),
                     lineWidth: 2.5
                 )
                 .padding(3)
-            Image(systemName: "sparkles")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(theme.biologyYoungEnd)
+            Image(systemName: "camera.macro")
+                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(theme.biologyYoungStart)
         }
     }
 
-    private func miniArcIcon(accent: Color) -> some View {
+    private func miniSculpturalArcIcon(deltaYears: Double) -> some View {
         Circle()
-            .trim(from: 0.14, to: 0.86)
-            .stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            .rotationEffect(.degrees(90))
+            .trim(from: 0, to: 0.75)
+            .stroke(
+                theme.biologySculpturalArcGradient(for: deltaYears),
+                style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
+            )
+            .rotationEffect(.degrees(135))
     }
 
-    // MARK: - 2. Hero Semicírculo / Arco Aberto (~280°) da Idade Biológica
+    // MARK: - C & D. Hero Editorial Sem Caixa Pesada + Comparativo + Velocímetro + PhenoAge
 
-    private func biologicalAgeHeroCard(result: BiologicalAgeResult) -> some View {
+    private func biologicalAgeEditorialHero(result: BiologicalAgeResult) -> some View {
         let accent = theme.biologyAccentColor(for: result.deltaYears)
-        let shadow = theme.cardShadow
 
-        return VStack(spacing: Theme.Spacing.md) {
+        return VStack(spacing: Theme.Spacing.lg) {
+            // C. Hero Gauge Escultórico flutuando diretamente sobre o canvas editorial
             ZStack(alignment: .topTrailing) {
-                // Arco aberto (~280°) + número gigante central + subtítulo uppercase
                 BiologicalAgeHeroArcView(
                     deltaYears: result.deltaYears,
                     formattedDelta: result.formattedSignedDelta,
@@ -271,141 +387,176 @@ struct BiologyView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, Theme.Spacing.xs)
 
-                // Botão discreto (i) no canto superior direito
+                // Botão (i) discreto no canto superior direito da área do gauge
                 Button {
                     isMethodologySheetPresented = true
                 } label: {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 17, weight: .medium))
+                        .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(theme.textSecondary)
                         .frame(width: 34, height: 34)
-                        .background(theme.surfaceElevated.opacity(0.85), in: Circle())
+                        .background(
+                            theme.surface.opacity(theme.mode == .light ? 0.78 : 0.56),
+                            in: Circle()
+                        )
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    specularBorderGradient(isSelected: false, accent: accent),
+                                    lineWidth: 0.75
+                                )
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Metodologia científica e aviso de bem-estar")
             }
 
-            // Título editorial forte + parágrafo encorajador orientado a hábitos
+            // D1. Tipografia Editorial Forte (sem moldura pesada)
             VStack(spacing: Theme.Spacing.xs) {
                 Text(result.headline)
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
-                    .tracking(-0.3)
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .tracking(-0.35)
                     .foregroundStyle(theme.textPrimary)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(result.narrative)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .multilineTextAlignment(.center)
-                    .lineSpacing(3)
+                    .lineSpacing(3.5)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, Theme.Spacing.xs)
-
-            VitalHairlineDivider()
-
-            // Rodapé de 2 colunas: Idade Biológica (esq) | Idade Atual (dir)
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Idade Biológica")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary)
-
-                    Text(result.formattedBiologicalAge)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(accent)
-                        .monospacedDigit()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Rectangle()
-                    .fill(theme.border)
-                    .frame(width: 1, height: 34)
-
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text("Idade Atual")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary)
-
-                    Text(result.formattedChronologicalAge)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .padding(.horizontal, Theme.Spacing.xs)
-
-            // Pílula discreta do Ritmo de Envelhecimento (Pace 30d) + incerteza dinâmica
-            HStack(spacing: Theme.Spacing.xs) {
-                HStack(spacing: 5) {
-                    Image(systemName: "speedometer")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(accent)
-                    Text(String(format: "%.1fx • %@", result.paceOfAging, result.paceLabel))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(theme.surfaceElevated, in: Capsule())
-
-                Spacer(minLength: 4)
-
-                Text(String(format: "±%.1f anos (%dd)", result.uncertaintyYears, result.evaluatedHistoryDays))
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(theme.textSecondary)
-                    .monospacedDigit()
+                    .padding(.horizontal, Theme.Spacing.xs)
             }
 
-            // Botão opcional "Calibrar com Exames (PhenoAge)"
-            Button {
-                isPhenoAgeSheetPresented = true
-            } label: {
-                HStack(spacing: Theme.Spacing.xs) {
-                    Image(systemName: "flask.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(theme.biologyYoungEnd)
+            // D2. Bloco Comparativo Limpo de 2 Colunas separado por divisor ultrafino
+            VStack(spacing: Theme.Spacing.md) {
+                hairlineSeparator
 
-                    if let pheno = result.phenoAgeCalibration, let phenoAge = pheno.phenoAgeYears {
-                        Text(String(format: "PhenoAge calibrada: %.1f anos", phenoAge))
-                            .font(Theme.Typography.captionBold)
+                HStack(alignment: .center, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Idade Biológica")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+
+                        Text(result.formattedBiologicalAge)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundStyle(accent)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Rectangle()
+                        .fill(theme.border.opacity(theme.mode == .light ? 0.75 : 0.85))
+                        .frame(width: 0.75, height: 38)
+                        .padding(.horizontal, Theme.Spacing.md)
+
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text("Idade Atual")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+
+                        Text(result.formattedChronologicalAge)
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
                             .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
-                    } else {
-                        Text("Calibrar com Exames (PhenoAge)")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
-
-                    Spacer(minLength: 0)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .background(theme.surfaceElevated, in: Capsule())
-                .overlay(
-                    Capsule()
-                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                )
+                .padding(.horizontal, Theme.Spacing.xs)
+
+                hairlineSeparator
             }
-            .buttonStyle(.plain)
+
+            // D3. Velocímetro Visual de Ritmo de Envelhecimento (Pace of Aging)
+            PaceOfAgingSpeedometerCard(
+                paceOfAging: result.paceOfAging,
+                paceLabel: result.paceLabel,
+                uncertaintyYears: result.uncertaintyYears,
+                evaluatedHistoryDays: result.evaluatedHistoryDays,
+                accent: accent
+            )
+
+            // D4. Card de Calibração Clínica (PhenoAge)
+            phenoAgeCalibrationCard(result: result)
         }
-        .padding(Theme.Spacing.md)
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-        )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
     }
 
-    // MARK: - 3. Seções de Fatores (`Aumentando` / `Diminuindo`)
+    private var hairlineSeparator: some View {
+        Rectangle()
+            .fill(theme.border.opacity(theme.mode == .light ? 0.55 : 0.65))
+            .frame(height: 0.5)
+    }
+
+    private func phenoAgeCalibrationCard(result: BiologicalAgeResult) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let tint = theme.biologyYoungEnd
+        let hasCalibration = result.phenoAgeCalibration?.phenoAgeYears != nil
+
+        return Button {
+            isPhenoAgeSheetPresented = true
+        } label: {
+            HStack(spacing: Theme.Spacing.sm) {
+                ZStack {
+                    Circle()
+                        .fill(tint.opacity(theme.mode == .light ? 0.14 : 0.22))
+                    Image(systemName: hasCalibration ? "cross.vial.fill" : "drop.fill")
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(tint)
+                }
+                .frame(width: 40, height: 40)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    if let pheno = result.phenoAgeCalibration, let phenoAge = pheno.phenoAgeYears {
+                        Text(String(format: "PhenoAge calibrada: %.1f anos", phenoAge))
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(theme.textPrimary)
+                            .monospacedDigit()
+                        Text(pheno.isAcuteInflammationWarning ? "PCR elevada • revisar coleta em repouso" : "9 biomarcadores laboratoriais ativos")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(pheno.isAcuteInflammationWarning ? theme.warningForeground : theme.textSecondary)
+                    } else {
+                        Text("Calibrar com Exames (PhenoAge)")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(theme.textPrimary)
+                        Text("9 biomarcadores laboratoriais")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                    }
+                }
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.textSecondary.opacity(0.75))
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.vertical, 13)
+            .background(softElevatedSurface, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    specularBorderGradient(isSelected: false, accent: tint),
+                    lineWidth: 0.75
+                )
+            )
+            .shadow(
+                color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.9 : 0.7),
+                radius: theme.mode == .light ? 12 : 8,
+                x: 0,
+                y: 4
+            )
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - E. Seções de Fatores (`Aumentando` / `Diminuindo`)
 
     private func driverSections(result: BiologicalAgeResult) -> some View {
         let increasing = result.increasingDrivers
@@ -414,9 +565,11 @@ struct BiologyView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             if !increasing.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    Text("Aumentando sua Idade Biológica")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(theme.textPrimary)
+                    driverSectionHeader(
+                        title: "Aumentando sua Idade Biológica",
+                        count: increasing.count,
+                        tint: theme.biologyOlderEnd
+                    )
 
                     VStack(spacing: Theme.Spacing.sm) {
                         ForEach(increasing) { driver in
@@ -428,9 +581,11 @@ struct BiologyView: View {
 
             if !decreasing.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    Text("Diminuindo sua Idade Biológica")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(theme.textPrimary)
+                    driverSectionHeader(
+                        title: "Diminuindo sua Idade Biológica",
+                        count: decreasing.count,
+                        tint: theme.biologyYoungStart
+                    )
 
                     VStack(spacing: Theme.Spacing.sm) {
                         ForEach(decreasing) { driver in
@@ -449,60 +604,142 @@ struct BiologyView: View {
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textSecondary)
                 }
-                .vitalCard()
+                .padding(Theme.Spacing.md)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(softElevatedSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
         }
     }
 
+    private func driverSectionHeader(title: String, count: Int, tint: Color) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Circle()
+                .fill(tint)
+                .frame(width: 7, height: 7)
+
+            Text(title)
+                .font(Theme.Typography.headline)
+                .foregroundStyle(theme.textPrimary)
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            Text("\(count)")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(tint)
+                .monospacedDigit()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(tint.opacity(theme.mode == .light ? 0.12 : 0.18), in: Capsule())
+        }
+        .padding(.horizontal, 2)
+    }
+
     private func driverImpactCard(driver: BiologicalAgeDriver, isPositiveHabit: Bool) -> some View {
         let tint = isPositiveHabit ? theme.biologyYoungStart : theme.biologyOlderStart
+        let endTint = isPositiveHabit ? theme.statusGood : theme.biologyOlderEnd
         let isExpanded = expandedDriverID == driver.id
-        let shadow = theme.cardShadow
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let progress = driverProgressRatio(for: driver)
 
         return VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.30, dampingFraction: 0.85)) {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.84)) {
                     expandedDriverID = isExpanded ? nil : driver.id
                 }
             } label: {
-                HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-                    // Círculo pastel à esquerda com ícone colorido
-                    ZStack {
-                        Circle()
-                            .fill(tint.opacity(theme.mode == .light ? 0.14 : 0.22))
-                        Image(systemName: driver.symbolName)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(tint)
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                        // Círculo pastel 42pt com SF Symbol hierárquico colorido
+                        ZStack {
+                            Circle()
+                                .fill(tint.opacity(theme.mode == .light ? 0.14 : 0.20))
+                            Image(systemName: driver.symbolName)
+                                .symbolRenderingMode(.hierarchical)
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(tint)
+                        }
+                        .frame(width: 42, height: 42)
+                        .padding(.top, 1)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+                                Text(driver.title)
+                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .foregroundStyle(tint)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.85)
+
+                                Spacer(minLength: 4)
+
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(theme.textSecondary.opacity(0.65))
+                                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                            }
+
+                            Text(driver.formattedImpact)
+                                .font(.system(size: 21, weight: .bold, design: .rounded))
+                                .foregroundStyle(theme.textPrimary)
+                                .monospacedDigit()
+
+                            Text(driver.explanation)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(theme.textSecondary)
+                                .lineSpacing(2)
+                                .lineLimit(isExpanded ? nil : 2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(width: 42, height: 42)
-                    .padding(.top, 2)
 
-                    // Título colorido + impacto grande em negrito + 2-3 linhas explicativas
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(driver.title)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(tint)
-                            .lineLimit(2)
+                    // Micro-barra de progresso comparando o valor atual à meta saudável de longevidade
+                    VStack(spacing: 5) {
+                        GeometryReader { geo in
+                            let width = geo.size.width
+                            let fillWidth = max(10, width * progress)
+                            let targetX = width * 0.62
 
-                        Text(driver.formattedImpact)
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(theme.arcTrack)
+                                    .frame(height: 5)
 
-                        Text(driver.explanation)
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                            .lineSpacing(2)
-                            .lineLimit(isExpanded ? nil : 3)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                                Capsule()
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [tint, endTint],
+                                            startPoint: .leading,
+                                            endPoint: .trailing
+                                        )
+                                    )
+                                    .frame(width: fillWidth, height: 5)
+
+                                // Marcador discreto da meta saudável (62%)
+                                Capsule()
+                                    .fill(theme.textSecondary.opacity(0.55))
+                                    .frame(width: 1.5, height: 9)
+                                    .offset(x: targetX - 0.75)
+                            }
+                            .frame(height: 9)
+                        }
+                        .frame(height: 9)
+
+                        HStack {
+                            Text(driver.observedAverageText)
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(theme.textPrimary.opacity(0.88))
+                                .monospacedDigit()
+
+                            Spacer(minLength: 8)
+
+                            Text("Meta \(driver.targetText)")
+                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .foregroundStyle(theme.textSecondary)
+                                .monospacedDigit()
+                        }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary.opacity(0.75))
-                        .padding(.top, 6)
+                    .padding(.leading, 54)
                 }
                 .padding(Theme.Spacing.md)
                 .contentShape(Rectangle())
@@ -511,46 +748,25 @@ struct BiologyView: View {
 
             if isExpanded {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    VitalHairlineDivider(leadingInset: Theme.Spacing.md)
-
-                    HStack {
-                        Text("Sua média")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                        Spacer()
-                        Text(driver.observedAverageText)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
-                    }
-
-                    HStack {
-                        Text("Meta saudável")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                        Spacer()
-                        Text(driver.targetText)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(tint)
-                            .monospacedDigit()
-                    }
+                    hairlineSeparator
+                        .padding(.bottom, 2)
 
                     if driver.isInCardiorespiratoryCluster {
                         Text("Ajustado por desconto de colinearidade cardiorrespiratória para evitar dupla contagem entre VO2max, FCR, VFC e exercício.")
                             .font(.system(size: 11))
                             .foregroundStyle(theme.textSecondary)
-                            .padding(.top, 2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
 
                     if let metric = historyMetric(for: driver.category) {
                         Button {
                             appState.openHistory(for: metric)
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 5) {
                                 Image(systemName: "chart.xyaxis.line")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.system(size: 12, weight: .semibold))
                                 Text("Abrir histórico (7/30/90d)")
-                                    .font(Theme.Typography.captionBold)
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
                             }
                             .foregroundStyle(theme.accent)
                             .padding(.top, 2)
@@ -563,97 +779,380 @@ struct BiologyView: View {
                 .transition(.opacity)
             }
         }
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(softElevatedSurface, in: shape)
         .overlay(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+            shape.strokeBorder(
+                specularBorderGradient(isSelected: false, accent: tint),
+                lineWidth: 0.65
+            )
         )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        .shadow(
+            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.95 : 0.72),
+            radius: theme.mode == .light ? 12 : 8,
+            x: 0,
+            y: 4
+        )
     }
 
-    // MARK: - 4. Seção Visão Geral (Cápsula Esquerda)
+    // MARK: - 4. Seção Visão Geral (Tendência Longitudinal + 3 Pilares)
+
+    private struct LongitudinalBioPoint: Identifiable {
+        let id: String
+        let label: String
+        let biologicalAge: Double
+        let deltaYears: Double
+    }
+
+    private struct LongevityPillarSummary: Identifiable {
+        let id: String
+        let title: String
+        let symbolName: String
+        let primaryValue: String
+        let detail: String
+        let rating: BiologyMetricRating
+        let impactText: String?
+    }
 
     private func overviewSection(result: BiologicalAgeResult) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Marcadores de Longevidade")
-                .font(Theme.Typography.headline)
-                .foregroundStyle(theme.textPrimary)
+        let trendPoints = buildLongitudinalTrend(currentResult: result)
+        let pillars = buildThreePillars(result: result)
+        let accent = theme.biologyAccentColor(for: result.deltaYears)
 
-            VStack(spacing: Theme.Spacing.sm) {
-                ForEach(result.overviewCards) { card in
-                    let badgeColor = ratingColor(card.rating)
-                    HStack(spacing: Theme.Spacing.sm) {
-                        ZStack {
-                            Circle()
-                                .fill(badgeColor.opacity(theme.mode == .light ? 0.14 : 0.22))
-                            Image(systemName: card.symbolName)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(badgeColor)
-                        }
-                        .frame(width: 42, height: 42)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            // 1. Tendência Longitudinal da Idade Biológica
+            longitudinalTrendCard(result: result, points: trendPoints, accent: accent)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(card.title)
-                                .font(Theme.Typography.subheadline)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(theme.textPrimary)
-                            Text(card.subtitle)
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(2)
-                        }
-
-                        Spacer(minLength: Theme.Spacing.xs)
-
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(card.valueText)
-                                .font(Theme.Typography.headline)
-                                .foregroundStyle(theme.textPrimary)
-                                .monospacedDigit()
-                            Text(card.rating.label)
-                                .font(.system(size: 11, weight: .bold, design: .rounded))
-                                .foregroundStyle(badgeColor)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(badgeColor.opacity(0.14), in: Capsule())
-                        }
-                    }
-                    .vitalCard(padding: Theme.Spacing.md, cornerRadius: 22)
-                }
-            }
-
-            // Card rápido de FCmáx Nes/HUNT + Fitness Age NTNU/HUNT
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("Referências Fisiológicas")
+            // 2. Resumo dos 3 Pilares (Sono, Cardiorrespiratório, Atividade/Força)
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                Text("3 Pilares de Longevidade")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(theme.textPrimary)
-                HStack {
-                    Text("FCmáx (Nes/HUNT)")
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textSecondary)
-                    Spacer()
-                    Text("\(result.effectiveMaxHeartRateNesHunt) bpm")
-                        .font(Theme.Typography.subheadline)
-                        .fontWeight(.bold)
+                    .padding(.horizontal, 2)
+
+                VStack(spacing: Theme.Spacing.sm) {
+                    ForEach(pillars) { pillar in
+                        pillarSummaryCard(pillar)
+                    }
+                }
+            }
+
+            // 3. Todos os Marcadores + Referências Fisiológicas
+            if !result.overviewCards.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    Text("Marcadores Individuais")
+                        .font(Theme.Typography.headline)
                         .foregroundStyle(theme.textPrimary)
+                        .padding(.horizontal, 2)
+
+                    VStack(spacing: Theme.Spacing.sm) {
+                        ForEach(result.overviewCards) { card in
+                            overviewMarkerRow(card)
+                        }
+                    }
+                }
+            }
+
+            physiologicalReferencesCard(result: result)
+        }
+    }
+
+    private func longitudinalTrendCard(
+        result: BiologicalAgeResult,
+        points: [LongitudinalBioPoint],
+        accent: Color
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let allAges = points.map(\.biologicalAge) + [result.chronologicalAgeYears]
+        let minAge = max(12.0, (allAges.min() ?? result.biologicalAgeYears) - 2.0)
+        let maxAge = (allAges.max() ?? result.chronologicalAgeYears) + 2.0
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Tendência da Idade Biológica")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(theme.textPrimary)
+                    Text("Evolução longitudinal (\(max(1, result.evaluatedHistoryDays))d avaliados)")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                 }
-                VitalHairlineDivider()
-                HStack {
-                    Text("Idade de Condicionamento (NTNU/HUNT)")
-                        .font(Theme.Typography.subheadline)
+
+                Spacer(minLength: Theme.Spacing.xs)
+
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(result.formattedSignedDelta)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(accent)
+                        .monospacedDigit()
+                    Text(String(format: "%.1fx ritmo", result.paceOfAging))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(theme.textSecondary)
-                    Spacer()
-                    Text(String(format: "%.1f anos", result.fitnessAge.fitnessAgeYears))
-                        .font(Theme.Typography.subheadline)
-                        .fontWeight(.bold)
-                        .foregroundStyle(theme.biologyYoungStart)
                         .monospacedDigit()
                 }
             }
-            .vitalCard(padding: Theme.Spacing.md, cornerRadius: 22)
+
+            Chart {
+                RuleMark(y: .value("Idade Atual", result.chronologicalAgeYears))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .foregroundStyle(theme.textSecondary.opacity(0.45))
+
+                ForEach(points) { point in
+                    AreaMark(
+                        x: .value("Período", point.label),
+                        yStart: .value("Base", minAge),
+                        yEnd: .value("Idade Biológica", point.biologicalAge)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [accent.opacity(0.26), accent.opacity(0.02)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+
+                    LineMark(
+                        x: .value("Período", point.label),
+                        y: .value("Idade Biológica", point.biologicalAge)
+                    )
+                    .interpolationMethod(.catmullRom)
+                    .lineStyle(StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(accent)
+
+                    PointMark(
+                        x: .value("Período", point.label),
+                        y: .value("Idade Biológica", point.biologicalAge)
+                    )
+                    .symbolSize(point.id == points.last?.id ? 54 : 24)
+                    .foregroundStyle(accent)
+                }
+            }
+            .chartYScale(domain: minAge...maxAge)
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
+                        .foregroundStyle(theme.chartGridLine)
+                    AxisValueLabel {
+                        if let v = value.as(Double.self) {
+                            Text(String(format: "%.0fa", v))
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(theme.chartAxisLabel)
+                                .monospacedDigit()
+                        }
+                    }
+                }
+            }
+            .chartXAxis {
+                AxisMarks { value in
+                    AxisValueLabel {
+                        if let s = value.as(String.self) {
+                            Text(s)
+                                .font(.system(size: 10, weight: .medium, design: .rounded))
+                                .foregroundStyle(theme.chartAxisLabel)
+                        }
+                    }
+                }
+            }
+            .frame(height: 148)
+
+            HStack(spacing: Theme.Spacing.md) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(accent)
+                        .frame(width: 7, height: 7)
+                    Text("Idade Biológica (\(result.formattedBiologicalAge))")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(theme.textSecondary)
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: 5) {
+                    Rectangle()
+                        .fill(theme.textSecondary.opacity(0.5))
+                        .frame(width: 12, height: 1.5)
+                    Text("Atual (\(result.formattedChronologicalAge))")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(theme.textSecondary)
+                }
+            }
         }
+        .padding(Theme.Spacing.md)
+        .background(softElevatedSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                specularBorderGradient(isSelected: false, accent: accent),
+                lineWidth: 0.75
+            )
+        )
+        .shadow(
+            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.95 : 0.72),
+            radius: theme.mode == .light ? 12 : 8,
+            x: 0,
+            y: 4
+        )
+    }
+
+    private func pillarSummaryCard(_ pillar: LongevityPillarSummary) -> some View {
+        let badgeColor = ratingColor(pillar.rating)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
+        return HStack(spacing: Theme.Spacing.sm) {
+            ZStack {
+                Circle()
+                    .fill(badgeColor.opacity(theme.mode == .light ? 0.14 : 0.20))
+                Image(systemName: pillar.symbolName)
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(badgeColor)
+            }
+            .frame(width: 42, height: 42)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(pillar.title)
+                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .foregroundStyle(theme.textPrimary)
+
+                    if let impact = pillar.impactText {
+                        Text(impact)
+                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .foregroundStyle(badgeColor)
+                            .monospacedDigit()
+                    }
+                }
+
+                Text(pillar.detail)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(pillar.primaryValue)
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(theme.textPrimary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+
+                Text(pillar.rating.label)
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(badgeColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(badgeColor.opacity(0.14), in: Capsule())
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .background(softElevatedSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                specularBorderGradient(isSelected: false, accent: badgeColor),
+                lineWidth: 0.65
+            )
+        )
+        .shadow(
+            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.68),
+            radius: theme.mode == .light ? 10 : 7,
+            x: 0,
+            y: 3
+        )
+    }
+
+    private func overviewMarkerRow(_ card: BiologyOverviewCard) -> some View {
+        let badgeColor = ratingColor(card.rating)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+
+        return HStack(spacing: Theme.Spacing.sm) {
+            ZStack {
+                Circle()
+                    .fill(badgeColor.opacity(theme.mode == .light ? 0.14 : 0.20))
+                Image(systemName: card.symbolName)
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(badgeColor)
+            }
+            .frame(width: 38, height: 38)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.title)
+                    .font(Theme.Typography.subheadline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(theme.textPrimary)
+                Text(card.subtitle)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(2)
+            }
+
+            Spacer(minLength: Theme.Spacing.xs)
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(card.valueText)
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+                    .monospacedDigit()
+                Text(card.rating.label)
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .foregroundStyle(badgeColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(badgeColor.opacity(0.14), in: Capsule())
+            }
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, 12)
+        .background(softElevatedSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                specularBorderGradient(isSelected: false, accent: badgeColor),
+                lineWidth: 0.65
+            )
+        )
+    }
+
+    private func physiologicalReferencesCard(result: BiologicalAgeResult) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            Text("Referências Fisiológicas")
+                .font(Theme.Typography.headline)
+                .foregroundStyle(theme.textPrimary)
+            HStack {
+                Text("FCmáx (Nes/HUNT)")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                Spacer()
+                Text("\(result.effectiveMaxHeartRateNesHunt) bpm")
+                    .font(Theme.Typography.subheadline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(theme.textPrimary)
+                    .monospacedDigit()
+            }
+            hairlineSeparator
+            HStack {
+                Text("Idade de Condicionamento (NTNU/HUNT)")
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                Spacer()
+                Text(String(format: "%.1f anos", result.fitnessAge.fitnessAgeYears))
+                    .font(Theme.Typography.subheadline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(theme.biologyYoungStart)
+                    .monospacedDigit()
+            }
+        }
+        .padding(Theme.Spacing.md)
+        .background(softElevatedSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                specularBorderGradient(isSelected: false, accent: theme.accent),
+                lineWidth: 0.65
+            )
+        )
     }
 
     // MARK: - 5. Sheet de Metodologia Científica + Aviso Regulatório
@@ -708,12 +1207,14 @@ struct BiologyView: View {
             .navigationTitle("Como Calculamos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Fechar") { isMethodologySheetPresented = false }
-                        .vitalGlassButtonStyle()
+                        .fontWeight(.semibold)
                 }
             }
         }
+        .environment(\.vitalTheme, appState.themePalette)
+        .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Theme.Radius.sheet)
@@ -721,13 +1222,166 @@ struct BiologyView: View {
 
     // MARK: - Helpers
 
+    private var softElevatedSurface: Color {
+        switch theme.mode {
+        case .light:
+            return Color.white.opacity(0.92)
+        case .darkGray:
+            return theme.surface.opacity(0.92)
+        case .megaDark:
+            return theme.surface.opacity(0.94)
+        }
+    }
+
+    /// Converte o impacto bruto do fator (âncora `0.0` na meta saudável) em progresso `[0.14 ... 1.0]`
+    /// com a linha da meta posicionada em `0.62`.
+    private func driverProgressRatio(for driver: BiologicalAgeDriver) -> Double {
+        let raw = driver.rawImpactYears
+        if raw <= 0 {
+            return min(1.0, 0.62 + (abs(raw) / 2.2) * 0.38)
+        } else {
+            return max(0.14, 0.62 - (raw / 2.2) * 0.48)
+        }
+    }
+
+    private func buildLongitudinalTrend(currentResult: BiologicalAgeResult) -> [LongitudinalBioPoint] {
+        let samples = appState.historyBaselineSamples.sorted { $0.date < $1.date }
+        guard samples.count >= 20 else {
+            return [
+                LongitudinalBioPoint(
+                    id: "trend_prev",
+                    label: "Base",
+                    biologicalAge: currentResult.chronologicalAgeYears,
+                    deltaYears: 0.0
+                ),
+                LongitudinalBioPoint(
+                    id: "trend_now",
+                    label: "Hoje",
+                    biologicalAge: currentResult.biologicalAgeYears,
+                    deltaYears: currentResult.deltaYears
+                )
+            ]
+        }
+
+        let checkpoints: [(label: String, fraction: Double)] = [
+            ("-5m", 0.20),
+            ("-4m", 0.36),
+            ("-3m", 0.52),
+            ("-2m", 0.68),
+            ("-1m", 0.84)
+        ]
+
+        var points: [LongitudinalBioPoint] = []
+        for cp in checkpoints {
+            let count = max(7, Int((Double(samples.count) * cp.fraction).rounded()))
+            let slice = Array(samples.prefix(count))
+            let computed = BiologicalAgeEngine.compute(
+                rawMetrics: nil,
+                summary: nil,
+                history: slice,
+                localProfile: appState.localProfile,
+                phenoAgeInput: appState.phenoAgeLabInput
+            )
+            points.append(
+                LongitudinalBioPoint(
+                    id: "trend_\(cp.label)",
+                    label: cp.label,
+                    biologicalAge: computed.biologicalAgeYears,
+                    deltaYears: computed.deltaYears
+                )
+            )
+        }
+        points.append(
+            LongitudinalBioPoint(
+                id: "trend_today",
+                label: "Hoje",
+                biologicalAge: currentResult.biologicalAgeYears,
+                deltaYears: currentResult.deltaYears
+            )
+        )
+        return points
+    }
+
+    private func buildThreePillars(result: BiologicalAgeResult) -> [LongevityPillarSummary] {
+        // 1. Pilar Sono
+        let sleepCard = result.overviewCards.first { $0.id == "overview_sleep" }
+        let sleepDriver = result.drivers.first { $0.category == .sleep }
+        let sleepPillar = LongevityPillarSummary(
+            id: "pillar_sleep",
+            title: "Sono",
+            symbolName: "bed.double.fill",
+            primaryValue: sleepCard?.valueText ?? sleepDriver?.observedAverageText ?? "--",
+            detail: sleepCard?.subtitle ?? "Regularidade e duração média vs. 7h–9h",
+            rating: sleepCard?.rating ?? rating(fromImpact: sleepDriver?.impactYears),
+            impactText: sleepDriver?.formattedImpact
+        )
+
+        // 2. Pilar Cardiorrespiratório (VO2max + VFC + FCR)
+        let vo2Card = result.overviewCards.first { $0.id == "overview_vo2" }
+        let cardioDrivers = result.drivers.filter {
+            $0.category == .vo2Max || $0.category == .hrv || $0.category == .restingHR
+        }
+        let cardioImpactSum = cardioDrivers.reduce(0.0) { $0 + $1.impactYears }
+        let cardioImpactText: String? = cardioDrivers.isEmpty ? nil : formatSignedYears(cardioImpactSum)
+        let cardioPillar = LongevityPillarSummary(
+            id: "pillar_cardio",
+            title: "Cardiorrespiratório",
+            symbolName: "heart.text.square.fill",
+            primaryValue: String(format: "%.1f VO2", result.fitnessAge.estimatedVO2Peak),
+            detail: String(format: "Idade aeróbia %.1f anos • VFC e FC de repouso", result.fitnessAge.fitnessAgeYears),
+            rating: vo2Card?.rating ?? rating(fromImpact: cardioImpactSum),
+            impactText: cardioImpactText
+        )
+
+        // 3. Pilar Atividade & Força
+        let exerciseCard = result.overviewCards.first { $0.id == "overview_exercise" }
+        let activityDrivers = result.drivers.filter {
+            $0.category == .exercise || $0.category == .steps || $0.category == .strength || $0.category == .leanMass
+        }
+        let activityImpactSum = activityDrivers.reduce(0.0) { $0 + $1.impactYears }
+        let activityImpactText: String? = activityDrivers.isEmpty ? nil : formatSignedYears(activityImpactSum)
+        let activityPillar = LongevityPillarSummary(
+            id: "pillar_activity",
+            title: "Atividade & Força",
+            symbolName: "figure.run",
+            primaryValue: exerciseCard?.valueText ?? activityDrivers.first?.observedAverageText ?? "--",
+            detail: "Volume semanal aeróbio, passos diários e preservação muscular",
+            rating: exerciseCard?.rating ?? rating(fromImpact: activityImpactSum),
+            impactText: activityImpactText
+        )
+
+        return [sleepPillar, cardioPillar, activityPillar]
+    }
+
+    private func formatSignedYears(_ years: Double) -> String {
+        let rounded = (years * 10.0).rounded() / 10.0
+        let absVal = abs(rounded)
+        let unit = abs(absVal - 1.0) < 0.05 ? "ano" : "anos"
+        if rounded > 0.04 {
+            return String(format: "+%.1f %@", rounded, unit)
+        } else if rounded < -0.04 {
+            return String(format: "-%.1f %@", absVal, unit)
+        }
+        return "0.0 anos"
+    }
+
+    private func rating(fromImpact impact: Double?) -> BiologyMetricRating {
+        guard let impact else { return .unavailable }
+        if impact <= -0.6 { return .excellent }
+        if impact <= 0.1 { return .good }
+        if impact <= 0.6 { return .fair }
+        return .attention
+    }
+
     private func scrollToDriversIfNeeded(proxy: ScrollViewProxy) {
         guard appState.shouldScrollBiologyToDrivers else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.40) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.28)) {
                 proxy.scrollTo("biology_drivers", anchor: .top)
             }
-            appState.shouldScrollBiologyToDrivers = false
+            if !appState.historyBaselineSamples.isEmpty {
+                appState.shouldScrollBiologyToDrivers = false
+            }
         }
     }
 
@@ -753,7 +1407,7 @@ struct BiologyView: View {
     }
 }
 
-// MARK: - Hero Arco Aberto (~280°) da Idade Biológica
+// MARK: - Hero Gauge Escultórico (28pt, 242pt, 270° + Bolinha Matematicamente Cravada)
 
 private struct BiologicalAgeHeroArcView: View {
     @Environment(\.vitalTheme) private var theme
@@ -763,108 +1417,267 @@ private struct BiologicalAgeHeroArcView: View {
     let formattedDelta: String
     let subtitleUppercase: String
 
-    // Arco de 280° simétrico em torno do topo (270°):
-    // Início em 130° (inferior-esquerdo) → topo 270° (0.0) → fim em 410° / 50° (inferior-direito)
-    private let startDegrees: Double = 130
-    private let sweepDegrees: Double = 280
-    private let arcDiameter: CGFloat = 228
-    private let strokeWidth: CGFloat = 18
+    // Arco escultórico de 270° simétrico em torno do topo (12h):
+    // Início em 135° (7h30) → topo 270° (0.0 / 12h) → fim em 405° / 45° (4h30)
+    private let startDegrees: Double = 135
+    private let sweepDegrees: Double = 270
+    private let arcDiameter: CGFloat = 242
+    private let strokeWidth: CGFloat = 28
 
-    /// Posição normalizada `[0 ... 1]` ao longo do arco (0.5 = topo `0.0`, 0.0 = `-10`, 1.0 = `+10`).
-    private var normalizedMarkerPosition: Double {
+    /// Ângulo em graus a partir do topo (`0°` = 12h, `-135°` = `-10 anos`, `+135°` = `+10 anos`).
+    private var indicatorAngleFromTop: Double {
         let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped + 10.0) / 20.0
-    }
-
-    private var markerAngleRadians: Double {
-        let angleDeg = startDegrees + (normalizedMarkerPosition * sweepDegrees)
-        return angleDeg * .pi / 180.0
+        return (clamped / 10.0) * (sweepDegrees / 2.0)
     }
 
     var body: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
         let radius = arcDiameter / 2.0
-        let centerX = arcDiameter / 2.0
-        let centerY = arcDiameter / 2.0
-        let dotX = centerX + CGFloat(cos(markerAngleRadians)) * radius
-        let dotY = centerY + CGFloat(sin(markerAngleRadians)) * radius
+        let trimFraction = CGFloat(sweepDegrees / 360.0)
 
         ZStack {
-            // Brilho ambiente muito suave no interior do arco
+            // 1. Trilho de fundo (28pt, centrado exatamente no raio = diameter / 2)
             Circle()
-                .fill(theme.heroAmbientGlow(for: accent))
-                .frame(width: arcDiameter + 18, height: arcDiameter + 18)
-
-            // Trilha de fundo do arco 280°
-            Circle()
-                .trim(from: 0, to: CGFloat(sweepDegrees / 360.0))
+                .trim(from: 0, to: trimFraction)
                 .stroke(
                     theme.arcTrack,
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(startDegrees))
-                .frame(width: arcDiameter, height: arcDiameter)
 
-            // Arco principal em gradiente pastel suave
+            // 2. Arco ativo multi-stop com brilho difuso sutil
             Circle()
-                .trim(from: 0, to: CGFloat(sweepDegrees / 360.0))
+                .trim(from: 0, to: trimFraction)
                 .stroke(
-                    theme.biologyArcGradient(for: deltaYears),
+                    theme.biologySculpturalArcGradient(for: deltaYears),
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                 )
-                .opacity(theme.mode == .light ? 0.85 : 0.92)
                 .rotationEffect(.degrees(startDegrees))
-                .frame(width: arcDiameter, height: arcDiameter)
+                .shadow(color: accent.opacity(0.26), radius: 18, x: 0, y: 4)
 
-            // Tracinho central superior `|` marcando exatamente a idade cronológica (0.0)
+            // 3. Marcador superior (0.0 / Idade Cronológica) contido dentro da faixa de 28pt
             Capsule()
-                .fill(theme.textPrimary.opacity(0.65))
+                .fill(Color.white.opacity(theme.mode == .light ? 0.94 : 0.88))
                 .frame(width: 2.5, height: 14)
-                .position(x: centerX, y: centerY - radius)
+                .shadow(color: Color.black.opacity(0.22), radius: 2, x: 0, y: 0)
+                .offset(y: -radius)
 
-            // Ponto circular colorido posicionado ao longo do arco conforme o delta
+            // 4. Bolinha (orb 15pt com halo interno sutil) cravada no centro do traço via offset + rotação
             ZStack {
                 Circle()
-                    .fill(accent.opacity(0.32))
-                    .frame(width: 28, height: 28)
+                    .fill(Color.white.opacity(theme.mode == .light ? 0.36 : 0.26))
+                    .frame(width: 22, height: 22)
 
                 Circle()
-                    .fill(theme.rangeIndicatorDotCenter)
-                    .frame(width: 18, height: 18)
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.95),
+                                accent,
+                                accent
+                            ],
+                            center: UnitPoint(x: 0.36, y: 0.30),
+                            startRadius: 0.5,
+                            endRadius: 9.0
+                        )
+                    )
+                    .frame(width: 15, height: 15)
                     .overlay(
                         Circle()
-                            .strokeBorder(accent, lineWidth: 4.5)
+                            .strokeBorder(Color.white.opacity(0.90), lineWidth: 1.75)
                     )
-                    .shadow(color: accent.opacity(0.45), radius: 5, x: 0, y: 2)
+                    .shadow(color: Color.black.opacity(0.28), radius: 4, x: 0, y: 1.5)
             }
-            .position(x: dotX, y: dotY)
+            .offset(y: -radius)
+            .rotationEffect(.degrees(indicatorAngleFromTop))
             .animation(
-                reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.80),
-                value: normalizedMarkerPosition
+                reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.80),
+                value: indicatorAngleFromTop
             )
 
-            // Centro do arco: número gigante em negrito colorido + subtítulo uppercase
-            VStack(spacing: 4) {
+            // 5. Centro do Gauge: número gigante 58pt Heavy Rounded + subtítulo uppercase rastreado
+            VStack(spacing: 5) {
                 Text(formattedDelta)
-                    .font(.system(size: 56, weight: .bold, design: .rounded))
+                    .font(.system(size: 58, weight: .heavy, design: .rounded))
                     .tracking(-1.8)
-                    .foregroundStyle(accent)
+                    .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .contentTransition(.numericText())
 
                 Text(subtitleUppercase)
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .tracking(1.3)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .tracking(1.5)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .offset(y: 6)
+            .offset(y: 8)
         }
         .frame(width: arcDiameter, height: arcDiameter)
+        .background(
+            Circle()
+                .fill(theme.heroAmbientGlow(for: accent))
+                .frame(width: arcDiameter + 54, height: arcDiameter + 54)
+                .allowsHitTesting(false)
+        )
+        // Espaço externo no topo e laterais para metade do stroke (14pt) + sombra difusa nunca cortar
+        .padding(.top, strokeWidth / 2.0 + 4.0)
+        .padding(.horizontal, strokeWidth / 2.0 + 4.0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
+    }
+}
+
+// MARK: - Barra Visual de Ritmo de Envelhecimento (Pace of Aging)
+
+private struct PaceOfAgingSpeedometerCard: View {
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let paceOfAging: Double
+    let paceLabel: String
+    let uncertaintyYears: Double
+    let evaluatedHistoryDays: Int
+    let accent: Color
+
+    /// Normaliza `paceOfAging` na escala visual `[0.0x ... 2.0x+]`.
+    private var normalizedPace: Double {
+        min(max(paceOfAging / 2.0, 0.0), 1.0)
+    }
+
+    private var paceColor: Color {
+        if paceOfAging <= 0.85 {
+            return theme.biologyYoungStart
+        } else if paceOfAging <= 1.05 {
+            return theme.biologyAlignedStart
+        } else if paceOfAging <= 1.35 {
+            return theme.biologyOlderStart
+        } else {
+            return theme.biologyOlderEnd
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let cardSurface: Color = theme.mode == .light
+            ? Color.white.opacity(0.90)
+            : theme.surface.opacity(0.88)
+
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                HStack(spacing: 6) {
+                    Image(systemName: "speedometer")
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(paceColor)
+
+                    Text(String(format: "%.1fx • %@", paceOfAging, paceLabel))
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(theme.textPrimary)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+
+                Spacer(minLength: 4)
+
+                Text(String(format: "±%.1f anos • %dd", uncertaintyYears, evaluatedHistoryDays))
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(theme.textSecondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(theme.surfaceElevated.opacity(theme.mode == .light ? 0.95 : 0.78), in: Capsule())
+            }
+
+            // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo
+            GeometryReader { geo in
+                let width = geo.size.width
+                let dotSize: CGFloat = 14
+                let usableWidth = max(1, width - dotSize)
+                let dotOffset = usableWidth * normalizedPace
+
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: theme.biologyYoungStart, location: 0.0),
+                                    .init(color: theme.biologyAlignedStart, location: 0.45),
+                                    .init(color: theme.biologyOlderStart, location: 0.74),
+                                    .init(color: theme.biologyOlderEnd, location: 1.0)
+                                ],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .opacity(theme.mode == .light ? 0.82 : 0.88)
+                        .frame(height: 7)
+
+                    // Marcador central sutil de 1.0x (Equilibrado)
+                    Capsule()
+                        .fill(Color.white.opacity(theme.mode == .light ? 0.92 : 0.80))
+                        .frame(width: 2, height: 11)
+                        .offset(x: (width / 2.0) - 1.0)
+
+                    // Ponto indicador vivo
+                    Circle()
+                        .fill(paceColor)
+                        .frame(width: dotSize, height: dotSize)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.95), lineWidth: 2)
+                        )
+                        .shadow(color: paceColor.opacity(0.50), radius: 5, x: 0, y: 1)
+                        .offset(x: dotOffset)
+                        .animation(
+                            reduceMotion ? nil : .spring(response: 0.44, dampingFraction: 0.82),
+                            value: normalizedPace
+                        )
+                }
+                .frame(height: dotSize)
+            }
+            .frame(height: 14)
+
+            HStack {
+                Text("0.0x Desacelerado")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("1.0x Equilibrado")
+                    .frame(maxWidth: .infinity, alignment: .center)
+                Text("2.0x+ Acelerado")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .foregroundStyle(theme.textSecondary.opacity(0.88))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+        }
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.vertical, 13)
+        .background(cardSurface, in: shape)
+        .overlay(
+            shape.strokeBorder(
+                LinearGradient(
+                    stops: [
+                        .init(color: theme.mode == .light ? Color.white.opacity(0.85) : Color.white.opacity(0.18), location: 0.0),
+                        .init(color: accent.opacity(0.14), location: 0.50),
+                        .init(color: Color.clear, location: 1.0)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 0.75
+            )
+        )
+        .shadow(
+            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.68),
+            radius: theme.mode == .light ? 10 : 7,
+            x: 0,
+            y: 3
+        )
     }
 }

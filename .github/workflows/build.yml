@@ -394,7 +394,9 @@ jobs:
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
+            capture_phone "screenshots/iphone_date_picker_sheet.png" "home" "darkGray" -openDatePickerSheet
             capture_phone "screenshots/iphone_home_monitor_mega_dark.png" "home" "megaDark" -homeScrollToMonitor
+            capture_phone "screenshots/iphone_biology_hero_mega_dark.png" "biology" "megaDark" -biologySection bioAge
             capture_phone "screenshots/iphone_biology_drivers.png" "biology" "darkGray" -biologySection drivers
 
             echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2) ==="
