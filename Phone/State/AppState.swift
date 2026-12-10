@@ -83,6 +83,7 @@ final class AppState {
     var selectedBiologySection: BiologySection = .biologicalAge
     var shouldScrollBiologyToDrivers: Bool = false
     var shouldScrollHomeToMonitor: Bool = false
+    var shouldScrollStressToMatrix: Bool = false
     var shouldShowMockChatPreview: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
@@ -256,6 +257,7 @@ final class AppState {
         self.selectedBiologySection = parsedBioArg.section
         self.shouldScrollBiologyToDrivers = parsedBioArg.scrollToDrivers
         self.shouldScrollHomeToMonitor = arguments.contains("-homeScrollToMonitor")
+        self.shouldScrollStressToMatrix = arguments.contains("-stressScrollToMatrix")
         self.activityStatusRecord = mockEnabled ? .default : ActivityStatusRecord.load(from: defaults)
         self.localProfile = mockEnabled ? .default : BiologyLocalProfile.load(from: defaults)
         self.phenoAgeLabInput = mockEnabled ? nil : PhenoAgeLabInput.load(from: defaults)

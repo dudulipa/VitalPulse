@@ -3,15 +3,30 @@ import Foundation
 enum StressAnalyticsEngine {
     static let twoHourSlots: [Int] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22]
 
-    // MARK: - 1. Classificação de Humor ("Bonequinhos")
+    // MARK: - 1. Classificação Unificada de Zonas de Estresse (Fonte Única de Verdade)
+
+    static func classify(score: Int?) -> StressZoneClassification? {
+        guard let rawScore = score else { return nil }
+        let clamped = min(100, max(0, rawScore))
+        let mood: StressMoodLevel
+        if clamped <= 25 {
+            mood = .great
+        } else if clamped <= 50 {
+            mood = .normal
+        } else if clamped <= 75 {
+            mood = .payAttention
+        } else {
+            mood = .overload
+        }
+        return StressZoneClassification(
+            score: clamped,
+            mood: mood,
+            matrixLevel: matrixLevel(for: clamped)
+        )
+    }
 
     static func moodLevel(for stressScore: Int?) -> StressMoodLevel? {
-        guard let score = stressScore else { return nil }
-        let clamped = min(100, max(0, score))
-        if clamped <= 25 { return .great }
-        if clamped <= 50 { return .normal }
-        if clamped <= 75 { return .payAttention }
-        return .overload
+        classify(score: stressScore)?.mood
     }
 
     static func latestMeasurement(
@@ -22,15 +37,16 @@ enum StressAnalyticsEngine {
         }
         guard let last = validBlocks.max(by: { $0.startDate < $1.startDate }),
               let val = last.value,
-              let mood = moodLevel(for: val) else {
+              let classification = classify(score: val) else {
             return nil
         }
-        return (val, last.startDate, mood)
+        return (classification.score, last.startDate, classification.mood)
     }
 
     static func matrixLevel(for score: Int) -> StressMatrixLevel {
-        if score <= 33 { return .low }
-        if score <= 66 { return .normal }
+        let clamped = min(100, max(0, score))
+        if clamped <= 33 { return .low }
+        if clamped <= 66 { return .normal }
         return .high
     }
 

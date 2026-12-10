@@ -26,6 +26,11 @@
 	<string>O VitalPulse lê seus dados do app Saúde localmente para exibir métricas de atividade e recuperação.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Silkscreen-Bold.ttf</string>
+		<string>Silkscreen-Regular.ttf</string>
+	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

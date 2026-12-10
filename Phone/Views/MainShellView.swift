@@ -70,7 +70,7 @@ struct MainShellView: View {
                     BiologyView(appState: appState)
                 }
                 Tab("Stress", systemImage: "waveform.path.ecg", value: VitalTab.stress) {
-                    standardTabScrollPage { StressView(appState: appState) }
+                    StressView(appState: appState)
                 }
                 Tab("Activity", systemImage: "figure.run", value: VitalTab.activity) {
                     standardTabScrollPage { ActivityView(appState: appState) }
@@ -96,7 +96,7 @@ struct MainShellView: View {
                 .tabItem { Label("Biology", systemImage: "figure.mind.and.body") }
                 .tag(VitalTab.biology)
 
-            standardTabScrollPage { StressView(appState: appState) }
+            StressView(appState: appState)
                 .tabItem { Label("Stress", systemImage: "waveform.path.ecg") }
                 .tag(VitalTab.stress)
 

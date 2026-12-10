@@ -1,0 +1,139 @@
+import Foundation
+import UIKit
+import XCTest
+@testable import VitalPulse
+
+final class StressRedesignTests: XCTestCase {
+
+    // MARK: - 1. Mapeamento Unificado 0–100 (4 Bonequinhos + 3 Carinhas + Caso 58)
+
+    func testUnifiedStressClassificationAllBandsAndScore58Consistency() {
+        XCTAssertNil(StressAnalyticsEngine.classify(score: nil))
+
+        // Faixas dos 4 bonequinhos (0–25, 26–50, 51–75, 76–100)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: -10)?.mood, .great)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 0)?.mood, .great)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 25)?.mood, .great)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 26)?.mood, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 50)?.mood, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 51)?.mood, .payAttention)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 75)?.mood, .payAttention)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 76)?.mood, .overload)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 100)?.mood, .overload)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 140)?.mood, .overload)
+
+        // Faixas das 3 carinhas (0–33 LOW, 34–66 NORMAL, 67–100 HIGH)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 0)?.matrixLevel, .low)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 33)?.matrixLevel, .low)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 34)?.matrixLevel, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 66)?.matrixLevel, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 67)?.matrixLevel, .high)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 100)?.matrixLevel, .high)
+
+        // Regressão crítica: escore 58 DEVE concordar 100% entre Bonequinho Hero e card "Atual"
+        let score58 = StressAnalyticsEngine.classify(score: 58)
+        XCTAssertNotNil(score58)
+        XCTAssertEqual(score58?.score, 58)
+        XCTAssertEqual(score58?.mood, .payAttention)
+        XCTAssertEqual(score58?.mood, StressAnalyticsEngine.moodLevel(for: 58))
+        XCTAssertEqual(score58?.mood.pixelTitle, "PAY ATTENTION")
+        XCTAssertEqual(score58?.mood.spriteAssetName, "stress_char_pay_attention")
+
+        // Verifica nomes de assets e títulos 8-bits em todos os casos
+        XCTAssertEqual(StressMoodLevel.great.spriteAssetName, "stress_char_great")
+        XCTAssertEqual(StressMoodLevel.normal.spriteAssetName, "stress_char_normal")
+        XCTAssertEqual(StressMoodLevel.payAttention.spriteAssetName, "stress_char_pay_attention")
+        XCTAssertEqual(StressMoodLevel.overload.spriteAssetName, "stress_char_overload")
+
+        XCTAssertEqual(StressMatrixLevel.low.faceAssetName, "stress_face_low")
+        XCTAssertEqual(StressMatrixLevel.normal.faceAssetName, "stress_face_normal")
+        XCTAssertEqual(StressMatrixLevel.high.faceAssetName, "stress_face_high")
+
+        XCTAssertEqual(StressMatrixLevel.low.pixelTitle, "LOW")
+        XCTAssertEqual(StressMatrixLevel.normal.pixelTitle, "NORMAL")
+        XCTAssertEqual(StressMatrixLevel.high.pixelTitle, "HIGH")
+    }
+
+    // MARK: - 2. Existência dos 7 Sprites Pixel Art no Catálogo de Assets
+
+    func testAllSevenStressPixelArtSpritesExistInAssetCatalog() {
+        let appBundle = Bundle(for: AppState.self)
+        let expectedAssets: [String] = [
+            "stress_char_great",
+            "stress_char_normal",
+            "stress_char_pay_attention",
+            "stress_char_overload",
+            "stress_face_low",
+            "stress_face_normal",
+            "stress_face_high"
+        ]
+
+        for name in expectedAssets {
+            let image = UIImage(named: name, in: appBundle, compatibleWith: nil)
+                ?? UIImage(named: name, in: .main, compatibleWith: nil)
+            XCTAssertNotNil(image, "Asset de pixel art '\(name)' ausente no catálogo Assets.xcassets")
+            if let image {
+                XCTAssertGreaterThan(image.size.width, 0, "Largura inválida em '\(name)'")
+                XCTAssertEqual(image.size.width, image.size.height, accuracy: 1.0, "Canvas quadrado esperado em '\(name)'")
+            }
+        }
+    }
+
+    // MARK: - 3. Registro e Carregamento da Fonte 8-Bits (`UIAppFonts` + Bundle)
+
+    func testEightBitFontRegisteredInInfoPlistAndBundled() {
+        let appBundle = Bundle(for: AppState.self)
+        let uiAppFonts = appBundle.object(forInfoDictionaryKey: "UIAppFonts") as? [String] ?? []
+
+        for fontFile in PixelFont.bundledFileNames {
+            XCTAssertTrue(
+                uiAppFonts.contains(fontFile),
+                "Fonte '\(fontFile)' deve estar registrada em UIAppFonts no Phone/Info.plist"
+            )
+
+            let baseName = (fontFile as NSString).deletingPathExtension
+            let ext = (fontFile as NSString).pathExtension
+            let url = appBundle.url(forResource: baseName, withExtension: ext)
+                ?? appBundle.url(forResource: baseName, withExtension: ext, subdirectory: "Fonts")
+                ?? appBundle.url(forResource: baseName, withExtension: ext, subdirectory: "Resources/Fonts")
+            XCTAssertNotNil(url, "Arquivo de fonte '\(fontFile)' não encontrado no bundle VitalPulse")
+        }
+
+        XCTAssertTrue(
+            PixelFont.isLoaded(bold: true),
+            "Fonte 8-bits '\(PixelFont.boldPostScriptName)' deve carregar via UIFont(name:size:)"
+        )
+        XCTAssertTrue(
+            PixelFont.isLoaded(bold: false),
+            "Fonte 8-bits '\(PixelFont.regularPostScriptName)' deve carregar via UIFont(name:size:)"
+        )
+    }
+
+    // MARK: - 4. Launch Argument de Scroll para Matriz de Stress
+
+    @MainActor
+    func testStressScrollToMatrixLaunchArgument() {
+        let suiteName = "VitalPulse.StressRedesignTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Falha ao criar UserDefaults isolado")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VitalPulseStressTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let state = AppState(
+            persistence: AppPersistence(defaults: defaults),
+            summaryCache: DailySummaryCache(baseDirectory: tempDir.appendingPathComponent("cache", isDirectory: true)),
+            journalStore: JournalStore(baseURL: tempDir.appendingPathComponent("journal", isDirectory: true)),
+            defaults: defaults,
+            arguments: ["-useMockData", "-initialTab", "stress", "-appTheme", "megaDark", "-stressScrollToMatrix"]
+        )
+
+        XCTAssertEqual(state.selectedTab, .stress)
+        XCTAssertEqual(state.selectedTheme, .megaDark)
+        XCTAssertTrue(state.shouldScrollStressToMatrix)
+    }
+}

@@ -66,6 +66,9 @@ targets:
         CFBundleVersion: "2"
         NSHealthShareUsageDescription: "O VitalPulse lê seus dados do app Saúde localmente para exibir métricas de atividade e recuperação."
         UILaunchScreen: {}
+        UIAppFonts:
+          - Silkscreen-Bold.ttf
+          - Silkscreen-Regular.ttf
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

@@ -1,331 +1,445 @@
 import SwiftUI
 
-/// Ícone vetorial 100% em código (Canvas/Path) dos 4 "bonequinhos" de nível de estresse.
-/// Nitidez infinita em Light e Dark mode, zero risco de assets quebrados no XcodeGen.
+// MARK: - Sprites Pixel Art 8-Bits (Regra Obrigatória: .interpolation(.none) antes de .resizable())
+
+/// Renderiza um dos 4 bonequinhos 8-bits em pixel art nítido (`stress_char_*`).
+struct StressPixelCharacterView: View {
+    let mood: StressMoodLevel
+    var size: CGFloat = 128
+
+    var body: some View {
+        Image(mood.spriteAssetName)
+            .interpolation(.none)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Renderiza uma das 3 carinhas circulares 8-bits (`stress_face_low`, `stress_face_normal`, `stress_face_high`).
+struct StressPixelFaceView: View {
+    let level: StressMatrixLevel
+    var size: CGFloat = 18
+
+    var body: some View {
+        Image(level.faceAssetName)
+            .interpolation(.none)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Wrapper compatível para eventuais chamadas herdadas usando `StressMoodCharacterView`.
 struct StressMoodCharacterView: View {
-    @Environment(\.vitalTheme) private var theme
     let mood: StressMoodLevel
     var size: CGFloat = VitalTheme.Layout.moodCharacterSize
     var isActive: Bool = true
 
-    private var baseColor: Color {
-        theme.moodColor(for: mood)
-    }
-
     var body: some View {
-        Canvas { context, canvasSize in
-            let w = canvasSize.width
-            let h = canvasSize.height
-            let s = min(w, h)
-            let rect = CGRect(x: (w - s) / 2, y: (h - s) / 2, width: s, height: s)
-
-            // 1. Círculo base
-            let circlePath = Path(ellipseIn: rect)
-            context.fill(circlePath, with: .color(baseColor))
-
-            // 2. Detalhe sutil de coração na bochecha inferior direita
-            let heartSize = s * 0.25
-            let heartRect = CGRect(
-                x: rect.minX + s * 0.69,
-                y: rect.minY + s * 0.48,
-                width: heartSize,
-                height: heartSize
-            )
-            let heartPath = Self.heartPath(in: heartRect)
-            context.fill(heartPath, with: .color(theme.moodHeartHighlight))
-
-            // 3. Expressão facial específica do estado
-            let ink = theme.moodFeatureInk
-            switch mood {
-            case .great:
-                drawGreatFace(in: &context, rect: rect, ink: ink)
-            case .normal:
-                drawNormalFace(in: &context, rect: rect, ink: ink)
-            case .payAttention:
-                drawPayAttentionFace(in: &context, rect: rect, ink: ink)
-            case .overload:
-                drawOverloadFace(in: &context, rect: rect, ink: ink)
-            }
-        }
-        .frame(width: size, height: size)
-        .opacity(isActive ? 1.0 : 0.45)
-        .scaleEffect(isActive ? 1.0 : 0.90)
-        .shadow(
-            color: isActive ? baseColor.opacity(0.45) : Color.clear,
-            radius: isActive ? 8 : 0,
-            x: 0,
-            y: isActive ? 3 : 0
-        )
-        .accessibilityHidden(true)
-    }
-
-    // MARK: - Expressões Vetoriais
-
-    private func drawGreatFace(in context: inout GraphicsContext, rect: CGRect, ink: Color) {
-        let s = rect.width
-        // Lentes dos óculos escuros (arredondadas estilo cool)
-        let leftLens = Path(
-            roundedRect: CGRect(x: rect.minX + s * 0.16, y: rect.minY + s * 0.24, width: s * 0.30, height: s * 0.22),
-            cornerRadius: s * 0.09
-        )
-        let rightLens = Path(
-            roundedRect: CGRect(x: rect.minX + s * 0.51, y: rect.minY + s * 0.21, width: s * 0.30, height: s * 0.22),
-            cornerRadius: s * 0.09
-        )
-        var bridge = Path()
-        bridge.move(to: CGPoint(x: rect.minX + s * 0.44, y: rect.minY + s * 0.30))
-        bridge.addLine(to: CGPoint(x: rect.minX + s * 0.54, y: rect.minY + s * 0.28))
-
-        context.fill(leftLens, with: .color(ink))
-        context.fill(rightLens, with: .color(ink))
-        context.stroke(bridge, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-
-        // Brilho estrelinha na lente esquerda
-        let starCenter = CGPoint(x: rect.minX + s * 0.18, y: rect.minY + s * 0.31)
-        let starPath = Self.sparklePath(center: starCenter, radius: s * 0.065)
-        context.fill(starPath, with: .color(theme.moodGlassesGlint))
-
-        // Sorriso confiante
-        var smile = Path()
-        smile.move(to: CGPoint(x: rect.minX + s * 0.42, y: rect.minY + s * 0.56))
-        smile.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.58, y: rect.minY + s * 0.52),
-            control: CGPoint(x: rect.minX + s * 0.51, y: rect.minY + s * 0.60)
-        )
-        context.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.06, lineCap: .round))
-    }
-
-    private func drawNormalFace(in context: inout GraphicsContext, rect: CGRect, ink: Color) {
-        let s = rect.width
-        // Sobrancelhas serenas
-        var leftBrow = Path()
-        leftBrow.move(to: CGPoint(x: rect.minX + s * 0.28, y: rect.minY + s * 0.28))
-        leftBrow.addLine(to: CGPoint(x: rect.minX + s * 0.41, y: rect.minY + s * 0.28))
-        var rightBrow = Path()
-        rightBrow.move(to: CGPoint(x: rect.minX + s * 0.57, y: rect.minY + s * 0.28))
-        rightBrow.addLine(to: CGPoint(x: rect.minX + s * 0.70, y: rect.minY + s * 0.31))
-        context.stroke(leftBrow, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.045, lineCap: .round))
-        context.stroke(rightBrow, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.045, lineCap: .round))
-
-        // Olhos ovais
-        let leftEye = Path(ellipseIn: CGRect(x: rect.minX + s * 0.31, y: rect.minY + s * 0.39, width: s * 0.075, height: s * 0.115))
-        let rightEye = Path(ellipseIn: CGRect(x: rect.minX + s * 0.59, y: rect.minY + s * 0.41, width: s * 0.075, height: s * 0.115))
-        context.fill(leftEye, with: .color(ink))
-        context.fill(rightEye, with: .color(ink))
-
-        // Sorriso calmo
-        var smile = Path()
-        smile.move(to: CGPoint(x: rect.minX + s * 0.44, y: rect.minY + s * 0.59))
-        smile.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.55, y: rect.minY + s * 0.55),
-            control: CGPoint(x: rect.minX + s * 0.52, y: rect.minY + s * 0.62)
-        )
-        context.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-    }
-
-    private func drawPayAttentionFace(in context: inout GraphicsContext, rect: CGRect, ink: Color) {
-        let s = rect.width
-        // Olhos fechados tranquilos / alerta leve (arcos suaves em U)
-        var leftEye = Path()
-        leftEye.move(to: CGPoint(x: rect.minX + s * 0.27, y: rect.minY + s * 0.30))
-        leftEye.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.40, y: rect.minY + s * 0.30),
-            control: CGPoint(x: rect.minX + s * 0.335, y: rect.minY + s * 0.35)
-        )
-        var rightEye = Path()
-        rightEye.move(to: CGPoint(x: rect.minX + s * 0.58, y: rect.minY + s * 0.30))
-        rightEye.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.71, y: rect.minY + s * 0.30),
-            control: CGPoint(x: rect.minX + s * 0.645, y: rect.minY + s * 0.35)
-        )
-        context.stroke(leftEye, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-        context.stroke(rightEye, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-
-        // Boca serena reta/levemente curvada
-        var mouth = Path()
-        mouth.move(to: CGPoint(x: rect.minX + s * 0.38, y: rect.minY + s * 0.43))
-        mouth.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.60, y: rect.minY + s * 0.43),
-            control: CGPoint(x: rect.minX + s * 0.49, y: rect.minY + s * 0.47)
-        )
-        context.stroke(mouth, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.06, lineCap: .round))
-    }
-
-    private func drawOverloadFace(in context: inout GraphicsContext, rect: CGRect, ink: Color) {
-        let s = rect.width
-        // Sobrancelhas inclinadas cansadas
-        var leftBrow = Path()
-        leftBrow.move(to: CGPoint(x: rect.minX + s * 0.24, y: rect.minY + s * 0.36))
-        leftBrow.addLine(to: CGPoint(x: rect.minX + s * 0.37, y: rect.minY + s * 0.30))
-        var rightBrow = Path()
-        rightBrow.move(to: CGPoint(x: rect.minX + s * 0.56, y: rect.minY + s * 0.30))
-        rightBrow.addLine(to: CGPoint(x: rect.minX + s * 0.70, y: rect.minY + s * 0.36))
-        context.stroke(leftBrow, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.045, lineCap: .round))
-        context.stroke(rightBrow, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.045, lineCap: .round))
-
-        // Olhos semicerrados / sobrecarregados
-        var leftEye = Path()
-        leftEye.move(to: CGPoint(x: rect.minX + s * 0.25, y: rect.minY + s * 0.44))
-        leftEye.addLine(to: CGPoint(x: rect.minX + s * 0.39, y: rect.minY + s * 0.42))
-        var rightEye = Path()
-        rightEye.move(to: CGPoint(x: rect.minX + s * 0.54, y: rect.minY + s * 0.42))
-        rightEye.addLine(to: CGPoint(x: rect.minX + s * 0.69, y: rect.minY + s * 0.44))
-        context.stroke(leftEye, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-        context.stroke(rightEye, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-
-        // Boca curvada para baixo (fadiga/sobrecarga)
-        var frown = Path()
-        frown.move(to: CGPoint(x: rect.minX + s * 0.38, y: rect.minY + s * 0.59))
-        frown.addQuadCurve(
-            to: CGPoint(x: rect.minX + s * 0.55, y: rect.minY + s * 0.59),
-            control: CGPoint(x: rect.minX + s * 0.465, y: rect.minY + s * 0.51)
-        )
-        context.stroke(frown, with: .color(ink), style: StrokeStyle(lineWidth: s * 0.055, lineCap: .round))
-    }
-
-    private static func heartPath(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width
-        let h = rect.height
-        path.move(to: CGPoint(x: rect.minX + w * 0.5, y: rect.maxY))
-        path.addCurve(
-            to: CGPoint(x: rect.minX, y: rect.minY + h * 0.35),
-            control1: CGPoint(x: rect.minX + w * 0.15, y: rect.minY + h * 0.78),
-            control2: CGPoint(x: rect.minX, y: rect.minY + h * 0.58)
-        )
-        path.addArc(
-            center: CGPoint(x: rect.minX + w * 0.25, y: rect.minY + h * 0.30),
-            radius: w * 0.25,
-            startAngle: .degrees(180),
-            endAngle: .degrees(0),
-            clockwise: false
-        )
-        path.addArc(
-            center: CGPoint(x: rect.minX + w * 0.75, y: rect.minY + h * 0.30),
-            radius: w * 0.25,
-            startAngle: .degrees(180),
-            endAngle: .degrees(0),
-            clockwise: false
-        )
-        path.addCurve(
-            to: CGPoint(x: rect.minX + w * 0.5, y: rect.maxY),
-            control1: CGPoint(x: rect.maxX, y: rect.minY + h * 0.58),
-            control2: CGPoint(x: rect.minX + w * 0.85, y: rect.minY + h * 0.78)
-        )
-        path.closeSubpath()
-        return path
-    }
-
-    private static func sparklePath(center: CGPoint, radius: CGFloat) -> Path {
-        var path = Path()
-        let inner = radius * 0.30
-        path.move(to: CGPoint(x: center.x, y: center.y - radius))
-        path.addQuadCurve(to: CGPoint(x: center.x + radius, y: center.y), control: CGPoint(x: center.x + inner, y: center.y - inner))
-        path.addQuadCurve(to: CGPoint(x: center.x, y: center.y + radius), control: CGPoint(x: center.x + inner, y: center.y + inner))
-        path.addQuadCurve(to: CGPoint(x: center.x - radius, y: center.y), control: CGPoint(x: center.x - inner, y: center.y + inner))
-        path.addQuadCurve(to: CGPoint(x: center.x, y: center.y - radius), control: CGPoint(x: center.x - inner, y: center.y - inner))
-        path.closeSubpath()
-        return path
+        StressPixelCharacterView(mood: mood, size: size)
+            .opacity(isActive ? 1.0 : 0.45)
+            .scaleEffect(isActive ? 1.0 : 0.90)
     }
 }
 
-/// Card principal de Status da Última Medição com os 4 personagens comparativos.
-struct StressMoodPreviewCard: View {
+// MARK: - Palco Hero Centralizado com Bonequinho Dinâmico + Glow Ambiente (Sem Caixa Pesada)
+
+struct StressHeroStageView: View {
     @Environment(\.vitalTheme) private var theme
-    let latestScore: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let classification: StressZoneClassification?
     let latestDate: Date?
-    let activeMood: StressMoodLevel?
+    let onOpenGuide: () -> Void
+
+    @State private var isFloatingUp: Bool = false
+    @State private var isAuraExpanded: Bool = false
+
+    private var activeMood: StressMoodLevel {
+        classification?.mood ?? .normal
+    }
+
+    private var accentColor: Color {
+        guard let classification else { return theme.textSecondary }
+        return theme.moodColor(for: classification.mood)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                    Text("Última Medição")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(theme.textPrimary)
-                    Spacer(minLength: Theme.Spacing.xs)
-                    measurementBadge
-                }
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("Última Medição")
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(theme.textPrimary)
-                    measurementBadge
-                }
-            }
-
-            HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-                ForEach(StressMoodLevel.allCases) { mood in
-                    let isSelected = (activeMood == mood)
-                    VStack(spacing: Theme.Spacing.xs) {
-                        StressMoodCharacterView(
-                            mood: mood,
-                            size: VitalTheme.Layout.moodCharacterSize,
-                            isActive: activeMood == nil ? true : isSelected
-                        )
-                        .padding(Theme.Spacing.xxs)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(
-                                    isSelected ? theme.moodColor(for: mood) : Color.clear,
-                                    lineWidth: Theme.Sizes.mapPinBorderWidth
-                                )
-                        )
-
-                        Text(mood.title)
-                            .font(isSelected ? Theme.Typography.captionBold : Theme.Typography.caption)
-                            .foregroundStyle(
-                                isSelected
-                                    ? theme.moodColor(for: mood)
-                                    : theme.textSecondary
+        VStack(spacing: Theme.Spacing.sm) {
+            // 1. Personagem Dinâmico Centralizado + Halo em 2 Camadas (toque abre guia dos 4 níveis)
+            Button(action: onOpenGuide) {
+                ZStack {
+                    // Camada externa: aura ampla respirando suavemente
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                stops: [
+                                    .init(color: accentColor.opacity(outerAuraCoreOpacity), location: 0.0),
+                                    .init(color: accentColor.opacity(outerAuraMidOpacity), location: 0.52),
+                                    .init(color: accentColor.opacity(0.0), location: 1.0)
+                                ],
+                                center: .center,
+                                startRadius: 10,
+                                endRadius: 112
                             )
-                            .multilineTextAlignment(.center)
-                            .lineLimit(2)
-                            .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.top, Theme.Spacing.xxs)
+                        )
+                        .frame(width: 224, height: 224)
+                        .scaleEffect(isAuraExpanded ? 1.07 : 0.95)
+                        .blur(radius: 10)
 
-            if let mood = activeMood {
-                Text(mood.shortCaption)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(theme.textSecondary)
+                    // Camada interna: núcleo de brilho próximo ao sprite
+                    Circle()
+                        .fill(
+                            RadialGradient(
+                                stops: [
+                                    .init(color: accentColor.opacity(innerCoreOpacity), location: 0.0),
+                                    .init(color: accentColor.opacity(innerMidOpacity), location: 0.58),
+                                    .init(color: accentColor.opacity(0.0), location: 1.0)
+                                ],
+                                center: .center,
+                                startRadius: 6,
+                                endRadius: 76
+                            )
+                        )
+                        .frame(width: 152, height: 152)
+
+                    // Sprite 8-bits centralizado (128x128pt, pixels 100% nítidos)
+                    Group {
+                        if let classification {
+                            StressPixelCharacterView(mood: classification.mood, size: 128)
+                                .id(classification.mood)
+                                .transition(
+                                    reduceMotion
+                                        ? .opacity
+                                        : .asymmetric(
+                                            insertion: .scale(scale: 0.86).combined(with: .opacity),
+                                            removal: .scale(scale: 0.92).combined(with: .opacity)
+                                        )
+                                )
+                        } else {
+                            StressPixelCharacterView(mood: .normal, size: 116)
+                                .opacity(0.45)
+                        }
+                    }
+                    .offset(y: isFloatingUp ? -3 : 3)
+                    .shadow(
+                        color: accentColor.opacity(theme.mode == .light ? 0.22 : 0.42),
+                        radius: theme.mode == .light ? 12 : 18,
+                        x: 0,
+                        y: 6
+                    )
+                }
+                .frame(height: 176)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.78),
+                value: classification?.mood
+            )
+
+            // 2. Rótulo 8-Bits em Destaque Colorido
+            VStack(spacing: Theme.Spacing.xs) {
+                if let classification {
+                    PixelLabel(
+                        text: classification.mood.pixelTitle,
+                        size: 20,
+                        color: accentColor,
+                        bold: true,
+                        tracking: 1.4,
+                        glowRadius: theme.mode == .light ? 0 : 10,
+                        glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
+                        relativeTo: .title3
+                    )
+                    .id("label_\(classification.mood.rawValue)")
+                    .transition(.opacity)
+
+                    // 3. Pílula Translúcida Refinada (`58 • 14:00`)
+                    scorePill(score: classification.score, date: latestDate, color: accentColor)
+
+                    // 4. Frase Curta de Orientação de Bem-Estar
+                    Text(classification.mood.guidanceMessage)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 312)
+                        .padding(.top, 2)
+                } else {
+                    PixelLabel(
+                        text: "SEM LEITURA",
+                        size: 16,
+                        color: theme.textSecondary,
+                        bold: true,
+                        tracking: 1.2,
+                        relativeTo: .headline
+                    )
+                    Text("Use o Apple Watch ao longo do dia para acompanhar seu ritmo autonômico.")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: 300)
+                }
             }
         }
-        .vitalInnerCard()
+        .padding(.top, Theme.Spacing.xxs)
+        .padding(.bottom, Theme.Spacing.xs)
+        .onAppear {
+            startAmbientAnimations()
+        }
+        .onChange(of: reduceMotion) { _, newValue in
+            if newValue {
+                isFloatingUp = false
+                isAuraExpanded = false
+            } else {
+                startAmbientAnimations()
+            }
+        }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Status da última medição de estresse")
-        .accessibilityValue(
-            activeMood.map { mood in
-                let scoreText = latestScore.map { "\($0) de 100" } ?? ""
-                return "\(mood.title), \(scoreText)"
-            } ?? "Sem medição recente"
+        .accessibilityLabel("Estado atual de estresse")
+        .accessibilityValue(accessibilitySummary)
+        .accessibilityHint("Toque para ver a escala completa dos 4 níveis de estresse")
+    }
+
+    private func scorePill(score: Int, date: Date?, color: Color) -> some View {
+        let timeStr = date.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)) }
+        let pillFill: Color = switch theme.mode {
+        case .light: Color.white.opacity(0.76)
+        case .darkGray: theme.surfaceElevated.opacity(0.78)
+        case .megaDark: theme.surfaceElevated.opacity(0.84)
+        }
+
+        return HStack(spacing: Theme.Spacing.xs) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+                .shadow(color: color.opacity(0.65), radius: 4, x: 0, y: 0)
+
+            Text("\(score)")
+                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .foregroundStyle(theme.textPrimary)
+                .monospacedDigit()
+                .contentTransition(reduceMotion ? .identity : .numericText())
+
+            if let timeStr, !timeStr.isEmpty {
+                Text("•")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textSecondary.opacity(0.65))
+
+                Text(timeStr)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(theme.textSecondary)
+                    .monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(pillFill, in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    color.opacity(theme.mode == .light ? 0.34 : 0.38),
+                    lineWidth: 0.85
+                )
+        )
+        .shadow(
+            color: theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14),
+            radius: 8,
+            x: 0,
+            y: 3
         )
     }
 
-    @ViewBuilder
-    private var measurementBadge: some View {
-        if let score = latestScore, let mood = activeMood {
-            let color = theme.moodColor(for: mood)
-            let timeStr = latestDate.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)) } ?? ""
-            Text(timeStr.isEmpty ? "\(score) • \(mood.title)" : "\(score) • \(timeStr)")
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(color)
-                .monospacedDigit()
-                .padding(.horizontal, Theme.Spacing.xs)
-                .padding(.vertical, Theme.Spacing.xxs)
-                .background(color.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
-                .clipShape(Capsule())
-        } else {
-            Text("Sem leitura")
-                .font(Theme.Typography.captionBold)
-                .foregroundStyle(theme.textSecondary)
-                .padding(.horizontal, Theme.Spacing.xs)
-                .padding(.vertical, Theme.Spacing.xxs)
-                .background(theme.surfaceElevated)
-                .clipShape(Capsule())
+    private func startAmbientAnimations() {
+        guard !reduceMotion else { return }
+        withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+            isFloatingUp = true
         }
+        withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
+            isAuraExpanded = true
+        }
+    }
+
+    private var outerAuraCoreOpacity: Double {
+        switch theme.mode {
+        case .light: return 0.24
+        case .darkGray: return 0.34
+        case .megaDark: return 0.40
+        }
+    }
+
+    private var outerAuraMidOpacity: Double {
+        switch theme.mode {
+        case .light: return 0.09
+        case .darkGray: return 0.14
+        case .megaDark: return 0.17
+        }
+    }
+
+    private var innerCoreOpacity: Double {
+        switch theme.mode {
+        case .light: return 0.30
+        case .darkGray: return 0.42
+        case .megaDark: return 0.48
+        }
+    }
+
+    private var innerMidOpacity: Double {
+        switch theme.mode {
+        case .light: return 0.10
+        case .darkGray: return 0.16
+        case .megaDark: return 0.19
+        }
+    }
+
+    private var accessibilitySummary: String {
+        guard let classification else { return "Sem leitura recente" }
+        let timeStr = latestDate.map { "às \($0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)))" } ?? ""
+        return "\(classification.mood.title), escore \(classification.score) de 100 \(timeStr). \(classification.mood.guidanceMessage)"
+    }
+}
+
+// MARK: - Sheet Guia da Escala de Estresse (4 Bonequinhos + 3 Carinhas)
+
+struct StressScaleGuideSheet: View {
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.dismiss) private var dismiss
+
+    let activeMood: StressMoodLevel?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                    Text("A escala de 0 a 100 mede a resposta autonômica fora de treinos usando frequência cardíaca adicional (aHR) e VFC (SDNN).")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    VStack(spacing: Theme.Spacing.sm) {
+                        ForEach(StressMoodLevel.allCases) { mood in
+                            let color = theme.moodColor(for: mood)
+                            let isCurrent = (activeMood == mood)
+
+                            HStack(spacing: Theme.Spacing.md) {
+                                ZStack {
+                                    Circle()
+                                        .fill(
+                                            RadialGradient(
+                                                colors: [color.opacity(0.32), color.opacity(0.0)],
+                                                center: .center,
+                                                startRadius: 2,
+                                                endRadius: 34
+                                            )
+                                        )
+                                        .frame(width: 66, height: 66)
+
+                                    StressPixelCharacterView(mood: mood, size: 58)
+                                }
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: Theme.Spacing.xs) {
+                                        PixelLabel(
+                                            text: mood.pixelTitle,
+                                            size: 13,
+                                            color: color,
+                                            bold: true,
+                                            tracking: 1.0,
+                                            alignment: .leading
+                                        )
+                                        Spacer(minLength: 4)
+                                        Text(mood.rangeLabel)
+                                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                                            .foregroundStyle(color)
+                                            .monospacedDigit()
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(color.opacity(0.14), in: Capsule())
+                                    }
+
+                                    Text(mood.guidanceMessage)
+                                        .font(Theme.Typography.caption)
+                                        .foregroundStyle(theme.textSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .padding(Theme.Spacing.sm)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(theme.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .strokeBorder(
+                                        isCurrent ? color.opacity(0.65) : theme.border,
+                                        lineWidth: isCurrent ? 1.5 : 0.75
+                                    )
+                            )
+                        }
+                    }
+
+                    // Legenda resumida das 3 carinhas da matriz de 2h
+                    VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                        Text("Matriz de 2 horas e Distribuição")
+                            .font(Theme.Typography.headline)
+                            .foregroundStyle(theme.textPrimary)
+
+                        HStack(spacing: Theme.Spacing.xs) {
+                            ForEach(StressMatrixLevel.allCases) { level in
+                                let color = theme.matrixColor(for: level)
+                                VStack(spacing: 6) {
+                                    StressPixelFaceView(level: level, size: 28)
+                                    PixelLabel(
+                                        text: level.pixelTitle,
+                                        size: 10,
+                                        color: color,
+                                        bold: true,
+                                        tracking: 0.8
+                                    )
+                                    Text(level.rangeLabel)
+                                        .font(Theme.Typography.caption)
+                                        .foregroundStyle(theme.textSecondary)
+                                        .monospacedDigit()
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Theme.Spacing.sm)
+                                .background(theme.surface)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                        .strokeBorder(theme.border, lineWidth: 0.75)
+                                )
+                            }
+                        }
+                    }
+                    .padding(.top, Theme.Spacing.xs)
+                }
+                .padding(Theme.Spacing.md)
+            }
+            .background(theme.background.ignoresSafeArea())
+            .navigationTitle("Escala de Estresse")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(theme.textPrimary)
+                            .frame(width: 30, height: 30)
+                            .background(theme.modalCloseBackground, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Fechar escala de estresse")
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 }
