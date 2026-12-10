@@ -1079,9 +1079,9 @@ struct StressLevelsDonutView: View {
                     ZStack {
                         theme.surfaceElevated.opacity(theme.mode == .light ? 0.88 : 0.82)
                         color.opacity(theme.mode == .light ? 0.05 : 0.07)
-                    },
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    }
                 )
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .strokeBorder(theme.border.opacity(0.75), lineWidth: 0.75)
