@@ -113,6 +113,17 @@ struct AssistantChatView: View {
             sessionContextSheet
         }
         .onAppear {
+            if let seed = appState.consumeCoachChatSeed() {
+                if isUsingMockPreview {
+                    mockDemoMessages = [
+                        AssistantMessage(role: .assistant, text: seed.openingMessage, modelBadge: "Coach IA")
+                    ]
+                } else {
+                    assistant.seedConversation(withAssistantMessage: seed.openingMessage)
+                }
+                draft = seed.suggestedQuestion
+                return
+            }
             if isUsingMockPreview && mockDemoMessages.isEmpty {
                 seedSyntheticMockConversation()
             }

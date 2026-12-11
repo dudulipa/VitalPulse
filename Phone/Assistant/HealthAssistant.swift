@@ -470,6 +470,64 @@ final class HealthAssistant {
         return cleaned
     }
 
+    // MARK: - Geração Pontual (Balão do Coach na aba Activity)
+
+    /// `true` quando a configuração ativa consegue gerar um texto curto sem abrir o chat.
+    func canGenerateOneShot(allowLoadingLocalModel: Bool) -> Bool {
+        guard !isGenerating else { return false }
+        switch agentSettings.mode {
+        case .cloud:
+            return hasStoredAPIKey
+        case .local:
+            #if targetEnvironment(simulator)
+            return false
+            #else
+            return container != nil || (allowLoadingLocalModel && isSelectedModelDownloaded)
+            #endif
+        }
+    }
+
+    /// Gera um texto curto (ex.: resumo semanal do Coach) com o motor ativo, sem tocar nas mensagens do chat.
+    /// No modo local, se o modelo precisou ser carregado só para isso, ele é liberado ao final
+    /// quando `releaseLocalModelAfter()` permitir (ex.: chat fechado).
+    func generateOneShot(
+        prompt: String,
+        allowLoadingLocalModel: Bool,
+        releaseLocalModelAfter: @MainActor () -> Bool
+    ) async throws -> String {
+        guard canGenerateOneShot(allowLoadingLocalModel: allowLoadingLocalModel) else {
+            throw AgentProviderError.localModelUnavailable("Assistente indisponível no momento.")
+        }
+        let messages = [AgentChatMessage(role: .user, content: prompt)]
+        let systemContext = "Você é um treinador de bem-estar objetivo. Responda em português do Brasil."
+
+        switch agentSettings.mode {
+        case .cloud:
+            let provider = OpenAICompatibleAgentProvider(
+                baseURLString: agentSettings.baseURL,
+                apiKey: KeychainHelper.readAPIKey() ?? "",
+                modelID: agentSettings.modelID,
+                timeoutInterval: 25
+            )
+            return Self.cleaned(try await provider.send(messages: messages, systemContext: systemContext))
+        case .local:
+            let wasLoaded = container != nil
+            let token = loadToken
+            defer {
+                if !wasLoaded, token == loadToken, !isGenerating, releaseLocalModelAfter() {
+                    unload()
+                }
+            }
+            return try await runLocalInference(messages: messages, systemContext: systemContext)
+        }
+    }
+
+    /// Abre o chat já com o resumo semanal do Coach como primeira mensagem (contexto para continuar a conversa).
+    func seedConversation(withAssistantMessage text: String) {
+        clearConversation()
+        messages.append(AssistantMessage(role: .assistant, text: text, modelBadge: "Coach IA"))
+    }
+
     private static func buildMLXChat(messages: [AgentChatMessage], systemContext: String) -> [Chat.Message] {
         var chat: [Chat.Message] = [.system(systemContext)]
         for msg in messages {

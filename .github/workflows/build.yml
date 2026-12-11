@@ -394,7 +394,7 @@ jobs:
               done
             }
 
-            echo "=== iPhone Mobile v4 (Liquid Glass + 3 Temas + Modais + Biology + Stress 8-Bits) ==="
+            echo "=== iPhone Mobile v4 (Liquid Glass + 3 Temas + Modais + Biology + Stress 8-Bits + Activity Coach) ==="
             xcrun simctl ui "$IPHONE_UDID" content_size large || true
             xcrun simctl ui "$IPHONE_UDID" appearance light
             capture_phone "screenshots/iphone_home_light.png" "home" "light"
@@ -403,6 +403,7 @@ jobs:
             capture_phone "screenshots/iphone_ai_chat.png" "home" "light" -openAIChat
             capture_phone "screenshots/iphone_biology_hero.png" "biology" "light" -biologySection bioAge
             capture_phone "screenshots/iphone_stress_hero_light.png" "stress" "light"
+            capture_phone "screenshots/iphone_activity_coach_light.png" "activity" "light"
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
@@ -413,6 +414,8 @@ jobs:
             capture_phone "screenshots/iphone_stress_hero_dark.png" "stress" "megaDark"
             capture_phone "screenshots/iphone_stress_matrix_levels_dark.png" "stress" "megaDark" -stressScrollToMatrix
             capture_phone "screenshots/iphone_stress_hero_dark_gray.png" "stress" "darkGray"
+            capture_phone "screenshots/iphone_activity_coach_dark.png" "activity" "darkGray"
+            capture_phone "screenshots/iphone_activity_list_dark.png" "activity" "megaDark" -activityScrollToList
 
             echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true

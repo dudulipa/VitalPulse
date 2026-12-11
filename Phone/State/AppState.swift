@@ -84,6 +84,9 @@ final class AppState {
     var shouldScrollBiologyToDrivers: Bool = false
     var shouldScrollHomeToMonitor: Bool = false
     var shouldScrollStressToMatrix: Bool = false
+    var shouldScrollActivityToList: Bool = false
+    /// Contexto semanal do Coach a ser injetado no chat quando o usuário toca no balão da aba Activity.
+    var pendingCoachChatSeed: CoachChatSeed?
     var shouldShowMockChatPreview: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days30
@@ -258,6 +261,7 @@ final class AppState {
         self.shouldScrollBiologyToDrivers = parsedBioArg.scrollToDrivers
         self.shouldScrollHomeToMonitor = arguments.contains("-homeScrollToMonitor")
         self.shouldScrollStressToMatrix = arguments.contains("-stressScrollToMatrix")
+        self.shouldScrollActivityToList = arguments.contains("-activityScrollToList")
         self.activityStatusRecord = mockEnabled ? .default : ActivityStatusRecord.load(from: defaults)
         self.localProfile = mockEnabled ? .default : BiologyLocalProfile.load(from: defaults)
         self.phenoAgeLabInput = mockEnabled ? nil : PhenoAgeLabInput.load(from: defaults)
@@ -1232,6 +1236,17 @@ final class AppState {
     }
 
     // MARK: - Activity Tab & On-Demand Workout Detail (Fase A6)
+
+    /// Abre o chat da IA pré-carregado com o resumo semanal do Coach.
+    func openCoachChat(with seed: CoachChatSeed) {
+        pendingCoachChatSeed = seed
+        isAssistantSheetPresented = true
+    }
+
+    func consumeCoachChatSeed() -> CoachChatSeed? {
+        defer { pendingCoachChatSeed = nil }
+        return pendingCoachChatSeed
+    }
 
     func loadActivityWorkouts(force: Bool = false) async {
         let targetPeriod = selectedActivityPeriod

@@ -73,7 +73,7 @@ struct MainShellView: View {
                     StressView(appState: appState)
                 }
                 Tab("Activity", systemImage: "figure.run", value: VitalTab.activity) {
-                    standardTabScrollPage { ActivityView(appState: appState) }
+                    standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
                 }
             }
             .tint(theme.accent)
@@ -100,7 +100,7 @@ struct MainShellView: View {
                 .tabItem { Label("Stress", systemImage: "waveform.path.ecg") }
                 .tag(VitalTab.stress)
 
-            standardTabScrollPage { ActivityView(appState: appState) }
+            standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
                 .tabItem { Label("Activity", systemImage: "figure.run") }
                 .tag(VitalTab.activity)
         }

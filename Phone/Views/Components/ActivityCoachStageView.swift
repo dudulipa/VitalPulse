@@ -1,0 +1,216 @@
+import SwiftUI
+
+private extension HorizontalAlignment {
+    /// Alinha a ponta da cauda do balão com a cabeça do Coach.
+    enum CoachTail: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[HorizontalAlignment.center] }
+    }
+
+    static let coachTail = HorizontalAlignment(CoachTail.self)
+}
+
+/// Palco da aba Activity: academia desfocada e fundida ao fundo da tela, balão 8-bits com o resumo
+/// semanal da IA e o Coach em pixel art nítido em primeiro plano.
+struct ActivityCoachStageView: View {
+    let text: String
+    let isPlaceholder: Bool
+    let isGenerating: Bool
+    let onRefresh: () -> Void
+    let onOpenChat: () -> Void
+
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var appeared = false
+    @State private var pulse = false
+
+    static let coachAssetName = "activity_coach_avatar"
+    static let gymAssetName = "activity_gym_bg"
+
+    private let coachHeight: CGFloat = 160
+    private let tailFraction: Double = 0.30
+    /// Centro da cabeça do Coach em fração da largura do sprite.
+    private let coachHeadFraction: CGFloat = 0.45
+
+    var body: some View {
+        VStack(alignment: .coachTail, spacing: 0) {
+            bubble
+                .padding(.horizontal, 18)
+                .alignmentGuide(.coachTail) { d in
+                    18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                }
+
+            coach
+                .padding(.top, 2)
+                .alignmentGuide(.coachTail) { d in d.width * coachHeadFraction }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 30)
+        .padding(.bottom, 34)
+        .background { backdrop }
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 6)
+        .onAppear {
+            guard !appeared else { return }
+            if reduceMotion {
+                appeared = true
+            } else {
+                withAnimation(.easeOut(duration: 0.45)) { appeared = true }
+            }
+        }
+    }
+
+    // MARK: - Balão
+
+    private var bubble: some View {
+        PixelSpeechBubbleView(tailFraction: tailFraction) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 6) {
+                    PixelLabel(
+                        text: isGenerating ? "Analisando..." : "Coach IA • Resumo da semana",
+                        size: 9,
+                        color: theme.coachBubbleSecondaryText,
+                        tracking: 0.8,
+                        alignment: .leading,
+                        relativeTo: .caption2
+                    )
+                    .opacity(isGenerating && pulse ? 0.45 : 1)
+
+                    Spacer(minLength: 4)
+
+                    Button(action: onRefresh) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(theme.coachBubbleNavy)
+                            .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
+                            .frame(width: 28, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isGenerating)
+                    .accessibilityLabel("Atualizar resumo da semana")
+                }
+
+                Text(text)
+                    .font(.system(.subheadline, design: .rounded).weight(.medium))
+                    .foregroundStyle(theme.coachBubbleText.opacity(isPlaceholder && pulse ? 0.45 : 1))
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut(duration: 0.3), value: text)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpenChat)
+        .onChange(of: isGenerating || isPlaceholder, initial: true) { _, active in
+            guard !reduceMotion else { pulse = false; return }
+            if active {
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { pulse = true }
+            } else {
+                withAnimation(.easeOut(duration: 0.2)) { pulse = false }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Coach IA, resumo da semana")
+        .accessibilityValue(text)
+        .accessibilityHint("Toque para continuar a conversa com a IA")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onOpenChat)
+        .accessibilityAction(named: "Atualizar resumo", onRefresh)
+    }
+
+    // MARK: - Coach
+
+    private var coach: some View {
+        Image(Self.coachAssetName)
+            .interpolation(.none)
+            .resizable()
+            .scaledToFit()
+            .frame(height: coachHeight)
+            .shadow(color: theme.coachRimGlow, radius: 5, x: 0, y: 0)
+            .background(alignment: .center) {
+                // Rim glow suave atrás da silhueta.
+                Ellipse()
+                    .fill(
+                        RadialGradient(
+                            colors: [theme.coachRimGlow.opacity(0.55), theme.coachRimGlow.opacity(0)],
+                            center: .center,
+                            startRadius: 4,
+                            endRadius: coachHeight * 0.52
+                        )
+                    )
+                    .frame(width: coachHeight * 0.95, height: coachHeight * 1.05)
+                    .blur(radius: 10)
+            }
+            .background(alignment: .bottom) {
+                // Sombra de contato elíptica sob os tênis.
+                Ellipse()
+                    .fill(theme.coachContactShadow)
+                    .frame(width: coachHeight * 0.46, height: 12)
+                    .blur(radius: 8)
+                    .offset(y: 4)
+            }
+            .accessibilityHidden(true)
+    }
+
+    // MARK: - Cenário da Academia (fusão invisível no fundo da tela)
+
+    private var backdrop: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            let coachCenter = UnitPoint(x: tailFraction + 0.04, y: 0.70)
+            ZStack {
+                Image(Self.gymAssetName)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size.width + 40, height: size.height + 40)
+                    .blur(radius: 4.5, opaque: true)
+                    .saturation(0.72)
+                    .frame(width: size.width, height: size.height)
+                    .clipped()
+
+                theme.coachStageDimColor.opacity(theme.coachStageDimOpacity)
+
+                // Spotlight radial atrás do Coach.
+                RadialGradient(
+                    colors: [theme.coachStageSpotlight, theme.coachStageSpotlight.opacity(0)],
+                    center: coachCenter,
+                    startRadius: 0,
+                    endRadius: max(size.width, size.height) * 0.45
+                )
+
+                // Vinheta direcional nas laterais.
+                LinearGradient(
+                    stops: [
+                        .init(color: theme.coachStageEdgeVeil, location: 0),
+                        .init(color: theme.coachStageEdgeVeil.opacity(0), location: 0.28),
+                        .init(color: theme.coachStageEdgeVeil.opacity(0), location: 0.72),
+                        .init(color: theme.coachStageEdgeVeil, location: 1)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+            }
+            .frame(width: size.width, height: size.height)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.08),
+                        .init(color: .black, location: 0.2),
+                        .init(color: .black, location: 0.74),
+                        .init(color: .black.opacity(0.5), location: 0.9),
+                        .init(color: .clear, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
