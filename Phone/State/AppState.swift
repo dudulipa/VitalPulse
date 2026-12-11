@@ -84,6 +84,8 @@ final class AppState {
     var shouldScrollBiologyToDrivers: Bool = false
     var shouldScrollHomeToMonitor: Bool = false
     var shouldScrollStressToMatrix: Bool = false
+    /// Zona forçada no palco hero da aba Stress via `-stressMockZone` (só junto com `-useMockData`).
+    let stressMockZoneOverride: StressMoodLevel?
     var shouldScrollActivityToList: Bool = false
     /// Contexto semanal do Coach a ser injetado no chat quando o usuário toca no balão da aba Activity.
     var pendingCoachChatSeed: CoachChatSeed?
@@ -261,6 +263,7 @@ final class AppState {
         self.shouldScrollBiologyToDrivers = parsedBioArg.scrollToDrivers
         self.shouldScrollHomeToMonitor = arguments.contains("-homeScrollToMonitor")
         self.shouldScrollStressToMatrix = arguments.contains("-stressScrollToMatrix")
+        self.stressMockZoneOverride = mockEnabled ? Self.parseStressMockZone(from: arguments) : nil
         self.shouldScrollActivityToList = arguments.contains("-activityScrollToList")
         self.activityStatusRecord = mockEnabled ? .default : ActivityStatusRecord.load(from: defaults)
         self.localProfile = mockEnabled ? .default : BiologyLocalProfile.load(from: defaults)
@@ -1361,6 +1364,14 @@ final class AppState {
 
     func recordManualCheck() {
         persistenceSnapshot = persistence.recordManualCheck()
+    }
+
+    private static func parseStressMockZone(from arguments: [String]) -> StressMoodLevel? {
+        guard let flagIndex = arguments.firstIndex(of: "-stressMockZone"),
+              arguments.indices.contains(flagIndex + 1) else {
+            return nil
+        }
+        return StressMoodLevel(rawValue: arguments[flagIndex + 1])
     }
 
     private static func parseInitialTab(from arguments: [String]) -> VitalTab? {

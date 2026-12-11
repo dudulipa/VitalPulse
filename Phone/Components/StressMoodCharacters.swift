@@ -106,6 +106,14 @@ struct StressHeroStageView: View {
                         )
                         .frame(width: 152, height: 152)
 
+                    // Sombra de contato elíptica sob os pés (ancora o personagem ao chão do cenário)
+                    Ellipse()
+                        .fill(theme.stressStageContactShadow)
+                        .frame(width: 76, height: 12)
+                        .blur(radius: 7)
+                        .scaleEffect(isFloatingUp ? 0.9 : 1.0)
+                        .offset(y: classification == nil ? 54 : 60)
+
                     // Sprite 8-bits centralizado (128x128pt, pixels 100% nítidos)
                     Group {
                         if let classification {
@@ -132,7 +140,7 @@ struct StressHeroStageView: View {
                         y: 6
                     )
                 }
-                .frame(height: 176)
+                .frame(height: 168)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
@@ -155,6 +163,7 @@ struct StressHeroStageView: View {
                         glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
                         relativeTo: .title3
                     )
+                    .shadow(color: theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
                     .id("label_\(classification.mood.rawValue)")
                     .transition(.opacity)
 
@@ -164,12 +173,13 @@ struct StressHeroStageView: View {
                     // 4. Frase Curta de Orientação de Bem-Estar
                     Text(classification.mood.guidanceMessage)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textSecondary)
+                        .foregroundStyle(theme.textPrimary.opacity(0.86))
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 312)
                         .padding(.top, 2)
+                        .shadow(color: theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
                 } else {
                     PixelLabel(
                         text: "SEM LEITURA",
@@ -187,8 +197,11 @@ struct StressHeroStageView: View {
                 }
             }
         }
-        .padding(.top, Theme.Spacing.xxs)
-        .padding(.bottom, Theme.Spacing.xs)
+        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.top, 18)
+        .padding(.bottom, 26)
+        .frame(maxWidth: .infinity)
+        .background { stageBackdrop }
         .onAppear {
             startAmbientAnimations()
         }
@@ -209,9 +222,9 @@ struct StressHeroStageView: View {
     private func scorePill(score: Int, date: Date?, color: Color) -> some View {
         let timeStr = date.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)) }
         let pillFill: Color = switch theme.mode {
-        case .light: Color.white.opacity(0.76)
-        case .darkGray: theme.surfaceElevated.opacity(0.78)
-        case .megaDark: theme.surfaceElevated.opacity(0.84)
+        case .light: Color.white.opacity(0.86)
+        case .darkGray: theme.surfaceElevated.opacity(0.88)
+        case .megaDark: theme.surfaceElevated.opacity(0.92)
         }
 
         return HStack(spacing: Theme.Spacing.xs) {
@@ -263,6 +276,122 @@ struct StressHeroStageView: View {
         withAnimation(.easeInOut(duration: 3.4).repeatForever(autoreverses: true)) {
             isAuraExpanded = true
         }
+    }
+
+    // MARK: - Cenário Dinâmico por Zona (fusão invisível no fundo da tela)
+
+    /// Proporção dos cenários `stress_bg_*` (1200x675).
+    private static let backdropAspect: CGFloat = 1200.0 / 675.0
+    /// Desfoque leve: mantém o cenário reconhecível sem competir com o pixel art.
+    static let backdropBlurRadius: CGFloat = 1.2
+
+    /// Ponto focal horizontal de cada cena (fração da largura da imagem).
+    private func backdropFocusX(for mood: StressMoodLevel) -> CGFloat {
+        switch mood {
+        case .great: return 0.54        // entre a varanda/mar e a pérgola
+        case .normal: return 0.50       // centro do escritório
+        case .payAttention: return 0.50 // portão central industrial
+        case .overload: return 0.50     // núcleo do reator
+        }
+    }
+
+    private var stageBackdrop: some View {
+        GeometryReader { geo in
+            let size = geo.size
+            ZStack {
+                backdropScene(for: activeMood, size: size)
+                    .id(activeMood)
+                    .transition(.opacity)
+            }
+            .frame(width: size.width, height: size.height)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: activeMood)
+            .mask {
+                // Fade orgânico topo/base: o cenário nasce sob o seletor e derrete antes do trio de métricas.
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.55), location: 0.07),
+                        .init(color: .black, location: 0.18),
+                        .init(color: .black, location: 0.70),
+                        .init(color: .black.opacity(0.5), location: 0.87),
+                        .init(color: .clear, location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func backdropScene(for mood: StressMoodLevel, size: CGSize) -> some View {
+        let aspect = Self.backdropAspect
+        let scaledHeight = max(size.height, size.width / aspect)
+        let scaledWidth = scaledHeight * aspect
+        let overflowX = max(0, (scaledWidth - size.width) / 2)
+        let rawOffset = (0.5 - backdropFocusX(for: mood)) * scaledWidth
+        let offsetX = min(max(rawOffset, -overflowX), overflowX)
+        let scrim = theme.stressStageScrim(for: mood)
+        let tint = theme.moodColor(for: mood)
+        // Centro do personagem em fração da altura do palco.
+        let characterCenter = UnitPoint(x: 0.5, y: 0.34)
+
+        return ZStack {
+            Image(mood.backgroundAssetName)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: scaledWidth, height: scaledHeight)
+                .blur(radius: Self.backdropBlurRadius, opaque: true)
+                .saturation(0.76)
+                .offset(x: offsetX)
+                .frame(width: size.width, height: size.height)
+                .clipped()
+
+            // Escurecimento (escuro) / véu claro (Claro), calibrado por cena.
+            scrim.color.opacity(scrim.opacity)
+
+            // Tint sutil na cor da zona.
+            tint.opacity(theme.stressStageTintOpacity(for: mood))
+
+            // Spotlight central atrás do personagem.
+            RadialGradient(
+                colors: [theme.stressStageSpotlight, theme.stressStageSpotlight.opacity(0)],
+                center: characterCenter,
+                startRadius: 0,
+                endRadius: max(size.width, size.height) * 0.42
+            )
+
+            // Vinheta lateral + cantos guiando o olhar ao centro.
+            LinearGradient(
+                stops: [
+                    .init(color: theme.stressStageEdgeVeil, location: 0),
+                    .init(color: theme.stressStageEdgeVeil.opacity(0), location: 0.26),
+                    .init(color: theme.stressStageEdgeVeil.opacity(0), location: 0.74),
+                    .init(color: theme.stressStageEdgeVeil, location: 1)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            RadialGradient(
+                colors: [.clear, theme.stressStageEdgeVeil.opacity(0.6)],
+                center: characterCenter,
+                startRadius: size.width * 0.38,
+                endRadius: max(size.width, size.height) * 0.85
+            )
+
+            // Reforço na base sob rótulo / pílula / frase.
+            LinearGradient(
+                stops: [
+                    .init(color: theme.stressStageBaseVeil.opacity(0), location: 0.46),
+                    .init(color: theme.stressStageBaseVeil, location: 0.80),
+                    .init(color: theme.stressStageBaseVeil, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .frame(width: size.width, height: size.height)
     }
 
     private var outerAuraCoreOpacity: Double {

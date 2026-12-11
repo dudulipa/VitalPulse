@@ -41,6 +41,26 @@ enum StressMoodLevel: String, CaseIterable, Identifiable, Sendable, Codable {
         }
     }
 
+    /// Cenário de fundo do palco hero da aba Stress (`Assets.xcassets/StressBackgrounds`).
+    var backgroundAssetName: String {
+        switch self {
+        case .great: return "stress_bg_great"
+        case .normal: return "stress_bg_normal"
+        case .payAttention: return "stress_bg_pay_attention"
+        case .overload: return "stress_bg_overload"
+        }
+    }
+
+    /// Escore representativo da faixa, usado só pelo launch argument `-stressMockZone` (CI/screenshots).
+    var mockRepresentativeScore: Int {
+        switch self {
+        case .great: return 18
+        case .normal: return 41
+        case .payAttention: return 63
+        case .overload: return 86
+        }
+    }
+
     var shortCaption: String {
         switch self {
         case .great: return "Calmo e recuperado"

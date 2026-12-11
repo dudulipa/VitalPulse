@@ -79,6 +79,63 @@ final class StressRedesignTests: XCTestCase {
         }
     }
 
+    // MARK: - 2b. Cenários Dinâmicos do Palco Hero (4 zonas → 4 `stress_bg_*`)
+
+    func testStressStageBackgroundsMappedAndBundled() {
+        let expected: [StressMoodLevel: String] = [
+            .great: "stress_bg_great",
+            .normal: "stress_bg_normal",
+            .payAttention: "stress_bg_pay_attention",
+            .overload: "stress_bg_overload"
+        ]
+        XCTAssertEqual(Set(StressMoodLevel.allCases.map(\.backgroundAssetName)).count, 4)
+
+        let appBundle = Bundle(for: AppState.self)
+        for mood in StressMoodLevel.allCases {
+            XCTAssertEqual(mood.backgroundAssetName, expected[mood])
+            // Escore representativo do `-stressMockZone` cai na própria faixa.
+            XCTAssertEqual(StressAnalyticsEngine.classify(score: mood.mockRepresentativeScore)?.mood, mood)
+
+            let name = mood.backgroundAssetName
+            let image = UIImage(named: name, in: appBundle, compatibleWith: nil)
+                ?? UIImage(named: name, in: .main, compatibleWith: nil)
+            XCTAssertNotNil(image, "Cenário '\(name)' ausente no catálogo Assets.xcassets")
+            if let image {
+                XCTAssertGreaterThan(image.size.width, image.size.height, "Cenário '\(name)' deve ser paisagem")
+            }
+        }
+    }
+
+    @MainActor
+    func testStressMockZoneLaunchArgumentRequiresMockData() {
+        let suiteName = "VitalPulse.StressMockZoneTests.\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("Falha ao criar UserDefaults isolado")
+            return
+        }
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VitalPulseStressZoneTest-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        func makeState(_ arguments: [String]) -> AppState {
+            AppState(
+                persistence: AppPersistence(defaults: defaults),
+                summaryCache: DailySummaryCache(baseDirectory: tempDir.appendingPathComponent("cache", isDirectory: true)),
+                journalStore: JournalStore(baseURL: tempDir.appendingPathComponent("journal", isDirectory: true)),
+                defaults: defaults,
+                arguments: arguments
+            )
+        }
+
+        XCTAssertEqual(makeState(["-useMockData", "-stressMockZone", "payAttention"]).stressMockZoneOverride, .payAttention)
+        XCTAssertEqual(makeState(["-useMockData", "-stressMockZone", "great"]).stressMockZoneOverride, .great)
+        XCTAssertNil(makeState(["-useMockData", "-stressMockZone", "bogus"]).stressMockZoneOverride)
+        // Sem `-useMockData` o override nunca afeta dados reais.
+        XCTAssertNil(makeState(["-stressMockZone", "overload"]).stressMockZoneOverride)
+    }
+
     // MARK: - 3. Registro e Carregamento da Fonte 8-Bits (`UIAppFonts` + Bundle)
 
     func testEightBitFontRegisteredInInfoPlistAndBundled() {

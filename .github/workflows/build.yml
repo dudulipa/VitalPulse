@@ -404,6 +404,7 @@ jobs:
             capture_phone "screenshots/iphone_biology_hero.png" "biology" "light" -biologySection bioAge
             capture_phone "screenshots/iphone_stress_hero_light.png" "stress" "light"
             capture_phone "screenshots/iphone_activity_coach_light.png" "activity" "light"
+            capture_phone "screenshots/iphone_stress_scene_great_light.png" "stress" "light" -stressMockZone great
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
@@ -414,6 +415,10 @@ jobs:
             capture_phone "screenshots/iphone_stress_hero_dark.png" "stress" "megaDark"
             capture_phone "screenshots/iphone_stress_matrix_levels_dark.png" "stress" "megaDark" -stressScrollToMatrix
             capture_phone "screenshots/iphone_stress_hero_dark_gray.png" "stress" "darkGray"
+            capture_phone "screenshots/iphone_stress_scene_great_dark.png" "stress" "darkGray" -stressMockZone great
+            capture_phone "screenshots/iphone_stress_scene_normal_dark.png" "stress" "megaDark" -stressMockZone normal
+            capture_phone "screenshots/iphone_stress_scene_pay_attention_dark.png" "stress" "darkGray" -stressMockZone payAttention
+            capture_phone "screenshots/iphone_stress_scene_overload_dark.png" "stress" "megaDark" -stressMockZone overload
             capture_phone "screenshots/iphone_activity_coach_dark.png" "activity" "darkGray"
             capture_phone "screenshots/iphone_activity_list_dark.png" "activity" "megaDark" -activityScrollToList
 
