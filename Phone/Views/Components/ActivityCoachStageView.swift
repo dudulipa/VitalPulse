@@ -27,7 +27,7 @@ struct ActivityCoachStageView: View {
     static let coachAssetName = "activity_coach_avatar"
     static let gymAssetName = "activity_gym_bg"
 
-    private let coachHeight: CGFloat = 160
+    private let coachHeight: CGFloat = 215
     private let tailFraction: Double = 0.30
     /// Centro da cabeça do Coach em fração da largura do sprite.
     private let coachHeadFraction: CGFloat = 0.45
@@ -167,8 +167,8 @@ struct ActivityCoachStageView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: size.width + 40, height: size.height + 40)
-                    .blur(radius: 4.5, opaque: true)
-                    .saturation(0.72)
+                    .blur(radius: 2, opaque: true)
+                    .saturation(0.8)
                     .frame(width: size.width, height: size.height)
                     .clipped()
 
