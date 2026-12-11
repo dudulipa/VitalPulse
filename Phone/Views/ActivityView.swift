@@ -340,6 +340,7 @@ struct ActivityView: View {
                             .foregroundStyle(theme.textSecondary)
                             .monospacedDigit()
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
 
                         if let avgHR = workout.avgHeartRateBpm {
                             HStack(spacing: 3) {
@@ -354,18 +355,10 @@ struct ActivityView: View {
                             .padding(.vertical, 2)
                             .background(theme.metricHeartRate.opacity(0.12), in: Capsule())
                             .lineLimit(1)
-                        }
-
-                        if let dist = workout.distanceMeters, dist > 0 {
-                            Text(Self.formatDistance(dist))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(theme.textSecondary)
-                                .monospacedDigit()
-                                .lineLimit(1)
+                            .fixedSize()
                         }
                     }
                 }
-                .layoutPriority(1)
 
                 Spacer(minLength: Theme.Spacing.xxs)
 
@@ -388,6 +381,7 @@ struct ActivityView: View {
                             .foregroundStyle(theme.activityTertiaryText)
                     }
                 }
+                .fixedSize()
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
@@ -446,27 +440,12 @@ struct ActivityView: View {
         return f
     }()
 
-    private static let distanceFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = 2
-        f.maximumFractionDigits = 2
-        return f
-    }()
-
     private static func formatWorkoutDate(_ date: Date) -> String {
         dateTimeFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 
     private static func formatInt(_ value: Int) -> String {
         intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
-
-    private static func formatDistance(_ meters: Double) -> String {
-        let km = meters / 1000.0
-        let formatted = distanceFormatter.string(from: NSNumber(value: km)) ?? String(format: "%.2f", km)
-        return "\(formatted) km"
     }
 }
 
