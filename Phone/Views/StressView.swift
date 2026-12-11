@@ -21,11 +21,11 @@ struct StressView: View {
     private var activeHeroClassification: StressZoneClassification? {
         guard let summary = appState.computedSummary else { return nil }
         let latest = StressAnalyticsEngine.latestMeasurement(from: summary.stress)
-        return heroClassification(score: latest?.score ?? summary.stress.current)
+        return classifyHero(score: latest?.score ?? summary.stress.current)
     }
 
     /// Classificação do palco hero; `-stressMockZone` (só com `-useMockData`) força uma zona para auditoria visual.
-    private func heroClassification(score: Int?) -> StressZoneClassification? {
+    private func classifyHero(score: Int?) -> StressZoneClassification? {
         if let forced = appState.stressMockZoneOverride {
             return StressAnalyticsEngine.classify(score: forced.mockRepresentativeScore)
         }
@@ -58,7 +58,7 @@ struct StressView: View {
                             let pattern = appState.buildStressPatternSummary()
                             let latest = StressAnalyticsEngine.latestMeasurement(from: summary.stress)
                             let currentScore = latest?.score ?? summary.stress.current
-                            let currentClassification = heroClassification(score: currentScore)
+                            let currentClassification = classifyHero(score: currentScore)
                             let series24h = ChartSeriesBuilder.buildStress(stress: summary.stress, rawMetrics: raw)
 
                             if series24h.segments.isEmpty && series24h.workoutBands.isEmpty && pattern.totalMeasuredPeriods == 0 {
