@@ -167,7 +167,7 @@ struct ActivityCoachStageView: View {
                     .resizable()
                     .scaledToFill()
                     .frame(width: size.width + 40, height: size.height + 40)
-                    .blur(radius: 2, opaque: true)
+                    .blur(radius: 1.7, opaque: true)
                     .saturation(0.8)
                     .frame(width: size.width, height: size.height)
                     .clipped()
