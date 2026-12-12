@@ -114,10 +114,8 @@ final class EightBitThemePart2Tests: XCTestCase {
     // MARK: - 3. WatchSyncSnapshot — Tema "eightBit", < 32 KB e Retrocompatibilidade decodeIfPresent
 
     func testWatchSyncSnapshotTransportsEightBitThemeUnderPayloadBudget() throws {
-        let snapshot = WatchSyncSnapshot.mockSample(
-            for: Date(),
-            themeAccentModeRaw: AppThemeMode.eightBit.rawValue
-        )
+        let snapshot = WatchSyncSnapshot.mockSample(for: Date())
+            .applyingTheme(AppThemeMode.eightBit.rawValue)
 
         XCTAssertEqual(snapshot.themeAccentModeRaw, "eightBit")
         XCTAssertTrue(snapshot.isEightBitTheme)
@@ -136,10 +134,8 @@ final class EightBitThemePart2Tests: XCTestCase {
     }
 
     func testWatchSyncSnapshotDecodeIfPresentBackwardCompatibilityWithoutThemeField() throws {
-        let snapshot = WatchSyncSnapshot.mockSample(
-            for: Date(),
-            themeAccentModeRaw: AppThemeMode.eightBit.rawValue
-        )
+        let snapshot = WatchSyncSnapshot.mockSample(for: Date())
+            .applyingTheme(AppThemeMode.eightBit.rawValue)
         let rawData = try snapshot.encodedJSON()
 
         // Remove `themeAccentModeRaw` do JSON simulando snapshot gravado por versão antiga
