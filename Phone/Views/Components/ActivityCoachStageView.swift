@@ -32,6 +32,10 @@ struct ActivityCoachStageView: View {
     /// Centro da cabeça do Coach em fração da largura do sprite.
     private let coachHeadFraction: CGFloat = 0.45
 
+    private var effectiveCoachHeight: CGFloat {
+        theme.isEightBit ? 192 : coachHeight
+    }
+
     var body: some View {
         VStack(alignment: .coachTail, spacing: 0) {
             bubble
@@ -45,8 +49,8 @@ struct ActivityCoachStageView: View {
                 .alignmentGuide(.coachTail) { d in d.width * coachHeadFraction }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 30)
-        .padding(.bottom, 34)
+        .padding(.top, theme.isEightBit ? 14 : 30)
+        .padding(.bottom, theme.isEightBit ? 10 : 34)
         .background { backdrop }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 6)
@@ -125,11 +129,12 @@ struct ActivityCoachStageView: View {
     // MARK: - Coach
 
     private var coach: some View {
-        Image(Self.coachAssetName)
+        let h = effectiveCoachHeight
+        return Image(Self.coachAssetName)
             .interpolation(.none)
             .resizable()
             .scaledToFit()
-            .frame(height: coachHeight)
+            .frame(height: h)
             .shadow(color: theme.coachRimGlow, radius: 5, x: 0, y: 0)
             .background(alignment: .center) {
                 // Rim glow suave atrás da silhueta.
@@ -139,17 +144,17 @@ struct ActivityCoachStageView: View {
                             colors: [theme.coachRimGlow.opacity(0.55), theme.coachRimGlow.opacity(0)],
                             center: .center,
                             startRadius: 4,
-                            endRadius: coachHeight * 0.52
+                            endRadius: h * 0.52
                         )
                     )
-                    .frame(width: coachHeight * 0.95, height: coachHeight * 1.05)
+                    .frame(width: h * 0.95, height: h * 1.05)
                     .blur(radius: 10)
             }
             .background(alignment: .bottom) {
                 // Sombra de contato elíptica sob os tênis.
                 Ellipse()
                     .fill(theme.coachContactShadow)
-                    .frame(width: coachHeight * 0.46, height: 12)
+                    .frame(width: h * 0.46, height: 12)
                     .blur(radius: 8)
                     .offset(y: 4)
             }

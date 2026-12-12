@@ -180,15 +180,14 @@ struct BodyBatteryDetailView: View {
                     yEnd: .value("Cap Topo", 100)
                 )
                 .foregroundStyle(theme.chartSleepBar)
-                .cornerRadius(2)
+                .cornerRadius(theme.isEightBit ? 0 : 2)
 
                 PointMark(
                     x: .value("Sono Ícone", mid),
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    Image(systemName: "moon.stars.fill")
-                        .font(.system(size: 11, weight: .semibold))
+                    ThemedIcon(sfSymbol: "moon.stars.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
                         .foregroundStyle(theme.chartSleepBar)
                 }
             }
@@ -212,16 +211,21 @@ struct BodyBatteryDetailView: View {
                     yEnd: .value("Cap Topo", 100)
                 )
                 .foregroundStyle(theme.chartWorkoutBar)
-                .cornerRadius(2)
+                .cornerRadius(theme.isEightBit ? 0 : 2)
 
                 PointMark(
                     x: .value("Treino Ícone", mid),
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    Image(systemName: band.symbolName)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(theme.chartWorkoutBar)
+                    ThemedIcon(
+                        sfSymbol: band.symbolName,
+                        pixelAsset: PixelAsset.forSymbol(band.symbolName) ?? .iconSteps,
+                        size: 13,
+                        sfSize: 11,
+                        weight: .semibold
+                    )
+                    .foregroundStyle(theme.chartWorkoutBar)
                 }
             }
 
@@ -244,20 +248,19 @@ struct BodyBatteryDetailView: View {
                     yEnd: .value("Cap Topo", 100)
                 )
                 .foregroundStyle(theme.chartNapBar)
-                .cornerRadius(2)
+                .cornerRadius(theme.isEightBit ? 0 : 2)
 
                 PointMark(
                     x: .value("Cochilo Ícone", mid),
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    Image(systemName: "moon.fill")
-                        .font(.system(size: 11, weight: .semibold))
+                    ThemedIcon(sfSymbol: "moon.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
                         .foregroundStyle(theme.chartNapBar)
                 }
             }
 
-            // 4. Área suave em gradiente + curva lime → âmbar (e tracejada suave em lacunas)
+            // 4. Área suave em gradiente + curva lime → âmbar (ou .stepCenter no .eightBit)
             ForEach(curveSegments) { segment in
                 ForEach(segment.points) { point in
                     if !segment.isGap {
@@ -267,7 +270,7 @@ struct BodyBatteryDetailView: View {
                             yEnd: .value("Energia", point.batteryValue),
                             series: .value("SegArea", segment.id)
                         )
-                        .interpolationMethod(.monotone)
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
                         .foregroundStyle(
                             LinearGradient(
                                 stops: [
@@ -285,8 +288,14 @@ struct BodyBatteryDetailView: View {
                             y: .value("Energia", point.batteryValue),
                             series: .value("SegLine", segment.id)
                         )
-                        .interpolationMethod(.monotone)
-                        .lineStyle(StrokeStyle(lineWidth: 2.75, lineCap: .round, lineJoin: .round))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
+                        .lineStyle(
+                            StrokeStyle(
+                                lineWidth: 2.75,
+                                lineCap: theme.isEightBit ? .square : .round,
+                                lineJoin: theme.isEightBit ? .miter : .round
+                            )
+                        )
                         .foregroundStyle(curveStroke(for: segment))
                     } else {
                         LineMark(
@@ -294,31 +303,46 @@ struct BodyBatteryDetailView: View {
                             y: .value("Energia", point.batteryValue),
                             series: .value("SegGap", segment.id)
                         )
-                        .interpolationMethod(.linear)
-                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, dash: [4, 4]))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : .linear)
+                        .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: theme.isEightBit ? .square : .round, dash: [4, 4]))
                         .foregroundStyle(theme.chartCurveLime.opacity(0.45))
                     }
                 }
             }
 
-            // 5. Ponto verde luminoso no valor atual
+            // 5. Ponto verde luminoso no valor atual (quadrado pixelado no .eightBit)
             if let current = currentPoint {
                 PointMark(
                     x: .value("Atual", current.hourOfDay),
                     y: .value("Energia", current.batteryValue)
                 )
                 .symbol {
-                    ZStack {
-                        Circle()
-                            .fill(theme.chartCurveLime.opacity(0.28))
-                            .frame(width: 18, height: 18)
-                        Circle()
+                    if theme.isEightBit {
+                        Rectangle()
                             .fill(theme.chartCurveLime)
-                            .frame(width: 9, height: 9)
+                            .frame(width: 11, height: 11)
                             .overlay(
-                                Circle()
+                                Rectangle()
+                                    .inset(by: 1.5)
                                     .strokeBorder(theme.rangeIndicatorDotCenter, lineWidth: 1.75)
                             )
+                            .overlay(
+                                Rectangle()
+                                    .strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25)
+                            )
+                    } else {
+                        ZStack {
+                            Circle()
+                                .fill(theme.chartCurveLime.opacity(0.28))
+                                .frame(width: 18, height: 18)
+                            Circle()
+                                .fill(theme.chartCurveLime)
+                                .frame(width: 9, height: 9)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(theme.rangeIndicatorDotCenter, lineWidth: 1.75)
+                                )
+                        }
                     }
                 }
             }
@@ -329,12 +353,25 @@ struct BodyBatteryDetailView: View {
                     .lineStyle(StrokeStyle(lineWidth: 1.25, dash: [3, 3]))
                     .foregroundStyle(theme.chartSelectionLine)
 
-                PointMark(
-                    x: .value("Inspecionar", pt.hourOfDay),
-                    y: .value("Energia", pt.batteryValue)
-                )
-                .symbolSize(48)
-                .foregroundStyle(theme.batteryColor(for: pt.batteryValue))
+                if theme.isEightBit {
+                    PointMark(
+                        x: .value("Inspecionar", pt.hourOfDay),
+                        y: .value("Energia", pt.batteryValue)
+                    )
+                    .symbol {
+                        Rectangle()
+                            .fill(theme.batteryColor(for: pt.batteryValue))
+                            .frame(width: 10, height: 10)
+                            .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
+                    }
+                } else {
+                    PointMark(
+                        x: .value("Inspecionar", pt.hourOfDay),
+                        y: .value("Energia", pt.batteryValue)
+                    )
+                    .symbolSize(48)
+                    .foregroundStyle(theme.batteryColor(for: pt.batteryValue))
+                }
             }
         }
         .chartXScale(domain: 0...24)
@@ -356,7 +393,7 @@ struct BodyBatteryDetailView: View {
             // Grade horizontal tracejada (0, 25, 50, 75, 100) com rótulos à DIREITA
             AxisMarks(position: .trailing, values: [0, 25, 50, 75, 100]) { value in
                 AxisGridLine(
-                    stroke: StrokeStyle(lineWidth: 0.85, dash: [3, 4])
+                    stroke: StrokeStyle(lineWidth: 0.85, dash: theme.isEightBit ? [2, 3] : [3, 4])
                 )
                 .foregroundStyle(theme.chartGridLine)
                 if let level = value.as(Int.self) {
@@ -387,7 +424,7 @@ struct BodyBatteryDetailView: View {
                 yEnd: .value("Max", 0.66)
             )
             .foregroundStyle(theme.chargeStripTrack)
-            .cornerRadius(3)
+            .cornerRadius(theme.isEightBit ? 0 : 3)
 
             // Segmentos verdes brilhantes + raio ⚡ exatamente sob os períodos de recarga
             ForEach(series.chargingIntervals) { band in
@@ -401,7 +438,7 @@ struct BodyBatteryDetailView: View {
                     yEnd: .value("Max", 0.76)
                 )
                 .foregroundStyle(theme.chargeStripActive)
-                .cornerRadius(4)
+                .cornerRadius(theme.isEightBit ? 0 : 4)
 
                 PointMark(
                     x: .value("Raio", mid),
@@ -409,11 +446,14 @@ struct BodyBatteryDetailView: View {
                 )
                 .symbol {
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                             .fill(theme.surface)
                             .frame(width: 15, height: 15)
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 9, weight: .bold))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                    .strokeBorder(theme.isEightBit ? theme.pixelOuterBorder : .clear, lineWidth: theme.isEightBit ? 1 : 0)
+                            )
+                        ThemedIcon(sfSymbol: "bolt.fill", pixelAsset: .iconBattery, size: 11, sfSize: 9, weight: .bold)
                             .foregroundStyle(theme.chargeStripActive)
                     }
                 }

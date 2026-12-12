@@ -30,7 +30,7 @@ struct BiologyView: View {
 
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    VStack(alignment: .leading, spacing: theme.isEightBit ? Theme.Spacing.sm : Theme.Spacing.lg) {
                         topHeaderRow
                         dualGlassSectionSelector(result: result)
 
@@ -196,7 +196,8 @@ struct BiologyView: View {
         return HStack(spacing: Theme.Spacing.sm) {
             // Cápsula Esquerda: Visão Geral
             Button {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
+                appState.playEightBitSound(.tap)
+                withAnimation(theme.standardAnimation(reduceMotion: reduceMotion)) {
                     appState.selectedBiologySection = .overview
                 }
             } label: {
@@ -228,14 +229,10 @@ struct BiologyView: View {
                 .frame(maxWidth: .infinity)
                 .background {
                     if theme.isEightBit {
-                        Rectangle()
-                            .fill(isOverview ? theme.surfaceElevated : theme.surface)
-                            .shadow(
-                                color: isOverview ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.6),
-                                radius: 0,
-                                x: 3,
-                                y: 3
-                            )
+                        PixelHardShadowBoxBackground(
+                            surface: isOverview ? theme.surfaceElevated : theme.surface,
+                            shadowColor: isOverview ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.65)
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood))
@@ -246,8 +243,10 @@ struct BiologyView: View {
                         Rectangle()
                             .inset(by: 2)
                             .strokeBorder(isOverview ? theme.statusGood : theme.pixelInnerHighlight, lineWidth: 1.5)
+                            .allowsHitTesting(false)
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                            .allowsHitTesting(false)
                     } else {
                         selectorShape
                             .strokeBorder(
@@ -269,7 +268,8 @@ struct BiologyView: View {
 
             // Cápsula Direita: Idade Biológica
             Button {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.84)) {
+                appState.playEightBitSound(.tap)
+                withAnimation(theme.standardAnimation(reduceMotion: reduceMotion)) {
                     appState.selectedBiologySection = .biologicalAge
                 }
             } label: {
@@ -307,14 +307,10 @@ struct BiologyView: View {
                 .frame(maxWidth: .infinity)
                 .background {
                     if theme.isEightBit {
-                        Rectangle()
-                            .fill(isBioAge ? theme.surfaceElevated : theme.surface)
-                            .shadow(
-                                color: isBioAge ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.6),
-                                radius: 0,
-                                x: 3,
-                                y: 3
-                            )
+                        PixelHardShadowBoxBackground(
+                            surface: isBioAge ? theme.surfaceElevated : theme.surface,
+                            shadowColor: isBioAge ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.65)
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent))
@@ -325,8 +321,10 @@ struct BiologyView: View {
                         Rectangle()
                             .inset(by: 2)
                             .strokeBorder(isBioAge ? bioAccent : theme.pixelInnerHighlight, lineWidth: 1.5)
+                            .allowsHitTesting(false)
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                            .allowsHitTesting(false)
                     } else {
                         selectorShape
                             .strokeBorder(
@@ -434,7 +432,7 @@ struct BiologyView: View {
     private func biologicalAgeEditorialHero(result: BiologicalAgeResult) -> some View {
         let accent = theme.biologyAccentColor(for: result.deltaYears)
 
-        return VStack(spacing: Theme.Spacing.lg) {
+        return VStack(spacing: theme.isEightBit ? 12 : Theme.Spacing.lg) {
             // C. Hero Gauge Escultórico flutuando diretamente sobre o canvas editorial
             ZStack(alignment: .topTrailing) {
                 BiologicalAgeHeroArcView(
@@ -443,7 +441,7 @@ struct BiologyView: View {
                     subtitleUppercase: result.deltaSubtitleUppercase
                 )
                 .frame(maxWidth: .infinity)
-                .padding(.top, Theme.Spacing.xs)
+                .padding(.top, theme.isEightBit ? 0 : Theme.Spacing.xs)
 
                 // Botão (i) discreto no canto superior direito da área do gauge
                 Button {
@@ -454,23 +452,28 @@ struct BiologyView: View {
                         .foregroundStyle(theme.textSecondary)
                         .frame(width: 34, height: 34)
                         .background(
-                            theme.surface.opacity(theme.mode == .light ? 0.78 : 0.56),
-                            in: Circle()
+                            theme.surface.opacity(theme.mode == .light ? 0.78 : (theme.isEightBit ? 1.0 : 0.56)),
+                            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                         )
-                        .overlay(
-                            Circle()
-                                .strokeBorder(
-                                    specularBorderGradient(isSelected: false, accent: accent),
-                                    lineWidth: 0.75
-                                )
-                        )
+                        .overlay {
+                            if theme.isEightBit {
+                                Rectangle()
+                                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                            } else {
+                                Circle()
+                                    .strokeBorder(
+                                        specularBorderGradient(isSelected: false, accent: accent),
+                                        lineWidth: 0.75
+                                    )
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Metodologia científica e aviso de bem-estar")
             }
 
             // D1. Tipografia Editorial Forte (sem moldura pesada)
-            VStack(spacing: Theme.Spacing.xs) {
+            VStack(spacing: theme.isEightBit ? 4 : Theme.Spacing.xs) {
                 Text(result.headline)
                     .vitalFont(.sectionTitle)
                     .tracking(theme.isEightBit ? 0 : -0.35)
@@ -482,13 +485,13 @@ struct BiologyView: View {
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .multilineTextAlignment(.center)
-                    .lineSpacing(3.5)
+                    .lineSpacing(theme.isEightBit ? 2.0 : 3.5)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Theme.Spacing.xs)
             }
 
             // D2. Bloco Comparativo Limpo de 2 Colunas separado por divisor ultrafino
-            VStack(spacing: Theme.Spacing.md) {
+            VStack(spacing: theme.isEightBit ? 10 : Theme.Spacing.md) {
                 hairlineSeparator
 
                 HStack(alignment: .center, spacing: 0) {
@@ -760,35 +763,45 @@ struct BiologyView: View {
 
                     // Micro-barra de progresso comparando o valor atual à meta saudável de longevidade
                     VStack(spacing: 5) {
-                        GeometryReader { geo in
-                            let width = geo.size.width
-                            let fillWidth = max(10, width * progress)
-                            let targetX = width * 0.62
+                        if theme.isEightBit {
+                            PixelLinearHPBarView(
+                                progress: progress,
+                                tint: tint,
+                                segmentCount: 14,
+                                height: 6,
+                                targetFraction: 0.62
+                            )
+                        } else {
+                            GeometryReader { geo in
+                                let width = geo.size.width
+                                let fillWidth = max(10, width * progress)
+                                let targetX = width * 0.62
 
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(theme.arcTrack)
-                                    .frame(height: 5)
+                                ZStack(alignment: .leading) {
+                                    Capsule()
+                                        .fill(theme.arcTrack)
+                                        .frame(height: 5)
 
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: theme.isEightBit ? [tint, tint] : [tint, endTint],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
+                                    Capsule()
+                                        .fill(
+                                            LinearGradient(
+                                                colors: [tint, endTint],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
                                         )
-                                    )
-                                    .frame(width: fillWidth, height: 5)
+                                        .frame(width: fillWidth, height: 5)
 
-                                // Marcador discreto da meta saudável (62%)
-                                Capsule()
-                                    .fill(theme.textSecondary.opacity(0.55))
-                                    .frame(width: 1.5, height: 9)
-                                    .offset(x: targetX - 0.75)
+                                    // Marcador discreto da meta saudável (62%)
+                                    Capsule()
+                                        .fill(theme.textSecondary.opacity(0.55))
+                                        .frame(width: 1.5, height: 9)
+                                        .offset(x: targetX - 0.75)
+                                }
+                                .frame(height: 9)
                             }
                             .frame(height: 9)
                         }
-                        .frame(height: 9)
 
                         HStack {
                             Text(driver.observedAverageText)
@@ -965,7 +978,7 @@ struct BiologyView: View {
                         yStart: .value("Base", minAge),
                         yEnd: .value("Idade Biológica", point.biologicalAge)
                     )
-                    .interpolationMethod(.catmullRom)
+                    .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
                     .foregroundStyle(
                         LinearGradient(
                             colors: [accent.opacity(0.26), accent.opacity(0.02)],
@@ -978,16 +991,36 @@ struct BiologyView: View {
                         x: .value("Período", point.label),
                         y: .value("Idade Biológica", point.biologicalAge)
                     )
-                    .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
+                    .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
+                    .lineStyle(
+                        StrokeStyle(
+                            lineWidth: 2.8,
+                            lineCap: theme.isEightBit ? .square : .round,
+                            lineJoin: theme.isEightBit ? .miter : .round
+                        )
+                    )
                     .foregroundStyle(accent)
 
-                    PointMark(
-                        x: .value("Período", point.label),
-                        y: .value("Idade Biológica", point.biologicalAge)
-                    )
-                    .symbolSize(point.id == points.last?.id ? 54 : 24)
-                    .foregroundStyle(accent)
+                    if theme.isEightBit {
+                        PointMark(
+                            x: .value("Período", point.label),
+                            y: .value("Idade Biológica", point.biologicalAge)
+                        )
+                        .symbol {
+                            let isLast = point.id == points.last?.id
+                            Rectangle()
+                                .fill(accent)
+                                .frame(width: isLast ? 9 : 6, height: isLast ? 9 : 6)
+                                .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1))
+                        }
+                    } else {
+                        PointMark(
+                            x: .value("Período", point.label),
+                            y: .value("Idade Biológica", point.biologicalAge)
+                        )
+                        .symbolSize(point.id == points.last?.id ? 54 : 24)
+                        .foregroundStyle(accent)
+                    }
                 }
             }
             .chartYScale(domain: minAge...maxAge)
@@ -1507,6 +1540,22 @@ private struct BiologicalAgeHeroArcView: View {
     }
 
     var body: some View {
+        if theme.isEightBit {
+            PixelSegmentedBiologyArcView(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                arcDiameter: 204,
+                strokeWidth: 24
+            )
+            .padding(.top, 2)
+            .padding(.horizontal, 12)
+        } else {
+            classicBody
+        }
+    }
+
+    private var classicBody: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
         let radius = arcDiameter / 2.0
         let trimFraction = CGFloat(sweepDegrees / 360.0)
@@ -1676,54 +1725,61 @@ private struct PaceOfAgingSpeedometerCard: View {
                     )
             }
 
-            // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo
-            GeometryReader { geo in
-                let width = geo.size.width
-                let dotSize: CGFloat = 14
-                let usableWidth = max(1, width - dotSize)
-                let dotOffset = usableWidth * normalizedPace
+            // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo (ou blocos HP no .eightBit)
+            if theme.isEightBit {
+                PixelPaceOfAgingBarView(
+                    normalizedPace: normalizedPace,
+                    paceColor: paceColor
+                )
+            } else {
+                GeometryReader { geo in
+                    let width = geo.size.width
+                    let dotSize: CGFloat = 14
+                    let usableWidth = max(1, width - dotSize)
+                    let dotOffset = usableWidth * normalizedPace
 
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: theme.biologyYoungStart, location: 0.0),
-                                    .init(color: theme.biologyAlignedStart, location: 0.45),
-                                    .init(color: theme.biologyOlderStart, location: 0.74),
-                                    .init(color: theme.biologyOlderEnd, location: 1.0)
-                                ],
-                                startPoint: .leading,
-                                endPoint: .trailing
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: theme.biologyYoungStart, location: 0.0),
+                                        .init(color: theme.biologyAlignedStart, location: 0.45),
+                                        .init(color: theme.biologyOlderStart, location: 0.74),
+                                        .init(color: theme.biologyOlderEnd, location: 1.0)
+                                    ],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
                             )
-                        )
-                        .opacity(theme.mode == .light ? 0.82 : 0.88)
-                        .frame(height: 7)
+                            .opacity(theme.mode == .light ? 0.82 : 0.88)
+                            .frame(height: 7)
 
-                    // Marcador central sutil de 1.0x (Equilibrado)
-                    Capsule()
-                        .fill(Color.white.opacity(theme.mode == .light ? 0.92 : 0.80))
-                        .frame(width: 2, height: 11)
-                        .offset(x: (width / 2.0) - 1.0)
+                        // Marcador central sutil de 1.0x (Equilibrado)
+                        Capsule()
+                            .fill(Color.white.opacity(theme.mode == .light ? 0.92 : 0.80))
+                            .frame(width: 2, height: 11)
+                            .offset(x: (width / 2.0) - 1.0)
 
-                    // Ponto indicador vivo
-                    Circle()
-                        .fill(paceColor)
-                        .frame(width: dotSize, height: dotSize)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.95), lineWidth: 2)
-                        )
-                        .shadow(color: paceColor.opacity(0.50), radius: 5, x: 0, y: 1)
-                        .offset(x: dotOffset)
-                        .animation(
-                            reduceMotion ? nil : .spring(response: 0.44, dampingFraction: 0.82),
-                            value: normalizedPace
-                        )
+                        // Ponto indicador vivo
+                        Circle()
+                            .fill(paceColor)
+                            .frame(width: dotSize, height: dotSize)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(Color.white.opacity(0.95), lineWidth: 2)
+                            )
+                            .shadow(color: paceColor.opacity(0.50), radius: 5, x: 0, y: 1)
+                            .offset(x: dotOffset)
+                            .animation(
+                                reduceMotion ? nil : .spring(response: 0.44, dampingFraction: 0.82),
+                                value: normalizedPace
+                            )
+                    }
+                    .frame(height: dotSize)
                 }
-                .frame(height: dotSize)
+                .frame(height: 14)
             }
-            .frame(height: 14)
 
             HStack {
                 Text("0.0x Desacelerado")

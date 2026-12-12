@@ -63,14 +63,15 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
         }
     }
 
-    /// Bloco RPG sólido com borda dupla e sombra dura para controles flutuantes no tema `.eightBit`.
+    /// Bloco RPG sólido com borda dupla e sombra dura geométrica (exclusivamente atrás da caixa) no tema `.eightBit`.
     private func eightBitBlock(_ content: Content) -> some View {
         content
-            .background(
-                Rectangle()
-                    .fill(theme.surfaceElevated)
-                    .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 3, y: 3)
-            )
+            .background {
+                PixelHardShadowBoxBackground(
+                    surface: theme.surfaceElevated,
+                    shadowColor: theme.pixelOuterBorder.opacity(0.95)
+                )
+            }
             .overlay(
                 Rectangle()
                     .inset(by: 2)
@@ -123,11 +124,14 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, 6)
                 .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background(
-                    Rectangle()
-                        .fill(prominent ? theme.accent : theme.surfaceElevated)
-                        .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 2, y: 2)
-                )
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: prominent ? theme.accent : theme.surfaceElevated,
+                        shadowColor: theme.pixelOuterBorder.opacity(0.95),
+                        offsetX: 2,
+                        offsetY: 2
+                    )
+                }
                 .overlay(
                     Rectangle()
                         .inset(by: 1.5)

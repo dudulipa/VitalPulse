@@ -5,6 +5,7 @@ struct ActivityView: View {
     @Bindable var assistant: HealthAssistant
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var coachService = WeeklyActivityCoachSummaryService()
     @Namespace private var periodNamespace
 
@@ -26,7 +27,10 @@ struct ActivityView: View {
                     text: coachService.text,
                     isPlaceholder: coachService.source == .placeholder,
                     isGenerating: coachService.isGenerating,
-                    onRefresh: { refreshCoach(force: true) },
+                    onRefresh: {
+                        appState.playEightBitSound(.tap)
+                        refreshCoach(force: true)
+                    },
                     onOpenChat: openCoachChat
                 )
                 .padding(.horizontal, -Theme.Spacing.md)
@@ -123,16 +127,17 @@ struct ActivityView: View {
                 ForEach(ActivityPeriodFilter.allCases) { period in
                     let isSelected = period == appState.selectedActivityPeriod
                     Button {
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                        appState.playEightBitSound(.tap)
+                        withAnimation(theme.standardAnimation(reduceMotion: reduceMotion)) {
                             appState.selectedActivityPeriod = period
                         }
                     } label: {
                         Text(period.rawValue)
-                            .vitalFont(.badge)
+                            .vitalFont(.segmentedControl)
                             .foregroundStyle(
                                 isSelected
                                     ? (theme.isEightBit ? theme.onAccent : theme.textPrimary)
-                                    : theme.textSecondary
+                                    : (theme.isEightBit ? theme.textPrimary.opacity(0.86) : theme.textSecondary)
                             )
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Sizes.minScaleFactor)

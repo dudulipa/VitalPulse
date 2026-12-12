@@ -107,6 +107,14 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         publish(updated)
     }
 
+    /// Atualiza imediatamente o tema selecionado (`themeAccentModeRaw`) no último snapshot do Watch.
+    func publishThemeUpdate(themeAccentModeRaw: String) {
+        guard let current = lastSnapshot else { return }
+        let updated = current.applyingTheme(themeAccentModeRaw)
+        guard updated != current else { return }
+        publish(updated)
+    }
+
     // MARK: - Check-in vindo do Watch (Fase B2)
 
     /// Aplica o check-in e devolve o status para o `replyHandler`.

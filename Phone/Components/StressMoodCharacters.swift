@@ -157,13 +157,13 @@ struct StressHeroStageView: View {
                         text: classification.mood.pixelTitle,
                         size: 20,
                         color: accentColor,
-                        bold: true,
+                        bold: !theme.isEightBit,
                         tracking: 1.4,
-                        glowRadius: theme.mode == .light ? 0 : 10,
+                        glowRadius: theme.mode == .light ? 0 : (theme.isEightBit ? 0 : 10),
                         glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
                         relativeTo: .title3
                     )
-                    .shadow(color: theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
+                    .shadow(color: theme.isEightBit ? .clear : theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
                     .id("label_\(classification.mood.rawValue)")
                     .transition(.opacity)
 
@@ -254,14 +254,23 @@ struct StressHeroStageView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
         .background {
-            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                .fill(pillFill)
-                .shadow(
-                    color: theme.isEightBit ? theme.pixelOuterBorder.opacity(0.95) : (theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14)),
-                    radius: theme.isEightBit ? 0 : 8,
-                    x: theme.isEightBit ? 2 : 0,
-                    y: theme.isEightBit ? 2 : 3
+            if theme.isEightBit {
+                PixelHardShadowBoxBackground(
+                    surface: pillFill,
+                    shadowColor: theme.pixelOuterBorder.opacity(0.95),
+                    offsetX: 2,
+                    offsetY: 2
                 )
+            } else {
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    .fill(pillFill)
+                    .shadow(
+                        color: theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14),
+                        radius: 8,
+                        x: 0,
+                        y: 3
+                    )
+            }
         }
         .overlay(
             RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)

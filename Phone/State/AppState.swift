@@ -128,7 +128,22 @@ final class AppState {
     var selectedTheme: AppThemeMode {
         didSet {
             defaults.set(selectedTheme.rawValue, forKey: Self.themeModeDefaultsKey)
+            if oldValue != selectedTheme && canPublishToWatch {
+                PhoneWatchSyncManager.shared.publishThemeUpdate(themeAccentModeRaw: selectedTheme.rawValue)
+            }
         }
+    }
+    var eightBitSoundEnabled: Bool {
+        didSet {
+            defaults.set(eightBitSoundEnabled, forKey: ChiptuneSoundEngine.defaultsKey)
+            ChiptuneSoundEngine.shared.isEnabled = eightBitSoundEnabled
+        }
+    }
+
+    func playEightBitSound(_ effect: ChiptuneEffect) {
+        guard selectedTheme == .eightBit, eightBitSoundEnabled else { return }
+        ChiptuneSoundEngine.shared.isEnabled = eightBitSoundEnabled
+        ChiptuneSoundEngine.shared.play(effect, themeMode: selectedTheme)
     }
     var allowAwakeMicroRecharge: Bool {
         didSet {
@@ -287,6 +302,8 @@ final class AppState {
         }
 
         self.allowAwakeMicroRecharge = defaults.bool(forKey: Self.allowAwakeMicroRechargeDefaultsKey)
+        self.eightBitSoundEnabled = defaults.bool(forKey: ChiptuneSoundEngine.defaultsKey)
+        ChiptuneSoundEngine.shared.isEnabled = self.eightBitSoundEnabled
 
         let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
         self.userGoals = initialJournal.goals
@@ -918,6 +935,7 @@ final class AppState {
     }
 
     private func publishWatchJournalIfEligible() {
+        playEightBitSound(.confirm)
         guard canPublishToWatch else { return }
         let key = todayDayKey
         PhoneWatchSyncManager.shared.publishJournalUpdate(

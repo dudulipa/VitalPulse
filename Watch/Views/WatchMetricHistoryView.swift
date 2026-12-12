@@ -274,6 +274,7 @@ struct WatchMetricHistoryView: View {
 // MARK: - Gráfico de Histórico 14 dias reutilizável (Swift Charts)
 
 struct WatchHistoryChartCard: View {
+    @Environment(\.watchEightBitTheme) private var isEightBit
     let history: WatchMetricHistory
     let accent: Color
     var chartHeight: CGFloat = 94
@@ -332,8 +333,9 @@ struct WatchHistoryChartCard: View {
                             x: .value("Dia", Double(pt.index)),
                             y: .value("Valor", pt.value)
                         )
+                        .interpolationMethod(isEightBit ? .stepCenter : .linear)
                         .foregroundStyle(accent.opacity(0.92))
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: isEightBit ? .square : .round, lineJoin: isEightBit ? .miter : .round))
                     }
 
                     ForEach(indexed) { pt in
@@ -343,7 +345,19 @@ struct WatchHistoryChartCard: View {
                             y: .value("Valor", pt.value)
                         )
                         .symbol {
-                            if isLatest {
+                            if isEightBit {
+                                if isLatest {
+                                    Rectangle()
+                                        .fill(accent)
+                                        .frame(width: 7, height: 7)
+                                        .overlay(Rectangle().stroke(Color.white, lineWidth: 1.2))
+                                } else {
+                                    Rectangle()
+                                        .fill(WatchTheme.eightBitBackground)
+                                        .frame(width: 5.5, height: 5.5)
+                                        .overlay(Rectangle().stroke(accent, lineWidth: 1.5))
+                                }
+                            } else if isLatest {
                                 Circle()
                                     .fill(accent)
                                     .frame(width: 7, height: 7)
@@ -377,8 +391,20 @@ struct WatchHistoryChartCard: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .background(shape.fill(Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+        .background {
+            if isEightBit {
+                Rectangle().fill(WatchTheme.eightBitSurface)
+            } else {
+                shape.fill(Color.white.opacity(0.07))
+            }
+        }
+        .overlay {
+            if isEightBit {
+                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else {
+                shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+            }
+        }
         .accessibilityLabel("Histórico de 14 dias de \(history.title)")
     }
 

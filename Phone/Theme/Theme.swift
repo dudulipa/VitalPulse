@@ -267,6 +267,20 @@ struct ThemePalette: Equatable, Sendable {
     /// Acento violeta sólido do tema `.eightBit` (`#A578FF`).
     var pixelBiologyViolet: Color { Self.hex(0xA578FF) }
 
+    /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, mola fluida nos outros 3 temas).
+    func standardAnimation(reduceMotion: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        return isEightBit ? .linear(duration: 0.12) : .spring(response: 0.35, dampingFraction: 0.84)
+    }
+
+    /// Interpolação de linhas/áreas em `Swift Charts` (`.stepCenter` no `.eightBit`).
+    var usesStepChartInterpolation: Bool { isEightBit }
+
+    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`).
+    func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
+        isEightBit ? 0 : radius
+    }
+
     private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
         let r = Double((value >> 16) & 0xFF) / 255.0
         let g = Double((value >> 8) & 0xFF) / 255.0
@@ -1415,22 +1429,26 @@ enum Theme {
         // MARK: - Tokens Adaptativos por Tema (`Silkscreen` seletivo no `.eightBit`)
 
         /// Papéis tipográficos que se adaptam ao tema ativo:
-        /// - Títulos de tela, cabeçalhos de seção, badges e números hero usam `Silkscreen` no `.eightBit`.
+        /// - `Silkscreen-Bold` APENAS em títulos grandes de tela e cabeçalhos hero (`ACTIVITY`, `BIOLOGY`, `STRESS`, `BOA NOITE!`).
+        /// - `Silkscreen-Regular` em números, percentuais (`%`), durações (`Xh YYm`), badges, cabeçalhos de seção e seletores.
         /// - Textos longos, parágrafos explicativos, chat IA e rótulos muito pequenos permanecem na fonte padrão legível.
         enum AdaptiveRole: Sendable {
-            // Pixelados no `.eightBit`
+            // Silkscreen-Bold no `.eightBit` (apenas títulos grandes de tela e saudação hero)
             case screenTitle          // largeTitle ("Biology", "Stress", "Activity")
             case screenGreeting       // saudação Home (30pt)
-            case sectionTitle         // title2 ("Timeline", valores médios)
-            case sectionHeader        // headline ("Metas Diárias", "Monitor de Saúde", títulos de card)
+
+            // Silkscreen-Regular no `.eightBit` (números, %, durações, badges, seções e seletores abertos/nítidos)
+            case sectionTitle         // title2 ("Timeline", headline de Biology)
+            case sectionHeader        // headline ("Metas Diárias", "Monitor de Saúde", títulos de seção)
             case cardTitle            // 14-17pt bold (títulos de card de insight / PhenoAge / pilares)
-            case dateHeader           // 20pt bold ("8 dez")
-            case heroGiantNumber      // 58pt heavy (Biology "-3.1")
+            case dateHeader           // 20pt bold ("12 dez")
+            case heroGiantNumber      // 58pt heavy (Biology "-3.3")
             case metricHero           // 28pt bold (Bateria "78%", Donut "42")
             case metricValue          // 22-24pt bold (Monitor 2x3, Stress Min/Atual/Pico, Idade Bio)
             case compactMetricValue   // 15-18pt bold (Metas Diárias, resumo Activity)
-            case ringValue            // 20pt bold (Anéis Hero Home "37%")
-            case badge                // badges curtos ("MOCK", "EDITAR", "7 DIAS", "OUTDOOR", "NÍVEL DE ENERGIA")
+            case ringValue            // 20pt bold (Anéis Hero Home "86%", "25%", "97%")
+            case badge                // badges curtos ("MOCK", "EDITAR", "OUTDOOR", "NÍVEL DE ENERGIA")
+            case segmentedControl     // seletores ("7 DIAS", "30 DIAS", "4 SEMANAS")
 
             // SEMPRE legíveis (nunca Silkscreen, mesmo no `.eightBit`)
             case subheadline          // descrições curtas e subtítulos
@@ -1454,43 +1472,47 @@ enum Theme {
                     : Font.system(size: 30, weight: .bold, design: .rounded)
             case .sectionTitle:
                 return isPixel
-                    ? PixelFont.font(size: 18, bold: true, relativeTo: .title2)
+                    ? PixelFont.font(size: 18, bold: false, relativeTo: .title2)
                     : title
             case .sectionHeader:
                 return isPixel
-                    ? PixelFont.font(size: 14, bold: true, relativeTo: .headline)
+                    ? PixelFont.font(size: 14, bold: false, relativeTo: .headline)
                     : headline
             case .cardTitle:
                 return isPixel
-                    ? PixelFont.font(size: 13, bold: true, relativeTo: .headline)
+                    ? PixelFont.font(size: 13.5, bold: false, relativeTo: .headline)
                     : Font.system(size: 15, weight: .bold, design: .rounded)
             case .dateHeader:
                 return isPixel
-                    ? PixelFont.font(size: 16, bold: true, relativeTo: .title3)
+                    ? PixelFont.font(size: 16, bold: false, relativeTo: .title3)
                     : Font.system(size: 20, weight: .bold, design: .rounded)
             case .heroGiantNumber:
                 return isPixel
-                    ? PixelFont.font(size: 42, bold: true, relativeTo: .largeTitle)
+                    ? PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle)
                     : Font.system(size: 58, weight: .heavy, design: .rounded)
             case .metricHero:
                 return isPixel
-                    ? PixelFont.font(size: 22, bold: true, relativeTo: .title)
+                    ? PixelFont.font(size: 24, bold: false, relativeTo: .title)
                     : Font.system(size: 28, weight: .bold, design: .rounded)
             case .metricValue:
                 return isPixel
-                    ? PixelFont.font(size: 17, bold: true, relativeTo: .title2)
+                    ? PixelFont.font(size: 18, bold: false, relativeTo: .title2)
                     : Font.system(size: 22, weight: .bold, design: .rounded)
             case .compactMetricValue:
                 return isPixel
-                    ? PixelFont.font(size: 13, bold: true, relativeTo: .headline)
+                    ? PixelFont.font(size: 13.5, bold: false, relativeTo: .headline)
                     : Font.system(size: 15, weight: .bold, design: .rounded)
             case .ringValue:
                 return isPixel
-                    ? PixelFont.font(size: 15, bold: true, relativeTo: .title3)
+                    ? PixelFont.font(size: 15, bold: false, relativeTo: .title3)
                     : Font.system(size: 20, weight: .bold, design: .rounded)
             case .badge:
                 return isPixel
-                    ? PixelFont.font(size: 10, bold: true, relativeTo: .caption2)
+                    ? PixelFont.font(size: 10.5, bold: false, relativeTo: .caption2)
+                    : captionBold
+            case .segmentedControl:
+                return isPixel
+                    ? PixelFont.font(size: 11.5, bold: false, relativeTo: .caption)
                     : captionBold
             case .subheadline:
                 return subheadline
@@ -1675,8 +1697,33 @@ enum Theme {
 
 // MARK: - Reactive Surface Modifiers (consuming @Environment(\.vitalTheme))
 
+/// Fundo de caixa RPG com sombra dura geométrica (`Rectangle().offset(x:y:)`) atrás do preenchimento sólido.
+/// Nunca usa `.shadow(...)` no container externo, eliminando 100% qualquer vazamento de sombra nos textos internos.
+struct PixelHardShadowBoxBackground: View {
+    let surface: Color
+    let shadowColor: Color
+    var tintOverlay: Color? = nil
+    var offsetX: CGFloat = 3
+    var offsetY: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Rectangle()
+                .fill(shadowColor)
+                .offset(x: offsetX, y: offsetY)
+            Rectangle()
+                .fill(surface)
+            if let tintOverlay {
+                Rectangle()
+                    .fill(tintOverlay)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// Moldura RPG 8-Bit (raio 0, contorno externo `#080A10` 2pt, borda interna `#3E4E78` 1.5pt
-/// e sombra dura deslocada `x: 3, y: 3, radius: 0`) quando `theme.isEightBit == true`.
+/// e sombra dura geométrica `x: 3, y: 3` desenhada exclusivamente atrás da caixa) quando `theme.isEightBit == true`.
 /// Nos temas Claro, Escuro e Mega Escuro mantém o estilo arredondado original intacto.
 struct PixelCardModifier: ViewModifier {
     @Environment(\.vitalTheme) private var theme
@@ -1712,11 +1759,12 @@ struct PixelCardModifier: ViewModifier {
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    Rectangle()
-                        .fill(surface)
-                        .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
-                )
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: surface,
+                        shadowColor: shadow.color
+                    )
+                }
                 .overlay(
                     Rectangle()
                         .inset(by: 2)
@@ -1809,14 +1857,13 @@ private struct VitalTintedCardModifier: ViewModifier {
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    ZStack {
-                        Rectangle()
-                            .fill(theme.surface)
-                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
-                        tint.opacity(0.10)
-                    }
-                )
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: theme.surface,
+                        shadowColor: shadow.color,
+                        tintOverlay: tint.opacity(0.10)
+                    )
+                }
                 .overlay(
                     Rectangle()
                         .inset(by: 2)
@@ -1866,14 +1913,13 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    ZStack {
-                        Rectangle()
-                            .fill(theme.surface)
-                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
-                        tint.opacity(0.08)
-                    }
-                )
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: theme.surface,
+                        shadowColor: shadow.color,
+                        tintOverlay: tint.opacity(0.08)
+                    )
+                }
                 .overlay(
                     Rectangle()
                         .inset(by: 2)

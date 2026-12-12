@@ -33,6 +33,38 @@ enum WatchTheme {
 
         // Check-in Rápido
         static let checkIn: UInt32 = 0x8B5CF6       // roxo-violeta suave
+
+        // Tema 8-Bit (Dark RPG — Watch 42mm)
+        static let eightBitBackground: UInt32 = 0x0C0F1A
+        static let eightBitSurface: UInt32 = 0x171C2E
+        static let eightBitSurfaceElevated: UInt32 = 0x252D44
+        static let eightBitBorder: UInt32 = 0x3E4E78
+        static let eightBitOutline: UInt32 = 0x080A10
+        static let eightBitGreenHP: UInt32 = 0x38E57C
+        static let eightBitGoldXP: UInt32 = 0xFFCC33
+        static let eightBitCyanSleep: UInt32 = 0x48B8FF
+        static let eightBitCoralAlert: UInt32 = 0xFF4D5E
+    }
+
+    // Cores do tema 8-Bit no Watch
+    static let eightBitBackground = Color(hex: Hex.eightBitBackground)
+    static let eightBitSurface = Color(hex: Hex.eightBitSurface)
+    static let eightBitSurfaceElevated = Color(hex: Hex.eightBitSurfaceElevated)
+    static let eightBitBorder = Color(hex: Hex.eightBitBorder)
+    static let eightBitOutline = Color(hex: Hex.eightBitOutline)
+
+    /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
+    static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
+        .custom("Silkscreen-Regular", size: size, relativeTo: textStyle)
+    }
+
+    static func batteryColor(for level: Int, isEightBit: Bool) -> Color {
+        guard isEightBit else { return batteryColor(for: level) }
+        switch level {
+        case 70...: return Color(hex: Hex.eightBitGreenHP)
+        case 40..<70: return Color(hex: Hex.eightBitGoldXP)
+        default: return Color(hex: Hex.eightBitCoralAlert)
+        }
     }
 
     // Cores base e hierarquia tipográfica
@@ -275,78 +307,215 @@ enum WatchTheme {
     }
 }
 
+private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    var watchEightBitTheme: Bool {
+        get { self[WatchEightBitThemeEnvironmentKey.self] }
+        set { self[WatchEightBitThemeEnvironmentKey.self] = newValue }
+    }
+}
+
 /// Fundo OLED com brilho ambiente sutil saindo do topo na cor semântica da tela
 /// (`topOpacity` no topo → `#000000` puro na base), aplicado via `.containerBackground(for: .navigation)`.
+/// No tema 8-Bit usa fundo sólido `#0C0F1A` sem gradiente suave.
 struct WatchAmbientBackground: View {
+    @Environment(\.watchEightBitTheme) private var isEightBit
+
     let accent: Color
     var secondary: Color? = nil
     var topOpacity: Double = 0.24
 
     var body: some View {
-        ZStack {
-            WatchTheme.background
-            LinearGradient(
-                stops: [
-                    .init(color: accent.opacity(topOpacity), location: 0.0),
-                    .init(color: (secondary ?? accent).opacity(topOpacity * 0.40), location: 0.42),
-                    .init(color: WatchTheme.background, location: 0.86)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            RadialGradient(
-                stops: [
-                    .init(color: accent.opacity(topOpacity * 0.82), location: 0.0),
-                    .init(color: .clear, location: 0.72)
-                ],
-                center: UnitPoint(x: 0.5, y: 0.04),
-                startRadius: 4,
-                endRadius: 150
-            )
+        if isEightBit {
+            WatchTheme.eightBitBackground
+                .ignoresSafeArea()
+        } else {
+            ZStack {
+                WatchTheme.background
+                LinearGradient(
+                    stops: [
+                        .init(color: accent.opacity(topOpacity), location: 0.0),
+                        .init(color: (secondary ?? accent).opacity(topOpacity * 0.40), location: 0.42),
+                        .init(color: WatchTheme.background, location: 0.86)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                RadialGradient(
+                    stops: [
+                        .init(color: accent.opacity(topOpacity * 0.82), location: 0.0),
+                        .init(color: .clear, location: 0.72)
+                    ],
+                    center: UnitPoint(x: 0.5, y: 0.04),
+                    startRadius: 4,
+                    endRadius: 150
+                )
+            }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
     }
 }
 
 /// Modificador de cartão translúcido (Glass Card) com borda especular fina de 0.75pt e cantos contínuos de 16pt.
+/// No tema 8-Bit aplica raio `0` e borda sólida `2pt` (`#3E4E78`).
 struct WatchGlassSurface: ViewModifier {
+    @Environment(\.watchEightBitTheme) private var isEightBit
+
     var tint: Color? = nil
     var cornerRadius: CGFloat = WatchTheme.Radius.card
     var isSelected: Bool = false
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        content
-            .background {
-                ZStack {
-                    shape.fill(
+        if isEightBit {
+            content
+                .background {
+                    ZStack {
+                        Rectangle().fill(WatchTheme.eightBitSurface)
+                        if let tint {
+                            Rectangle().fill(tint.opacity(isSelected ? 0.20 : 0.08))
+                        }
+                    }
+                }
+                .overlay {
+                    Rectangle()
+                        .strokeBorder(
+                            isSelected ? (tint ?? WatchTheme.eightBitBorder) : WatchTheme.eightBitBorder,
+                            lineWidth: 2
+                        )
+                }
+        } else {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            content
+                .background {
+                    ZStack {
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    WatchTheme.glassHighlight,
+                                    WatchTheme.glassFill
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        if let tint {
+                            shape.fill(tint.opacity(isSelected ? 0.24 : 0.10))
+                        }
+                    }
+                }
+                .overlay {
+                    shape.strokeBorder(
                         LinearGradient(
                             colors: [
-                                WatchTheme.glassHighlight,
-                                WatchTheme.glassFill
+                                isSelected ? (tint ?? WatchTheme.glassStrokeTop).opacity(0.85) : WatchTheme.glassStrokeTop,
+                                isSelected ? (tint ?? WatchTheme.glassStroke).opacity(0.35) : WatchTheme.glassStroke
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
-                        )
+                        ),
+                        lineWidth: isSelected ? 1.15 : WatchTheme.glassStrokeWidth
                     )
-                    if let tint {
-                        shape.fill(tint.opacity(isSelected ? 0.24 : 0.10))
-                    }
                 }
-            }
-            .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            isSelected ? (tint ?? WatchTheme.glassStrokeTop).opacity(0.85) : WatchTheme.glassStrokeTop,
-                            isSelected ? (tint ?? WatchTheme.glassStroke).opacity(0.35) : WatchTheme.glassStroke
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: isSelected ? 1.15 : WatchTheme.glassStrokeWidth
+        }
+    }
+}
+
+// MARK: - Medidores em Blocos HP para o Apple Watch 42mm (Tema 8-Bit)
+
+/// Arco aberto de `270°` da Bateria Corporal segmentado em 16 blocos HP discretos (otimizado para 42mm).
+struct WatchPixelHPBatteryArcView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 12
+    var segmentCount: Int = 16
+
+    private var filledCount: Int {
+        let clamped = min(max(progress, 0.0), 1.0)
+        guard clamped > 0 else { return 0 }
+        return max(1, min(segmentCount, Int((clamped * Double(segmentCount)).rounded())))
+    }
+
+    var body: some View {
+        let lit = filledCount
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let outerR = side / 2 - 1
+            let innerR = max(4, outerR - thickness)
+            let startBase = 135.0
+            let sweep = 270.0
+            let stepDeg = sweep / Double(segmentCount)
+            let gapDeg = 3.6
+            let spanDeg = max(2.0, stepDeg - gapDeg)
+
+            for idx in 0..<segmentCount {
+                let a1 = (startBase + Double(idx) * stepDeg + gapDeg / 2.0) * .pi / 180.0
+                let a2 = a1 + spanDeg * .pi / 180.0
+                var path = Path()
+                path.move(to: CGPoint(x: center.x + cos(a1) * innerR, y: center.y + sin(a1) * innerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a1) * outerR, y: center.y + sin(a1) * outerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a2) * outerR, y: center.y + sin(a2) * outerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a2) * innerR, y: center.y + sin(a2) * innerR))
+                path.closeSubpath()
+
+                context.fill(path, with: .color(idx < lit ? activeColor : WatchTheme.eightBitSurfaceElevated))
+                context.stroke(
+                    path,
+                    with: .color(WatchTheme.eightBitOutline),
+                    style: StrokeStyle(lineWidth: 1.0, lineJoin: .miter)
                 )
             }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Anel fechado de `360°` segmentado em 12 blocos HP discretos para os mini-anéis do Watch 42mm.
+struct WatchPixelHPRingView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 6
+    var segmentCount: Int = 12
+
+    private var filledCount: Int {
+        let clamped = min(max(progress, 0.0), 1.0)
+        guard clamped > 0 else { return 0 }
+        return max(1, min(segmentCount, Int((clamped * Double(segmentCount)).rounded())))
+    }
+
+    var body: some View {
+        let lit = filledCount
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let outerR = side / 2 - 0.8
+            let innerR = max(2, outerR - thickness)
+            let stepDeg = 360.0 / Double(segmentCount)
+            let gapDeg = 6.5
+            let spanDeg = max(2.0, stepDeg - gapDeg)
+
+            for idx in 0..<segmentCount {
+                let a1 = (-90.0 + Double(idx) * stepDeg + gapDeg / 2.0) * .pi / 180.0
+                let a2 = a1 + spanDeg * .pi / 180.0
+                var path = Path()
+                path.move(to: CGPoint(x: center.x + cos(a1) * innerR, y: center.y + sin(a1) * innerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a1) * outerR, y: center.y + sin(a1) * outerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a2) * outerR, y: center.y + sin(a2) * outerR))
+                path.addLine(to: CGPoint(x: center.x + cos(a2) * innerR, y: center.y + sin(a2) * innerR))
+                path.closeSubpath()
+
+                context.fill(path, with: .color(idx < lit ? activeColor : WatchTheme.eightBitSurfaceElevated))
+                context.stroke(
+                    path,
+                    with: .color(WatchTheme.eightBitOutline),
+                    style: StrokeStyle(lineWidth: 0.8, lineJoin: .miter)
+                )
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

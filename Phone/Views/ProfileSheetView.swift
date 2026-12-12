@@ -132,6 +132,34 @@ struct ProfileSheetView: View {
                     themeOptionButton(mode)
                 }
             }
+
+            if appState.selectedTheme == .eightBit {
+                Toggle(isOn: $appState.eightBitSoundEnabled) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("Sons 8-Bit")
+                            .font(Theme.Typography.subheadline)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(theme.textPrimary)
+                        Text("Efeitos chiptune curtos nas ações principais. Respeita o modo silencioso e não pausa sua música.")
+                            .font(Theme.Typography.caption)
+                            .foregroundStyle(theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(theme.accent)
+                .onChange(of: appState.eightBitSoundEnabled) { _, newValue in
+                    if newValue {
+                        appState.playEightBitSound(.confirm)
+                    }
+                }
+                .padding(Theme.Spacing.sm)
+                .background(theme.surfaceElevated)
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+            }
         }
         .vitalCard()
     }
@@ -145,6 +173,9 @@ struct ProfileSheetView: View {
 
         return Button {
             appState.selectedTheme = mode
+            if mode == .eightBit {
+                appState.playEightBitSound(.confirm)
+            }
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 // Mini-prévia fiel da paleta de fundo, card e métricas vibrantes do tema
@@ -200,7 +231,7 @@ struct ProfileSheetView: View {
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(mode.title)
-                        .font(mode.isEightBit ? PixelFont.font(size: 11, bold: true, relativeTo: .caption2) : Theme.Typography.captionBold)
+                        .font(mode.isEightBit ? PixelFont.font(size: 11, bold: false, relativeTo: .caption2) : Theme.Typography.captionBold)
                         .foregroundStyle(isSelected ? theme.accent : theme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)

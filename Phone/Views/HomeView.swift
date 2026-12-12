@@ -286,18 +286,16 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack(alignment: .center, spacing: 8) {
                     if theme.isEightBit {
-                        PixelSpriteView(.stateMascot, size: 36)
-                    }
-
-                    HStack(spacing: 6) {
-                        ThemedIcon(
-                            sfSymbol: "sparkles",
-                            pixelAsset: .iconAI,
-                            size: 16,
-                            sfSize: 12,
-                            weight: .semibold
-                        )
-                        .foregroundStyle(theme.chatAccent)
+                        PixelSpriteView(.stateMascot, size: 38)
+                        Text(insight.title)
+                            .vitalFont(.cardTitle)
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    } else {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(theme.chatAccent)
 
                         Text(insight.title)
                             .vitalFont(.cardTitle)
@@ -548,31 +546,42 @@ struct HomeView: View {
         } label: {
             HStack(alignment: .center, spacing: 10) {
                 ZStack {
-                    Circle()
-                        .stroke(theme.ringTrack, lineWidth: 3.5)
+                    if theme.isEightBit {
+                        PixelSegmentedRingView(
+                            progress: clamped,
+                            activeColor: item.tint,
+                            segmentCount: 12,
+                            thickness: 4,
+                            gapDegrees: 7.5,
+                            outlineWidth: 0.75
+                        )
+                    } else {
+                        Circle()
+                            .stroke(theme.ringTrack, lineWidth: 3.5)
 
-                    Circle()
-                        .trim(from: 0, to: clamped)
-                        .stroke(
-                            item.tint,
-                            style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(
-                            reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
-                            value: clamped
-                        )
+                        Circle()
+                            .trim(from: 0, to: clamped)
+                            .stroke(
+                                item.tint,
+                                style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .animation(
+                                reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
+                                value: clamped
+                            )
+                    }
 
                     ThemedIcon(
                         sfSymbol: item.icon,
                         pixelAsset: item.pixelAsset,
-                        size: 18,
+                        size: 16,
                         sfSize: 11,
                         weight: .bold
                     )
                     .foregroundStyle(item.tint)
                 }
-                .frame(width: 32, height: 32)
+                .frame(width: 34, height: 34)
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
@@ -846,20 +855,33 @@ struct HomeHeroRingTile: View {
         Button(action: action) {
             VStack(spacing: Theme.Spacing.xs) {
                 ZStack {
-                    // Moldura circular elevada limpa (ou caixa RPG no tema .eightBit)
+                    // Moldura circular elevada limpa (ou caixa RPG com medidor em 16 blocos HP no tema .eightBit)
                     if theme.isEightBit {
-                        Rectangle()
-                            .fill(theme.surface)
-                            .overlay(
-                                Rectangle()
-                                    .inset(by: 2)
-                                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
-                            )
-                            .overlay(
-                                Rectangle()
-                                    .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                            )
-                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+                        PixelHardShadowBoxBackground(
+                            surface: theme.surface,
+                            shadowColor: shadow.color
+                        )
+                        .overlay(
+                            Rectangle()
+                                .inset(by: 2)
+                                .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                        )
+                        .overlay(
+                            Rectangle()
+                                .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        )
+
+                        PixelSegmentedRingView(
+                            progress: valuePercent != nil ? progress : nil,
+                            activeColor: gradientColors.first ?? theme.accent,
+                            emptyColor: theme.surfaceElevated,
+                            outlineColor: theme.pixelOuterBorder,
+                            segmentCount: 16,
+                            thickness: 8.5,
+                            gapDegrees: 5.5,
+                            outlineWidth: 1.0
+                        )
+                        .padding(14)
                     } else {
                         Circle()
                             .fill(theme.surface)
@@ -868,35 +890,35 @@ struct HomeHeroRingTile: View {
                                     .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
                             )
                             .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                    }
 
-                    // Trilha sutil do anel
-                    Circle()
-                        .stroke(theme.ringTrack, lineWidth: 9)
-                        .padding(10)
-
-                    // Arco gradiente suave (cor sólida vibrante no .eightBit)
-                    if valuePercent != nil {
+                        // Trilha sutil do anel
                         Circle()
-                            .trim(from: 0, to: progress)
-                            .stroke(
-                                AngularGradient(
-                                    gradient: Gradient(colors: gradientColors + [gradientColors.first ?? theme.accent]),
-                                    center: .center,
-                                    startAngle: .degrees(0),
-                                    endAngle: .degrees(360)
-                                ),
-                                style: StrokeStyle(lineWidth: 9, lineCap: .round)
-                            )
-                            .rotationEffect(.degrees(-90))
+                            .stroke(theme.ringTrack, lineWidth: 9)
                             .padding(10)
-                            .animation(
-                                reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
-                                value: progress
-                            )
+
+                        // Arco gradiente suave
+                        if valuePercent != nil {
+                            Circle()
+                                .trim(from: 0, to: progress)
+                                .stroke(
+                                    AngularGradient(
+                                        gradient: Gradient(colors: gradientColors + [gradientColors.first ?? theme.accent]),
+                                        center: .center,
+                                        startAngle: .degrees(0),
+                                        endAngle: .degrees(360)
+                                    ),
+                                    style: StrokeStyle(lineWidth: 9, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .padding(10)
+                                .animation(
+                                    reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
+                                    value: progress
+                                )
+                        }
                     }
 
-                    // Percentual central em negrito .monospacedDigit()
+                    // Percentual central em negrito .monospacedDigit() (Silkscreen-Regular no .eightBit)
                     Text(displayValue)
                         .vitalFont(.ringValue)
                         .foregroundStyle(theme.textPrimary)
@@ -904,6 +926,7 @@ struct HomeHeroRingTile: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                         .contentTransition(.numericText())
+                        .padding(.horizontal, theme.isEightBit ? 18 : 14)
                 }
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 108)
@@ -1299,6 +1322,17 @@ struct VerticalRangeIndicatorView: View {
     let tint: Color
 
     var body: some View {
+        if theme.isEightBit {
+            PixelVerticalRangeBarView(
+                normalizedPosition: normalizedPosition,
+                tint: tint
+            )
+        } else {
+            classicBody
+        }
+    }
+
+    private var classicBody: some View {
         let width: CGFloat = 18
         let height: CGFloat = 76
         let bandWidth: CGFloat = 10

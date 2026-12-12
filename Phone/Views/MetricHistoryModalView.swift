@@ -243,7 +243,7 @@ struct MetricHistoryModalView: View {
                                 ? (val >= 0.5 ? theme.batteryHigh : theme.historyBarMuted)
                                 : (metGoal ? theme.batteryHigh : metricAccentColor)
                         )
-                        .cornerRadius(Theme.Radius.sm)
+                        .cornerRadius(theme.isEightBit ? 0 : Theme.Radius.sm)
                     }
                 }
             } else {
@@ -255,27 +255,41 @@ struct MetricHistoryModalView: View {
                                 y: .value("Valor", val),
                                 series: .value("Segmento", segIndex)
                             )
-                            .interpolationMethod(.monotone)
+                            .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
                             .lineStyle(
                                 StrokeStyle(
                                     lineWidth: Theme.Sizes.chartLineWidth,
-                                    lineCap: .round,
-                                    lineJoin: .round
+                                    lineCap: theme.isEightBit ? .square : .round,
+                                    lineJoin: theme.isEightBit ? .miter : .round
                                 )
                             )
                             .foregroundStyle(metricAccentColor)
 
                             if showPoints || segment.count == 1 {
-                                PointMark(
-                                    x: .value("Data", point.date, unit: .day),
-                                    y: .value("Valor", val)
-                                )
-                                .symbolSize(
-                                    series.range == .days7
-                                        ? Theme.Sizes.historyPointSymbolSize
-                                        : Theme.Sizes.historyDensePointSymbolSize
-                                )
-                                .foregroundStyle(metricAccentColor)
+                                if theme.isEightBit {
+                                    PointMark(
+                                        x: .value("Data", point.date, unit: .day),
+                                        y: .value("Valor", val)
+                                    )
+                                    .symbol {
+                                        let side: CGFloat = series.range == .days7 ? 7 : 5
+                                        Rectangle()
+                                            .fill(metricAccentColor)
+                                            .frame(width: side, height: side)
+                                            .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1))
+                                    }
+                                } else {
+                                    PointMark(
+                                        x: .value("Data", point.date, unit: .day),
+                                        y: .value("Valor", val)
+                                    )
+                                    .symbolSize(
+                                        series.range == .days7
+                                            ? Theme.Sizes.historyPointSymbolSize
+                                            : Theme.Sizes.historyDensePointSymbolSize
+                                    )
+                                    .foregroundStyle(metricAccentColor)
+                                }
                             }
                         }
                     }
@@ -293,12 +307,25 @@ struct MetricHistoryModalView: View {
                     .foregroundStyle(theme.chartSelectionLine)
 
                 if let val = pt.value {
-                    PointMark(
-                        x: .value("Selecionado", pt.date, unit: .day),
-                        y: .value("Valor", val)
-                    )
-                    .symbolSize(Theme.Sizes.chartPointSymbolSize)
-                    .foregroundStyle(metricAccentColor)
+                    if theme.isEightBit {
+                        PointMark(
+                            x: .value("Selecionado", pt.date, unit: .day),
+                            y: .value("Valor", val)
+                        )
+                        .symbol {
+                            Rectangle()
+                                .fill(metricAccentColor)
+                                .frame(width: 9, height: 9)
+                                .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
+                        }
+                    } else {
+                        PointMark(
+                            x: .value("Selecionado", pt.date, unit: .day),
+                            y: .value("Valor", val)
+                        )
+                        .symbolSize(Theme.Sizes.chartPointSymbolSize)
+                        .foregroundStyle(metricAccentColor)
+                    }
                 }
             }
         }
@@ -309,7 +336,12 @@ struct MetricHistoryModalView: View {
         }
         .chartXAxis {
             AxisMarks(values: xAxisDates) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                AxisGridLine(
+                    stroke: StrokeStyle(
+                        lineWidth: Theme.Sizes.borderWidth,
+                        dash: theme.isEightBit ? [2, 3] : []
+                    )
+                )
                     .foregroundStyle(theme.chartGridLine)
                 if let date = value.as(Date.self) {
                     AxisValueLabel(centered: true) {
@@ -324,7 +356,12 @@ struct MetricHistoryModalView: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                AxisGridLine(
+                    stroke: StrokeStyle(
+                        lineWidth: Theme.Sizes.borderWidth,
+                        dash: theme.isEightBit ? [2, 3] : []
+                    )
+                )
                     .foregroundStyle(theme.chartGridLine)
                 if let num = value.as(Double.self) {
                     AxisValueLabel {

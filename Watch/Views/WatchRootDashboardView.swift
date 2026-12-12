@@ -19,6 +19,7 @@ enum WatchDestination: Hashable {
 /// 4. Seção 3 — "Monitor de Saúde" (grade 2 colunas interativa com drill-down para histórico 14d).
 struct WatchRootDashboardView: View {
     @EnvironmentObject private var sync: WatchSyncManager
+    @Environment(\.watchEightBitTheme) private var isEightBit
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var navPath: [WatchDestination]
@@ -302,27 +303,40 @@ struct WatchRootDashboardView: View {
         let clamped = max(0, min(1, progress))
         return VStack(spacing: 4) {
             ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(0.13), lineWidth: lineWidth)
-
-                if clamped > 0 {
+                if isEightBit {
+                    WatchPixelHPRingView(
+                        progress: clamped,
+                        activeColor: accent,
+                        thickness: lineWidth,
+                        segmentCount: 12
+                    )
+                } else {
                     Circle()
-                        .trim(from: 0, to: max(0.03, clamped))
-                        .stroke(
-                            gradient,
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .shadow(color: accent.opacity(isPrimary ? 0.35 : 0.22), radius: isPrimary ? 5 : 3)
+                        .stroke(Color.white.opacity(0.13), lineWidth: lineWidth)
+
+                    if clamped > 0 {
+                        Circle()
+                            .trim(from: 0, to: max(0.03, clamped))
+                            .stroke(
+                                gradient,
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .shadow(color: accent.opacity(isPrimary ? 0.35 : 0.22), radius: isPrimary ? 5 : 3)
+                    }
                 }
 
                 Text(valueText)
-                    .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                    .font(
+                        isEightBit
+                            ? WatchTheme.pixelNumberFont(size: isPrimary ? 15 : 11.5, relativeTo: .headline)
+                            : .system(size: fontSize, weight: .bold, design: .rounded)
+                    )
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(WatchTheme.textPrimary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.65)
             }
             .frame(width: diameter, height: diameter)
 
@@ -344,8 +358,8 @@ struct WatchRootDashboardView: View {
     // MARK: - Seção 2: Cartão Unificado "Stress & Energia"
 
     private func stressEnergyCard(_ s: WatchSyncSnapshot) -> some View {
-        let batteryColor = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.textSecondary
-        let shape = RoundedRectangle(cornerRadius: WatchTheme.Radius.heroCard, style: .continuous)
+        let batteryColor = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, isEightBit: isEightBit) : WatchTheme.textSecondary
+        let shape = RoundedRectangle(cornerRadius: isEightBit ? 0 : WatchTheme.Radius.heroCard, style: .continuous)
 
         return NavigationLink(value: WatchDestination.stressDetail) {
             VStack(spacing: 9) {
@@ -374,8 +388,8 @@ struct WatchRootDashboardView: View {
                 }
 
                 Rectangle()
-                    .fill(Color.white.opacity(0.08))
-                    .frame(height: 0.5)
+                    .fill(isEightBit ? WatchTheme.eightBitBorder : Color.white.opacity(0.08))
+                    .frame(height: isEightBit ? 1 : 0.5)
 
                 // Metade inferior: Barra de Energia / Bateria com 16 barrinhas segmentadas
                 HStack(spacing: 5) {
@@ -389,7 +403,11 @@ struct WatchRootDashboardView: View {
                     )
 
                     Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(
+                            isEightBit
+                                ? WatchTheme.pixelNumberFont(size: 11.5, relativeTo: .footnote)
+                                : .system(size: 13, weight: .bold, design: .rounded)
+                        )
                         .monospacedDigit()
                         .foregroundStyle(WatchTheme.textPrimary)
                         .lineLimit(1)
@@ -398,8 +416,8 @@ struct WatchRootDashboardView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
-            .background(shape.fill(Color.white.opacity(0.07)))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+            .background(shape.fill(isEightBit ? WatchTheme.eightBitSurface : Color.white.opacity(0.07)))
+            .overlay(shape.strokeBorder(isEightBit ? WatchTheme.eightBitBorder : Color.white.opacity(0.11), lineWidth: isEightBit ? 2 : 0.75))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -435,10 +453,18 @@ struct WatchRootDashboardView: View {
 
         return HStack(spacing: 2) {
             ForEach(0..<totalSegments, id: \.self) { index in
-                Capsule(style: .continuous)
-                    .fill(index < filledCount ? tint : Color.white.opacity(0.14))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 11)
+                if isEightBit {
+                    Rectangle()
+                        .fill(index < filledCount ? tint : WatchTheme.eightBitSurfaceElevated)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 11)
+                        .overlay(Rectangle().strokeBorder(WatchTheme.eightBitOutline, lineWidth: 0.75))
+                } else {
+                    Capsule(style: .continuous)
+                        .fill(index < filledCount ? tint : Color.white.opacity(0.14))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 11)
+                }
             }
         }
     }
@@ -583,7 +609,7 @@ struct WatchRootDashboardView: View {
         value: String,
         unit: String?
     ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: isEightBit ? 0 : 14, style: .continuous)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .center, spacing: 4) {
                 Image(systemName: icon)
@@ -591,10 +617,10 @@ struct WatchRootDashboardView: View {
                     .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(iconTint)
                 Spacer(minLength: 2)
-                Circle()
+                RoundedRectangle(cornerRadius: isEightBit ? 0 : 99, style: .continuous)
                     .fill(dotColor)
                     .frame(width: 7, height: 7)
-                    .shadow(color: dotColor.opacity(0.45), radius: 2.5)
+                    .shadow(color: isEightBit ? .clear : dotColor.opacity(0.45), radius: 2.5)
             }
 
             VStack(alignment: .leading, spacing: 1) {
@@ -606,11 +632,15 @@ struct WatchRootDashboardView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text(value)
-                        .font(.system(.callout, design: .rounded).weight(.bold))
+                        .font(
+                            isEightBit
+                                ? WatchTheme.pixelNumberFont(size: 13, relativeTo: .callout)
+                                : .system(.callout, design: .rounded).weight(.bold)
+                        )
                         .monospacedDigit()
                         .foregroundStyle(WatchTheme.textPrimary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.72)
                     if let unit {
                         Text(unit)
                             .font(.system(size: 10, weight: .medium))
@@ -624,8 +654,8 @@ struct WatchRootDashboardView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+        .background(shape.fill(isEightBit ? WatchTheme.eightBitSurface : Color.white.opacity(0.07)))
+        .overlay(shape.strokeBorder(isEightBit ? WatchTheme.eightBitBorder : Color.white.opacity(0.11), lineWidth: isEightBit ? 2 : 0.75))
         .contentShape(shape)
         .accessibilityElement(children: .combine)
     }

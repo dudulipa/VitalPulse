@@ -836,15 +836,21 @@ struct WorkoutDetailView: View {
                     yStart: .value("Base", minVal),
                     yEnd: .value("FC", point.bpm)
                 )
-                .interpolationMethod(.catmullRom)
+                .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
                 .foregroundStyle(theme.hrCurveAreaGradient())
 
                 LineMark(
                     x: .value("Minuto", point.minute),
                     y: .value("FC", point.bpm)
                 )
-                .interpolationMethod(.catmullRom)
-                .lineStyle(StrokeStyle(lineWidth: Theme.Sizes.chartLineWidth, lineCap: .round, lineJoin: .round))
+                .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
+                .lineStyle(
+                    StrokeStyle(
+                        lineWidth: Theme.Sizes.chartLineWidth,
+                        lineCap: theme.isEightBit ? .square : .round,
+                        lineJoin: theme.isEightBit ? .miter : .round
+                    )
+                )
                 .foregroundStyle(theme.hrCurveLine)
             }
         }
@@ -855,7 +861,12 @@ struct WorkoutDetailView: View {
         }
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                AxisGridLine(
+                    stroke: StrokeStyle(
+                        lineWidth: Theme.Sizes.borderWidth,
+                        dash: theme.isEightBit ? [2, 3] : []
+                    )
+                )
                     .foregroundStyle(theme.chartGridLine)
                 AxisValueLabel {
                     if let minDouble = value.as(Double.self) {
@@ -870,7 +881,12 @@ struct WorkoutDetailView: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                AxisGridLine(
+                    stroke: StrokeStyle(
+                        lineWidth: Theme.Sizes.borderWidth,
+                        dash: theme.isEightBit ? [2, 3] : []
+                    )
+                )
                     .foregroundStyle(theme.chartGridLine)
                 AxisValueLabel {
                     if let bpmDouble = value.as(Double.self) {

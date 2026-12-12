@@ -503,12 +503,26 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         return (value * factor).rounded() / factor
     }
 
+    var isEightBitTheme: Bool {
+        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return false
+        }
+        return raw == "eightbit" || raw == "8-bit" || raw == "8bit"
+    }
+
     /// Atualiza apenas o estado resumido do check-in (Tags + Hooper) sem recalcular métricas.
     func applyingJournal(_ entry: DailyJournalEntry?) -> WatchSyncSnapshot {
         var copy = self
         copy.selectedTagIDs = entry?.selectedTagIDs ?? []
         copy.hooperCheckIn = (entry?.hooperCheckIn?.isEmpty ?? true) ? nil : entry?.hooperCheckIn
         copy.journalUpdatedAt = entry?.updatedAt
+        return copy
+    }
+
+    /// Atualiza apenas o tema sincronizado (`themeAccentModeRaw`) sem recalcular métricas.
+    func applyingTheme(_ themeAccentModeRaw: String?) -> WatchSyncSnapshot {
+        var copy = self
+        copy.themeAccentModeRaw = themeAccentModeRaw
         return copy
     }
 }
@@ -1230,8 +1244,16 @@ enum WatchMockEdgeState: String, CaseIterable, Sendable {
 
 extension WatchSyncSnapshot {
     /// Variante de borda do mock (`nil` em `.waiting`: nenhum snapshot ainda).
-    static func mockSample(for date: Date, edgeState: WatchMockEdgeState, calendar: Calendar = .current) -> WatchSyncSnapshot? {
+    static func mockSample(
+        for date: Date,
+        edgeState: WatchMockEdgeState,
+        themeAccentModeRaw: String? = nil,
+        calendar: Calendar = .current
+    ) -> WatchSyncSnapshot? {
         var sample = mockSample(for: date, calendar: calendar)
+        if let themeAccentModeRaw {
+            sample.themeAccentModeRaw = themeAccentModeRaw
+        }
         switch edgeState {
         case .standard, .disconnected:
             return sample

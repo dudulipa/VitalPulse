@@ -125,6 +125,11 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             .appendingPathComponent("watch-last-snapshot.json")
     }
 
+    /// `true` quando o iPhone sincronizou o tema 8-Bit (ou `-appTheme eightBit` em `-useMockData`).
+    var isEightBitTheme: Bool {
+        snapshot?.isEightBitTheme ?? false
+    }
+
     /// Mostra o selo de iPhone fora de alcance (real ou simulado em `-watchMockEdgeState disconnected`).
     var isPhoneOffline: Bool {
         if isMockMode { return mockEdgeState == .disconnected }
@@ -151,7 +156,12 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
         if isMockMode {
             // Screenshots determinísticos do CI: zero dados reais, zero WCSession.
-            snapshot = WatchSyncSnapshot.mockSample(for: now, edgeState: mockEdgeState)
+            let mockThemeRaw = Self.parseMockTheme(from: arguments)
+            snapshot = WatchSyncSnapshot.mockSample(
+                for: now,
+                edgeState: mockEdgeState,
+                themeAccentModeRaw: mockThemeRaw
+            )
             lastSyncedAt = snapshot == nil
                 ? nil
                 : now.addingTimeInterval(-Double(mockEdgeState.mockMinutesSinceSync) * 60)
@@ -169,6 +179,14 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         if activateSession {
             activateSessionIfPossible()
         }
+    }
+
+    nonisolated static func parseMockTheme(from arguments: [String]) -> String? {
+        guard let flagIndex = arguments.firstIndex(of: "-appTheme") else { return nil }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return nil }
+        let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines)
+        return raw.isEmpty ? nil : raw
     }
 
     nonisolated static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {

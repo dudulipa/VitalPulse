@@ -83,11 +83,12 @@ private struct VitalOuterSectionModifier: ViewModifier {
             content
                 .padding(padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    Rectangle()
-                        .fill(theme.outerSectionSurface)
-                        .shadow(color: theme.cardShadow.color, radius: 0, x: 3, y: 3)
-                )
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: theme.outerSectionSurface,
+                        shadowColor: theme.cardShadow.color
+                    )
+                }
                 .overlay(
                     Rectangle()
                         .inset(by: 2)

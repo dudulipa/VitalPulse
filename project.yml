@@ -115,6 +115,9 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.r7x3n9b5w2.vitalpulse
         WKRunsIndependentlyOfCompanionApp: true
+        UIAppFonts:
+          - Silkscreen-Bold.ttf
+          - Silkscreen-Regular.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.r7x3n9b5w2.vitalpulse.watchkitapp

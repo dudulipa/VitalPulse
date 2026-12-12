@@ -261,20 +261,17 @@ struct StressView: View {
                 ForEach(StressPatternRange.allCases) { option in
                     let isSelected = (option == appState.selectedStressPatternRange)
                     Button {
-                        if reduceMotion {
+                        appState.playEightBitSound(.tap)
+                        withAnimation(theme.standardAnimation(reduceMotion: reduceMotion)) {
                             appState.selectedStressPatternRange = option
-                        } else {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
-                                appState.selectedStressPatternRange = option
-                            }
                         }
                     } label: {
                         Text(option.rawValue)
-                            .vitalFont(.badge)
+                            .vitalFont(.segmentedControl)
                             .foregroundStyle(
                                 isSelected
                                     ? (theme.isEightBit ? theme.onAccent : theme.textPrimary)
-                                    : theme.textSecondary
+                                    : (theme.isEightBit ? theme.textPrimary.opacity(0.86) : theme.textSecondary)
                             )
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Theme.Spacing.xs)
@@ -422,9 +419,9 @@ struct StressView: View {
 
                 PixelLabel(
                     text: zoneText,
-                    size: 9.5,
+                    size: 10,
                     color: color,
-                    bold: true,
+                    bold: !theme.isEightBit,
                     tracking: 0.7,
                     lineLimit: 1,
                     relativeTo: .caption2
@@ -532,7 +529,7 @@ struct StressView: View {
                                             yEnd: .value("Stress", point.value),
                                             series: .value("Segmento", segment.segmentID)
                                         )
-                                        .interpolationMethod(.monotone)
+                                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
                                         .foregroundStyle(theme.stressAreaGradient())
                                     }
 
@@ -541,18 +538,18 @@ struct StressView: View {
                                         y: .value("Stress", point.value),
                                         series: .value("Segmento", segment.segmentID)
                                     )
-                                    .interpolationMethod(.monotone)
+                                    .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
                                     .lineStyle(
                                         segment.isInterpolated
                                             ? StrokeStyle(
                                                 lineWidth: Theme.Sizes.chartLineWidth,
-                                                lineCap: .round,
+                                                lineCap: theme.isEightBit ? .square : .round,
                                                 dash: Theme.Sizes.chartDashPattern
                                             )
                                             : StrokeStyle(
                                                 lineWidth: Theme.Sizes.chartLineWidth,
-                                                lineCap: .round,
-                                                lineJoin: .round
+                                                lineCap: theme.isEightBit ? .square : .round,
+                                                lineJoin: theme.isEightBit ? .miter : .round
                                             )
                                     )
                                     .foregroundStyle(
@@ -576,12 +573,25 @@ struct StressView: View {
 
                                 if let val = slot.value,
                                    let classification = StressAnalyticsEngine.classify(score: val) {
-                                    PointMark(
-                                        x: .value("Selecionado", centerHour),
-                                        y: .value("Stress", val)
-                                    )
-                                    .symbolSize(Theme.Sizes.chartPointSymbolSize)
-                                    .foregroundStyle(theme.moodColor(for: classification.mood))
+                                    if theme.isEightBit {
+                                        PointMark(
+                                            x: .value("Selecionado", centerHour),
+                                            y: .value("Stress", val)
+                                        )
+                                        .symbol {
+                                            Rectangle()
+                                                .fill(theme.moodColor(for: classification.mood))
+                                                .frame(width: 9, height: 9)
+                                                .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
+                                        }
+                                    } else {
+                                        PointMark(
+                                            x: .value("Selecionado", centerHour),
+                                            y: .value("Stress", val)
+                                        )
+                                        .symbolSize(Theme.Sizes.chartPointSymbolSize)
+                                        .foregroundStyle(theme.moodColor(for: classification.mood))
+                                    }
                                 }
                             }
                         }
@@ -590,7 +600,12 @@ struct StressView: View {
                         .chartXSelection(value: $selectedHour)
                         .chartXAxis {
                             AxisMarks(values: [0, 6, 12, 18, 24]) { value in
-                                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                                AxisGridLine(
+                                    stroke: StrokeStyle(
+                                        lineWidth: Theme.Sizes.borderWidth,
+                                        dash: theme.isEightBit ? [2, 3] : []
+                                    )
+                                )
                                     .foregroundStyle(theme.chartGridLine)
                                 if let hour = value.as(Int.self) {
                                     AxisValueLabel {
@@ -603,7 +618,12 @@ struct StressView: View {
                         }
                         .chartYAxis {
                             AxisMarks(position: .leading, values: [0, 33, 66, 100]) { value in
-                                AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Sizes.borderWidth))
+                                AxisGridLine(
+                                    stroke: StrokeStyle(
+                                        lineWidth: Theme.Sizes.borderWidth,
+                                        dash: theme.isEightBit ? [2, 3] : []
+                                    )
+                                )
                                     .foregroundStyle(theme.chartGridLine)
                                 if let level = value.as(Int.self) {
                                     AxisValueLabel {
@@ -837,7 +857,7 @@ struct StressPatternMatrixView: View {
                             text: level.pixelTitle,
                             size: 10.5,
                             color: theme.matrixColor(for: level),
-                            bold: true,
+                            bold: !theme.isEightBit,
                             tracking: 0.9,
                             relativeTo: .caption2
                         )
@@ -1066,7 +1086,7 @@ struct StressLevelsDonutView: View {
                                     text: item.level.pixelTitle,
                                     size: 10.5,
                                     color: color,
-                                    bold: true,
+                                    bold: !theme.isEightBit,
                                     tracking: 0.85,
                                     alignment: .leading,
                                     relativeTo: .caption2
@@ -1092,17 +1112,26 @@ struct StressLevelsDonutView: View {
                         }
                     }
 
-                    // Micro-barra proporcional na base de cada nível
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(theme.ringTrack.opacity(0.65))
-                            Capsule()
-                                .fill(color)
-                                .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * fraction))
+                    // Micro-barra proporcional na base de cada nível (blocos HP no .eightBit)
+                    if theme.isEightBit {
+                        PixelLinearHPBarView(
+                            progress: fraction,
+                            tint: color,
+                            segmentCount: 10,
+                            height: 5
+                        )
+                    } else {
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(theme.ringTrack.opacity(0.65))
+                                Capsule()
+                                    .fill(color)
+                                    .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * fraction))
+                            }
                         }
+                        .frame(height: 4)
                     }
-                    .frame(height: 4)
                 }
                 .padding(.horizontal, 11)
                 .padding(.vertical, 9)

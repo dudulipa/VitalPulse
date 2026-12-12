@@ -159,4 +159,32 @@ final class WatchTargetSmokeTests: XCTestCase {
         XCTAssertEqual(manager.lastSyncedAt, receivedAt)
         XCTAssertLessThan(elapsed, 0.1, "Abertura instantânea (< 100 ms) a partir do cache local")
     }
+
+    // MARK: - Tema 8-Bit no Watch 42mm (Parte 2)
+
+    @MainActor
+    func testEightBitThemeFontsAndMockLaunchOnWatchOS() throws {
+        let watchBundle = Bundle(for: WatchSyncManager.self)
+        let uiAppFonts = watchBundle.object(forInfoDictionaryKey: "UIAppFonts") as? [String] ?? []
+        XCTAssertTrue(uiAppFonts.contains("Silkscreen-Regular.ttf"), "Silkscreen-Regular.ttf ausente em Watch/Info.plist")
+        XCTAssertTrue(uiAppFonts.contains("Silkscreen-Bold.ttf"), "Silkscreen-Bold.ttf ausente em Watch/Info.plist")
+
+        XCTAssertNotNil(watchBundle.url(forResource: "Silkscreen-Regular", withExtension: "ttf"))
+        XCTAssertNotNil(watchBundle.url(forResource: "Silkscreen-Bold", withExtension: "ttf"))
+
+        let cacheURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watch-8bit-\(UUID().uuidString).json")
+        let manager = WatchSyncManager(
+            arguments: ["-useMockData", "-watchScreen", "battery_detail", "-appTheme", "eightBit"],
+            cacheURL: cacheURL,
+            activateSession: false
+        )
+
+        XCTAssertTrue(manager.isEightBitTheme)
+        XCTAssertEqual(manager.initialScreen, .batteryDetail)
+        XCTAssertEqual(manager.snapshot?.themeAccentModeRaw, "eightBit")
+        XCTAssertLessThan(try XCTUnwrap(manager.snapshot?.encodedJSON().count), 32_768)
+        XCTAssertEqual(WatchTheme.Hex.eightBitBackground, 0x0C0F1A)
+        XCTAssertEqual(WatchTheme.Hex.eightBitBorder, 0x3E4E78)
+    }
 }

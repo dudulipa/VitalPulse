@@ -4,6 +4,7 @@ import SwiftUI
 /// Exibe arco aberto 270°, +Carga / -Dreno, Confiança/Calibração, Top 3 Fatores e histórico de 14 dias.
 struct WatchBatteryDetailView: View {
     @EnvironmentObject private var sync: WatchSyncManager
+    @Environment(\.watchEightBitTheme) private var isEightBit
     @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var ringDiameter = WatchTheme.Metric.ringDiameter
     @ScaledMetric(relativeTo: .title) private var ringLineWidth = WatchTheme.Metric.ringLineWidth
@@ -37,7 +38,7 @@ struct WatchBatteryDetailView: View {
 
     @ViewBuilder
     private func content(_ s: WatchSyncSnapshot) -> some View {
-        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.textSecondary
+        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, isEightBit: isEightBit) : WatchTheme.textSecondary
 
         heroGauge(s, accent: accent)
 
@@ -79,28 +80,41 @@ struct WatchBatteryDetailView: View {
         let statusLabel = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
 
         return ZStack {
-            Circle()
-                .trim(from: 0, to: 0.75)
-                .stroke(
-                    WatchTheme.trackFill,
-                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+            if isEightBit {
+                WatchPixelHPBatteryArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: lineWidth,
+                    segmentCount: 16
                 )
-                .rotationEffect(.degrees(135))
-
-            if progress > 0 {
+            } else {
                 Circle()
-                    .trim(from: 0, to: 0.75 * progress)
+                    .trim(from: 0, to: 0.75)
                     .stroke(
-                        WatchTheme.batteryArcGradient(for: s.batteryLevel),
+                        WatchTheme.trackFill,
                         style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                     )
                     .rotationEffect(.degrees(135))
-                    .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
+
+                if progress > 0 {
+                    Circle()
+                        .trim(from: 0, to: 0.75 * progress)
+                        .stroke(
+                            WatchTheme.batteryArcGradient(for: s.batteryLevel),
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(135))
+                        .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
+                }
             }
 
-            VStack(spacing: -2) {
+            VStack(spacing: isEightBit ? 1 : -2) {
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                    .font(.system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded))
+                    .font(
+                        isEightBit
+                            ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
+                            : .system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded)
+                    )
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(WatchTheme.textPrimary)
@@ -113,7 +127,7 @@ struct WatchBatteryDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
-            .padding(.horizontal, lineWidth + 4)
+            .padding(.horizontal, lineWidth + 6)
             .offset(y: -2)
         }
         .frame(width: diameter, height: diameter)
@@ -143,7 +157,11 @@ struct WatchBatteryDetailView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(tint)
             Text(value)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .font(
+                    isEightBit
+                        ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
+                        : .system(.footnote, design: .rounded).weight(.bold)
+                )
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -151,15 +169,23 @@ struct WatchBatteryDetailView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(
-            Capsule(style: .continuous)
-                .fill(WatchTheme.glassFill)
-                .overlay(Capsule(style: .continuous).fill(tint.opacity(0.10)))
-        )
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
-        )
+        .background {
+            if isEightBit {
+                Rectangle().fill(WatchTheme.eightBitSurface)
+            } else {
+                Capsule(style: .continuous)
+                    .fill(WatchTheme.glassFill)
+                    .overlay(Capsule(style: .continuous).fill(tint.opacity(0.10)))
+            }
+        }
+        .overlay {
+            if isEightBit {
+                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else {
+                Capsule(style: .continuous)
+                    .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
+            }
+        }
     }
 
     // MARK: - Confiança & Calibração
@@ -168,7 +194,7 @@ struct WatchBatteryDetailView: View {
         HStack(spacing: WatchTheme.Spacing.xs) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.caption2)
-                .foregroundStyle(WatchTheme.sleep)
+                .foregroundStyle(isEightBit ? Color(hex: WatchTheme.Hex.eightBitCyanSleep) : WatchTheme.sleep)
             Text(s.confidenceBadge)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(WatchTheme.textSecondary)
@@ -176,8 +202,20 @@ struct WatchBatteryDetailView: View {
         }
         .padding(.horizontal, WatchTheme.Spacing.m)
         .padding(.vertical, WatchTheme.Spacing.xs)
-        .background(Capsule(style: .continuous).fill(WatchTheme.glassFill))
-        .overlay(Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth))
+        .background {
+            if isEightBit {
+                Rectangle().fill(WatchTheme.eightBitSurface)
+            } else {
+                Capsule(style: .continuous).fill(WatchTheme.glassFill)
+            }
+        }
+        .overlay {
+            if isEightBit {
+                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else {
+                Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
+            }
+        }
     }
 
     private func calibrationDetailCard(_ s: WatchSyncSnapshot) -> some View {
@@ -244,7 +282,11 @@ struct WatchBatteryDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(c.formattedDelta)
-                .font(.system(.footnote, design: .rounded).weight(.bold))
+                .font(
+                    isEightBit
+                        ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
+                        : .system(.footnote, design: .rounded).weight(.bold)
+                )
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .fixedSize()

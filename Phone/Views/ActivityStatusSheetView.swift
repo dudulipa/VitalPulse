@@ -310,6 +310,7 @@ struct ActivityStatusSheetView: View {
             finalDuration = selectedDuration
         }
         appState.updateActivityStatus(selectedStatus, duration: finalDuration)
+        appState.playEightBitSound(.confirm)
         dismiss()
     }
 }
