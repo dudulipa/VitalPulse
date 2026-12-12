@@ -83,7 +83,11 @@ private struct VitalOuterSectionModifier: ViewModifier {
             content
                 .padding(padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(theme.outerSectionSurface)
+                .background(
+                    Rectangle()
+                        .fill(theme.outerSectionSurface)
+                        .shadow(color: theme.cardShadow.color, radius: 0, x: 3, y: 3)
+                )
                 .overlay(
                     Rectangle()
                         .inset(by: 2)
@@ -95,7 +99,6 @@ private struct VitalOuterSectionModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: theme.cardShadow.color, radius: 0, x: 3, y: 3)
         } else {
             content
                 .padding(padding)

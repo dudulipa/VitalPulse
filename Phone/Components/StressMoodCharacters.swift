@@ -253,22 +253,22 @@ struct StressHeroStageView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
-        .background(
-            pillFill,
-            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-        )
+        .background {
+            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                .fill(pillFill)
+                .shadow(
+                    color: theme.isEightBit ? theme.pixelOuterBorder.opacity(0.95) : (theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14)),
+                    radius: theme.isEightBit ? 0 : 8,
+                    x: theme.isEightBit ? 2 : 0,
+                    y: theme.isEightBit ? 2 : 3
+                )
+        }
         .overlay(
             RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                 .strokeBorder(
                     theme.isEightBit ? color : color.opacity(theme.mode == .light ? 0.34 : 0.38),
                     lineWidth: theme.isEightBit ? 1.5 : 0.85
                 )
-        )
-        .shadow(
-            color: theme.isEightBit ? theme.pixelOuterBorder.opacity(0.95) : (theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14)),
-            radius: theme.isEightBit ? 0 : 8,
-            x: theme.isEightBit ? 2 : 0,
-            y: theme.isEightBit ? 2 : 3
         )
     }
 

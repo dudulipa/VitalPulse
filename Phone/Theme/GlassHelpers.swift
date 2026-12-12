@@ -66,7 +66,11 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
     /// Bloco RPG sólido com borda dupla e sombra dura para controles flutuantes no tema `.eightBit`.
     private func eightBitBlock(_ content: Content) -> some View {
         content
-            .background(theme.surfaceElevated)
+            .background(
+                Rectangle()
+                    .fill(theme.surfaceElevated)
+                    .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 3, y: 3)
+            )
             .overlay(
                 Rectangle()
                     .inset(by: 2)
@@ -78,7 +82,6 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                     .allowsHitTesting(false)
             )
-            .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 3, y: 3)
     }
 
     private func fallbackGlass(_ content: Content) -> some View {
@@ -120,7 +123,11 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                 .padding(.horizontal, Theme.Spacing.sm)
                 .padding(.vertical, 6)
                 .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background(prominent ? theme.accent : theme.surfaceElevated)
+                .background(
+                    Rectangle()
+                        .fill(prominent ? theme.accent : theme.surfaceElevated)
+                        .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 2, y: 2)
+                )
                 .overlay(
                     Rectangle()
                         .inset(by: 1.5)
@@ -135,7 +142,6 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 2, y: 2)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {

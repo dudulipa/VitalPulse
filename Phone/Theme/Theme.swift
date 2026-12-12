@@ -1712,7 +1712,11 @@ struct PixelCardModifier: ViewModifier {
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(surface)
+                .background(
+                    Rectangle()
+                        .fill(surface)
+                        .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+                )
                 .overlay(
                     Rectangle()
                         .inset(by: 2)
@@ -1724,7 +1728,6 @@ struct PixelCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -1808,7 +1811,9 @@ private struct VitalTintedCardModifier: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     ZStack {
-                        theme.surface
+                        Rectangle()
+                            .fill(theme.surface)
+                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
                         tint.opacity(0.10)
                     }
                 )
@@ -1823,7 +1828,6 @@ private struct VitalTintedCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -1864,7 +1868,9 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     ZStack {
-                        theme.surface
+                        Rectangle()
+                            .fill(theme.surface)
+                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
                         tint.opacity(0.08)
                     }
                 )
@@ -1879,7 +1885,6 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
         } else {
             content
                 .padding(.horizontal, horizontalPadding)

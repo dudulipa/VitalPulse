@@ -226,10 +226,21 @@ struct BiologyView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(
-                    selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood),
-                    in: selectorShape
-                )
+                .background {
+                    if theme.isEightBit {
+                        Rectangle()
+                            .fill(isOverview ? theme.surfaceElevated : theme.surface)
+                            .shadow(
+                                color: isOverview ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.6),
+                                radius: 0,
+                                x: 3,
+                                y: 3
+                            )
+                    } else {
+                        selectorShape
+                            .fill(selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood))
+                    }
+                }
                 .overlay {
                     if theme.isEightBit {
                         Rectangle()
@@ -246,10 +257,10 @@ struct BiologyView: View {
                     }
                 }
                 .shadow(
-                    color: isOverview ? theme.cardShadow.color : (theme.isEightBit ? theme.pixelOuterBorder.opacity(0.6) : .clear),
-                    radius: theme.isEightBit ? 0 : (isOverview ? 10 : 0),
-                    x: theme.isEightBit ? 3 : 0,
-                    y: theme.isEightBit ? 3 : (isOverview ? 4 : 0)
+                    color: (!theme.isEightBit && isOverview) ? theme.cardShadow.color : .clear,
+                    radius: (!theme.isEightBit && isOverview) ? 10 : 0,
+                    x: 0,
+                    y: (!theme.isEightBit && isOverview) ? 4 : 0
                 )
                 .contentShape(selectorShape)
             }
@@ -294,10 +305,21 @@ struct BiologyView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity)
-                .background(
-                    selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent),
-                    in: selectorShape
-                )
+                .background {
+                    if theme.isEightBit {
+                        Rectangle()
+                            .fill(isBioAge ? theme.surfaceElevated : theme.surface)
+                            .shadow(
+                                color: isBioAge ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.6),
+                                radius: 0,
+                                x: 3,
+                                y: 3
+                            )
+                    } else {
+                        selectorShape
+                            .fill(selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent))
+                    }
+                }
                 .overlay {
                     if theme.isEightBit {
                         Rectangle()
@@ -314,10 +336,10 @@ struct BiologyView: View {
                     }
                 }
                 .shadow(
-                    color: isBioAge ? theme.cardShadow.color : (theme.isEightBit ? theme.pixelOuterBorder.opacity(0.6) : .clear),
-                    radius: theme.isEightBit ? 0 : (isBioAge ? 10 : 0),
-                    x: theme.isEightBit ? 3 : 0,
-                    y: theme.isEightBit ? 3 : (isBioAge ? 4 : 0)
+                    color: (!theme.isEightBit && isBioAge) ? theme.cardShadow.color : .clear,
+                    radius: (!theme.isEightBit && isBioAge) ? 10 : 0,
+                    x: 0,
+                    y: (!theme.isEightBit && isBioAge) ? 4 : 0
                 )
                 .contentShape(selectorShape)
             }
