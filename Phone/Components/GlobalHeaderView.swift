@@ -31,7 +31,7 @@ struct TopNavigationBarView: View {
 
     private var mockBadge: some View {
         Text("MOCK")
-            .font(Theme.Typography.captionBold)
+            .vitalFont(.badge)
             .foregroundStyle(theme.mockBadgeForeground)
             .lineLimit(1)
             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -39,7 +39,11 @@ struct TopNavigationBarView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(theme.mockBadgeBackground)
-            .clipShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : .clear, lineWidth: theme.isEightBit ? 1.5 : 0)
+            )
             .accessibilityLabel("Modo de dados simulados ativo")
     }
 
@@ -56,14 +60,20 @@ struct TopNavigationBarView: View {
         Button {
             appState.isAssistantSheetPresented = true
         } label: {
-            VitalSymbol("sparkles")
-                .font(Theme.Typography.title)
-                .foregroundStyle(theme.accent)
-                .frame(
-                    width: VitalTheme.Layout.glassControlSize,
-                    height: VitalTheme.Layout.glassControlSize
-                )
-                .vitalGlassCircle(interactive: true)
+            Group {
+                if theme.isEightBit {
+                    PixelSpriteView(.iconAI, size: 22)
+                } else {
+                    VitalSymbol("sparkles")
+                        .font(Theme.Typography.title)
+                        .foregroundStyle(theme.accent)
+                }
+            }
+            .frame(
+                width: VitalTheme.Layout.glassControlSize,
+                height: VitalTheme.Layout.glassControlSize
+            )
+            .vitalGlassCircle(interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Assistente de IA")

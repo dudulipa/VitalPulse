@@ -1,12 +1,13 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 3-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro)
+// MARK: - 4-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit)
 
 enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case light
     case darkGray
     case megaDark
+    case eightBit
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .light: return "Claro"
         case .darkGray: return "Escuro"
         case .megaDark: return "Mega Escuro"
+        case .eightBit: return "8-Bit"
         }
     }
 
@@ -23,6 +25,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .light: return "Branco suave"
         case .darkGray: return "Cinza grafite"
         case .megaDark: return "Preto profundo"
+        case .eightBit: return "Dark RPG"
         }
     }
 
@@ -31,18 +34,23 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .light: return "sun.max.fill"
         case .darkGray: return "circle.lefthalf.filled"
         case .megaDark: return "moon.stars.fill"
+        case .eightBit: return "gamecontroller.fill"
         }
     }
 
     var preferredColorScheme: ColorScheme {
         switch self {
         case .light: return .light
-        case .darkGray, .megaDark: return .dark
+        case .darkGray, .megaDark, .eightBit: return .dark
         }
     }
 
     var isDark: Bool {
         self != .light
+    }
+
+    var isEightBit: Bool {
+        self == .eightBit
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -57,6 +65,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
             return .darkGray
         case "megadark", "mega_dark", "mega-dark", "oled", "amoled":
             return .megaDark
+        case "eightbit", "eight_bit", "eight-bit", "8bit", "8-bit", "8_bit", "pixel", "rpg":
+            return .eightBit
         default:
             return nil
         }
@@ -246,6 +256,17 @@ struct ThemePalette: Equatable, Sendable {
     // Elevation shadow
     let cardShadow: ShadowStyle
 
+    var isEightBit: Bool { mode == .eightBit }
+
+    /// Contorno externo escuro das janelas RPG no tema `.eightBit` (`#080A10`).
+    var pixelOuterBorder: Color { Self.hex(0x080A10) }
+
+    /// Borda interna de destaque das janelas RPG no tema `.eightBit` (`#3E4E78`).
+    var pixelInnerHighlight: Color { Self.hex(0x3E4E78) }
+
+    /// Acento violeta sólido do tema `.eightBit` (`#A578FF`).
+    var pixelBiologyViolet: Color { Self.hex(0xA578FF) }
+
     private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
         let r = Double((value >> 16) & 0xFF) / 255.0
         let g = Double((value >> 8) & 0xFF) / 255.0
@@ -258,6 +279,7 @@ struct ThemePalette: Equatable, Sendable {
         case .light: return .light
         case .darkGray: return .darkGray
         case .megaDark: return .megaDark
+        case .eightBit: return .eightBit
         }
     }
 
@@ -729,6 +751,162 @@ struct ThemePalette: Equatable, Sendable {
         )
     )
 
+    // MARK: - 4. 8-Bit (Dark RPG / SNES)
+
+    static let eightBit = ThemePalette(
+        mode: .eightBit,
+        backgroundHex: 0x121521,
+        outerSectionHex: 0x171B2B,
+        surfaceHex: 0x1C2233,
+        surfaceElevatedHex: 0x252D44,
+        background: hex(0x121521),
+        outerSectionSurface: hex(0x171B2B),
+        surface: hex(0x1C2233),
+        surfaceElevated: hex(0x252D44),
+        textPrimary: hex(0xF5F7FF),
+        textSecondary: hex(0xA6B5D6),
+        border: hex(0x3E4E78),
+        accent: hex(0x48B8FF),
+        accentSoft: hex(0x48B8FF, alpha: 0.20),
+        onAccent: hex(0x080A10),
+        metricTime: hex(0xFFCC33),
+        metricDistance: hex(0x48B8FF),
+        metricCalories: hex(0xFF4D5E),
+        metricHeartRate: hex(0xFF4D5E),
+        metricHeroLime: hex(0x38E57C),
+        onHeroLime: hex(0x080A10),
+        metricSleep: hex(0x48B8FF),
+        metricHRV: hex(0x38E57C),
+        metricResp: hex(0x48B8FF),
+        metricTemp: hex(0xFFCC33),
+        metricFatigue: hex(0xFFCC33),
+        sportStrength: hex(0xA578FF),
+        sportYoga: hex(0xA578FF),
+        arcTrack: hex(0x2C3652),
+        batteryHigh: hex(0x38E57C),
+        batteryHighStart: hex(0x38E57C),
+        batteryHighEnd: hex(0x38E57C),
+        batteryMedium: hex(0xFFCC33),
+        batteryMediumStart: hex(0xFFCC33),
+        batteryMediumEnd: hex(0xFFCC33),
+        batteryLow: hex(0xFF4D5E),
+        batteryLowStart: hex(0xFF4D5E),
+        batteryLowEnd: hex(0xFF4D5E),
+        arcThumbRing: hex(0xF5F7FF),
+        stressCalm: hex(0x48B8FF),
+        stressModerate: hex(0xFFCC33),
+        stressHigh: hex(0xFF4D5E),
+        moodGreat: hex(0x38E57C),
+        moodNormal: hex(0x48B8FF),
+        moodPayAttention: hex(0xFFCC33),
+        moodOverload: hex(0xFF4D5E),
+        moodFeatureInk: hex(0x080A10),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.30),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0xFFCC33),
+        matrixNormal: hex(0x48B8FF),
+        matrixHigh: hex(0xFF4D5E),
+        matrixEmptyDot: hex(0x7B8EB8, alpha: 0.45),
+        matrixFutureRing: hex(0x7B8EB8, alpha: 0.60),
+        matrixConnectorLine: hex(0x3E4E78, alpha: 0.55),
+        ringTrack: hex(0x2B3550),
+        mockBadgeBackground: hex(0xA578FF, alpha: 0.24),
+        mockBadgeForeground: hex(0xD8C2FF),
+        liveBadgeBackground: hex(0x38E57C, alpha: 0.22),
+        liveBadgeForeground: hex(0x38E57C),
+        errorSoft: hex(0xFF4D5E, alpha: 0.20),
+        errorForeground: hex(0xFF4D5E),
+        warningSoft: hex(0xFFCC33, alpha: 0.20),
+        warningForeground: hex(0xFFCC33),
+        headerBackground: hex(0x121521),
+        skeletonFill: hex(0x2B3550),
+        glassFallbackTint: hex(0x252D44),
+        glassSpecularTop: hex(0x3E4E78),
+        glassSpecularBottom: hex(0x080A10),
+        segmentedActivePillFill: hex(0x3E4E78),
+        heroFloatingButtonForeground: hex(0xF5F7FF),
+        heroFloatingButtonBorder: hex(0x3E4E78),
+        heroOverlaySecondaryText: hex(0xC8D4EE),
+        heroTopScrimColor: hex(0x080A10, alpha: 0.50),
+        chartGridLine: hex(0x3E4E78, alpha: 0.55),
+        chartAxisLabel: hex(0xA6B5D6),
+        chartSelectionLine: hex(0xFFCC33),
+        chartNoDataFill: hex(0x3E4E78, alpha: 0.22),
+        chartSleepBandFill: hex(0x48B8FF, alpha: 0.18),
+        chartWorkoutBandFill: hex(0xFFCC33, alpha: 0.20),
+        timelineLine: hex(0x38E57C),
+        timelineAreaTop: hex(0x38E57C, alpha: 0.30),
+        timelineAreaBottom: hex(0x38E57C, alpha: 0.04),
+        stressZoneCalmFill: hex(0x48B8FF, alpha: 0.10),
+        stressZoneModerateFill: hex(0xFFCC33, alpha: 0.10),
+        stressZoneHighFill: hex(0xFF4D5E, alpha: 0.11),
+        zone1: hex(0x48B8FF),
+        zone2: hex(0x38E57C),
+        zone3: hex(0xFFCC33),
+        zone4: hex(0xFF9F1C),
+        zone5: hex(0xFF4D5E),
+        mapRouteStroke: hex(0x38E57C),
+        mapStartPin: hex(0x38E57C),
+        mapEndPin: hex(0xFF4D5E),
+        hrCurveLine: hex(0xFF4D5E),
+        hrCurveAreaTop: hex(0xFF4D5E, alpha: 0.28),
+        hrCurveAreaBottom: hex(0xFF4D5E, alpha: 0.04),
+        historyReferenceBandFill: hex(0x38E57C, alpha: 0.16),
+        historyGoalLine: hex(0x38E57C),
+        historyBarMuted: hex(0x3E4E78, alpha: 0.45),
+        gaugeTrack: hex(0x121521),
+        gaugeTick: hex(0x5A6E9E),
+        statusGood: hex(0x38E57C),
+        statusLow: hex(0x48B8FF),
+        statusHigh: hex(0xFFCC33),
+        statusAlert: hex(0xFF4D5E),
+        statusNeutral: hex(0xA6B5D6),
+        chipInactiveBackground: hex(0x252D44),
+        chipInactiveBorder: hex(0x3E4E78),
+        modalCloseBackground: hex(0x252D44),
+        noteFieldBackground: hex(0x1C2233),
+        badgeForeground: hex(0x080A10),
+        strainStart: hex(0xFFCC33),
+        strainEnd: hex(0xFFCC33),
+        batteryRingStart: hex(0x38E57C),
+        batteryRingEnd: hex(0x38E57C),
+        sleepRingStart: hex(0x48B8FF),
+        sleepRingEnd: hex(0x48B8FF),
+        statusActiveMint: hex(0x38E57C),
+        statusSickAmber: hex(0xFFCC33),
+        statusInjuredCoral: hex(0xFF4D5E),
+        statusBreakBlue: hex(0x48B8FF),
+        chartNapBandFill: hex(0xA578FF, alpha: 0.22),
+        chartSleepBar: hex(0x48B8FF),
+        chartWorkoutBar: hex(0xFFCC33),
+        chartNapBar: hex(0xA578FF),
+        chargeStripActive: hex(0x38E57C),
+        chargeStripTrack: hex(0x2B3550),
+        chartCurveLime: hex(0x38E57C),
+        chartCurveAmber: hex(0xFFCC33),
+        chatAmbientTop: hex(0xA578FF, alpha: 0.22),
+        chatAmbientMid: hex(0x252D44, alpha: 0.16),
+        chatComposerStripBg: hex(0x252D44),
+        chatAccent: hex(0xA578FF),
+        chatOrbCore: hex(0xA578FF),
+        chatOrbHalo: hex(0xA578FF, alpha: 0.40),
+        biologyYoungStart: hex(0xA578FF),
+        biologyYoungEnd: hex(0xA578FF),
+        biologyAlignedStart: hex(0x38E57C),
+        biologyAlignedEnd: hex(0x38E57C),
+        biologyOlderStart: hex(0xFFCC33),
+        biologyOlderEnd: hex(0xFF4D5E),
+        rangeIndicatorTrack: hex(0x121521),
+        rangeIndicatorTick: hex(0x5A6E9E),
+        rangeIndicatorDotCenter: hex(0xF5F7FF),
+        cardShadow: ShadowStyle(
+            color: hex(0x080A10, alpha: 0.95),
+            radius: 0,
+            x: 3,
+            y: 3
+        )
+    )
+
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
@@ -784,11 +962,13 @@ struct ThemePalette: Equatable, Sendable {
         case .light: 0.11
         case .darkGray: 0.16
         case .megaDark: 0.18
+        case .eightBit: 0.08
         }
         let midOpacity: Double = switch mode {
         case .light: 0.04
         case .darkGray: 0.06
         case .megaDark: 0.07
+        case .eightBit: 0.02
         }
         return RadialGradient(
             stops: [
@@ -807,11 +987,13 @@ struct ThemePalette: Equatable, Sendable {
         case .light: 0.22
         case .darkGray: 0.30
         case .megaDark: 0.34
+        case .eightBit: 0.22
         }
         let midOpacity: Double = switch mode {
         case .light: 0.09
         case .darkGray: 0.13
         case .megaDark: 0.14
+        case .eightBit: 0.08
         }
         return RadialGradient(
             stops: [
@@ -944,15 +1126,24 @@ struct ThemePalette: Equatable, Sendable {
     }
 
     func tintedCardFill(for tint: Color) -> LinearGradient {
+        if mode == .eightBit {
+            return LinearGradient(
+                colors: [tint.opacity(0.10), tint.opacity(0.10)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
         let topAlpha: Double = switch mode {
         case .light: 0.06
         case .darkGray: 0.10
         case .megaDark: 0.11
+        case .eightBit: 0.10
         }
         let midAlpha: Double = switch mode {
         case .light: 0.015
         case .darkGray: 0.025
         case .megaDark: 0.03
+        case .eightBit: 0.10
         }
         return LinearGradient(
             stops: [
@@ -966,10 +1157,18 @@ struct ThemePalette: Equatable, Sendable {
     }
 
     func tintedCardBorder(for tint: Color) -> LinearGradient {
+        if mode == .eightBit {
+            return LinearGradient(
+                colors: [tint, tint],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
         let topAlpha: Double = switch mode {
         case .light: 0.24
         case .darkGray: 0.30
         case .megaDark: 0.34
+        case .eightBit: 0.85
         }
         return LinearGradient(
             stops: [
@@ -984,10 +1183,18 @@ struct ThemePalette: Equatable, Sendable {
 
     /// Brilho muito suave para os cards modernos individuais de Detalhes do Treino (sem bordas duras).
     func softMetricCardFill(for tint: Color) -> LinearGradient {
+        if mode == .eightBit {
+            return LinearGradient(
+                colors: [tint.opacity(0.08), tint.opacity(0.08)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
         let topAlpha: Double = switch mode {
         case .light: 0.055
         case .darkGray: 0.09
         case .megaDark: 0.10
+        case .eightBit: 0.08
         }
         return LinearGradient(
             stops: [
@@ -1000,10 +1207,18 @@ struct ThemePalette: Equatable, Sendable {
     }
 
     func softMetricCardBorder(for tint: Color) -> LinearGradient {
+        if mode == .eightBit {
+            return LinearGradient(
+                colors: [pixelInnerHighlight, pixelInnerHighlight],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        }
         let topAlpha: Double = switch mode {
         case .light: 0.18
         case .darkGray: 0.22
         case .megaDark: 0.24
+        case .eightBit: 0.70
         }
         return LinearGradient(
             stops: [
@@ -1064,6 +1279,18 @@ struct ThemePalette: Equatable, Sendable {
     /// - Alinhada: azul-petróleo suave → esmeralda vibrante → ciano luminoso
     /// - Mais velho: âmbar dourado → laranja-coral → coral rosado
     func biologySculpturalArcGradient(for deltaYears: Double) -> AngularGradient {
+        if mode == .eightBit {
+            let solid = biologyAccentColor(for: deltaYears)
+            return AngularGradient(
+                gradient: Gradient(stops: [
+                    .init(color: solid, location: 0.0),
+                    .init(color: solid, location: 1.0)
+                ]),
+                center: .center,
+                startAngle: .degrees(0),
+                endAngle: .degrees(270)
+            )
+        }
         let stops: [Gradient.Stop]
         if deltaYears < -0.25 {
             switch mode {
@@ -1074,7 +1301,7 @@ struct ThemePalette: Equatable, Sendable {
                     .init(color: Color(.sRGB, red: 0.06, green: 0.68, blue: 0.92, opacity: 1.0), location: 0.82),
                     .init(color: Color(.sRGB, red: 0.14, green: 0.80, blue: 0.94, opacity: 1.0), location: 1.0)
                 ]
-            case .darkGray, .megaDark:
+            case .darkGray, .megaDark, .eightBit:
                 stops = [
                     .init(color: Color(.sRGB, red: 0.67, green: 0.60, blue: 0.98, opacity: 1.0), location: 0.0),
                     .init(color: Color(.sRGB, red: 0.24, green: 0.52, blue: 0.98, opacity: 1.0), location: 0.46),
@@ -1106,6 +1333,10 @@ struct ThemePalette: Equatable, Sendable {
 
     /// Gradiente editorial para o número gigante central da Idade Biológica.
     func biologyHeroNumberGradient(for deltaYears: Double) -> LinearGradient {
+        if mode == .eightBit {
+            let solid = biologyAccentColor(for: deltaYears)
+            return LinearGradient(colors: [solid, solid], startPoint: .top, endPoint: .bottom)
+        }
         if deltaYears < -0.25 {
             let topColor = mode == .light
                 ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
@@ -1123,6 +1354,9 @@ struct ThemePalette: Equatable, Sendable {
 
     /// Atmosfera editorial de topo para a aba Biology, dissolvendo suavemente no fundo do tema ativo.
     func biologyTopAmbientColor(for deltaYears: Double) -> Color {
+        if mode == .eightBit {
+            return biologyAccentColor(for: deltaYears)
+        }
         if deltaYears < -0.25 {
             return mode == .light
                 ? Color(.sRGB, red: 0.14, green: 0.58, blue: 0.94, opacity: 1.0)
@@ -1177,6 +1411,101 @@ enum Theme {
         static let metricUnit = Font.system(.caption, design: .rounded, weight: .medium)
         static let ringValue = Font.system(.title3, design: .rounded, weight: .bold)
         static let mono = Font.system(.footnote, design: .monospaced, weight: .regular)
+
+        // MARK: - Tokens Adaptativos por Tema (`Silkscreen` seletivo no `.eightBit`)
+
+        /// Papéis tipográficos que se adaptam ao tema ativo:
+        /// - Títulos de tela, cabeçalhos de seção, badges e números hero usam `Silkscreen` no `.eightBit`.
+        /// - Textos longos, parágrafos explicativos, chat IA e rótulos muito pequenos permanecem na fonte padrão legível.
+        enum AdaptiveRole: Sendable {
+            // Pixelados no `.eightBit`
+            case screenTitle          // largeTitle ("Biology", "Stress", "Activity")
+            case screenGreeting       // saudação Home (30pt)
+            case sectionTitle         // title2 ("Timeline", valores médios)
+            case sectionHeader        // headline ("Metas Diárias", "Monitor de Saúde", títulos de card)
+            case cardTitle            // 14-17pt bold (títulos de card de insight / PhenoAge / pilares)
+            case dateHeader           // 20pt bold ("8 dez")
+            case heroGiantNumber      // 58pt heavy (Biology "-3.1")
+            case metricHero           // 28pt bold (Bateria "78%", Donut "42")
+            case metricValue          // 22-24pt bold (Monitor 2x3, Stress Min/Atual/Pico, Idade Bio)
+            case compactMetricValue   // 15-18pt bold (Metas Diárias, resumo Activity)
+            case ringValue            // 20pt bold (Anéis Hero Home "37%")
+            case badge                // badges curtos ("MOCK", "EDITAR", "7 DIAS", "OUTDOOR", "NÍVEL DE ENERGIA")
+
+            // SEMPRE legíveis (nunca Silkscreen, mesmo no `.eightBit`)
+            case subheadline          // descrições curtas e subtítulos
+            case body                 // parágrafos explicativos, chat IA, textos longos
+            case caption              // metadados, disclaimers, rodapés
+            case microLabel           // rótulos muito pequenos (10-12pt: legendas, unidades, horários)
+            case microBold            // rótulos pequenos em destaque (11-12pt: nomes de métricas no grid)
+            case mono                 // horários tabulares / URLs
+        }
+
+        static func font(_ role: AdaptiveRole, for mode: AppThemeMode) -> Font {
+            let isPixel = (mode == .eightBit)
+            switch role {
+            case .screenTitle:
+                return isPixel
+                    ? PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle)
+                    : largeTitle
+            case .screenGreeting:
+                return isPixel
+                    ? PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle)
+                    : Font.system(size: 30, weight: .bold, design: .rounded)
+            case .sectionTitle:
+                return isPixel
+                    ? PixelFont.font(size: 18, bold: true, relativeTo: .title2)
+                    : title
+            case .sectionHeader:
+                return isPixel
+                    ? PixelFont.font(size: 14, bold: true, relativeTo: .headline)
+                    : headline
+            case .cardTitle:
+                return isPixel
+                    ? PixelFont.font(size: 13, bold: true, relativeTo: .headline)
+                    : Font.system(size: 15, weight: .bold, design: .rounded)
+            case .dateHeader:
+                return isPixel
+                    ? PixelFont.font(size: 16, bold: true, relativeTo: .title3)
+                    : Font.system(size: 20, weight: .bold, design: .rounded)
+            case .heroGiantNumber:
+                return isPixel
+                    ? PixelFont.font(size: 42, bold: true, relativeTo: .largeTitle)
+                    : Font.system(size: 58, weight: .heavy, design: .rounded)
+            case .metricHero:
+                return isPixel
+                    ? PixelFont.font(size: 22, bold: true, relativeTo: .title)
+                    : Font.system(size: 28, weight: .bold, design: .rounded)
+            case .metricValue:
+                return isPixel
+                    ? PixelFont.font(size: 17, bold: true, relativeTo: .title2)
+                    : Font.system(size: 22, weight: .bold, design: .rounded)
+            case .compactMetricValue:
+                return isPixel
+                    ? PixelFont.font(size: 13, bold: true, relativeTo: .headline)
+                    : Font.system(size: 15, weight: .bold, design: .rounded)
+            case .ringValue:
+                return isPixel
+                    ? PixelFont.font(size: 15, bold: true, relativeTo: .title3)
+                    : Font.system(size: 20, weight: .bold, design: .rounded)
+            case .badge:
+                return isPixel
+                    ? PixelFont.font(size: 10, bold: true, relativeTo: .caption2)
+                    : captionBold
+            case .subheadline:
+                return subheadline
+            case .body:
+                return body
+            case .caption:
+                return caption
+            case .microLabel:
+                return Font.system(size: 11, weight: .medium, design: .rounded)
+            case .microBold:
+                return Font.system(size: 12, weight: .semibold, design: .rounded)
+            case .mono:
+                return mono
+            }
+        }
     }
 
     enum Spacing {
@@ -1346,6 +1675,106 @@ enum Theme {
 
 // MARK: - Reactive Surface Modifiers (consuming @Environment(\.vitalTheme))
 
+/// Moldura RPG 8-Bit (raio 0, contorno externo `#080A10` 2pt, borda interna `#3E4E78` 1.5pt
+/// e sombra dura deslocada `x: 3, y: 3, radius: 0`) quando `theme.isEightBit == true`.
+/// Nos temas Claro, Escuro e Mega Escuro mantém o estilo arredondado original intacto.
+struct PixelCardModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let fillColor: Color?
+    let tintBorder: Color?
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
+    let cornerRadius: CGFloat
+    let borderLineWidth: CGFloat
+
+    init(
+        fillColor: Color? = nil,
+        tintBorder: Color? = nil,
+        horizontalPadding: CGFloat = Theme.Spacing.md,
+        verticalPadding: CGFloat = Theme.Spacing.md,
+        cornerRadius: CGFloat = Theme.Radius.card,
+        borderLineWidth: CGFloat = Theme.Sizes.borderWidth
+    ) {
+        self.fillColor = fillColor
+        self.tintBorder = tintBorder
+        self.horizontalPadding = horizontalPadding
+        self.verticalPadding = verticalPadding
+        self.cornerRadius = cornerRadius
+        self.borderLineWidth = borderLineWidth
+    }
+
+    func body(content: Content) -> some View {
+        let surface = fillColor ?? theme.surface
+        let shadow = theme.cardShadow
+
+        if theme.isEightBit {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(surface)
+                .overlay(
+                    Rectangle()
+                        .inset(by: 2)
+                        .strokeBorder(tintBorder ?? theme.pixelInnerHighlight, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+        } else {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(surface)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(tintBorder ?? theme.border, lineWidth: borderLineWidth)
+                )
+                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        }
+    }
+}
+
+/// Fundo de tela reativo ao tema: cor pura nos 3 temas atuais e micro-textura scanline sutil (`opacity 0.03`) no `.eightBit`.
+struct VitalScreenBackground: View {
+    @Environment(\.vitalTheme) private var theme
+
+    var body: some View {
+        ZStack {
+            theme.background.ignoresSafeArea()
+            if theme.isEightBit {
+                Canvas(rendersAsynchronously: false) { context, size in
+                    var lines = Path()
+                    var y: CGFloat = 0
+                    while y < size.height {
+                        lines.addRect(CGRect(x: 0, y: y, width: size.width, height: 1))
+                        y += 4
+                    }
+                    context.fill(lines, with: .color(Color.white.opacity(0.03)))
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+private struct VitalAdaptiveFontModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let role: Theme.Typography.AdaptiveRole
+
+    func body(content: Content) -> some View {
+        content.font(Theme.Typography.font(role, for: theme.mode))
+    }
+}
+
 private struct VitalCardModifier: ViewModifier {
     @Environment(\.vitalTheme) private var theme
     let horizontalPadding: CGFloat
@@ -1353,18 +1782,13 @@ private struct VitalCardModifier: ViewModifier {
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        content.modifier(
+            PixelCardModifier(
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding,
+                cornerRadius: cornerRadius
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        )
     }
 }
 
@@ -1377,25 +1801,50 @@ private struct VitalTintedCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let shadow = theme.cardShadow
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                ZStack {
-                    theme.surface
-                    theme.tintedCardFill(for: tint)
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        theme.tintedCardBorder(for: tint),
-                        lineWidth: Theme.Sizes.borderWidth
-                    )
-            )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        if theme.isEightBit {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    ZStack {
+                        theme.surface
+                        tint.opacity(0.10)
+                    }
+                )
+                .overlay(
+                    Rectangle()
+                        .inset(by: 2)
+                        .strokeBorder(tint.opacity(0.85), lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+        } else {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    ZStack {
+                        theme.surface
+                        theme.tintedCardFill(for: tint)
+                    }
+                )
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            theme.tintedCardBorder(for: tint),
+                            lineWidth: Theme.Sizes.borderWidth
+                        )
+                )
+                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        }
     }
 }
 
@@ -1408,25 +1857,50 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let shadow = theme.cardShadow
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                ZStack {
-                    theme.surface
-                    theme.softMetricCardFill(for: tint)
-                }
-            )
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(
-                        theme.softMetricCardBorder(for: tint),
-                        lineWidth: Theme.Sizes.softBorderWidth
-                    )
-            )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        if theme.isEightBit {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    ZStack {
+                        theme.surface
+                        tint.opacity(0.08)
+                    }
+                )
+                .overlay(
+                    Rectangle()
+                        .inset(by: 2)
+                        .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+        } else {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    ZStack {
+                        theme.surface
+                        theme.softMetricCardFill(for: tint)
+                    }
+                )
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            theme.softMetricCardBorder(for: tint),
+                            lineWidth: Theme.Sizes.softBorderWidth
+                        )
+                )
+                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        }
     }
 }
 
@@ -1435,16 +1909,13 @@ private struct VitalGroupedContainerModifier: ViewModifier {
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        content
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        content.modifier(
+            PixelCardModifier(
+                horizontalPadding: 0,
+                verticalPadding: 0,
+                cornerRadius: cornerRadius
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        )
     }
 }
 
@@ -1547,5 +2018,29 @@ extension View {
         cornerRadius: CGFloat = Theme.Radius.card
     ) -> some View {
         vitalCardStyle(padding: padding, cornerRadius: cornerRadius)
+    }
+
+    func pixelCardStyle(
+        fillColor: Color? = nil,
+        tintBorder: Color? = nil,
+        horizontalPadding: CGFloat = Theme.Spacing.md,
+        verticalPadding: CGFloat = Theme.Spacing.md,
+        cornerRadius: CGFloat = Theme.Radius.card,
+        borderLineWidth: CGFloat = Theme.Sizes.borderWidth
+    ) -> some View {
+        modifier(
+            PixelCardModifier(
+                fillColor: fillColor,
+                tintBorder: tintBorder,
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding,
+                cornerRadius: cornerRadius,
+                borderLineWidth: borderLineWidth
+            )
+        )
+    }
+
+    func vitalFont(_ role: Theme.Typography.AdaptiveRole) -> some View {
+        modifier(VitalAdaptiveFontModifier(role: role))
     }
 }

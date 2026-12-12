@@ -21,7 +21,7 @@ struct BiologyView: View {
         let ambientColor = theme.biologyTopAmbientColor(for: result.deltaYears)
 
         ZStack(alignment: .top) {
-            theme.background.ignoresSafeArea()
+            VitalScreenBackground()
 
             editorialTopAtmosphere(color: ambientColor)
                 .ignoresSafeArea(edges: .top)
@@ -92,16 +92,19 @@ struct BiologyView: View {
         case .light: 0.16
         case .darkGray: 0.22
         case .megaDark: 0.26
+        case .eightBit: 0.12
         }
         let midRadialOpacity: Double = switch theme.mode {
         case .light: 0.06
         case .darkGray: 0.09
         case .megaDark: 0.11
+        case .eightBit: 0.04
         }
         let linearTopOpacity: Double = switch theme.mode {
         case .light: 0.10
         case .darkGray: 0.14
         case .megaDark: 0.16
+        case .eightBit: 0.08
         }
 
         return ZStack(alignment: .top) {
@@ -137,14 +140,18 @@ struct BiologyView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text("Biology")
-                        .font(Theme.Typography.largeTitle)
-                        .tracking(-0.5)
+                        .vitalFont(.screenTitle)
+                        .tracking(theme.isEightBit ? 0 : -0.5)
                         .foregroundStyle(theme.textPrimary)
 
                     if appState.isLoadingHistory {
-                        ProgressView()
-                            .tint(theme.accent)
-                            .scaleEffect(0.82)
+                        if theme.isEightBit {
+                            PixelSpriteView(.stateLoading, size: 22)
+                        } else {
+                            ProgressView()
+                                .tint(theme.accent)
+                                .scaleEffect(0.82)
+                        }
                     }
                 }
                 Text("Longevidade, hábitos e condicionamento")
@@ -158,15 +165,15 @@ struct BiologyView: View {
                 appState.isProfileSheetPresented = true
             } label: {
                 ZStack {
-                    Circle()
-                        .fill(theme.surfaceElevated.opacity(theme.mode == .light ? 0.85 : 0.72))
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        .fill(theme.surfaceElevated.opacity(theme.mode == .light ? 0.85 : (theme.isEightBit ? 1.0 : 0.72)))
                     if let initials = appState.localProfile.initials {
                         Text(initials)
-                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .vitalFont(.badge)
                             .foregroundStyle(theme.textPrimary)
                     } else {
                         Image(systemName: "person.fill")
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(Theme.Typography.subheadline.weight(.semibold))
                             .foregroundStyle(theme.textPrimary)
                     }
                 }
@@ -184,7 +191,7 @@ struct BiologyView: View {
         let isOverview = appState.selectedBiologySection == .overview
         let isBioAge = appState.selectedBiologySection == .biologicalAge
         let bioAccent = theme.biologyAccentColor(for: result.deltaYears)
-        let selectorShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        let selectorShape = RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(20, for: theme.mode), style: .continuous)
 
         return HStack(spacing: Theme.Spacing.sm) {
             // Cápsula Esquerda: Visão Geral
@@ -194,16 +201,21 @@ struct BiologyView: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    multicolorLongevityIcon
-                        .frame(width: 34, height: 34)
+                    if theme.isEightBit {
+                        PixelSpriteView(.iconDNA, size: 26)
+                            .frame(width: 34, height: 34)
+                    } else {
+                        multicolorLongevityIcon
+                            .frame(width: 34, height: 34)
+                    }
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Visão Geral")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .vitalFont(.microBold)
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                         Text(result.overviewCapsuleSummary)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(theme.statusGood)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -218,18 +230,26 @@ struct BiologyView: View {
                     selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood),
                     in: selectorShape
                 )
-                .overlay(
-                    selectorShape
-                        .strokeBorder(
-                            specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
-                            lineWidth: isOverview ? 1.25 : 0.75
-                        )
-                )
+                .overlay {
+                    if theme.isEightBit {
+                        Rectangle()
+                            .inset(by: 2)
+                            .strokeBorder(isOverview ? theme.statusGood : theme.pixelInnerHighlight, lineWidth: 1.5)
+                        Rectangle()
+                            .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                    } else {
+                        selectorShape
+                            .strokeBorder(
+                                specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
+                                lineWidth: isOverview ? 1.25 : 0.75
+                            )
+                    }
+                }
                 .shadow(
-                    color: isOverview ? theme.cardShadow.color : .clear,
-                    radius: isOverview ? 10 : 0,
-                    x: 0,
-                    y: isOverview ? 4 : 0
+                    color: isOverview ? theme.cardShadow.color : (theme.isEightBit ? theme.pixelOuterBorder.opacity(0.6) : .clear),
+                    radius: theme.isEightBit ? 0 : (isOverview ? 10 : 0),
+                    x: theme.isEightBit ? 3 : 0,
+                    y: theme.isEightBit ? 3 : (isOverview ? 4 : 0)
                 )
                 .contentShape(selectorShape)
             }
@@ -243,22 +263,27 @@ struct BiologyView: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    ZStack {
-                        Circle()
-                            .fill(bioAccent.opacity(theme.mode == .light ? 0.14 : 0.20))
-                        miniSculpturalArcIcon(deltaYears: result.deltaYears)
-                            .frame(width: 19, height: 19)
+                    if theme.isEightBit {
+                        PixelSpriteView(.iconHourglass, size: 26)
+                            .frame(width: 34, height: 34)
+                    } else {
+                        ZStack {
+                            Circle()
+                                .fill(bioAccent.opacity(theme.mode == .light ? 0.14 : 0.20))
+                            miniSculpturalArcIcon(deltaYears: result.deltaYears)
+                                .frame(width: 19, height: 19)
+                        }
+                        .frame(width: 34, height: 34)
                     }
-                    .frame(width: 34, height: 34)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Idade Biológica")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .vitalFont(.microBold)
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
                         Text(result.capsuleDeltaText)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(bioAccent)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -273,18 +298,26 @@ struct BiologyView: View {
                     selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent),
                     in: selectorShape
                 )
-                .overlay(
-                    selectorShape
-                        .strokeBorder(
-                            specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
-                            lineWidth: isBioAge ? 1.25 : 0.75
-                        )
-                )
+                .overlay {
+                    if theme.isEightBit {
+                        Rectangle()
+                            .inset(by: 2)
+                            .strokeBorder(isBioAge ? bioAccent : theme.pixelInnerHighlight, lineWidth: 1.5)
+                        Rectangle()
+                            .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                    } else {
+                        selectorShape
+                            .strokeBorder(
+                                specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
+                                lineWidth: isBioAge ? 1.25 : 0.75
+                            )
+                    }
+                }
                 .shadow(
-                    color: isBioAge ? theme.cardShadow.color : .clear,
-                    radius: isBioAge ? 10 : 0,
-                    x: 0,
-                    y: isBioAge ? 4 : 0
+                    color: isBioAge ? theme.cardShadow.color : (theme.isEightBit ? theme.pixelOuterBorder.opacity(0.6) : .clear),
+                    radius: theme.isEightBit ? 0 : (isBioAge ? 10 : 0),
+                    x: theme.isEightBit ? 3 : 0,
+                    y: theme.isEightBit ? 3 : (isBioAge ? 4 : 0)
                 )
                 .contentShape(selectorShape)
             }
@@ -307,6 +340,9 @@ struct BiologyView: View {
             let top = isSelected ? theme.surfaceElevated.opacity(0.92) : theme.surface.opacity(0.55)
             let bottom = isSelected ? theme.surface.opacity(0.88) : theme.surface.opacity(0.36)
             return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .eightBit:
+            let fill = isSelected ? theme.surfaceElevated : theme.surface
+            return LinearGradient(colors: [fill, fill], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
     }
 
@@ -414,8 +450,8 @@ struct BiologyView: View {
             // D1. Tipografia Editorial Forte (sem moldura pesada)
             VStack(spacing: Theme.Spacing.xs) {
                 Text(result.headline)
-                    .font(.system(.title2, design: .rounded, weight: .bold))
-                    .tracking(-0.35)
+                    .vitalFont(.sectionTitle)
+                    .tracking(theme.isEightBit ? 0 : -0.35)
                     .foregroundStyle(theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -440,7 +476,7 @@ struct BiologyView: View {
                             .foregroundStyle(theme.textSecondary)
 
                         Text(result.formattedBiologicalAge)
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .vitalFont(.metricValue)
                             .foregroundStyle(accent)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -459,7 +495,7 @@ struct BiologyView: View {
                             .foregroundStyle(theme.textSecondary)
 
                         Text(result.formattedChronologicalAge)
-                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .vitalFont(.metricValue)
                             .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -493,7 +529,6 @@ struct BiologyView: View {
     }
 
     private func phenoAgeCalibrationCard(result: BiologicalAgeResult) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let tint = theme.biologyYoungEnd
         let hasCalibration = result.phenoAgeCalibration?.phenoAgeYears != nil
 
@@ -502,19 +537,24 @@ struct BiologyView: View {
         } label: {
             HStack(spacing: Theme.Spacing.sm) {
                 ZStack {
-                    Circle()
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                         .fill(tint.opacity(theme.mode == .light ? 0.14 : 0.22))
-                    Image(systemName: hasCalibration ? "cross.vial.fill" : "drop.fill")
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(tint)
+                    ThemedIcon(
+                        sfSymbol: hasCalibration ? "cross.vial.fill" : "drop.fill",
+                        pixelAsset: .iconVial,
+                        size: 24,
+                        sfSize: 16,
+                        weight: .semibold,
+                        hierarchical: true
+                    )
+                    .foregroundStyle(tint)
                 }
                 .frame(width: 40, height: 40)
 
                 VStack(alignment: .leading, spacing: 2) {
                     if let pheno = result.phenoAgeCalibration, let phenoAge = pheno.phenoAgeYears {
                         Text(String(format: "PhenoAge calibrada: %.1f anos", phenoAge))
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .vitalFont(.cardTitle)
                             .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
                         Text(pheno.isAcuteInflammationWarning ? "PCR elevada • revisar coleta em repouso" : "9 biomarcadores laboratoriais ativos")
@@ -522,7 +562,7 @@ struct BiologyView: View {
                             .foregroundStyle(pheno.isAcuteInflammationWarning ? theme.warningForeground : theme.textSecondary)
                     } else {
                         Text("Calibrar com Exames (PhenoAge)")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .vitalFont(.cardTitle)
                             .foregroundStyle(theme.textPrimary)
                         Text("9 biomarcadores laboratoriais")
                             .font(Theme.Typography.caption)
@@ -533,25 +573,21 @@ struct BiologyView: View {
                 Spacer(minLength: Theme.Spacing.xs)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Theme.Typography.captionBold)
                     .foregroundStyle(theme.textSecondary.opacity(0.75))
             }
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.vertical, 13)
-            .background(softElevatedSurface, in: shape)
-            .overlay(
-                shape.strokeBorder(
-                    specularBorderGradient(isSelected: false, accent: tint),
-                    lineWidth: 0.75
+            .modifier(
+                BiologySurfaceCardModifier(
+                    cornerRadius: 18,
+                    horizontalPadding: Theme.Spacing.md,
+                    verticalPadding: 13,
+                    accent: tint,
+                    softSurface: softElevatedSurface,
+                    specularBorder: specularBorderGradient(isSelected: false, accent: tint),
+                    borderWidth: 0.75
                 )
             )
-            .shadow(
-                color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.9 : 0.7),
-                radius: theme.mode == .light ? 12 : 8,
-                x: 0,
-                y: 4
-            )
-            .contentShape(shape)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -613,23 +649,26 @@ struct BiologyView: View {
 
     private func driverSectionHeader(title: String, count: Int, tint: Color) -> some View {
         HStack(spacing: Theme.Spacing.xs) {
-            Circle()
+            RoundedRectangle(cornerRadius: theme.isEightBit ? 0 : 99, style: .continuous)
                 .fill(tint)
                 .frame(width: 7, height: 7)
 
             Text(title)
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             Spacer(minLength: Theme.Spacing.xs)
 
             Text("\(count)")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .vitalFont(.badge)
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(tint.opacity(theme.mode == .light ? 0.12 : 0.18), in: Capsule())
+                .background(
+                    tint.opacity(theme.mode == .light ? 0.12 : 0.18),
+                    in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                )
         }
         .padding(.horizontal, 2)
     }
@@ -638,7 +677,6 @@ struct BiologyView: View {
         let tint = isPositiveHabit ? theme.biologyYoungStart : theme.biologyOlderStart
         let endTint = isPositiveHabit ? theme.statusGood : theme.biologyOlderEnd
         let isExpanded = expandedDriverID == driver.id
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let progress = driverProgressRatio(for: driver)
 
         return VStack(alignment: .leading, spacing: 0) {
@@ -649,14 +687,19 @@ struct BiologyView: View {
             } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-                        // Círculo pastel 42pt com SF Symbol hierárquico colorido
+                        // Círculo pastel 42pt com ícone adaptativo (pixel art no 8-Bit)
                         ZStack {
-                            Circle()
+                            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                                 .fill(tint.opacity(theme.mode == .light ? 0.14 : 0.20))
-                            Image(systemName: driver.symbolName)
-                                .symbolRenderingMode(.hierarchical)
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(tint)
+                            ThemedIcon(
+                                sfSymbol: driver.symbolName,
+                                pixelAsset: PixelAsset.forSymbol(driver.symbolName) ?? .iconDNA,
+                                size: 24,
+                                sfSize: 17,
+                                weight: .semibold,
+                                hierarchical: true
+                            )
+                            .foregroundStyle(tint)
                         }
                         .frame(width: 42, height: 42)
                         .padding(.top, 1)
@@ -664,7 +707,7 @@ struct BiologyView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                                 Text(driver.title)
-                                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                                    .vitalFont(.microBold)
                                     .foregroundStyle(tint)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.85)
@@ -672,13 +715,13 @@ struct BiologyView: View {
                                 Spacer(minLength: 4)
 
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(Theme.Typography.captionBold)
                                     .foregroundStyle(theme.textSecondary.opacity(0.65))
                                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
                             }
 
                             Text(driver.formattedImpact)
-                                .font(.system(size: 21, weight: .bold, design: .rounded))
+                                .vitalFont(.metricValue)
                                 .foregroundStyle(theme.textPrimary)
                                 .monospacedDigit()
 
@@ -708,7 +751,7 @@ struct BiologyView: View {
                                 Capsule()
                                     .fill(
                                         LinearGradient(
-                                            colors: [tint, endTint],
+                                            colors: theme.isEightBit ? [tint, tint] : [tint, endTint],
                                             startPoint: .leading,
                                             endPoint: .trailing
                                         )
@@ -727,14 +770,14 @@ struct BiologyView: View {
 
                         HStack {
                             Text(driver.observedAverageText)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .vitalFont(.microBold)
                                 .foregroundStyle(theme.textPrimary.opacity(0.88))
                                 .monospacedDigit()
 
                             Spacer(minLength: 8)
 
                             Text("Meta \(driver.targetText)")
-                                .font(.system(size: 11, weight: .medium, design: .rounded))
+                                .vitalFont(.microLabel)
                                 .foregroundStyle(theme.textSecondary)
                                 .monospacedDigit()
                         }
@@ -753,7 +796,7 @@ struct BiologyView: View {
 
                     if driver.isInCardiorespiratoryCluster {
                         Text("Ajustado por desconto de colinearidade cardiorrespiratória para evitar dupla contagem entre VO2max, FCR, VFC e exercício.")
-                            .font(.system(size: 11))
+                            .font(Theme.Typography.caption)
                             .foregroundStyle(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -764,9 +807,9 @@ struct BiologyView: View {
                         } label: {
                             HStack(spacing: 5) {
                                 Image(systemName: "chart.xyaxis.line")
-                                    .font(.system(size: 12, weight: .semibold))
+                                    .font(Theme.Typography.captionBold)
                                 Text("Abrir histórico (7/30/90d)")
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .font(Theme.Typography.captionBold)
                             }
                             .foregroundStyle(theme.accent)
                             .padding(.top, 2)
@@ -779,18 +822,16 @@ struct BiologyView: View {
                 .transition(.opacity)
             }
         }
-        .background(softElevatedSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                specularBorderGradient(isSelected: false, accent: tint),
-                lineWidth: 0.65
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 20,
+                horizontalPadding: 0,
+                verticalPadding: 0,
+                accent: tint,
+                softSurface: softElevatedSurface,
+                specularBorder: specularBorderGradient(isSelected: false, accent: tint),
+                borderWidth: 0.65
             )
-        )
-        .shadow(
-            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.95 : 0.72),
-            radius: theme.mode == .light ? 12 : 8,
-            x: 0,
-            y: 4
         )
     }
 
@@ -825,7 +866,7 @@ struct BiologyView: View {
             // 2. Resumo dos 3 Pilares (Sono, Cardiorrespiratório, Atividade/Força)
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Text("3 Pilares de Longevidade")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                     .padding(.horizontal, 2)
 
@@ -840,7 +881,7 @@ struct BiologyView: View {
             if !result.overviewCards.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     Text("Marcadores Individuais")
-                        .font(Theme.Typography.headline)
+                        .vitalFont(.sectionHeader)
                         .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, 2)
 
@@ -861,7 +902,6 @@ struct BiologyView: View {
         points: [LongitudinalBioPoint],
         accent: Color
     ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         let allAges = points.map(\.biologicalAge) + [result.chronologicalAgeYears]
         let minAge = max(12.0, (allAges.min() ?? result.biologicalAgeYears) - 2.0)
         let maxAge = (allAges.max() ?? result.chronologicalAgeYears) + 2.0
@@ -870,7 +910,7 @@ struct BiologyView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Tendência da Idade Biológica")
-                        .font(Theme.Typography.headline)
+                        .vitalFont(.sectionHeader)
                         .foregroundStyle(theme.textPrimary)
                     Text("Evolução longitudinal (\(max(1, result.evaluatedHistoryDays))d avaliados)")
                         .font(Theme.Typography.caption)
@@ -882,11 +922,11 @@ struct BiologyView: View {
 
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(result.formattedSignedDelta)
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .vitalFont(.compactMetricValue)
                         .foregroundStyle(accent)
                         .monospacedDigit()
                     Text(String(format: "%.1fx ritmo", result.paceOfAging))
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                 }
@@ -978,46 +1018,47 @@ struct BiologyView: View {
                 }
             }
         }
-        .padding(Theme.Spacing.md)
-        .background(softElevatedSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                specularBorderGradient(isSelected: false, accent: accent),
-                lineWidth: 0.75
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 22,
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: Theme.Spacing.md,
+                accent: accent,
+                softSurface: softElevatedSurface,
+                specularBorder: specularBorderGradient(isSelected: false, accent: accent),
+                borderWidth: 0.75
             )
-        )
-        .shadow(
-            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.95 : 0.72),
-            radius: theme.mode == .light ? 12 : 8,
-            x: 0,
-            y: 4
         )
     }
 
     private func pillarSummaryCard(_ pillar: LongevityPillarSummary) -> some View {
         let badgeColor = ratingColor(pillar.rating)
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
         return HStack(spacing: Theme.Spacing.sm) {
             ZStack {
-                Circle()
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                     .fill(badgeColor.opacity(theme.mode == .light ? 0.14 : 0.20))
-                Image(systemName: pillar.symbolName)
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(badgeColor)
+                ThemedIcon(
+                    sfSymbol: pillar.symbolName,
+                    pixelAsset: PixelAsset.forSymbol(pillar.symbolName) ?? .iconDNA,
+                    size: 24,
+                    sfSize: 17,
+                    weight: .semibold,
+                    hierarchical: true
+                )
+                .foregroundStyle(badgeColor)
             }
             .frame(width: 42, height: 42)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(pillar.title)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .vitalFont(.cardTitle)
                         .foregroundStyle(theme.textPrimary)
 
                     if let impact = pillar.impactText {
                         Text(impact)
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .vitalFont(.microBold)
                             .foregroundStyle(badgeColor)
                             .monospacedDigit()
                     }
@@ -1034,47 +1075,51 @@ struct BiologyView: View {
 
             VStack(alignment: .trailing, spacing: 4) {
                 Text(pillar.primaryValue)
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .vitalFont(.compactMetricValue)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
 
                 Text(pillar.rating.label)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .vitalFont(.microLabel)
                     .foregroundStyle(badgeColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(badgeColor.opacity(0.14), in: Capsule())
+                    .background(
+                        badgeColor.opacity(0.14),
+                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    )
             }
         }
-        .padding(Theme.Spacing.md)
-        .background(softElevatedSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                specularBorderGradient(isSelected: false, accent: badgeColor),
-                lineWidth: 0.65
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 20,
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: Theme.Spacing.md,
+                accent: badgeColor,
+                softSurface: softElevatedSurface,
+                specularBorder: specularBorderGradient(isSelected: false, accent: badgeColor),
+                borderWidth: 0.65
             )
-        )
-        .shadow(
-            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.68),
-            radius: theme.mode == .light ? 10 : 7,
-            x: 0,
-            y: 3
         )
     }
 
     private func overviewMarkerRow(_ card: BiologyOverviewCard) -> some View {
         let badgeColor = ratingColor(card.rating)
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
         return HStack(spacing: Theme.Spacing.sm) {
             ZStack {
-                Circle()
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                     .fill(badgeColor.opacity(theme.mode == .light ? 0.14 : 0.20))
-                Image(systemName: card.symbolName)
-                    .symbolRenderingMode(.hierarchical)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(badgeColor)
+                ThemedIcon(
+                    sfSymbol: card.symbolName,
+                    pixelAsset: PixelAsset.forSymbol(card.symbolName) ?? .iconDNA,
+                    size: 22,
+                    sfSize: 15,
+                    weight: .semibold,
+                    hierarchical: true
+                )
+                .foregroundStyle(badgeColor)
             }
             .frame(width: 38, height: 38)
 
@@ -1093,33 +1138,37 @@ struct BiologyView: View {
 
             VStack(alignment: .trailing, spacing: 3) {
                 Text(card.valueText)
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.compactMetricValue)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 Text(card.rating.label)
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .vitalFont(.microLabel)
                     .foregroundStyle(badgeColor)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
-                    .background(badgeColor.opacity(0.14), in: Capsule())
+                    .background(
+                        badgeColor.opacity(0.14),
+                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    )
             }
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.vertical, 12)
-        .background(softElevatedSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                specularBorderGradient(isSelected: false, accent: badgeColor),
-                lineWidth: 0.65
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 18,
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: 12,
+                accent: badgeColor,
+                softSurface: softElevatedSurface,
+                specularBorder: specularBorderGradient(isSelected: false, accent: badgeColor),
+                borderWidth: 0.65
             )
         )
     }
 
     private func physiologicalReferencesCard(result: BiologicalAgeResult) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Text("Referências Fisiológicas")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
             HStack {
                 Text("FCmáx (Nes/HUNT)")
@@ -1145,12 +1194,15 @@ struct BiologyView: View {
                     .monospacedDigit()
             }
         }
-        .padding(Theme.Spacing.md)
-        .background(softElevatedSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                specularBorderGradient(isSelected: false, accent: theme.accent),
-                lineWidth: 0.65
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 20,
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: Theme.Spacing.md,
+                accent: theme.accent,
+                softSurface: softElevatedSurface,
+                specularBorder: specularBorderGradient(isSelected: false, accent: theme.accent),
+                borderWidth: 0.65
             )
         )
     }
@@ -1230,6 +1282,8 @@ struct BiologyView: View {
             return theme.surface.opacity(0.92)
         case .megaDark:
             return theme.surface.opacity(0.94)
+        case .eightBit:
+            return theme.surface
         }
     }
 
@@ -1495,11 +1549,11 @@ private struct BiologicalAgeHeroArcView: View {
                 value: indicatorAngleFromTop
             )
 
-            // 5. Centro do Gauge: número gigante 58pt Heavy Rounded + subtítulo uppercase rastreado
+            // 5. Centro do Gauge: número gigante 58pt Heavy Rounded (ou Silkscreen no .eightBit) + subtítulo uppercase rastreado
             VStack(spacing: 5) {
                 Text(formattedDelta)
-                    .font(.system(size: 58, weight: .heavy, design: .rounded))
-                    .tracking(-1.8)
+                    .vitalFont(.heroGiantNumber)
+                    .tracking(theme.isEightBit ? 0 : -1.8)
                     .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
                     .monospacedDigit()
                     .lineLimit(1)
@@ -1507,8 +1561,8 @@ private struct BiologicalAgeHeroArcView: View {
                     .contentTransition(.numericText())
 
                 Text(subtitleUppercase)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
-                    .tracking(1.5)
+                    .vitalFont(.badge)
+                    .tracking(theme.isEightBit ? 0.4 : 1.5)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -1560,21 +1614,25 @@ private struct PaceOfAgingSpeedometerCard: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         let cardSurface: Color = theme.mode == .light
             ? Color.white.opacity(0.90)
-            : theme.surface.opacity(0.88)
+            : theme.surface.opacity(theme.isEightBit ? 1.0 : 0.88)
 
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 HStack(spacing: 6) {
-                    Image(systemName: "speedometer")
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(paceColor)
+                    ThemedIcon(
+                        sfSymbol: "speedometer",
+                        pixelAsset: .iconHourglass,
+                        size: 18,
+                        sfSize: 13,
+                        weight: .semibold,
+                        hierarchical: true
+                    )
+                    .foregroundStyle(paceColor)
 
                     Text(String(format: "%.1fx • %@", paceOfAging, paceLabel))
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .vitalFont(.microBold)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -1584,13 +1642,16 @@ private struct PaceOfAgingSpeedometerCard: View {
                 Spacer(minLength: 4)
 
                 Text(String(format: "±%.1f anos • %dd", uncertaintyYears, evaluatedHistoryDays))
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .vitalFont(.microLabel)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
                     .lineLimit(1)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(theme.surfaceElevated.opacity(theme.mode == .light ? 0.95 : 0.78), in: Capsule())
+                    .background(
+                        theme.surfaceElevated.opacity(theme.mode == .light ? 0.95 : (theme.isEightBit ? 1.0 : 0.78)),
+                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    )
             }
 
             // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo
@@ -1650,18 +1711,20 @@ private struct PaceOfAgingSpeedometerCard: View {
                 Text("2.0x+ Acelerado")
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .vitalFont(.microLabel)
             .foregroundStyle(theme.textSecondary.opacity(0.88))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.82)
         }
-        .padding(.horizontal, Theme.Spacing.md)
-        .padding(.vertical, 13)
-        .background(cardSurface, in: shape)
-        .overlay(
-            shape.strokeBorder(
-                LinearGradient(
+        .modifier(
+            BiologySurfaceCardModifier(
+                cornerRadius: 18,
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: 13,
+                accent: accent,
+                softSurface: cardSurface,
+                specularBorder: LinearGradient(
                     stops: [
                         .init(color: theme.mode == .light ? Color.white.opacity(0.85) : Color.white.opacity(0.18), location: 0.0),
                         .init(color: accent.opacity(0.14), location: 0.50),
@@ -1670,14 +1733,44 @@ private struct PaceOfAgingSpeedometerCard: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
-                lineWidth: 0.75
+                borderWidth: 0.75
             )
         )
-        .shadow(
-            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.68),
-            radius: theme.mode == .light ? 10 : 7,
-            x: 0,
-            y: 3
-        )
+    }
+}
+
+private struct BiologySurfaceCardModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let cornerRadius: CGFloat
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
+    let accent: Color
+    let softSurface: Color
+    let specularBorder: LinearGradient
+    let borderWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        if theme.isEightBit {
+            content.pixelCardStyle(
+                horizontalPadding: horizontalPadding,
+                verticalPadding: verticalPadding,
+                cornerRadius: cornerRadius
+            )
+        } else {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .background(softSurface, in: shape)
+                .overlay(
+                    shape.strokeBorder(specularBorder, lineWidth: borderWidth)
+                )
+                .shadow(
+                    color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.70),
+                    radius: theme.mode == .light ? 11 : 8,
+                    x: 0,
+                    y: 4
+                )
+        }
     }
 }

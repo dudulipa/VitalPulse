@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct MainShellView: View {
     @Bindable var appState: AppState
@@ -58,22 +59,53 @@ struct MainShellView: View {
 
     // MARK: - 4-Tab Native Liquid Glass Dock (`Home` | `Biology` | `Stress` | `Activity`)
 
+    private func canUsePixelTabIcon(_ asset: PixelAsset) -> Bool {
+        theme.isEightBit && UIImage(named: asset.rawValue) != nil
+    }
+
     @ViewBuilder
     private var rootTabView: some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             TabView(selection: $appState.selectedTab) {
-                Tab("Home", systemImage: "house.fill", value: VitalTab.home) {
-                    homeScrollPage
+                if canUsePixelTabIcon(.tabHome) {
+                    Tab("Home", image: PixelAsset.tabHome.rawValue, value: VitalTab.home) {
+                        homeScrollPage
+                    }
+                } else {
+                    Tab("Home", systemImage: "house.fill", value: VitalTab.home) {
+                        homeScrollPage
+                    }
                 }
-                Tab("Biology", systemImage: "figure.mind.and.body", value: VitalTab.biology) {
-                    BiologyView(appState: appState)
+
+                if canUsePixelTabIcon(.tabBiology) {
+                    Tab("Biology", image: PixelAsset.tabBiology.rawValue, value: VitalTab.biology) {
+                        BiologyView(appState: appState)
+                    }
+                } else {
+                    Tab("Biology", systemImage: "figure.mind.and.body", value: VitalTab.biology) {
+                        BiologyView(appState: appState)
+                    }
                 }
-                Tab("Stress", systemImage: "waveform.path.ecg", value: VitalTab.stress) {
-                    StressView(appState: appState)
+
+                if canUsePixelTabIcon(.tabStress) {
+                    Tab("Stress", image: PixelAsset.tabStress.rawValue, value: VitalTab.stress) {
+                        StressView(appState: appState)
+                    }
+                } else {
+                    Tab("Stress", systemImage: "waveform.path.ecg", value: VitalTab.stress) {
+                        StressView(appState: appState)
+                    }
                 }
-                Tab("Activity", systemImage: "figure.run", value: VitalTab.activity) {
-                    standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
+
+                if canUsePixelTabIcon(.tabActivity) {
+                    Tab("Activity", image: PixelAsset.tabActivity.rawValue, value: VitalTab.activity) {
+                        standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
+                    }
+                } else {
+                    Tab("Activity", systemImage: "figure.run", value: VitalTab.activity) {
+                        standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
+                    }
                 }
             }
             .tint(theme.accent)
@@ -89,19 +121,43 @@ struct MainShellView: View {
     private var legacyTabView: some View {
         TabView(selection: $appState.selectedTab) {
             homeScrollPage
-                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tabItem {
+                    if canUsePixelTabIcon(.tabHome) {
+                        Label("Home", image: PixelAsset.tabHome.rawValue)
+                    } else {
+                        Label("Home", systemImage: "house.fill")
+                    }
+                }
                 .tag(VitalTab.home)
 
             BiologyView(appState: appState)
-                .tabItem { Label("Biology", systemImage: "figure.mind.and.body") }
+                .tabItem {
+                    if canUsePixelTabIcon(.tabBiology) {
+                        Label("Biology", image: PixelAsset.tabBiology.rawValue)
+                    } else {
+                        Label("Biology", systemImage: "figure.mind.and.body")
+                    }
+                }
                 .tag(VitalTab.biology)
 
             StressView(appState: appState)
-                .tabItem { Label("Stress", systemImage: "waveform.path.ecg") }
+                .tabItem {
+                    if canUsePixelTabIcon(.tabStress) {
+                        Label("Stress", image: PixelAsset.tabStress.rawValue)
+                    } else {
+                        Label("Stress", systemImage: "waveform.path.ecg")
+                    }
+                }
                 .tag(VitalTab.stress)
 
             standardTabScrollPage { ActivityView(appState: appState, assistant: assistant) }
-                .tabItem { Label("Activity", systemImage: "figure.run") }
+                .tabItem {
+                    if canUsePixelTabIcon(.tabActivity) {
+                        Label("Activity", image: PixelAsset.tabActivity.rawValue)
+                    } else {
+                        Label("Activity", systemImage: "figure.run")
+                    }
+                }
                 .tag(VitalTab.activity)
         }
         .tint(theme.accent)
@@ -117,7 +173,7 @@ struct MainShellView: View {
                     .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(theme.background.ignoresSafeArea())
+            .background { VitalScreenBackground() }
             .refreshable {
                 await appState.refreshCurrentTab()
             }
@@ -146,7 +202,7 @@ struct MainShellView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             TopNavigationBarView(appState: appState)
         }
-        .background(theme.background.ignoresSafeArea())
+        .background { VitalScreenBackground() }
         .refreshable {
             await appState.refreshCurrentTab()
         }

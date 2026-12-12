@@ -422,6 +422,12 @@ jobs:
             capture_phone "screenshots/iphone_activity_coach_dark.png" "activity" "darkGray"
             capture_phone "screenshots/iphone_activity_list_dark.png" "activity" "megaDark" -activityScrollToList
 
+            echo "=== Tema 8-Bit (Parte 1: Dark RPG + Assets Nano Banana 3 + Cards RPG) ==="
+            capture_phone "screenshots/iphone_home_8bit.png" "home" "eightBit"
+            capture_phone "screenshots/iphone_biology_8bit.png" "biology" "eightBit" -biologySection bioAge
+            capture_phone "screenshots/iphone_stress_8bit.png" "stress" "eightBit"
+            capture_phone "screenshots/iphone_activity_8bit.png" "activity" "eightBit"
+
             echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true

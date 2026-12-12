@@ -9,6 +9,26 @@ enum VitalTheme {
         static let innerCard: CGFloat = 22
         static let nestedTile: CGFloat = 14
         static let pill: CGFloat = 999
+
+        static func adaptive(_ radius: CGFloat, for mode: AppThemeMode) -> CGFloat {
+            mode == .eightBit ? 0 : radius
+        }
+
+        static func outerSection(for mode: AppThemeMode) -> CGFloat {
+            adaptive(outerSection, for: mode)
+        }
+
+        static func innerCard(for mode: AppThemeMode) -> CGFloat {
+            adaptive(innerCard, for: mode)
+        }
+
+        static func nestedTile(for mode: AppThemeMode) -> CGFloat {
+            adaptive(nestedTile, for: mode)
+        }
+
+        static func pill(for mode: AppThemeMode) -> CGFloat {
+            adaptive(pill, for: mode)
+        }
     }
 
     enum Layout {
@@ -59,15 +79,34 @@ private struct VitalOuterSectionModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.outerSectionSurface)
-            .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.outerSection, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.outerSection, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-            )
+        if theme.isEightBit {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.outerSectionSurface)
+                .overlay(
+                    Rectangle()
+                        .inset(by: 2)
+                        .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                        .allowsHitTesting(false)
+                )
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: theme.cardShadow.color, radius: 0, x: 3, y: 3)
+        } else {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.outerSectionSurface)
+                .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.outerSection, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.outerSection, style: .continuous)
+                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+                )
+        }
     }
 }
 
@@ -77,17 +116,13 @@ private struct VitalInnerCardModifier: ViewModifier {
     let cornerRadius: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        content.modifier(
+            PixelCardModifier(
+                horizontalPadding: padding,
+                verticalPadding: padding,
+                cornerRadius: cornerRadius
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        )
     }
 }
 

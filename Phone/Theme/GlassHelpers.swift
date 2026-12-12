@@ -4,6 +4,7 @@ import SwiftUI
 /// Envolve controles flutuantes próximos (barra superior, controles sobre o mapa) para
 /// morphing e refração unificada do material vítreo.
 struct VitalGlassContainer<Content: View>: View {
+    @Environment(\.vitalTheme) private var theme
     let spacing: CGFloat?
     @ViewBuilder let content: () -> Content
 
@@ -13,23 +14,27 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            if let spacing {
-                GlassEffectContainer(spacing: spacing) {
-                    content()
+        if theme.isEightBit {
+            content()
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                if let spacing {
+                    GlassEffectContainer(spacing: spacing) {
+                        content()
+                    }
+                } else {
+                    GlassEffectContainer {
+                        content()
+                    }
                 }
             } else {
-                GlassEffectContainer {
-                    content()
-                }
+                content()
             }
-        } else {
+            #else
             content()
+            #endif
         }
-        #else
-        content()
-        #endif
     }
 }
 
@@ -42,16 +47,38 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
     let interactive: Bool
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content
-                .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+        if theme.isEightBit {
+            eightBitBlock(content)
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content
+                    .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            } else {
+                fallbackGlass(content)
+            }
+            #else
             fallbackGlass(content)
+            #endif
         }
-        #else
-        fallbackGlass(content)
-        #endif
+    }
+
+    /// Bloco RPG sólido com borda dupla e sombra dura para controles flutuantes no tema `.eightBit`.
+    private func eightBitBlock(_ content: Content) -> some View {
+        content
+            .background(theme.surfaceElevated)
+            .overlay(
+                Rectangle()
+                    .inset(by: 2)
+                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            )
+            .overlay(
+                Rectangle()
+                    .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                    .allowsHitTesting(false)
+            )
+            .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 3, y: 3)
     }
 
     private func fallbackGlass(_ content: Content) -> some View {
@@ -87,21 +114,45 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
     let prominent: Bool
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            if prominent {
-                content
-                    .buttonStyle(.glassProminent)
-            } else {
-                content
-                    .buttonStyle(.glass)
-            }
+        if theme.isEightBit {
+            content
+                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, 6)
+                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
+                .background(prominent ? theme.accent : theme.surfaceElevated)
+                .overlay(
+                    Rectangle()
+                        .inset(by: 1.5)
+                        .strokeBorder(
+                            prominent ? theme.textPrimary.opacity(0.45) : theme.pixelInnerHighlight,
+                            lineWidth: 1.5
+                        )
+                        .allowsHitTesting(false)
+                )
+                .overlay(
+                    Rectangle()
+                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: theme.pixelOuterBorder.opacity(0.95), radius: 0, x: 2, y: 2)
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                if prominent {
+                    content
+                        .buttonStyle(.glassProminent)
+                } else {
+                    content
+                        .buttonStyle(.glass)
+                }
+            } else {
+                fallbackStyled(content)
+            }
+            #else
             fallbackStyled(content)
+            #endif
         }
-        #else
-        fallbackStyled(content)
-        #endif
     }
 
     @ViewBuilder

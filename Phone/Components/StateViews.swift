@@ -15,9 +15,12 @@ struct VitalSkeletonCard: View {
     }
 
     var body: some View {
+        let barRadius = VitalTheme.Radii.pill(for: theme.mode)
+        let blockRadius = VitalTheme.Radii.adaptive(Theme.Radius.sm, for: theme.mode)
+
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             GeometryReader { geo in
-                RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
+                RoundedRectangle(cornerRadius: barRadius, style: .continuous)
                     .fill(theme.skeletonFill)
                     .frame(
                         width: geo.size.width * Theme.Sizes.skeletonTitleWidthFactor,
@@ -27,7 +30,7 @@ struct VitalSkeletonCard: View {
             .frame(height: Theme.Sizes.skeletonTitleHeight)
 
             if showValueBlock {
-                RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                RoundedRectangle(cornerRadius: blockRadius, style: .continuous)
                     .fill(theme.skeletonFill)
                     .frame(height: Theme.Sizes.skeletonValueHeight)
             }
@@ -35,7 +38,7 @@ struct VitalSkeletonCard: View {
             ForEach(0..<lineCount, id: \.self) { idx in
                 GeometryReader { geo in
                     let factor: CGFloat = idx.isMultiple(of: 2) ? 1.0 : Theme.Sizes.skeletonSecondaryWidthFactor
-                    RoundedRectangle(cornerRadius: Theme.Radius.pill, style: .continuous)
+                    RoundedRectangle(cornerRadius: barRadius, style: .continuous)
                         .fill(theme.skeletonFill)
                         .frame(
                             width: geo.size.width * factor,
@@ -62,8 +65,10 @@ struct VitalSkeletonCard: View {
 
 struct LoadingStateView: View {
     @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let message: String
     let cardCount: Int
+    @State private var isSpinning: Bool = false
 
     init(message: String, cardCount: Int = 2) {
         self.message = message
@@ -73,8 +78,19 @@ struct LoadingStateView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
-                ProgressView()
-                    .tint(theme.accent)
+                if theme.isEightBit {
+                    PixelSpriteView(.stateLoading, size: 28)
+                        .scaleEffect(isSpinning ? 1.06 : 0.94)
+                        .onAppear {
+                            guard !reduceMotion else { return }
+                            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) {
+                                isSpinning = true
+                            }
+                        }
+                } else {
+                    ProgressView()
+                        .tint(theme.accent)
+                }
                 Text(message)
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.textSecondary)
@@ -119,18 +135,22 @@ struct VitalEmptyStateView: View {
 
     var body: some View {
         VStack(alignment: .center, spacing: Theme.Spacing.sm) {
-            VitalSymbol(icon)
-                .font(Theme.Typography.title)
-                .foregroundStyle(theme.accent)
-                .frame(
-                    width: Theme.Sizes.emptyStateIconCircleSize,
-                    height: Theme.Sizes.emptyStateIconCircleSize
-                )
-                .background(theme.accentSoft)
-                .clipShape(Circle())
+            if theme.isEightBit {
+                PixelSpriteView(.stateEmpty, size: 64)
+            } else {
+                VitalSymbol(icon)
+                    .font(Theme.Typography.title)
+                    .foregroundStyle(theme.accent)
+                    .frame(
+                        width: Theme.Sizes.emptyStateIconCircleSize,
+                        height: Theme.Sizes.emptyStateIconCircleSize
+                    )
+                    .background(theme.accentSoft)
+                    .clipShape(Circle())
+            }
 
             Text(title)
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -149,12 +169,16 @@ struct VitalEmptyStateView: View {
                         }
                         Text(actionTitle)
                     }
-                    .font(Theme.Typography.captionBold)
+                    .vitalFont(.badge)
                     .foregroundStyle(theme.onAccent)
                     .padding(.horizontal, Theme.Spacing.md)
                     .frame(minHeight: Theme.Sizes.buttonMinHeight)
                     .background(theme.accent)
-                    .clipShape(Capsule())
+                    .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            .strokeBorder(theme.isEightBit ? theme.pixelOuterBorder : .clear, lineWidth: theme.isEightBit ? 2 : 0)
+                    )
                 }
                 .buttonStyle(.plain)
                 .padding(.top, Theme.Spacing.xxs)

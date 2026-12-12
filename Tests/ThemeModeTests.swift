@@ -34,7 +34,8 @@ final class ThemeModeTests: XCTestCase {
         let initial = makeAppState()
         XCTAssertEqual(initial.selectedTheme, .megaDark)
 
-        // 2. Persistência de cada um dos 3 temas entre instâncias de AppState
+        // 2. Persistência de cada um dos 4 temas entre instâncias de AppState
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit])
         for mode in AppThemeMode.allCases {
             initial.selectedTheme = mode
             XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)
@@ -59,24 +60,33 @@ final class ThemeModeTests: XCTestCase {
 
         let forcedLight = makeAppState(arguments: ["-useMockData", "-appTheme", "light"])
         XCTAssertEqual(forcedLight.selectedTheme, .light)
+
+        let forcedEightBit = makeAppState(arguments: ["-useMockData", "-appTheme", "eightBit"])
+        XCTAssertEqual(forcedEightBit.selectedTheme, .eightBit)
+        XCTAssertEqual(forcedEightBit.themePalette.mode, .eightBit)
     }
 
-    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite) e Mega Escuro
+    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite), Mega Escuro e 8-Bit
 
     func testThreeThemePalettesHaveDistinctBackgroundsSurfacesAndLuminanceOrder() {
         let light = ThemePalette.forMode(.light)
         let darkGray = ThemePalette.forMode(.darkGray)
         let megaDark = ThemePalette.forMode(.megaDark)
+        let eightBit = ThemePalette.forMode(.eightBit)
 
         // Paletas completas devem ser distintas entre si
         XCTAssertNotEqual(light, darkGray)
         XCTAssertNotEqual(darkGray, megaDark)
         XCTAssertNotEqual(light, megaDark)
+        XCTAssertNotEqual(eightBit, light)
+        XCTAssertNotEqual(eightBit, darkGray)
+        XCTAssertNotEqual(eightBit, megaDark)
 
         // ColorScheme nativo do iOS
         XCTAssertEqual(AppThemeMode.light.preferredColorScheme, .light)
         XCTAssertEqual(AppThemeMode.darkGray.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeMode.megaDark.preferredColorScheme, .dark)
+        XCTAssertEqual(AppThemeMode.eightBit.preferredColorScheme, .dark)
 
         // Fundos e superfícies devem ser genuinamente distintos entre Escuro (grafite) e Mega Escuro (preto profundo)
         XCTAssertNotEqual(darkGray.backgroundHex, megaDark.backgroundHex)
@@ -99,14 +109,16 @@ final class ThemeModeTests: XCTestCase {
         // Separação clara entre card e fundo em cada tema escuro
         XCTAssertGreaterThan(Self.relativeLuminance(darkGray.surfaceHex), Self.relativeLuminance(darkGray.backgroundHex))
         XCTAssertGreaterThan(Self.relativeLuminance(megaDark.surfaceHex), Self.relativeLuminance(megaDark.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(eightBit.surfaceHex), Self.relativeLuminance(eightBit.backgroundHex))
 
         // Títulos oficiais em português
         XCTAssertEqual(AppThemeMode.light.title, "Claro")
         XCTAssertEqual(AppThemeMode.darkGray.title, "Escuro")
         XCTAssertEqual(AppThemeMode.megaDark.title, "Mega Escuro")
+        XCTAssertEqual(AppThemeMode.eightBit.title, "8-Bit")
 
-        // Helpers editoriais da tela Biology presentes e determinísticos nos 3 temas
-        for palette in [light, darkGray, megaDark] {
+        // Helpers editoriais da tela Biology presentes e determinísticos nos 4 temas
+        for palette in [light, darkGray, megaDark, eightBit] {
             for delta in [-3.5, 0.0, 2.5] {
                 _ = palette.biologySculpturalArcGradient(for: delta)
                 _ = palette.biologyHeroNumberGradient(for: delta)

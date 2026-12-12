@@ -68,7 +68,7 @@ struct BodyBatteryDetailView: View {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
+                            .font(Theme.Typography.captionBold)
                             .foregroundStyle(theme.textPrimary)
                             .frame(width: 32, height: 32)
                             .vitalGlassCircle(interactive: true)
@@ -93,7 +93,6 @@ struct BodyBatteryDetailView: View {
     private func energyChartCard(summary: ComputedDaySummary, series: TimelineSeriesData) -> some View {
         let battery = summary.bodyBattery
         let inspectedPoint = selectedHour.flatMap { series.nearestPoint(toHour: $0) }
-        let shadow = theme.cardShadow
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             // Cabeçalho editorial: data por extenso + "NÍVEL DE ENERGIA" + saldo atual
@@ -105,8 +104,8 @@ struct BodyBatteryDetailView: View {
                         .foregroundStyle(theme.textPrimary)
 
                     Text("NÍVEL DE ENERGIA")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .tracking(1.1)
+                        .vitalFont(.badge)
+                        .tracking(theme.isEightBit ? 0.4 : 1.1)
                         .foregroundStyle(theme.textSecondary)
                 }
 
@@ -114,7 +113,7 @@ struct BodyBatteryDetailView: View {
 
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("\(battery.left)%")
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .vitalFont(.metricHero)
                         .foregroundStyle(theme.batteryColor(for: battery.left))
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -148,14 +147,11 @@ struct BodyBatteryDetailView: View {
             // Legenda limpa das faixas + recarga
             chartLegendRow(series: series, battery: battery)
         }
-        .padding(Theme.Spacing.md)
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        .pixelCardStyle(
+            horizontalPadding: Theme.Spacing.md,
+            verticalPadding: Theme.Spacing.md,
+            cornerRadius: Theme.Radius.grouped
         )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
     }
 
     private func energyLevelMainChart(
@@ -349,7 +345,7 @@ struct BodyBatteryDetailView: View {
                 if let hour = value.as(Int.self) {
                     AxisValueLabel {
                         Text(String(format: "%02d:00", hour))
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                     }
@@ -366,7 +362,7 @@ struct BodyBatteryDetailView: View {
                 if let level = value.as(Int.self) {
                     AxisValueLabel {
                         Text("\(level)")
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
                             .frame(width: 24, alignment: .trailing)
@@ -466,26 +462,25 @@ struct BodyBatteryDetailView: View {
 
     private func chartLegendRow(series: TimelineSeriesData, battery: BodyBatteryResult) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
-            legendBadge(icon: "moon.stars.fill", label: "Sono", color: theme.chartSleepBar)
+            legendBadge(icon: "moon.stars.fill", pixelAsset: .iconSleep, label: "Sono", color: theme.chartSleepBar)
             if !series.workoutIntervals.isEmpty {
-                legendBadge(icon: "figure.run", label: "Treino", color: theme.chartWorkoutBar)
+                legendBadge(icon: "figure.run", pixelAsset: .iconSteps, label: "Treino", color: theme.chartWorkoutBar)
             }
             if !series.napIntervals.isEmpty {
-                legendBadge(icon: "moon.fill", label: "Cochilo", color: theme.chartNapBar)
+                legendBadge(icon: "moon.fill", pixelAsset: .iconSleep, label: "Cochilo", color: theme.chartNapBar)
             }
-            legendBadge(icon: "bolt.fill", label: "Recarga", color: theme.chargeStripActive)
+            legendBadge(icon: "bolt.fill", pixelAsset: .iconBattery, label: "Recarga", color: theme.chargeStripActive)
             Spacer(minLength: 0)
         }
         .padding(.top, 2)
     }
 
-    private func legendBadge(icon: String, label: String, color: Color) -> some View {
+    private func legendBadge(icon: String, pixelAsset: PixelAsset, label: String, color: Color) -> some View {
         HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
+            ThemedIcon(sfSymbol: icon, pixelAsset: pixelAsset, size: 13, sfSize: 10, weight: .semibold)
                 .foregroundStyle(color)
             Text(label)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .vitalFont(.microLabel)
                 .foregroundStyle(theme.textSecondary)
                 .lineLimit(1)
         }
@@ -515,7 +510,7 @@ struct BodyBatteryDetailView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Timeline")
-                    .font(Theme.Typography.title)
+                    .vitalFont(.sectionTitle)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -590,11 +585,16 @@ struct BodyBatteryDetailView: View {
                 HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                     // Círculo pastel à esquerda com ícone colorido
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                             .fill(accent.opacity(theme.mode == .light ? 0.14 : 0.22))
-                        Image(systemName: event.symbolName)
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(accent)
+                        ThemedIcon(
+                            sfSymbol: event.symbolName,
+                            pixelAsset: PixelAsset.forSymbol(event.symbolName) ?? .iconBattery,
+                            size: 22,
+                            sfSize: 16,
+                            weight: .semibold
+                        )
+                        .foregroundStyle(accent)
                     }
                     .frame(width: 42, height: 42)
 
@@ -661,11 +661,16 @@ struct BodyBatteryDetailView: View {
 
     private func inlineMetricChip(icon: String, text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: icon)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(theme.textSecondary)
+            ThemedIcon(
+                sfSymbol: icon,
+                pixelAsset: PixelAsset.forSymbol(icon) ?? .iconTimer,
+                size: 12,
+                sfSize: 10,
+                weight: .semibold
+            )
+            .foregroundStyle(theme.textSecondary)
             Text(text)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .vitalFont(.microLabel)
                 .foregroundStyle(theme.textSecondary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -676,12 +681,15 @@ struct BodyBatteryDetailView: View {
         let isPositive = delta >= 0
         let tint = isPositive ? theme.chargeStripActive : theme.chartWorkoutBar
         return Text(delta >= 0 ? "+\(delta)" : "\(delta)")
-            .font(.system(size: 11, weight: .bold, design: .rounded))
+            .vitalFont(.badge)
             .foregroundStyle(tint)
             .monospacedDigit()
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(tint.opacity(0.15), in: Capsule())
+            .background(
+                tint.opacity(0.15),
+                in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+            )
     }
 
     private func eventAccentColor(for kind: DailyTimelineEventKind) -> Color {

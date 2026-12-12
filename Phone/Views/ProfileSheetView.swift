@@ -95,42 +95,41 @@ struct ProfileSheetView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    // MARK: - 0. Aparência (Claro / Escuro Grafite / Mega Escuro)
+    // MARK: - 0. Aparência (Claro / Escuro Grafite / Mega Escuro / 8-Bit)
 
     private var appearanceCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+        let columns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+            : [
+                GridItem(.flexible(), spacing: Theme.Spacing.xs),
+                GridItem(.flexible(), spacing: Theme.Spacing.xs)
+            ]
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Label("Aparência", vitalSymbol: "paintbrush.fill")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
                 Text(appState.selectedTheme.title)
-                    .font(Theme.Typography.captionBold)
+                    .vitalFont(.badge)
                     .foregroundStyle(theme.accent)
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(theme.accentSoft)
-                    .clipShape(Capsule())
+                    .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
             }
 
-            Text("Escolha entre Claro, Escuro (cinza grafite) ou Mega Escuro (preto profundo). A troca é imediata em todo o app.")
+            Text("Escolha entre Claro, Escuro (cinza grafite), Mega Escuro (preto profundo) ou 8-Bit (Dark RPG). A troca é imediata em todo o app.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: Theme.Spacing.xs) {
-                    ForEach(AppThemeMode.allCases) { mode in
-                        themeOptionButton(mode)
-                    }
-                }
-            } else {
-                HStack(spacing: Theme.Spacing.xs) {
-                    ForEach(AppThemeMode.allCases) { mode in
-                        themeOptionButton(mode)
-                    }
+            LazyVGrid(columns: columns, spacing: Theme.Spacing.xs) {
+                ForEach(AppThemeMode.allCases) { mode in
+                    themeOptionButton(mode)
                 }
             }
         }
@@ -140,6 +139,9 @@ struct ProfileSheetView: View {
     private func themeOptionButton(_ mode: AppThemeMode) -> some View {
         let preview = ThemePalette.forMode(mode)
         let isSelected = appState.selectedTheme == mode
+        let swatchRadius: CGFloat = mode.isEightBit ? 0 : Theme.Radius.sm
+        let innerCardRadius: CGFloat = mode.isEightBit ? 0 : Theme.Spacing.tight
+        let outerRadius: CGFloat = VitalTheme.Radii.adaptive(Theme.Radius.md, for: theme.mode)
 
         return Button {
             appState.selectedTheme = mode
@@ -147,15 +149,15 @@ struct ProfileSheetView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 // Mini-prévia fiel da paleta de fundo, card e métricas vibrantes do tema
                 ZStack(alignment: .bottomLeading) {
-                    RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: swatchRadius, style: .continuous)
                         .fill(preview.background)
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                         HStack(spacing: Theme.Spacing.xxs) {
-                            Circle()
+                            RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
                                 .fill(preview.metricHRV)
                                 .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
-                            Circle()
+                            RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
                                 .fill(preview.metricCalories)
                                 .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
                             Spacer(minLength: 0)
@@ -166,39 +168,39 @@ struct ProfileSheetView: View {
                             }
                         }
 
-                        RoundedRectangle(cornerRadius: Theme.Spacing.tight, style: .continuous)
+                        RoundedRectangle(cornerRadius: innerCardRadius, style: .continuous)
                             .fill(preview.surface)
                             .frame(height: Theme.Sizes.themeSwatchCardHeight)
                             .overlay(
                                 HStack(spacing: Theme.Spacing.xxs) {
-                                    Capsule()
+                                    RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
                                         .fill(preview.metricDistance)
                                         .frame(height: Theme.Sizes.themeSwatchBarHeight)
-                                    Capsule()
+                                    RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
                                         .fill(preview.metricHeroLime)
                                         .frame(height: Theme.Sizes.themeSwatchBarHeight)
                                 }
                                 .padding(.horizontal, Theme.Spacing.tight)
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: Theme.Spacing.tight, style: .continuous)
-                                    .strokeBorder(preview.border, lineWidth: Theme.Sizes.softBorderWidth)
+                                RoundedRectangle(cornerRadius: innerCardRadius, style: .continuous)
+                                    .strokeBorder(preview.border, lineWidth: mode.isEightBit ? 1.5 : Theme.Sizes.softBorderWidth)
                             )
                     }
                     .padding(Theme.Spacing.tight)
                 }
                 .frame(height: Theme.Sizes.themeSwatchHeight)
                 .overlay(
-                    RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: swatchRadius, style: .continuous)
                         .strokeBorder(
-                            isSelected ? theme.accent : theme.border,
+                            isSelected ? theme.accent : (mode.isEightBit ? preview.pixelInnerHighlight : theme.border),
                             lineWidth: isSelected ? Theme.Sizes.themeSwatchSelectedBorderWidth : Theme.Sizes.borderWidth
                         )
                 )
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(mode.title)
-                        .font(Theme.Typography.captionBold)
+                        .font(mode.isEightBit ? PixelFont.font(size: 11, bold: true, relativeTo: .caption2) : Theme.Typography.captionBold)
                         .foregroundStyle(isSelected ? theme.accent : theme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -213,9 +215,9 @@ struct ProfileSheetView: View {
             .padding(Theme.Spacing.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: outerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+                RoundedRectangle(cornerRadius: outerRadius, style: .continuous)
                     .strokeBorder(
                         isSelected ? theme.accent : theme.border,
                         lineWidth: isSelected ? Theme.Sizes.themeSwatchSelectedBorderWidth : Theme.Sizes.borderWidth

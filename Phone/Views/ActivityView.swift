@@ -95,7 +95,7 @@ struct ActivityView: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text("Activity")
-                    .font(Theme.Typography.largeTitle)
+                    .vitalFont(.screenTitle)
                     .foregroundStyle(theme.textPrimary)
                 Text("Treinos, baseline por esporte, GPS e zonas Z1–Z5")
                     .font(Theme.Typography.caption)
@@ -105,8 +105,12 @@ struct ActivityView: View {
             Spacer(minLength: Theme.Spacing.xs)
 
             if appState.isLoadingActivityWorkouts {
-                ProgressView()
-                    .tint(theme.accent)
+                if theme.isEightBit {
+                    PixelSpriteView(.stateLoading, size: 22)
+                } else {
+                    ProgressView()
+                        .tint(theme.accent)
+                }
             }
         }
     }
@@ -124,8 +128,12 @@ struct ActivityView: View {
                         }
                     } label: {
                         Text(period.rawValue)
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(isSelected ? theme.textPrimary : theme.textSecondary)
+                            .vitalFont(.badge)
+                            .foregroundStyle(
+                                isSelected
+                                    ? (theme.isEightBit ? theme.onAccent : theme.textPrimary)
+                                    : theme.textSecondary
+                            )
                             .lineLimit(1)
                             .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                             .frame(maxWidth: .infinity)
@@ -133,16 +141,17 @@ struct ActivityView: View {
                             .padding(.horizontal, Theme.Spacing.xxs)
                             .background {
                                 if isSelected {
-                                    Capsule()
-                                        .fill(theme.segmentedActivePillFill)
+                                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                        .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
                                         .overlay(
-                                            Capsule().strokeBorder(theme.glassSpecularTop, lineWidth: 0.5)
+                                            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                                .strokeBorder(theme.isEightBit ? theme.pixelOuterBorder : theme.glassSpecularTop, lineWidth: theme.isEightBit ? 1.5 : 0.5)
                                         )
-                                        .shadow(color: theme.cardShadow.color.opacity(0.6), radius: 4, x: 0, y: 1)
+                                        .shadow(color: theme.isEightBit ? .clear : theme.cardShadow.color.opacity(0.6), radius: 4, x: 0, y: 1)
                                         .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
                                 }
                             }
-                            .contentShape(Capsule())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -150,18 +159,20 @@ struct ActivityView: View {
             }
             .padding(Theme.Spacing.xxs)
             .vitalGlassCapsule(interactive: true)
-            .overlay(
-                Capsule()
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [theme.glassSpecularTop, theme.glassSpecularBottom],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.5
-                    )
-                    .allowsHitTesting(false)
-            )
+            .overlay {
+                if !theme.isEightBit {
+                    Capsule()
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [theme.glassSpecularTop, theme.glassSpecularBottom],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.5
+                        )
+                        .allowsHitTesting(false)
+                }
+            }
         }
     }
 
@@ -181,7 +192,7 @@ struct ActivityView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                 Text("Resumo (\(appState.selectedActivityPeriod.rawValue))")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 dataSourceIndicator
@@ -194,6 +205,7 @@ struct ActivityView: View {
                     unit: nil,
                     caption: workouts.isEmpty ? "sem treinos" : Self.weeklyAverageText(count: workouts.count, period: appState.selectedActivityPeriod, workouts: workouts),
                     icon: "figure.run",
+                    pixelAsset: .iconDumbbell,
                     tint: theme.metricDistance
                 ) {
                     appState.openHistory(for: .workoutCount)
@@ -204,6 +216,7 @@ struct ActivityView: View {
                     unit: nil,
                     caption: workouts.isEmpty ? "--" : "\(DurationFormatter.formatHoursMinutes(totalMinutes: totalDurationMinutes / sessions))/sessão",
                     icon: "clock.fill",
+                    pixelAsset: .iconTimer,
                     tint: theme.metricTime
                 ) {
                     appState.openHistory(for: .workoutDuration)
@@ -214,6 +227,7 @@ struct ActivityView: View {
                     unit: "kcal",
                     caption: kcalSessions == 0 ? "--" : "\(Self.formatInt(totalKcal / kcalSessions)) kcal/sessão",
                     icon: "flame.fill",
+                    pixelAsset: .iconFlame,
                     tint: theme.metricCalories
                 ) {
                     appState.openHistory(for: .workoutActiveCalories)
@@ -258,7 +272,7 @@ struct ActivityView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
                 Text("Treinos Recentes")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 let count = appState.activityWorkouts.count
@@ -313,14 +327,22 @@ struct ActivityView: View {
         } label: {
             HStack(alignment: .center, spacing: Theme.Spacing.sm) {
                 ZStack {
-                    Circle()
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                         .fill(sportColor.opacity(theme.mode == .light ? 0.14 : 0.20))
-                    Circle()
-                        .strokeBorder(sportColor.opacity(0.22), lineWidth: 0.5)
-                    Image(systemName: workout.sportSymbolName)
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.system(size: 19, weight: .semibold))
-                        .foregroundStyle(sportColor)
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        .strokeBorder(
+                            theme.isEightBit ? theme.pixelInnerHighlight : sportColor.opacity(0.22),
+                            lineWidth: theme.isEightBit ? 1.5 : 0.5
+                        )
+                    ThemedIcon(
+                        sfSymbol: workout.sportSymbolName,
+                        pixelAsset: PixelAsset.forSymbol(workout.sportSymbolName) ?? .iconDumbbell,
+                        size: 24,
+                        sfSize: 19,
+                        weight: .semibold,
+                        hierarchical: true
+                    )
+                    .foregroundStyle(sportColor)
                 }
                 .frame(width: Self.sportBadgeDiameter, height: Self.sportBadgeDiameter)
                 .accessibilityHidden(true)
@@ -328,7 +350,7 @@ struct ActivityView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: Theme.Spacing.xs) {
                         Text(workout.activityName)
-                            .font(.headline)
+                            .font(Theme.Typography.headline)
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
                         environmentPill(isOutdoor: workout.hasGPSRoute, sportColor: sportColor)
@@ -336,7 +358,7 @@ struct ActivityView: View {
 
                     HStack(spacing: Theme.Spacing.xs) {
                         Text(Self.formatWorkoutDate(workout.startDate))
-                            .font(.caption)
+                            .font(Theme.Typography.caption)
                             .foregroundStyle(theme.textSecondary)
                             .monospacedDigit()
                             .lineLimit(1)
@@ -344,16 +366,24 @@ struct ActivityView: View {
 
                         if let avgHR = workout.avgHeartRateBpm {
                             HStack(spacing: 3) {
-                                Image(systemName: "heart.fill")
-                                    .font(.system(size: 8, weight: .bold))
+                                ThemedIcon(
+                                    sfSymbol: "heart.fill",
+                                    pixelAsset: .iconHeart,
+                                    size: 11,
+                                    sfSize: 8,
+                                    weight: .bold
+                                )
                                 Text("\(Int(avgHR.rounded())) bpm")
-                                    .font(.caption2.weight(.semibold))
+                                    .vitalFont(.microLabel)
                                     .monospacedDigit()
                             }
                             .foregroundStyle(theme.metricHeartRate)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(theme.metricHeartRate.opacity(0.12), in: Capsule())
+                            .background(
+                                theme.metricHeartRate.opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            )
                             .lineLimit(1)
                             .fixedSize()
                         }
@@ -364,27 +394,27 @@ struct ActivityView: View {
 
                 VStack(alignment: .trailing, spacing: 3) {
                     Text(workout.formattedDuration)
-                        .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .vitalFont(.compactMetricValue)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
 
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
-                            .font(.caption.weight(.semibold))
+                            .font(Theme.Typography.caption)
                             .foregroundStyle(theme.metricCalories.opacity(0.85))
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
                         Text("-- kcal")
-                            .font(.caption)
+                            .font(Theme.Typography.caption)
                             .foregroundStyle(theme.activityTertiaryText)
                     }
                 }
                 .fixedSize()
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(Theme.Typography.captionBold)
                     .foregroundStyle(theme.activityTertiaryText.opacity(0.7))
                     .accessibilityHidden(true)
             }
@@ -402,13 +432,13 @@ struct ActivityView: View {
 
     private func environmentPill(isOutdoor: Bool, sportColor: Color) -> some View {
         Text(isOutdoor ? "Outdoor" : "Indoor")
-            .font(.system(size: 10, weight: .semibold, design: .rounded))
+            .vitalFont(.microLabel)
             .foregroundStyle(isOutdoor ? theme.activityLiveDot : theme.textSecondary)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
             .background(
                 (isOutdoor ? theme.activityLiveDot : theme.textSecondary).opacity(0.12),
-                in: Capsule()
+                in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
             )
             .lineLimit(1)
             .fixedSize()
@@ -457,6 +487,7 @@ private struct ActivitySummaryHeroCard: View {
     let unit: String?
     let caption: String
     let icon: String
+    let pixelAsset: PixelAsset
     let tint: Color
     let action: () -> Void
 
@@ -468,12 +499,17 @@ private struct ActivitySummaryHeroCard: View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
-                    Image(systemName: icon)
-                        .symbolRenderingMode(.hierarchical)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(tint)
+                    ThemedIcon(
+                        sfSymbol: icon,
+                        pixelAsset: pixelAsset,
+                        size: 16,
+                        sfSize: 11,
+                        weight: .bold,
+                        hierarchical: true
+                    )
+                    .foregroundStyle(tint)
                     Text(title)
-                        .font(.caption.weight(.semibold))
+                        .vitalFont(.microBold)
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -481,12 +517,12 @@ private struct ActivitySummaryHeroCard: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(value)
-                        .font(.system(.title2, design: .rounded).weight(.bold))
+                        .vitalFont(.metricValue)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                     if let unit {
                         Text(unit)
-                            .font(.system(.caption, design: .rounded).weight(.semibold))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(theme.textSecondary)
                     }
                 }
@@ -494,46 +530,66 @@ private struct ActivitySummaryHeroCard: View {
                 .minimumScaleFactor(0.6)
 
                 Text(caption)
-                    .font(.caption2.weight(.medium))
+                    .vitalFont(.microLabel)
                     .foregroundStyle(tint.opacity(0.9))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 13)
-            .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(theme.activityHeroCardSurface)
-                    .overlay {
-                        // Glow de topo na cor da métrica.
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [tint.opacity(theme.mode == .light ? 0.13 : 0.18), tint.opacity(0)],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .strokeBorder(theme.activityHeroCardStroke, lineWidth: 0.5)
-                    }
-                    .shadow(
-                        color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.7 : 0.4),
-                        radius: theme.cardShadow.radius,
-                        x: theme.cardShadow.x,
-                        y: theme.cardShadow.y
-                    )
-            }
-            .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .modifier(ActivityHeroCardChromeModifier(radius: radius, tint: tint))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title) no período")
         .accessibilityValue(unit.map { "\(value) \($0), \(caption)" } ?? "\(value), \(caption)")
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+    }
+}
+
+private struct ActivityHeroCardChromeModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    let radius: CGFloat
+    let tint: Color
+
+    func body(content: Content) -> some View {
+        if theme.isEightBit {
+            content
+                .pixelCardStyle(
+                    horizontalPadding: 12,
+                    verticalPadding: 13,
+                    cornerRadius: radius
+                )
+        } else {
+            content
+                .padding(.horizontal, 12)
+                .padding(.vertical, 13)
+                .background {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous)
+                        .fill(theme.activityHeroCardSurface)
+                        .overlay {
+                            // Glow de topo na cor da métrica.
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [tint.opacity(theme.mode == .light ? 0.13 : 0.18), tint.opacity(0)],
+                                        startPoint: .top,
+                                        endPoint: .center
+                                    )
+                                )
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                                .strokeBorder(theme.activityHeroCardStroke, lineWidth: 0.5)
+                        }
+                        .shadow(
+                            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.7 : 0.4),
+                            radius: theme.cardShadow.radius,
+                            x: theme.cardShadow.x,
+                            y: theme.cardShadow.y
+                        )
+                }
+        }
     }
 }

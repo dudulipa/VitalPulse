@@ -23,6 +23,8 @@ extension ThemePalette {
             return (.black, darkBase)
         case .megaDark:
             return (.black, min(darkBase + 0.06, 0.66))
+        case .eightBit:
+            return (background, min(darkBase + 0.08, 0.68))
         }
     }
 
@@ -43,6 +45,7 @@ extension ThemePalette {
         case .light: return background.opacity(0.80)
         case .darkGray: return Color.black.opacity(0.34)
         case .megaDark: return Color.black.opacity(0.42)
+        case .eightBit: return background.opacity(0.65)
         }
     }
 

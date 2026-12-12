@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "px_app_icon_candidate.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

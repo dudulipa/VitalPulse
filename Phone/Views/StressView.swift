@@ -37,7 +37,7 @@ struct StressView: View {
         let ambientColor = theme.stressAmbientColor(for: heroClassification?.mood)
 
         ZStack(alignment: .top) {
-            theme.background.ignoresSafeArea()
+            VitalScreenBackground()
 
             stressTopAtmosphere(color: ambientColor)
                 .ignoresSafeArea(edges: .top)
@@ -169,16 +169,19 @@ struct StressView: View {
         case .light: 0.14
         case .darkGray: 0.19
         case .megaDark: 0.22
+        case .eightBit: 0.12
         }
         let radialCoreOpacity: Double = switch theme.mode {
         case .light: 0.20
         case .darkGray: 0.27
         case .megaDark: 0.32
+        case .eightBit: 0.16
         }
         let radialMidOpacity: Double = switch theme.mode {
         case .light: 0.07
         case .darkGray: 0.10
         case .megaDark: 0.13
+        case .eightBit: 0.06
         }
 
         return ZStack(alignment: .top) {
@@ -214,15 +217,20 @@ struct StressView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Theme.Spacing.xs) {
                     Text("Stress")
-                        .font(Theme.Typography.largeTitle)
-                        .tracking(-0.5)
+                        .vitalFont(.screenTitle)
+                        .tracking(theme.isEightBit ? 0 : -0.5)
                         .foregroundStyle(theme.textPrimary)
 
                     if appState.isLoadingRawMetrics || appState.isLoadingHistory {
-                        ProgressView()
-                            .tint(theme.accent)
-                            .scaleEffect(0.82)
-                            .accessibilityLabel("Atualizando padrões de estresse")
+                        if theme.isEightBit {
+                            PixelSpriteView(.stateLoading, size: 22)
+                                .accessibilityLabel("Atualizando padrões de estresse")
+                        } else {
+                            ProgressView()
+                                .tint(theme.accent)
+                                .scaleEffect(0.82)
+                                .accessibilityLabel("Atualizando padrões de estresse")
+                        }
                     }
                 }
                 Text("Ritmo autonômico • \(appState.formattedSelectedDate)")
@@ -236,7 +244,7 @@ struct StressView: View {
                 isScaleGuidePresented = true
             } label: {
                 Image(systemName: "info")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(Theme.Typography.captionBold)
                     .foregroundStyle(theme.textSecondary)
                     .frame(width: 34, height: 34)
                     .vitalGlassCircle(interactive: true)
@@ -262,20 +270,22 @@ struct StressView: View {
                         }
                     } label: {
                         Text(option.rawValue)
-                            .font(Theme.Typography.captionBold)
+                            .vitalFont(.badge)
                             .foregroundStyle(
-                                isSelected ? theme.textPrimary : theme.textSecondary
+                                isSelected
+                                    ? (theme.isEightBit ? theme.onAccent : theme.textPrimary)
+                                    : theme.textSecondary
                             )
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, Theme.Spacing.xs)
                             .background {
                                 if isSelected {
-                                    Capsule()
-                                        .fill(theme.segmentedActivePillFill)
+                                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                        .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
                                         .matchedGeometryEffect(id: "stressRangePill", in: rangeNamespace)
                                 }
                             }
-                            .contentShape(Capsule())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -301,9 +311,8 @@ struct StressView: View {
         case .light: Color.white.opacity(0.84)
         case .darkGray: theme.surface.opacity(0.88)
         case .megaDark: theme.surface.opacity(0.92)
+        case .eightBit: theme.surface
         }
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        let shadow = theme.cardShadow
 
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
@@ -324,11 +333,13 @@ struct StressView: View {
                 }
             }
         }
-        .background(barFill, in: shape)
-        .overlay(
-            shape.strokeBorder(theme.border.opacity(0.85), lineWidth: 0.75)
+        .pixelCardStyle(
+            fillColor: barFill,
+            horizontalPadding: 0,
+            verticalPadding: 0,
+            cornerRadius: 24,
+            borderLineWidth: 0.75
         )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
     }
 
     private var verticalMetricDivider: some View {
@@ -355,7 +366,7 @@ struct StressView: View {
                     .foregroundStyle(theme.textSecondary)
 
                 Text(valueStr)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .vitalFont(.metricValue)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -367,7 +378,7 @@ struct StressView: View {
                         StressPixelFaceView(level: faceLevel, size: 15)
                     }
                     Text(timeLabel)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -402,7 +413,7 @@ struct StressView: View {
                     .foregroundStyle(theme.textSecondary)
 
                 Text(valueStr)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .vitalFont(.metricValue)
                     .foregroundStyle(color)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -448,7 +459,7 @@ struct StressView: View {
                     .foregroundStyle(theme.textSecondary)
 
                 Text(valueStr)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .vitalFont(.metricValue)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -460,7 +471,7 @@ struct StressView: View {
                         StressPixelFaceView(level: faceLevel, size: 15)
                     }
                     Text(timeLabel)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -691,19 +702,27 @@ private struct StressElevatedCardModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface, in: shape)
-            .overlay(
-                shape.strokeBorder(
-                    theme.border.opacity(theme.mode == .light ? 0.65 : 0.75),
-                    lineWidth: 0.75
-                )
+        if theme.isEightBit {
+            content.pixelCardStyle(
+                horizontalPadding: padding,
+                verticalPadding: padding,
+                cornerRadius: 24
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        } else {
+            let shadow = theme.cardShadow
+            let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(theme.surface, in: shape)
+                .overlay(
+                    shape.strokeBorder(
+                        theme.border.opacity(theme.mode == .light ? 0.65 : 0.75),
+                        lineWidth: 0.75
+                    )
+                )
+                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        }
     }
 }
 
@@ -742,7 +761,7 @@ struct StressPatternMatrixView: View {
             HStack(alignment: .top, spacing: Theme.Spacing.xs) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(pattern.dateRangeLabel)
-                        .font(Theme.Typography.headline)
+                        .vitalFont(.sectionHeader)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                     Text("Blocos de 2 horas • \(pattern.range.rawValue)")
@@ -752,7 +771,7 @@ struct StressPatternMatrixView: View {
                 Spacer(minLength: Theme.Spacing.xs)
                 if selectedBlock == nil {
                     Text("Toque p/ detalhes")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary.opacity(0.75))
                 }
             }
@@ -958,15 +977,18 @@ struct StressLevelsDonutView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Distribuição de Níveis")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
                 Text(rangeLabel)
-                    .font(Theme.Typography.captionBold)
+                    .vitalFont(.badge)
                     .foregroundStyle(theme.textSecondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(theme.surfaceElevated, in: Capsule())
+                    .background(
+                        theme.surfaceElevated,
+                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    )
             }
 
             if dynamicTypeSize.isAccessibilitySize {
@@ -1015,12 +1037,12 @@ struct StressLevelsDonutView: View {
 
             VStack(spacing: 2) {
                 Text("\(totalMeasuredPeriods)")
-                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .vitalFont(.metricHero)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                 Text("PERÍODOS")
-                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                    .tracking(0.9)
+                    .vitalFont(.badge)
+                    .tracking(theme.isEightBit ? 0.3 : 0.9)
                     .foregroundStyle(theme.textSecondary)
             }
         }
@@ -1051,18 +1073,18 @@ struct StressLevelsDonutView: View {
                                 )
                                 Spacer(minLength: 4)
                                 Text("\(pctInt)%")
-                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .vitalFont(.microBold)
                                     .foregroundStyle(theme.textSecondary)
                                     .monospacedDigit()
                             }
 
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
                                 Text("\(item.periodCount)")
-                                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                                    .vitalFont(.compactMetricValue)
                                     .foregroundStyle(theme.textPrimary)
                                     .monospacedDigit()
                                 Text(item.periodCount == 1 ? "período" : "períodos")
-                                    .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                                    .vitalFont(.microLabel)
                                     .foregroundStyle(theme.textSecondary)
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
@@ -1087,14 +1109,17 @@ struct StressLevelsDonutView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     ZStack {
-                        theme.surfaceElevated.opacity(theme.mode == .light ? 0.88 : 0.82)
+                        theme.surfaceElevated.opacity(theme.mode == .light ? 0.88 : (theme.isEightBit ? 1.0 : 0.82))
                         color.opacity(theme.mode == .light ? 0.05 : 0.07)
                     }
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(16, for: theme.mode), style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(theme.border.opacity(0.75), lineWidth: 0.75)
+                    RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(16, for: theme.mode), style: .continuous)
+                        .strokeBorder(
+                            theme.isEightBit ? theme.pixelInnerHighlight : theme.border.opacity(0.75),
+                            lineWidth: theme.isEightBit ? 1.5 : 0.75
+                        )
                 )
             }
         }
@@ -1116,12 +1141,12 @@ struct MostStressfulHoursView: View {
 
             if !pattern.mostStressfulHoursFormatted.isEmpty {
                 Text(pattern.mostStressfulHoursFormatted)
-                    .font(Theme.Typography.title)
+                    .vitalFont(.sectionTitle)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
             } else {
                 Text("Sem pico recorrente")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
             }
 

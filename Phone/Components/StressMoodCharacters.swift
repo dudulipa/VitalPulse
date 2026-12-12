@@ -225,16 +225,17 @@ struct StressHeroStageView: View {
         case .light: Color.white.opacity(0.86)
         case .darkGray: theme.surfaceElevated.opacity(0.88)
         case .megaDark: theme.surfaceElevated.opacity(0.92)
+        case .eightBit: theme.surfaceElevated
         }
 
         return HStack(spacing: Theme.Spacing.xs) {
-            Circle()
+            RoundedRectangle(cornerRadius: theme.isEightBit ? 0 : 99, style: .continuous)
                 .fill(color)
                 .frame(width: 7, height: 7)
-                .shadow(color: color.opacity(0.65), radius: 4, x: 0, y: 0)
+                .shadow(color: theme.isEightBit ? .clear : color.opacity(0.65), radius: 4, x: 0, y: 0)
 
             Text("\(score)")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .vitalFont(.compactMetricValue)
                 .foregroundStyle(theme.textPrimary)
                 .monospacedDigit()
                 .contentTransition(reduceMotion ? .identity : .numericText())
@@ -245,26 +246,29 @@ struct StressHeroStageView: View {
                     .foregroundStyle(theme.textSecondary.opacity(0.65))
 
                 Text(timeStr)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
-        .background(pillFill, in: Capsule())
+        .background(
+            pillFill,
+            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+        )
         .overlay(
-            Capsule()
+            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                 .strokeBorder(
-                    color.opacity(theme.mode == .light ? 0.34 : 0.38),
-                    lineWidth: 0.85
+                    theme.isEightBit ? color : color.opacity(theme.mode == .light ? 0.34 : 0.38),
+                    lineWidth: theme.isEightBit ? 1.5 : 0.85
                 )
         )
         .shadow(
-            color: theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14),
-            radius: 8,
-            x: 0,
-            y: 3
+            color: theme.isEightBit ? theme.pixelOuterBorder.opacity(0.95) : (theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14)),
+            radius: theme.isEightBit ? 0 : 8,
+            x: theme.isEightBit ? 2 : 0,
+            y: theme.isEightBit ? 2 : 3
         )
     }
 
@@ -399,6 +403,7 @@ struct StressHeroStageView: View {
         case .light: return 0.24
         case .darkGray: return 0.34
         case .megaDark: return 0.40
+        case .eightBit: return 0.28
         }
     }
 
@@ -407,6 +412,7 @@ struct StressHeroStageView: View {
         case .light: return 0.09
         case .darkGray: return 0.14
         case .megaDark: return 0.17
+        case .eightBit: return 0.10
         }
     }
 
@@ -415,6 +421,7 @@ struct StressHeroStageView: View {
         case .light: return 0.30
         case .darkGray: return 0.42
         case .megaDark: return 0.48
+        case .eightBit: return 0.34
         }
     }
 
@@ -423,6 +430,7 @@ struct StressHeroStageView: View {
         case .light: return 0.10
         case .darkGray: return 0.16
         case .megaDark: return 0.19
+        case .eightBit: return 0.12
         }
     }
 

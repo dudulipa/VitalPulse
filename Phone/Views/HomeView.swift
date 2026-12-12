@@ -101,22 +101,25 @@ struct HomeView: View {
 
                         if appState.isMockMode {
                             Text("MOCK")
-                                .font(.system(size: 9, weight: .bold, design: .rounded))
+                                .vitalFont(.badge)
                                 .foregroundStyle(theme.mockBadgeForeground)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(theme.mockBadgeBackground, in: Capsule())
+                                .background(
+                                    theme.mockBadgeBackground,
+                                    in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                )
                         }
                     }
 
                     HStack(spacing: 4) {
                         Text(appState.formattedHeaderDayMonth)
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .vitalFont(.dateHeader)
                             .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
 
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(Theme.Typography.captionBold)
                             .foregroundStyle(theme.textSecondary)
                     }
                 }
@@ -145,10 +148,10 @@ struct HomeView: View {
                     appState.isActivityStatusSheetPresented = true
                 } label: {
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                             .fill(statusColor.opacity(theme.mode == .light ? 0.16 : 0.24))
                         Image(systemName: status.symbolName)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(Theme.Typography.subheadline.weight(.semibold))
                             .foregroundStyle(statusColor)
                     }
                     .frame(width: 34, height: 34)
@@ -161,15 +164,15 @@ struct HomeView: View {
                     appState.isProfileSheetPresented = true
                 } label: {
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                             .fill(theme.surfaceElevated)
                         if let initials = appState.localProfile.initials {
                             Text(initials)
-                                .font(.system(size: 12, weight: .bold, design: .rounded))
+                                .vitalFont(.badge)
                                 .foregroundStyle(theme.textPrimary)
                         } else {
                             Image(systemName: "person.fill")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(Theme.Typography.subheadline.weight(.semibold))
                                 .foregroundStyle(theme.textPrimary)
                         }
                     }
@@ -193,17 +196,22 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text(greetingText)
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .tracking(-0.6)
+                    .vitalFont(.screenGreeting)
+                    .tracking(theme.isEightBit ? 0 : -0.6)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(2)
                     .minimumScaleFactor(0.82)
 
                 if appState.isLoadingRawMetrics {
-                    ProgressView()
-                        .tint(theme.accent)
-                        .scaleEffect(0.85)
-                        .accessibilityLabel("Atualizando dados")
+                    if theme.isEightBit {
+                        PixelSpriteView(.stateLoading, size: 22)
+                            .accessibilityLabel("Atualizando dados")
+                    } else {
+                        ProgressView()
+                            .tint(theme.accent)
+                            .scaleEffect(0.85)
+                            .accessibilityLabel("Atualizando dados")
+                    }
                 }
             }
 
@@ -214,14 +222,17 @@ struct HomeView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: status.symbolName)
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("\(status.title) • \(appState.activityStatusRecord.duration.displayLabel)")
                             .font(Theme.Typography.captionBold)
+                        Text("\(status.title) • \(appState.activityStatusRecord.duration.displayLabel)")
+                            .vitalFont(.badge)
                     }
                     .foregroundStyle(statusColor)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(statusColor.opacity(0.14), in: Capsule())
+                    .background(
+                        statusColor.opacity(0.14),
+                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    )
                 }
                 .buttonStyle(.plain)
             }
@@ -268,22 +279,32 @@ struct HomeView: View {
 
     private func aiInsightCard(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
         let insight = buildEditorialInsight(summary: summary, raw: raw)
-        let shadow = theme.cardShadow
 
         return Button {
             appState.isAssistantSheetPresented = true
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 12, weight: .semibold))
+                HStack(alignment: .center, spacing: 8) {
+                    if theme.isEightBit {
+                        PixelSpriteView(.stateMascot, size: 36)
+                    }
+
+                    HStack(spacing: 6) {
+                        ThemedIcon(
+                            sfSymbol: "sparkles",
+                            pixelAsset: .iconAI,
+                            size: 16,
+                            sfSize: 12,
+                            weight: .semibold
+                        )
                         .foregroundStyle(theme.chatAccent)
 
-                    Text(insight.title)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+                        Text(insight.title)
+                            .vitalFont(.cardTitle)
+                            .foregroundStyle(theme.textPrimary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
                 }
 
                 ZStack(alignment: .bottom) {
@@ -295,16 +316,18 @@ struct HomeView: View {
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    LinearGradient(
-                        colors: [
-                            theme.surface.opacity(0.0),
-                            theme.surface.opacity(0.65)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 18)
-                    .allowsHitTesting(false)
+                    if !theme.isEightBit {
+                        LinearGradient(
+                            colors: [
+                                theme.surface.opacity(0.0),
+                                theme.surface.opacity(0.65)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 18)
+                        .allowsHitTesting(false)
+                    }
                 }
 
                 HStack(alignment: .center) {
@@ -316,30 +339,29 @@ struct HomeView: View {
                     Spacer(minLength: Theme.Spacing.xs)
 
                     ZStack {
-                        Circle()
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                             .fill(theme.surfaceElevated)
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(Theme.Typography.captionBold)
                             .foregroundStyle(theme.textPrimary)
                     }
                     .frame(width: 30, height: 30)
                     .overlay(
-                        Circle()
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            .strokeBorder(
+                                theme.isEightBit ? theme.pixelInnerHighlight : theme.border,
+                                lineWidth: theme.isEightBit ? 1.5 : Theme.Sizes.softBorderWidth
+                            )
                     )
                 }
                 .padding(.top, 2)
             }
-            .padding(Theme.Spacing.md)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+            .pixelCardStyle(
+                horizontalPadding: Theme.Spacing.md,
+                verticalPadding: Theme.Spacing.md,
+                cornerRadius: Theme.Radius.grouped
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.grouped, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -400,6 +422,7 @@ struct HomeView: View {
         let id: String
         let title: String
         let icon: String
+        let pixelAsset: PixelAsset
         let targetText: String
         let currentValue: String
         let progress: Double
@@ -421,6 +444,7 @@ struct HomeView: View {
                 id: "sleep",
                 title: "Sono",
                 icon: "bed.double.fill",
+                pixelAsset: .iconSleep,
                 targetText: "Meta \(goals.formattedSleepTarget)",
                 currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
                 progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
@@ -433,6 +457,7 @@ struct HomeView: View {
                 id: "steps",
                 title: "Passos",
                 icon: "figure.walk",
+                pixelAsset: .iconSteps,
                 targetText: "Meta \(Self.formatInt(goals.stepsTarget))",
                 currentValue: Self.formatInt(steps),
                 progress: Double(steps) / Double(max(1, goals.stepsTarget)),
@@ -445,6 +470,7 @@ struct HomeView: View {
                 id: "kcal",
                 title: "Calorias Ativas",
                 icon: "flame.fill",
+                pixelAsset: .iconFlame,
                 targetText: "Meta \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
                 currentValue: "\(Self.formatInt(activeKcal)) kcal",
                 progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
@@ -457,6 +483,7 @@ struct HomeView: View {
                 id: "workout",
                 title: "Treino",
                 icon: "figure.run",
+                pixelAsset: .iconDumbbell,
                 targetText: raw.workouts.isEmpty
                     ? "Sem treino hoje"
                     : "\(raw.workouts.count) \(raw.workouts.count == 1 ? "treino" : "treinos")",
@@ -479,7 +506,7 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Metas Diárias")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -488,11 +515,18 @@ struct HomeView: View {
                     appState.isProfileSheetPresented = true
                 } label: {
                     Text("Editar")
-                        .font(Theme.Typography.captionBold)
+                        .vitalFont(.badge)
                         .foregroundStyle(theme.accent)
                         .padding(.horizontal, Theme.Spacing.sm)
                         .padding(.vertical, 4)
-                        .background(theme.accentSoft, in: Capsule())
+                        .background(
+                            theme.accentSoft,
+                            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : .clear, lineWidth: theme.isEightBit ? 1.5 : 0)
+                        )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar metas diárias")
@@ -508,7 +542,6 @@ struct HomeView: View {
 
     private func compactGoalTile(_ item: HomeGoalItem) -> some View {
         let clamped = min(max(item.progress, 0.0), 1.0)
-        let shadow = theme.cardShadow
 
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
@@ -530,36 +563,46 @@ struct HomeView: View {
                             value: clamped
                         )
 
-                    Image(systemName: item.icon)
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(item.tint)
+                    ThemedIcon(
+                        sfSymbol: item.icon,
+                        pixelAsset: item.pixelAsset,
+                        size: 18,
+                        sfSize: 11,
+                        weight: .bold
+                    )
+                    .foregroundStyle(item.tint)
                 }
-                .frame(width: 30, height: 30)
+                .frame(width: 32, height: 32)
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
                         Text(item.title)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .vitalFont(.microBold)
                             .foregroundStyle(theme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
 
                         if item.achieved {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 10))
-                                .foregroundStyle(item.tint)
+                            ThemedIcon(
+                                sfSymbol: "checkmark.circle.fill",
+                                pixelAsset: .iconTrophy,
+                                size: 13,
+                                sfSize: 10,
+                                weight: .regular
+                            )
+                            .foregroundStyle(item.tint)
                         }
                     }
 
                     Text(item.currentValue)
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .vitalFont(.compactMetricValue)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
 
                     Text(item.targetText)
-                        .font(.system(size: 10, weight: .medium, design: .rounded))
+                        .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary.opacity(0.85))
                         .monospacedDigit()
                         .lineLimit(1)
@@ -568,17 +611,13 @@ struct HomeView: View {
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+            .pixelCardStyle(
+                horizontalPadding: 12,
+                verticalPadding: 10,
+                cornerRadius: 16,
+                borderLineWidth: Theme.Sizes.softBorderWidth
             )
-            .shadow(color: shadow.color, radius: shadow.radius * 0.6, x: shadow.x, y: shadow.y * 0.6)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -807,21 +846,36 @@ struct HomeHeroRingTile: View {
         Button(action: action) {
             VStack(spacing: Theme.Spacing.xs) {
                 ZStack {
-                    // Moldura circular elevada limpa
-                    Circle()
-                        .fill(theme.surface)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                        )
-                        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                    // Moldura circular elevada limpa (ou caixa RPG no tema .eightBit)
+                    if theme.isEightBit {
+                        Rectangle()
+                            .fill(theme.surface)
+                            .overlay(
+                                Rectangle()
+                                    .inset(by: 2)
+                                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                            )
+                            .overlay(
+                                Rectangle()
+                                    .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
+                            )
+                            .shadow(color: shadow.color, radius: 0, x: 3, y: 3)
+                    } else {
+                        Circle()
+                            .fill(theme.surface)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+                            )
+                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                    }
 
                     // Trilha sutil do anel
                     Circle()
                         .stroke(theme.ringTrack, lineWidth: 9)
                         .padding(10)
 
-                    // Arco gradiente suave
+                    // Arco gradiente suave (cor sólida vibrante no .eightBit)
                     if valuePercent != nil {
                         Circle()
                             .trim(from: 0, to: progress)
@@ -844,7 +898,7 @@ struct HomeHeroRingTile: View {
 
                     // Percentual central em negrito .monospacedDigit()
                     Text(displayValue)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .vitalFont(.ringValue)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -855,7 +909,7 @@ struct HomeHeroRingTile: View {
                 .frame(maxWidth: 108)
 
                 Text(title)
-                    .font(Theme.Typography.captionBold)
+                    .vitalFont(.badge)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
             }
@@ -882,6 +936,7 @@ struct HealthMonitorGridView: View {
         let id: String
         let title: String
         let icon: String
+        let pixelAsset: PixelAsset
         let valueText: String
         let unitText: String
         let statusLabel: String
@@ -908,7 +963,7 @@ struct HealthMonitorGridView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Monitor de Saúde")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -937,18 +992,21 @@ struct HealthMonitorGridView: View {
     }
 
     private func monitorCardView(_ card: MonitorCardItem) -> some View {
-        let shadow = theme.cardShadow
-
         return HStack(alignment: .center, spacing: Theme.Spacing.xs) {
             // Esquerda: ícone + nome no topo, valor + unidade no meio, badge de status na base
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack(spacing: 5) {
-                    Image(systemName: card.icon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(theme.textSecondary)
+                    ThemedIcon(
+                        sfSymbol: card.icon,
+                        pixelAsset: card.pixelAsset,
+                        size: 18,
+                        sfSize: 12,
+                        weight: .semibold
+                    )
+                    .foregroundStyle(theme.textSecondary)
 
                     Text(card.title)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .vitalFont(.microBold)
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
@@ -956,7 +1014,7 @@ struct HealthMonitorGridView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text(card.valueText)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .vitalFont(.metricValue)
                         .foregroundStyle(theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -964,7 +1022,7 @@ struct HealthMonitorGridView: View {
 
                     if !card.unitText.isEmpty {
                         Text(card.unitText)
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .vitalFont(.microLabel)
                             .foregroundStyle(theme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -973,11 +1031,11 @@ struct HealthMonitorGridView: View {
 
                 HStack(spacing: 4) {
                     Image(systemName: card.statusSymbol)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(Theme.Typography.captionBold)
                         .foregroundStyle(card.statusColor)
 
                     Text(card.statusLabel)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .vitalFont(.microBold)
                         .foregroundStyle(card.statusColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
@@ -991,17 +1049,13 @@ struct HealthMonitorGridView: View {
                 tint: card.statusColor
             )
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 14)
-        .frame(minHeight: 108, alignment: .center)
-        .background(theme.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
+        .frame(minHeight: 80, alignment: .center)
+        .pixelCardStyle(
+            horizontalPadding: 14,
+            verticalPadding: 14,
+            cornerRadius: 20
         )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     // MARK: - Montagem dos 6 Cards Exatos (2×3)
@@ -1017,6 +1071,7 @@ struct HealthMonitorGridView: View {
             id: "resp_rate",
             title: "Freq. Resp.",
             icon: "wind",
+            pixelAsset: .iconLungs,
             valueText: respVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unitText: respVal != nil ? "rpm" : "",
             statusLabel: respBadge.label,
@@ -1040,6 +1095,7 @@ struct HealthMonitorGridView: View {
             id: "resting_hr",
             title: "FC Repouso",
             icon: "heart.fill",
+            pixelAsset: .iconHeart,
             valueText: rhrVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unitText: rhrVal != nil ? "bpm" : "",
             statusLabel: rhrBadge.label,
@@ -1064,6 +1120,7 @@ struct HealthMonitorGridView: View {
             id: "hrv",
             title: hrvTitle,
             icon: "waveform.path.ecg",
+            pixelAsset: .iconHRV,
             valueText: hrvVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unitText: hrvVal != nil ? "ms" : "",
             statusLabel: hrvBadge.label,
@@ -1102,6 +1159,7 @@ struct HealthMonitorGridView: View {
             id: "spo2",
             title: "SpO2",
             icon: "lungs.fill",
+            pixelAsset: .iconSpO2,
             valueText: spo2Val.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unitText: spo2Val != nil ? "%" : "",
             statusLabel: spo2Badge.label,
@@ -1123,6 +1181,7 @@ struct HealthMonitorGridView: View {
             id: "wrist_temp",
             title: "Temp. Pulso",
             icon: "thermometer.medium",
+            pixelAsset: .iconTemp,
             valueText: tempVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
             unitText: tempVal != nil ? "°C" : "",
             statusLabel: tempBadge.label,
@@ -1145,6 +1204,7 @@ struct HealthMonitorGridView: View {
             id: "sleep",
             title: "Sono",
             icon: "bed.double.fill",
+            pixelAsset: .iconSleep,
             valueText: hasSleep ? raw.sleepSummary.formattedTotalAsleep : "--",
             unitText: "",
             statusLabel: sleepBadge.label,

@@ -41,6 +41,7 @@ extension ThemePalette {
         case .light: return 0.30
         case .darkGray: return 0.52
         case .megaDark: return 0.62
+        case .eightBit: return 0.62
         }
     }
 
@@ -78,6 +79,7 @@ extension ThemePalette {
         case .light: return coachHex(0xFFFFFF, alpha: 0.86)
         case .darkGray: return coachHex(0xFFFFFF, alpha: 0.06)
         case .megaDark: return coachHex(0xFFFFFF, alpha: 0.05)
+        case .eightBit: return surface
         }
     }
 
