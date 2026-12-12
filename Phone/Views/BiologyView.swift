@@ -1555,6 +1555,7 @@ private struct BiologicalAgeHeroArcView: View {
         }
     }
 
+    @ViewBuilder
     private var classicBody: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
         let radius = arcDiameter / 2.0

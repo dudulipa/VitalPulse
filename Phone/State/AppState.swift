@@ -302,12 +302,14 @@ final class AppState {
         }
 
         self.allowAwakeMicroRecharge = defaults.bool(forKey: Self.allowAwakeMicroRechargeDefaultsKey)
-        self.eightBitSoundEnabled = defaults.bool(forKey: ChiptuneSoundEngine.defaultsKey)
-        ChiptuneSoundEngine.shared.isEnabled = self.eightBitSoundEnabled
+        let initialEightBitSound = defaults.bool(forKey: ChiptuneSoundEngine.defaultsKey)
+        self.eightBitSoundEnabled = initialEightBitSound
 
         let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
         self.userGoals = initialJournal.goals
         self.journalLastModifiedAt = initialJournal.lastModifiedAt
+
+        ChiptuneSoundEngine.shared.isEnabled = initialEightBitSound
     }
 
     private var activeSource: any HealthDataSource {

@@ -1332,6 +1332,7 @@ struct VerticalRangeIndicatorView: View {
         }
     }
 
+    @ViewBuilder
     private var classicBody: some View {
         let width: CGFloat = 18
         let height: CGFloat = 76
