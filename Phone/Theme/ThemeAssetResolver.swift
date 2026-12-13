@@ -268,9 +268,9 @@ enum CaliforniaSurfAsset: String, CaseIterable, Sendable {
 
     static var iconAssets: [CaliforniaSurfAsset] {
         [
-            .iconHeart, .iconEnergy, .iconSleep, .iconLungs,
+            .iconHeart, .iconBattery, .iconSleep, .iconLungs,
             .iconHRV, .iconTemp, .iconSpO2, .iconFlame,
-            .iconTimer, .iconGoal, .iconDNA, .iconAI
+            .iconTimer, .iconTrophy, .iconDNA, .iconAI
         ]
     }
 }
