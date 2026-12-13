@@ -173,7 +173,7 @@ struct StressView: View {
         case .pitWall: 0.14
         case .solarpunk: 0.16
         case .artDeco: 0.15
-        case .retroSurf: 0.15
+        case .californiaSurf: 0.15
         }
         let radialCoreOpacity: Double = switch theme.mode {
         case .light: 0.20
@@ -183,7 +183,7 @@ struct StressView: View {
         case .pitWall: 0.20
         case .solarpunk: 0.22
         case .artDeco: 0.20
-        case .retroSurf: 0.20
+        case .californiaSurf: 0.20
         }
         let radialMidOpacity: Double = switch theme.mode {
         case .light: 0.07
@@ -193,7 +193,7 @@ struct StressView: View {
         case .pitWall: 0.08
         case .solarpunk: 0.09
         case .artDeco: 0.08
-        case .retroSurf: 0.08
+        case .californiaSurf: 0.08
         }
 
         return ZStack(alignment: .top) {
@@ -320,7 +320,7 @@ struct StressView: View {
         case .light: Color.white.opacity(0.84)
         case .darkGray: theme.surface.opacity(0.88)
         case .megaDark: theme.surface.opacity(0.92)
-        case .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf: theme.surface
+        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf: theme.surface
         }
 
         return Group {
@@ -436,7 +436,7 @@ struct StressView: View {
                         .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                } else if theme.isSolarpunk || theme.isRetroSurf {
+                } else if theme.isSolarpunk || theme.isCaliforniaSurf {
                     Text(zoneText)
                         .font(.system(size: 9.5, weight: .bold, design: .rounded))
                         .tracking(0.6)
@@ -563,6 +563,10 @@ struct StressView: View {
                                 RuleMark(y: .value("BaseOuro", 0))
                                     .lineStyle(StrokeStyle(lineWidth: 1.15))
                                     .foregroundStyle(theme.artDecoGold.opacity(0.80))
+                            } else if theme.isCaliforniaSurf {
+                                RuleMark(y: .value("BaseMostarda", 0))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.15))
+                                    .foregroundStyle(theme.californiaSurfMustard.opacity(0.72))
                             }
 
                             ForEach(series.segments) { segment in
@@ -574,7 +578,7 @@ struct StressView: View {
                                             yEnd: .value("Stress", point.value),
                                             series: .value("Segmento", segment.segmentID)
                                         )
-                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
+                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
                                         .foregroundStyle(theme.stressAreaGradient())
                                     }
 
@@ -583,7 +587,7 @@ struct StressView: View {
                                         y: .value("Stress", point.value),
                                         series: .value("Segmento", segment.segmentID)
                                     )
-                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
+                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
                                     .lineStyle(
                                         segment.isInterpolated
                                             ? StrokeStyle(
@@ -660,6 +664,14 @@ struct StressView: View {
                                                     ArtDecoDiamondShape()
                                                         .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.25)
                                                 )
+                                        }
+                                    } else if theme.isCaliforniaSurf {
+                                        PointMark(
+                                            x: .value("Selecionado", centerHour),
+                                            y: .value("Stress", val)
+                                        )
+                                        .symbol {
+                                            CaliforniaSurfSunMarker(size: 16, core: theme.moodColor(for: classification.mood))
                                         }
                                     } else {
                                         PointMark(
@@ -799,7 +811,7 @@ private struct StressElevatedCardModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
             content.pixelCardStyle(
                 horizontalPadding: padding,
                 verticalPadding: padding,
@@ -938,7 +950,7 @@ struct StressPatternMatrixView: View {
                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                 .tracking(0.9)
                                 .foregroundStyle(theme.matrixColor(for: level))
-                        } else if theme.isSolarpunk || theme.isRetroSurf {
+                        } else if theme.isSolarpunk || theme.isCaliforniaSurf {
                             Text(theme.assetResolver.stressMatrixSubtitle(for: level))
                                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                 .tracking(0.8)
@@ -1185,7 +1197,7 @@ struct StressLevelsDonutView: View {
                                         .tracking(0.85)
                                         .foregroundStyle(color)
                                         .lineLimit(1)
-                                } else if theme.isSolarpunk || theme.isRetroSurf {
+                                } else if theme.isSolarpunk || theme.isCaliforniaSurf {
                                     Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
                                         .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                         .tracking(0.75)
@@ -1256,6 +1268,13 @@ struct StressLevelsDonutView: View {
                             progress: fraction,
                             tint: color,
                             endTint: theme.artDecoGold,
+                            height: 4.5
+                        )
+                    } else if theme.isCaliforniaSurf {
+                        CaliforniaSurfStripedProgressBarView(
+                            progress: fraction,
+                            tint: color,
+                            endTint: theme.californiaSurfMustard,
                             height: 4.5
                         )
                     } else {

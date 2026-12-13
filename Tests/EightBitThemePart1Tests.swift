@@ -10,7 +10,7 @@ final class EightBitThemePart1Tests: XCTestCase {
 
     func testFourThemeModesCodableAndBackwardCompatibleParsing() throws {
         XCTAssertEqual(AppThemeMode.allCases.count, 8)
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf])
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
 
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

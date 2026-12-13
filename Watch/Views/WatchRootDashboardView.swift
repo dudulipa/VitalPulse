@@ -26,7 +26,7 @@ struct WatchRootDashboardView: View {
     private var isPitWall: Bool { visualTheme == .pitWall }
     private var isSolarpunk: Bool { visualTheme == .solarpunk }
     private var isArtDeco: Bool { visualTheme == .artDeco }
-    private var isRetroSurf: Bool { visualTheme == .retroSurf }
+    private var isCaliforniaSurf: Bool { visualTheme == .californiaSurf }
 
     @State private var navPath: [WatchDestination]
     @State private var didApplyInitialScroll = false
@@ -451,8 +451,8 @@ struct WatchRootDashboardView: View {
                     shape.fill(WatchTheme.solarpunkSurface)
                 } else if isArtDeco {
                     WatchArtDecoSteppedRectangle(step: 4.5).fill(WatchTheme.artDecoSurface)
-                } else if isRetroSurf {
-                    shape.fill(WatchTheme.retroSurfSurface)
+                } else if isCaliforniaSurf {
+                    shape.fill(WatchTheme.californiaSurfSurface)
                 } else {
                     shape.fill(Color.white.opacity(0.07))
                 }
@@ -466,8 +466,8 @@ struct WatchRootDashboardView: View {
                     shape.strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
                 } else if isArtDeco {
                     WatchArtDecoSteppedRectangle(step: 4.5).strokeBorder(WatchTheme.artDecoGold.opacity(0.72), lineWidth: 1.0)
-                } else if isRetroSurf {
-                    shape.strokeBorder(WatchTheme.retroSurfMustard.opacity(0.62), lineWidth: 1.2)
+                } else if isCaliforniaSurf {
+                    shape.strokeBorder(WatchTheme.californiaSurfOrange.opacity(0.62), lineWidth: 1.2)
                 } else {
                     shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
                 }
@@ -719,8 +719,8 @@ struct WatchRootDashboardView: View {
                 shape.fill(WatchTheme.solarpunkSurface)
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4).fill(WatchTheme.artDecoSurface)
-            } else if isRetroSurf {
-                shape.fill(WatchTheme.retroSurfSurface)
+            } else if isCaliforniaSurf {
+                shape.fill(WatchTheme.californiaSurfSurface)
             } else {
                 shape.fill(Color.white.opacity(0.07))
             }
@@ -734,8 +734,8 @@ struct WatchRootDashboardView: View {
                 shape.strokeBorder(WatchTheme.solarpunkBrass.opacity(0.60), lineWidth: 1.2)
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4).strokeBorder(WatchTheme.artDecoGold.opacity(0.70), lineWidth: 1.0)
-            } else if isRetroSurf {
-                shape.strokeBorder(WatchTheme.retroSurfMustard.opacity(0.60), lineWidth: 1.2)
+            } else if isCaliforniaSurf {
+                shape.strokeBorder(WatchTheme.californiaSurfOrange.opacity(0.60), lineWidth: 1.2)
             } else {
                 shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
             }

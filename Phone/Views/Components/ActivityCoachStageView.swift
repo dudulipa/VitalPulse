@@ -34,7 +34,7 @@ struct ActivityCoachStageView: View {
 
     private var effectiveCoachHeight: CGFloat {
         if theme.isEightBit { return 192 }
-        if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf { return 212 }
+        if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf { return 212 }
         return coachHeight
     }
 
@@ -52,8 +52,8 @@ struct ActivityCoachStageView: View {
                     if theme.isArtDeco {
                         return 18 + ArtDecoAthleticClubBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                     }
-                    if theme.isRetroSurf {
-                        return 18 + RetroSurfPosterBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                    if theme.isCaliforniaSurf {
+                        return 18 + CaliforniaSurfShackBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                     }
                     return 18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                 }
@@ -63,8 +63,8 @@ struct ActivityCoachStageView: View {
                 .alignmentGuide(.coachTail) { d in d.width * coachHeadFraction }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, theme.isEightBit ? 14 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 18 : 30))
-        .padding(.bottom, theme.isEightBit ? 10 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 18 : 34))
+        .padding(.top, theme.isEightBit ? 14 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 18 : 30))
+        .padding(.bottom, theme.isEightBit ? 10 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 18 : 34))
         .background { backdrop }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 6)
@@ -217,16 +217,16 @@ struct ActivityCoachStageView: View {
                             .animation(.easeInOut(duration: 0.3), value: text)
                     }
                 }
-            } else if theme.isRetroSurf {
-                RetroSurfPosterBubbleView(tailFraction: tailFraction) {
+            } else if theme.isCaliforniaSurf {
+                CaliforniaSurfShackBubbleView(tailFraction: tailFraction) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .center, spacing: 6) {
                             ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 16)
 
-                            Text(isGenerating ? "SURF COACH • LENDO O MAR..." : "SURF COACH • RESUMO DA SEMANA")
-                                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                            Text(isGenerating ? "SURF COACH • LENDO O MAR..." : "SURF COACH • RESUMO SEMANAL")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
                                 .tracking(0.9)
-                                .foregroundStyle(RetroSurfPaletteTokens.woodInk)
+                                .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.72)
                                 .opacity(isGenerating && pulse ? 0.45 : 1)
@@ -236,7 +236,7 @@ struct ActivityCoachStageView: View {
                             Button(action: onRefresh) {
                                 Image(systemName: "arrow.clockwise")
                                     .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(RetroSurfPaletteTokens.woodInk)
+                                    .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk)
                                     .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
                                     .frame(width: 26, height: 22)
                                     .contentShape(Rectangle())
@@ -247,12 +247,12 @@ struct ActivityCoachStageView: View {
                         }
 
                         Rectangle()
-                            .fill(RetroSurfPaletteTokens.woodInk.opacity(0.25))
+                            .fill(CaliforniaSurfPaletteTokens.woodInk.opacity(0.25))
                             .frame(height: 0.85)
 
                         Text(text)
                             .font(.system(.subheadline, design: .rounded).weight(.medium))
-                            .foregroundStyle(RetroSurfPaletteTokens.woodInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
+                            .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
                             .lineSpacing(2.2)
                             .multilineTextAlignment(.leading)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
@@ -334,7 +334,7 @@ struct ActivityCoachStageView: View {
             usesPixelInterpolation: resolver.usesPixelInterpolation
         )
         .frame(height: h)
-        .shadow(color: theme.coachRimGlow, radius: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 7 : 5, x: 0, y: 0)
+        .shadow(color: theme.coachRimGlow, radius: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 7 : 5, x: 0, y: 0)
         .background(alignment: .center) {
             // Rim glow suave atrás da silhueta (ciano elétrico no Pit Wall F1).
             Ellipse()
@@ -373,7 +373,7 @@ struct ActivityCoachStageView: View {
                     .scaledToFill()
                     .frame(width: size.width + 40, height: size.height + 40)
                     .blur(radius: resolver.activityBackgroundBlurRadius, opaque: true)
-                    .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 0.88 : 0.8)
+                    .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.88 : 0.8)
                     .frame(width: size.width, height: size.height)
                     .clipped()
 

@@ -35,7 +35,7 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertEqual(initial.selectedTheme, .megaDark)
 
         // 2. Persistência de cada um dos 7 temas entre instâncias de AppState
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf])
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
         for mode in AppThemeMode.allCases {
             initial.selectedTheme = mode
             XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)

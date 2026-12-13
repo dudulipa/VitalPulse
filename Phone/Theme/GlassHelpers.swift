@@ -14,7 +14,7 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
             content()
         } else {
             #if compiler(>=6.2)
@@ -55,8 +55,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
             solarpunkBlock(content)
         } else if theme.isArtDeco {
             artDecoBlock(content)
-        } else if theme.isRetroSurf {
-            retroSurfBlock(content)
+        } else if theme.isCaliforniaSurf {
+            californiaSurfBlock(content)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -142,8 +142,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
             }
     }
 
-    /// Controle de pôster 70s do tema `.retroSurf`: índigo sólido + borda mostarda (sombra só no fundo).
-    private func retroSurfBlock(_ content: Content) -> some View {
+    /// Controle retrô surf do tema `.californiaSurf`: ameixa sólida + borda dupla laranja/turquesa (sombra só no fundo).
+    private func californiaSurfBlock(_ content: Content) -> some View {
         content
             .background {
                 shape
@@ -151,7 +151,12 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
                     .overlay(
                         shape
-                            .strokeBorder(theme.retroSurfMustard.opacity(0.60), lineWidth: 1.2)
+                            .strokeBorder(theme.californiaSurfOrange.opacity(0.55), lineWidth: 1.1)
+                    )
+                    .overlay(
+                        shape
+                            .inset(by: 2.5)
+                            .strokeBorder(theme.californiaSurfTurquoise.opacity(0.24), lineWidth: 0.7)
                     )
                     .allowsHitTesting(false)
             }
@@ -275,7 +280,7 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                         )
                         .allowsHitTesting(false)
                 }
-        } else if theme.isRetroSurf {
+        } else if theme.isCaliforniaSurf {
             content
                 .buttonStyle(.plain)
                 .padding(.horizontal, Theme.Spacing.sm)
@@ -288,7 +293,7 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                         .overlay(
                             Capsule(style: .continuous)
                                 .strokeBorder(
-                                    prominent ? theme.retroSurfMustard.opacity(0.75) : theme.retroSurfMustard.opacity(0.55),
+                                    prominent ? theme.californiaSurfMustard.opacity(0.75) : theme.californiaSurfMustard.opacity(0.55),
                                     lineWidth: 1.2
                                 )
                         )

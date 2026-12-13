@@ -229,44 +229,44 @@ enum ArtDecoAsset: String, CaseIterable, Sendable {
     }
 }
 
-/// Catálogo tipado dos 25 assets do tema `.retroSurf` em `Phone/Assets.xcassets/RetroSurfTheme/`.
-enum RetroSurfAsset: String, CaseIterable, Sendable {
+/// Catálogo tipado dos 25 assets do tema `.californiaSurf` em `Phone/Assets.xcassets/CaliforniaSurfTheme/`.
+enum CaliforniaSurfAsset: String, CaseIterable, Sendable {
     // 4 Surfistas de Stress (512×512): rede, prancha em pé, equilíbrio na onda, vaca
-    case stressCharGreat = "rs_stress_char_great"
-    case stressCharNormal = "rs_stress_char_normal"
-    case stressCharPayAttention = "rs_stress_char_pay_attention"
-    case stressCharOverload = "rs_stress_char_overload"
+    case stressCharGreat = "cs_stress_char_great"
+    case stressCharNormal = "cs_stress_char_normal"
+    case stressCharPayAttention = "cs_stress_char_pay_attention"
+    case stressCharOverload = "cs_stress_char_overload"
 
     // 3 Medalhões do Surfista (128×128)
-    case stressFaceLow = "rs_stress_face_low"
-    case stressFaceNormal = "rs_stress_face_normal"
-    case stressFaceHigh = "rs_stress_face_high"
+    case stressFaceLow = "cs_stress_face_low"
+    case stressFaceNormal = "cs_stress_face_normal"
+    case stressFaceHigh = "cs_stress_face_high"
 
     // 4 Cenários de Praia 70s de Stress (paisagem): palmeiras, píer, onda ao pôr do sol, tubo sob céu vermelho
-    case stressBgGreat = "rs_stress_bg_great"
-    case stressBgNormal = "rs_stress_bg_normal"
-    case stressBgPayAttention = "rs_stress_bg_pay_attention"
-    case stressBgOverload = "rs_stress_bg_overload"
+    case stressBgGreat = "cs_stress_bg_great"
+    case stressBgNormal = "cs_stress_bg_normal"
+    case stressBgPayAttention = "cs_stress_bg_pay_attention"
+    case stressBgOverload = "cs_stress_bg_overload"
 
     // 2 Assets do Palco Activity (Surf Coach com prancheta + Deck Fitness do Surf Shack)
-    case activityCoach = "rs_activity_coach"
-    case activityBg = "rs_activity_bg"
+    case activityCoach = "cs_activity_coach"
+    case activityBg = "cs_activity_bg"
 
     // 12 Ícones UI Retro Surf (128×128)
-    case iconHeart = "rs_icon_heart"
-    case iconEnergy = "rs_icon_energy"
-    case iconSleep = "rs_icon_sleep"
-    case iconLungs = "rs_icon_lungs"
-    case iconHRV = "rs_icon_hrv"
-    case iconTemp = "rs_icon_temp"
-    case iconSpO2 = "rs_icon_spo2"
-    case iconFlame = "rs_icon_flame"
-    case iconTimer = "rs_icon_timer"
-    case iconGoal = "rs_icon_goal"
-    case iconDNA = "rs_icon_dna"
-    case iconAI = "rs_icon_ai"
+    case iconHeart = "cs_icon_heart"
+    case iconBattery = "cs_icon_battery"
+    case iconSleep = "cs_icon_sleep"
+    case iconLungs = "cs_icon_lungs"
+    case iconHRV = "cs_icon_hrv"
+    case iconTemp = "cs_icon_temp"
+    case iconSpO2 = "cs_icon_spo2"
+    case iconFlame = "cs_icon_flame"
+    case iconTimer = "cs_icon_timer"
+    case iconTrophy = "cs_icon_trophy"
+    case iconDNA = "cs_icon_dna"
+    case iconAI = "cs_icon_ai"
 
-    static var iconAssets: [RetroSurfAsset] {
+    static var iconAssets: [CaliforniaSurfAsset] {
         [
             .iconHeart, .iconEnergy, .iconSleep, .iconLungs,
             .iconHRV, .iconTemp, .iconSpO2, .iconFlame,
@@ -298,7 +298,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         switch mode {
         case .light, .darkGray, .megaDark, .eightBit:
             return true
-        case .pitWall, .solarpunk, .artDeco, .retroSurf:
+        case .pitWall, .solarpunk, .artDeco, .californiaSurf:
             return false
         }
     }
@@ -306,7 +306,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
     /// Indica se o tema usa ícones rasterizados dedicados em vez de `SF Symbols`.
     var usesThemedRasterIcons: Bool {
         switch mode {
-        case .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf:
+        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf:
             return true
         case .light, .darkGray, .megaDark:
             return false
@@ -338,12 +338,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return ArtDecoAsset.stressCharPayAttention.rawValue
             case .overload: return ArtDecoAsset.stressCharOverload.rawValue
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch zone {
-            case .great: return RetroSurfAsset.stressCharGreat.rawValue
-            case .normal: return RetroSurfAsset.stressCharNormal.rawValue
-            case .payAttention: return RetroSurfAsset.stressCharPayAttention.rawValue
-            case .overload: return RetroSurfAsset.stressCharOverload.rawValue
+            case .great: return CaliforniaSurfAsset.stressCharGreat.rawValue
+            case .normal: return CaliforniaSurfAsset.stressCharNormal.rawValue
+            case .payAttention: return CaliforniaSurfAsset.stressCharPayAttention.rawValue
+            case .overload: return CaliforniaSurfAsset.stressCharOverload.rawValue
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.spriteAssetName
@@ -370,11 +370,11 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .normal: return ArtDecoAsset.stressFaceNormal.rawValue
             case .high: return ArtDecoAsset.stressFaceHigh.rawValue
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch bucket {
-            case .low: return RetroSurfAsset.stressFaceLow.rawValue
-            case .normal: return RetroSurfAsset.stressFaceNormal.rawValue
-            case .high: return RetroSurfAsset.stressFaceHigh.rawValue
+            case .low: return CaliforniaSurfAsset.stressFaceLow.rawValue
+            case .normal: return CaliforniaSurfAsset.stressFaceNormal.rawValue
+            case .high: return CaliforniaSurfAsset.stressFaceHigh.rawValue
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return bucket.faceAssetName
@@ -404,12 +404,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return ArtDecoAsset.stressBgPayAttention.rawValue
             case .overload: return ArtDecoAsset.stressBgOverload.rawValue
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch zone {
-            case .great: return RetroSurfAsset.stressBgGreat.rawValue
-            case .normal: return RetroSurfAsset.stressBgNormal.rawValue
-            case .payAttention: return RetroSurfAsset.stressBgPayAttention.rawValue
-            case .overload: return RetroSurfAsset.stressBgOverload.rawValue
+            case .great: return CaliforniaSurfAsset.stressBgGreat.rawValue
+            case .normal: return CaliforniaSurfAsset.stressBgNormal.rawValue
+            case .payAttention: return CaliforniaSurfAsset.stressBgPayAttention.rawValue
+            case .overload: return CaliforniaSurfAsset.stressBgOverload.rawValue
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.backgroundAssetName
@@ -439,12 +439,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return "ATENÇÃO // PAY ATTENTION"
             case .overload: return "SOBRECARGA // OVERLOAD"
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch zone {
-            case .great: return "MAR CALMO // GREAT"
-            case .normal: return "BOA ONDA // NORMAL"
-            case .payAttention: return "SWELL SUBINDO // PAY ATTENTION"
-            case .overload: return "VACA // OVERLOAD"
+            case .great: return "ONDA PERFEITA // GREAT"
+            case .normal: return "MARÉ CALMA // NORMAL"
+            case .payAttention: return "VENTO FORTE // PAY ATTENTION"
+            case .overload: return "CALDO GIGANTE // OVERLOAD"
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.pixelTitle
@@ -471,11 +471,11 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .normal: return "HARMONIA"
             case .high: return "SOBRECARGA"
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch bucket {
-            case .low: return "MAR CALMO"
-            case .normal: return "BOA ONDA"
-            case .high: return "VACA"
+            case .low: return "ONDA PERFEITA"
+            case .normal: return "MARÉ CALMA"
+            case .high: return "CALDO GIGANTE"
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return bucket.pixelTitle
@@ -508,7 +508,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return 0.50
             case .overload: return 0.46
             }
-        case .retroSurf:
+        case .californiaSurf:
             // Cenários de pôr do sol bem claros (céu laranja/mostarda) pedem scrim um pouco mais forte.
             switch zone {
             case .great: return 0.56
@@ -564,7 +564,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .pitWall: return PitWallAsset.activityCoach.rawValue
         case .solarpunk: return SolarpunkAsset.activityCoach.rawValue
         case .artDeco: return ArtDecoAsset.activityCoach.rawValue
-        case .retroSurf: return RetroSurfAsset.activityCoach.rawValue
+        case .californiaSurf: return CaliforniaSurfAsset.activityCoach.rawValue
         case .light, .darkGray, .megaDark, .eightBit: return "activity_coach_avatar"
         }
     }
@@ -574,7 +574,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .pitWall: return PitWallAsset.activityBg.rawValue
         case .solarpunk: return SolarpunkAsset.activityBg.rawValue
         case .artDeco: return ArtDecoAsset.activityBg.rawValue
-        case .retroSurf: return RetroSurfAsset.activityBg.rawValue
+        case .californiaSurf: return CaliforniaSurfAsset.activityBg.rawValue
         case .light, .darkGray, .megaDark, .eightBit: return "activity_gym_bg"
         }
     }
@@ -651,20 +651,20 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .dna, .vial: return ArtDecoAsset.iconDNA.rawValue
             case .aiCoach: return ArtDecoAsset.iconAI.rawValue
             }
-        case .retroSurf:
+        case .californiaSurf:
             switch key {
-            case .heart: return RetroSurfAsset.iconHeart.rawValue
-            case .battery: return RetroSurfAsset.iconEnergy.rawValue
-            case .sleep: return RetroSurfAsset.iconSleep.rawValue
-            case .lungs: return RetroSurfAsset.iconLungs.rawValue
-            case .hrv: return RetroSurfAsset.iconHRV.rawValue
-            case .temperature: return RetroSurfAsset.iconTemp.rawValue
-            case .spo2: return RetroSurfAsset.iconSpO2.rawValue
-            case .flame: return RetroSurfAsset.iconFlame.rawValue
-            case .dumbbell, .timer, .hourglass: return RetroSurfAsset.iconTimer.rawValue
-            case .steps, .goal: return RetroSurfAsset.iconGoal.rawValue
-            case .dna, .vial: return RetroSurfAsset.iconDNA.rawValue
-            case .aiCoach: return RetroSurfAsset.iconAI.rawValue
+            case .heart: return CaliforniaSurfAsset.iconHeart.rawValue
+            case .battery: return CaliforniaSurfAsset.iconBattery.rawValue
+            case .sleep: return CaliforniaSurfAsset.iconSleep.rawValue
+            case .lungs: return CaliforniaSurfAsset.iconLungs.rawValue
+            case .hrv: return CaliforniaSurfAsset.iconHRV.rawValue
+            case .temperature: return CaliforniaSurfAsset.iconTemp.rawValue
+            case .spo2: return CaliforniaSurfAsset.iconSpO2.rawValue
+            case .flame: return CaliforniaSurfAsset.iconFlame.rawValue
+            case .dumbbell, .timer, .hourglass: return CaliforniaSurfAsset.iconTimer.rawValue
+            case .steps, .goal: return CaliforniaSurfAsset.iconTrophy.rawValue
+            case .dna, .vial: return CaliforniaSurfAsset.iconDNA.rawValue
+            case .aiCoach: return CaliforniaSurfAsset.iconAI.rawValue
             }
         }
     }
