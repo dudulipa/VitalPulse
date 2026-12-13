@@ -14,7 +14,7 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
             content()
         } else {
             #if compiler(>=6.2)
@@ -53,6 +53,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
             pitWallBlock(content)
         } else if theme.isSolarpunk {
             solarpunkBlock(content)
+        } else if theme.isArtDeco {
+            artDecoBlock(content)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -114,6 +116,25 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .overlay(
                         shape
                             .strokeBorder(theme.solarpunkBrass.opacity(0.58), lineWidth: 1.2)
+                    )
+                    .allowsHitTesting(false)
+            }
+    }
+
+    /// Controle escalonado dourado do tema `.artDeco` (sombra estritamente na camada de fundo).
+    private func artDecoBlock(_ content: Content) -> some View {
+        content
+            .background {
+                ArtDecoSteppedRectangle(step: 5)
+                    .fill(theme.surfaceElevated.opacity(0.96))
+                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
+                    .overlay(
+                        ArtDecoSteppedRectangle(step: 5)
+                            .strokeBorder(theme.artDecoGold.opacity(0.68), lineWidth: 1.0)
+                    )
+                    .overlay(
+                        ArtDecoSteppedRectangle(step: 3.5, insetAmount: 2.5)
+                            .strokeBorder(theme.artDecoGold.opacity(0.26), lineWidth: 0.65)
                     )
                     .allowsHitTesting(false)
             }
@@ -214,6 +235,25 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                                 .strokeBorder(
                                     prominent ? theme.solarpunkPollen.opacity(0.55) : theme.solarpunkBrass.opacity(0.60),
                                     lineWidth: 1.15
+                                )
+                        )
+                        .allowsHitTesting(false)
+                }
+        } else if theme.isArtDeco {
+            content
+                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, 6)
+                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
+                .background {
+                    ArtDecoSteppedRectangle(step: 4.5)
+                        .fill(prominent ? theme.accent : theme.surfaceElevated)
+                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
+                        .overlay(
+                            ArtDecoSteppedRectangle(step: 4.5)
+                                .strokeBorder(
+                                    prominent ? ArtDecoPaletteTokens.goldHighlight.opacity(0.85) : theme.artDecoGold.opacity(0.70),
+                                    lineWidth: 1.0
                                 )
                         )
                         .allowsHitTesting(false)

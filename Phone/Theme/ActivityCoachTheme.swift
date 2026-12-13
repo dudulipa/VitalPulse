@@ -44,6 +44,7 @@ extension ThemePalette {
         case .eightBit: return 0.62
         case .pitWall: return 0.52
         case .solarpunk: return 0.48
+        case .artDeco: return 0.50
         }
     }
 
@@ -51,7 +52,7 @@ extension ThemePalette {
     var coachStageEdgeVeil: Color {
         switch mode {
         case .light: return background.opacity(0.38)
-        case .pitWall, .solarpunk: return background.opacity(0.76)
+        case .pitWall, .solarpunk, .artDeco: return background.opacity(0.78)
         default: return coachHex(0x000000, alpha: 0.42)
         }
     }
@@ -63,6 +64,9 @@ extension ThemePalette {
         if mode == .solarpunk {
             return coachHex(0xFBBF24, alpha: 0.22)
         }
+        if mode == .artDeco {
+            return coachHex(0xD4AF37, alpha: 0.22)
+        }
         return coachHex(0xFFE9C2, alpha: mode == .light ? 0.22 : 0.16)
     }
 
@@ -72,6 +76,9 @@ extension ThemePalette {
         }
         if mode == .solarpunk {
             return coachHex(0xFBBF24, alpha: 0.55)
+        }
+        if mode == .artDeco {
+            return coachHex(0xD4AF37, alpha: 0.58)
         }
         return mode == .light ? coachHex(0x34D399, alpha: 0.55) : coachHex(0x5EEAD4, alpha: 0.50)
     }
@@ -97,7 +104,7 @@ extension ThemePalette {
         case .light: return coachHex(0xFFFFFF, alpha: 0.86)
         case .darkGray: return coachHex(0xFFFFFF, alpha: 0.06)
         case .megaDark: return coachHex(0xFFFFFF, alpha: 0.05)
-        case .eightBit, .pitWall, .solarpunk: return surface
+        case .eightBit, .pitWall, .solarpunk, .artDeco: return surface
         }
     }
 

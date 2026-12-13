@@ -95,10 +95,17 @@ struct ProfileSheetView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    // MARK: - 0. Aparência (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk)
+    // MARK: - 0. Aparência — Galeria de 7 Temas (Clássicos + Signature Skins)
 
     private var appearanceCard: some View {
-        let columns = dynamicTypeSize.isAccessibilitySize
+        let classicColumns = dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
+            : [
+                GridItem(.flexible(), spacing: Theme.Spacing.xs),
+                GridItem(.flexible(), spacing: Theme.Spacing.xs),
+                GridItem(.flexible(), spacing: Theme.Spacing.xs)
+            ]
+        let signatureColumns = dynamicTypeSize.isAccessibilitySize
             ? [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
             : [
                 GridItem(.flexible(), spacing: Theme.Spacing.xs),
@@ -122,14 +129,30 @@ struct ProfileSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
             }
 
-            Text("Escolha entre Claro, Escuro (cinza grafite), Mega Escuro (preto profundo), 8-Bit (Dark RPG), Pit Wall F1 (Telemetria F1) ou Solarpunk (Estufa Bio-Lab). A troca é imediata em todo o app.")
+            Text("Escolha entre os 3 temas Clássicos ou as 4 Signature Skins completas com personagens, cenários e Watch 42mm. A troca é imediata em todo o app.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            LazyVGrid(columns: columns, spacing: Theme.Spacing.xs) {
-                ForEach(AppThemeMode.allCases) { mode in
-                    themeOptionButton(mode)
+            // Seção 1: Clássicos (3 temas em 1 linha simétrica)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                themeSectionHeader(title: "CLÁSSICOS", count: AppThemeMode.classicModes.count)
+
+                LazyVGrid(columns: classicColumns, spacing: Theme.Spacing.xs) {
+                    ForEach(AppThemeMode.classicModes) { mode in
+                        themeOptionButton(mode, compact: true)
+                    }
+                }
+            }
+
+            // Seção 2: Signature Skins (4 temas em grade 2×2 simétrica)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                themeSectionHeader(title: "SIGNATURE SKINS", count: AppThemeMode.signatureModes.count)
+
+                LazyVGrid(columns: signatureColumns, spacing: Theme.Spacing.xs) {
+                    ForEach(AppThemeMode.signatureModes) { mode in
+                        themeOptionButton(mode, compact: false)
+                    }
                 }
             }
 
@@ -164,11 +187,26 @@ struct ProfileSheetView: View {
         .vitalCard()
     }
 
-    private func themeOptionButton(_ mode: AppThemeMode) -> some View {
+    private func themeSectionHeader(title: String, count: Int) -> some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .bold, design: theme.isArtDeco ? .serif : .rounded))
+                .tracking(1.2)
+                .foregroundStyle(theme.textSecondary)
+            Rectangle()
+                .fill(theme.border.opacity(0.65))
+                .frame(height: 0.75)
+            Text("\(count)")
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .foregroundStyle(theme.textSecondary)
+        }
+    }
+
+    private func themeOptionButton(_ mode: AppThemeMode, compact: Bool = false) -> some View {
         let preview = ThemePalette.forMode(mode)
         let isSelected = appState.selectedTheme == mode
-        let swatchRadius: CGFloat = mode.isEightBit ? 0 : Theme.Radius.sm
-        let innerCardRadius: CGFloat = mode.isEightBit ? 0 : Theme.Spacing.tight
+        let swatchRadius: CGFloat = (mode.isEightBit || mode.isArtDeco) ? 2 : (mode.isPitWall ? 4 : Theme.Radius.sm)
+        let innerCardRadius: CGFloat = (mode.isEightBit || mode.isArtDeco) ? 1 : Theme.Spacing.tight
         let outerRadius: CGFloat = VitalTheme.Radii.adaptive(Theme.Radius.md, for: theme.mode)
 
         return Button {
@@ -178,17 +216,20 @@ struct ProfileSheetView: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                // Mini-prévia fiel da paleta de fundo, card e métricas vibrantes do tema
+                // Mini-prévia fiel da paleta de fundo, card e mini-chips de cor (swatch) do tema
                 ZStack(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: swatchRadius, style: .continuous)
                         .fill(preview.background)
 
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        HStack(spacing: Theme.Spacing.xxs) {
-                            RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
+                        HStack(spacing: 3.5) {
+                            RoundedRectangle(cornerRadius: (mode.isEightBit || mode.isArtDeco) ? 1 : 99, style: .continuous)
+                                .fill(preview.accent)
+                                .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
+                            RoundedRectangle(cornerRadius: (mode.isEightBit || mode.isArtDeco) ? 1 : 99, style: .continuous)
                                 .fill(preview.metricHRV)
                                 .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
-                            RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
+                            RoundedRectangle(cornerRadius: (mode.isEightBit || mode.isArtDeco) ? 1 : 99, style: .continuous)
                                 .fill(preview.metricCalories)
                                 .frame(width: Theme.Sizes.accentDotSize, height: Theme.Sizes.accentDotSize)
                             Spacer(minLength: 0)
@@ -201,13 +242,13 @@ struct ProfileSheetView: View {
 
                         RoundedRectangle(cornerRadius: innerCardRadius, style: .continuous)
                             .fill(preview.surface)
-                            .frame(height: Theme.Sizes.themeSwatchCardHeight)
+                            .frame(height: compact ? 20 : Theme.Sizes.themeSwatchCardHeight)
                             .overlay(
                                 HStack(spacing: Theme.Spacing.xxs) {
-                                    RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
+                                    RoundedRectangle(cornerRadius: (mode.isEightBit || mode.isArtDeco) ? 0 : 99, style: .continuous)
                                         .fill(preview.metricDistance)
                                         .frame(height: Theme.Sizes.themeSwatchBarHeight)
-                                    RoundedRectangle(cornerRadius: mode.isEightBit ? 0 : 99, style: .continuous)
+                                    RoundedRectangle(cornerRadius: (mode.isEightBit || mode.isArtDeco) ? 0 : 99, style: .continuous)
                                         .fill(preview.metricHeroLime)
                                         .frame(height: Theme.Sizes.themeSwatchBarHeight)
                                 }
@@ -215,41 +256,43 @@ struct ProfileSheetView: View {
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: innerCardRadius, style: .continuous)
-                                    .strokeBorder(preview.border, lineWidth: mode.isEightBit ? 1.5 : Theme.Sizes.softBorderWidth)
+                                    .strokeBorder(preview.border, lineWidth: (mode.isEightBit || mode.isArtDeco) ? 1.2 : Theme.Sizes.softBorderWidth)
                             )
                     }
-                    .padding(Theme.Spacing.tight)
+                    .padding(compact ? 5 : Theme.Spacing.tight)
                 }
-                .frame(height: Theme.Sizes.themeSwatchHeight)
+                .frame(height: compact ? 44 : Theme.Sizes.themeSwatchHeight)
                 .overlay(
                     RoundedRectangle(cornerRadius: swatchRadius, style: .continuous)
                         .strokeBorder(
-                            isSelected ? theme.accent : (mode.isEightBit ? preview.pixelInnerHighlight : theme.border),
+                            isSelected ? theme.accent : (mode.isEightBit ? preview.pixelInnerHighlight : (mode.isArtDeco ? preview.artDecoGold.opacity(0.65) : theme.border)),
                             lineWidth: isSelected ? Theme.Sizes.themeSwatchSelectedBorderWidth : Theme.Sizes.borderWidth
                         )
                 )
 
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(mode.title)
                         .font(
                             mode.isEightBit
                                 ? PixelFont.font(size: 11, bold: false, relativeTo: .caption2)
                                 : (mode.isPitWall
                                     ? Font.system(size: 11.5, weight: .bold, design: .monospaced)
-                                    : (mode.isSolarpunk ? Font.system(size: 12, weight: .bold, design: .serif) : Theme.Typography.captionBold))
+                                    : (mode.isArtDeco
+                                        ? Font.system(size: 11.5, weight: .semibold, design: .serif)
+                                        : (mode.isSolarpunk ? Font.system(size: 12, weight: .bold, design: .serif) : Theme.Typography.captionBold)))
                         )
                         .foregroundStyle(isSelected ? theme.accent : theme.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
 
                     Text(mode.subtitle)
-                        .font(Theme.Typography.caption)
+                        .font(.system(size: compact ? 10 : 11, weight: .regular))
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(Theme.Sizes.minScaleFactor)
                 }
             }
-            .padding(Theme.Spacing.xs)
+            .padding(compact ? 6 : Theme.Spacing.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(theme.surfaceElevated)
             .clipShape(RoundedRectangle(cornerRadius: outerRadius, style: .continuous))

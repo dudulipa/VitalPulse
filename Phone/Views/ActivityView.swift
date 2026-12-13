@@ -162,6 +162,14 @@ struct ActivityView: View {
                                                     .strokeBorder(theme.solarpunkBrass.opacity(0.85), lineWidth: 1.1)
                                             )
                                             .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
+                                    } else if theme.isArtDeco {
+                                        ArtDecoSteppedRectangle(step: 4)
+                                            .fill(theme.artDecoGold.opacity(0.22))
+                                            .overlay(
+                                                ArtDecoSteppedRectangle(step: 4)
+                                                    .strokeBorder(theme.artDecoGold.opacity(0.90), lineWidth: 1.0)
+                                            )
+                                            .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
                                     } else {
                                         RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                                             .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
@@ -183,7 +191,7 @@ struct ActivityView: View {
             .padding(Theme.Spacing.xxs)
             .vitalGlassCapsule(interactive: true)
             .overlay {
-                if !theme.isEightBit && !theme.isPitWall && !theme.isSolarpunk {
+                if !theme.isEightBit && !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco {
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
@@ -577,7 +585,7 @@ private struct ActivityHeroCardChromeModifier: ViewModifier {
     let tint: Color
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
             content
                 .pixelCardStyle(
                     horizontalPadding: 12,

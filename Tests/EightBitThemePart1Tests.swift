@@ -9,8 +9,8 @@ final class EightBitThemePart1Tests: XCTestCase {
     // MARK: - 1. 6 Casos de AppThemeMode e Retrocompatibilidade Codable/Parse
 
     func testFourThemeModesCodableAndBackwardCompatibleParsing() throws {
-        XCTAssertEqual(AppThemeMode.allCases.count, 6)
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk])
+        XCTAssertEqual(AppThemeMode.allCases.count, 7)
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco])
 
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

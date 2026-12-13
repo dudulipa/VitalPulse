@@ -183,6 +183,52 @@ enum SolarpunkAsset: String, CaseIterable, Sendable {
     }
 }
 
+/// Catálogo tipado dos 25 assets do tema `.artDeco` em `Phone/Assets.xcassets/ArtDecoTheme/`.
+enum ArtDecoAsset: String, CaseIterable, Sendable {
+    // 4 Autômatos Dourados Art Déco de Stress (512×512)
+    case stressCharGreat = "ad_stress_char_great"
+    case stressCharNormal = "ad_stress_char_normal"
+    case stressCharPayAttention = "ad_stress_char_pay_attention"
+    case stressCharOverload = "ad_stress_char_overload"
+
+    // 3 Medalhões Esmaltados Art Déco de Stress (128×128)
+    case stressFaceLow = "ad_stress_face_low"
+    case stressFaceNormal = "ad_stress_face_normal"
+    case stressFaceHigh = "ad_stress_face_high"
+
+    // 4 Cenários Dinâmicos 1920 de Stress (paisagem)
+    case stressBgGreat = "ad_stress_bg_great"
+    case stressBgNormal = "ad_stress_bg_normal"
+    case stressBgPayAttention = "ad_stress_bg_pay_attention"
+    case stressBgOverload = "ad_stress_bg_overload"
+
+    // 2 Assets do Palco Activity (Treinador do Clube Atlético 1920 + Clube Atlético)
+    case activityCoach = "ad_activity_coach"
+    case activityBg = "ad_activity_bg"
+
+    // 12 Ícones UI Art Déco Esmaltados & Ouro (128×128)
+    case iconHeart = "ad_icon_heart"
+    case iconEnergy = "ad_icon_energy"
+    case iconSleep = "ad_icon_sleep"
+    case iconLungs = "ad_icon_lungs"
+    case iconHRV = "ad_icon_hrv"
+    case iconTemp = "ad_icon_temp"
+    case iconSpO2 = "ad_icon_spo2"
+    case iconFlame = "ad_icon_flame"
+    case iconTimer = "ad_icon_timer"
+    case iconGoal = "ad_icon_goal"
+    case iconDNA = "ad_icon_dna"
+    case iconAI = "ad_icon_ai"
+
+    static var iconAssets: [ArtDecoAsset] {
+        [
+            .iconHeart, .iconEnergy, .iconSleep, .iconLungs,
+            .iconHRV, .iconTemp, .iconSpO2, .iconFlame,
+            .iconTimer, .iconGoal, .iconDNA, .iconAI
+        ]
+    }
+}
+
 /// Roteador central e extensível de assets, estilos de interpolação e calibração visual por tema.
 /// Centraliza o mapeamento de personagens, cenários, ícones e rótulos para suportar múltiplos temas
 /// signature (`pitWall` e futuros `solarpunk`, `artDeco`) sem espalhar `switch` pelas views.
@@ -206,7 +252,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         switch mode {
         case .light, .darkGray, .megaDark, .eightBit:
             return true
-        case .pitWall, .solarpunk:
+        case .pitWall, .solarpunk, .artDeco:
             return false
         }
     }
@@ -214,7 +260,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
     /// Indica se o tema usa ícones rasterizados dedicados em vez de `SF Symbols`.
     var usesThemedRasterIcons: Bool {
         switch mode {
-        case .eightBit, .pitWall, .solarpunk:
+        case .eightBit, .pitWall, .solarpunk, .artDeco:
             return true
         case .light, .darkGray, .megaDark:
             return false
@@ -239,6 +285,13 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return SolarpunkAsset.stressCharPayAttention.rawValue
             case .overload: return SolarpunkAsset.stressCharOverload.rawValue
             }
+        case .artDeco:
+            switch zone {
+            case .great: return ArtDecoAsset.stressCharGreat.rawValue
+            case .normal: return ArtDecoAsset.stressCharNormal.rawValue
+            case .payAttention: return ArtDecoAsset.stressCharPayAttention.rawValue
+            case .overload: return ArtDecoAsset.stressCharOverload.rawValue
+            }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.spriteAssetName
         }
@@ -257,6 +310,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .low: return SolarpunkAsset.stressFaceLow.rawValue
             case .normal: return SolarpunkAsset.stressFaceNormal.rawValue
             case .high: return SolarpunkAsset.stressFaceHigh.rawValue
+            }
+        case .artDeco:
+            switch bucket {
+            case .low: return ArtDecoAsset.stressFaceLow.rawValue
+            case .normal: return ArtDecoAsset.stressFaceNormal.rawValue
+            case .high: return ArtDecoAsset.stressFaceHigh.rawValue
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return bucket.faceAssetName
@@ -279,6 +338,13 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return SolarpunkAsset.stressBgPayAttention.rawValue
             case .overload: return SolarpunkAsset.stressBgOverload.rawValue
             }
+        case .artDeco:
+            switch zone {
+            case .great: return ArtDecoAsset.stressBgGreat.rawValue
+            case .normal: return ArtDecoAsset.stressBgNormal.rawValue
+            case .payAttention: return ArtDecoAsset.stressBgPayAttention.rawValue
+            case .overload: return ArtDecoAsset.stressBgOverload.rawValue
+            }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.backgroundAssetName
         }
@@ -300,6 +366,13 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return "ESTUFA QUENTE // PAY ATTENTION"
             case .overload: return "VAPOR CRÍTICO // OVERLOAD"
             }
+        case .artDeco:
+            switch zone {
+            case .great: return "ESPLENDOR // GREAT"
+            case .normal: return "HARMONIA // NORMAL"
+            case .payAttention: return "ATENÇÃO // PAY ATTENTION"
+            case .overload: return "SOBRECARGA // OVERLOAD"
+            }
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.pixelTitle
         }
@@ -318,6 +391,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .low: return "CALMO"
             case .normal: return "EQUILÍBRIO"
             case .high: return "VAPOR"
+            }
+        case .artDeco:
+            switch bucket {
+            case .low: return "ESPLENDOR"
+            case .normal: return "HARMONIA"
+            case .high: return "SOBRECARGA"
             }
         case .light, .darkGray, .megaDark, .eightBit:
             return bucket.pixelTitle
@@ -341,6 +420,14 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .normal: return 0.48
             case .payAttention: return 0.50
             case .overload: return 0.44
+            }
+        case .artDeco:
+            // Scrim calibrado por cenário Art Déco (terraço crepúsculo, observatório, relógio âmbar, turbina carmim)
+            switch zone {
+            case .great: return 0.52
+            case .normal: return 0.44
+            case .payAttention: return 0.50
+            case .overload: return 0.46
             }
         case .light:
             if isLight {
@@ -381,7 +468,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
     /// Raio de blur do cenário de Stress (`3.8pt` nos temas ilustrados `pitWall` e `solarpunk`).
     var stressBackgroundBlurRadius: CGFloat {
         switch mode {
-        case .pitWall, .solarpunk: return 3.8
+        case .pitWall, .solarpunk, .artDeco: return 3.8
         case .light, .darkGray, .megaDark, .eightBit: return 1.2
         }
     }
@@ -392,6 +479,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         switch mode {
         case .pitWall: return PitWallAsset.activityCoach.rawValue
         case .solarpunk: return SolarpunkAsset.activityCoach.rawValue
+        case .artDeco: return ArtDecoAsset.activityCoach.rawValue
         case .light, .darkGray, .megaDark, .eightBit: return "activity_coach_avatar"
         }
     }
@@ -400,13 +488,14 @@ struct ThemeAssetResolver: Equatable, Sendable {
         switch mode {
         case .pitWall: return PitWallAsset.activityBg.rawValue
         case .solarpunk: return SolarpunkAsset.activityBg.rawValue
+        case .artDeco: return ArtDecoAsset.activityBg.rawValue
         case .light, .darkGray, .megaDark, .eightBit: return "activity_gym_bg"
         }
     }
 
     var activityBackgroundBlurRadius: CGFloat {
         switch mode {
-        case .pitWall, .solarpunk: return 3.2
+        case .pitWall, .solarpunk, .artDeco: return 3.2
         case .light, .darkGray, .megaDark, .eightBit: return 1.7
         }
     }
@@ -465,6 +554,21 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .steps, .goal: return SolarpunkAsset.iconGoal.rawValue
             case .dna, .vial: return SolarpunkAsset.iconDNA.rawValue
             case .aiCoach: return SolarpunkAsset.iconAI.rawValue
+            }
+        case .artDeco:
+            switch key {
+            case .heart: return ArtDecoAsset.iconHeart.rawValue
+            case .battery: return ArtDecoAsset.iconEnergy.rawValue
+            case .sleep: return ArtDecoAsset.iconSleep.rawValue
+            case .lungs: return ArtDecoAsset.iconLungs.rawValue
+            case .hrv: return ArtDecoAsset.iconHRV.rawValue
+            case .temperature: return ArtDecoAsset.iconTemp.rawValue
+            case .spo2: return ArtDecoAsset.iconSpO2.rawValue
+            case .flame: return ArtDecoAsset.iconFlame.rawValue
+            case .dumbbell, .timer, .hourglass: return ArtDecoAsset.iconTimer.rawValue
+            case .steps, .goal: return ArtDecoAsset.iconGoal.rawValue
+            case .dna, .vial: return ArtDecoAsset.iconDNA.rawValue
+            case .aiCoach: return ArtDecoAsset.iconAI.rawValue
             }
         }
     }

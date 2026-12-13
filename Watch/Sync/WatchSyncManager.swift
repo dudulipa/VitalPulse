@@ -140,11 +140,17 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         snapshot?.isSolarpunkTheme ?? false
     }
 
-    /// Tema visual ativo no Apple Watch (Clássico, 8-Bit, Pit Wall F1 Cockpit OLED ou Solarpunk Bio-Lab 42mm).
+    /// `true` quando o iPhone sincronizou o tema Art Déco 1920 (ou `-appTheme artDeco` em `-useMockData`).
+    var isArtDecoTheme: Bool {
+        snapshot?.isArtDecoTheme ?? false
+    }
+
+    /// Tema visual ativo no Apple Watch (Clássico, 8-Bit, Pit Wall F1, Solarpunk Bio-Lab ou Art Déco 1920 Dress Watch 42mm).
     var activeVisualTheme: WatchVisualTheme {
         if isEightBitTheme { return .eightBit }
         if isPitWallTheme { return .pitWall }
         if isSolarpunkTheme { return .solarpunk }
+        if isArtDecoTheme { return .artDeco }
         return .classic
     }
 

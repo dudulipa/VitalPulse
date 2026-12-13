@@ -65,6 +65,17 @@ enum WatchTheme {
         static let solarpunkDew: UInt32 = 0x38BDF8
         static let solarpunkTerracotta: UInt32 = 0xE86A4A
         static let solarpunkCream: UInt32 = 0xF3F7F2
+
+        // Tema Art Déco 1920 (Modo Dress Watch 1920 — 42mm)
+        static let artDecoBackground: UInt32 = 0x060608
+        static let artDecoSurface: UInt32 = 0x111218
+        static let artDecoSurfaceElevated: UInt32 = 0x191B24
+        static let artDecoGold: UInt32 = 0xD4AF37
+        static let artDecoGoldHighlight: UInt32 = 0xF3DE8A
+        static let artDecoEmerald: UInt32 = 0x2DD4BF
+        static let artDecoAmber: UInt32 = 0xF59E0B
+        static let artDecoCrimson: UInt32 = 0xD64550
+        static let artDecoIvory: UInt32 = 0xF5EFE0
     }
 
     // Cores do tema 8-Bit no Watch
@@ -94,6 +105,17 @@ enum WatchTheme {
     static let solarpunkDew = Color(hex: Hex.solarpunkDew)
     static let solarpunkTerracotta = Color(hex: Hex.solarpunkTerracotta)
     static let solarpunkCream = Color(hex: Hex.solarpunkCream)
+
+    // Cores do tema Art Déco 1920 (Modo Dress Watch 1920 — 42mm) no Watch
+    static let artDecoBackground = Color(hex: Hex.artDecoBackground)
+    static let artDecoSurface = Color(hex: Hex.artDecoSurface)
+    static let artDecoSurfaceElevated = Color(hex: Hex.artDecoSurfaceElevated)
+    static let artDecoGold = Color(hex: Hex.artDecoGold)
+    static let artDecoGoldHighlight = Color(hex: Hex.artDecoGoldHighlight)
+    static let artDecoEmerald = Color(hex: Hex.artDecoEmerald)
+    static let artDecoAmber = Color(hex: Hex.artDecoAmber)
+    static let artDecoCrimson = Color(hex: Hex.artDecoCrimson)
+    static let artDecoIvory = Color(hex: Hex.artDecoIvory)
 
     /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
     static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
@@ -126,6 +148,12 @@ enum WatchTheme {
             case 70...: return solarpunkChlorophyll
             case 40..<70: return solarpunkPollen
             default: return solarpunkTerracotta
+            }
+        case .artDeco:
+            switch level {
+            case 70...: return artDecoEmerald
+            case 40..<70: return artDecoAmber
+            default: return artDecoCrimson
             }
         }
     }
@@ -379,6 +407,7 @@ enum WatchVisualTheme: String, Sendable {
     case eightBit
     case pitWall
     case solarpunk
+    case artDeco
 }
 
 private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
@@ -473,6 +502,20 @@ struct WatchAmbientBackground: View {
                 )
             }
             .ignoresSafeArea()
+        } else if visualTheme == .artDeco {
+            ZStack {
+                WatchTheme.artDecoBackground
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchTheme.artDecoGold.opacity(0.14), location: 0.0),
+                        .init(color: WatchTheme.artDecoEmerald.opacity(0.05), location: 0.36),
+                        .init(color: WatchTheme.artDecoBackground, location: 0.72)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
         } else {
             ZStack {
                 WatchTheme.background
@@ -557,6 +600,25 @@ struct WatchGlassSurface: ViewModifier {
                 }
                 .overlay {
                     shape.strokeBorder(border, lineWidth: 1.2)
+                }
+        } else if visualTheme == .artDeco {
+            let outer = WatchArtDecoSteppedRectangle(step: 4.5)
+            let inner = WatchArtDecoSteppedRectangle(step: 3.0, insetAmount: 2.2)
+            let border = isSelected ? (tint ?? WatchTheme.artDecoGold) : WatchTheme.artDecoGold.opacity(0.72)
+            content
+                .background {
+                    ZStack {
+                        outer.fill(WatchTheme.artDecoSurface)
+                        if let tint {
+                            outer.fill(tint.opacity(isSelected ? 0.16 : 0.06))
+                        }
+                    }
+                }
+                .overlay {
+                    outer.strokeBorder(border, lineWidth: 1.0)
+                }
+                .overlay {
+                    inner.strokeBorder(WatchTheme.artDecoGold.opacity(0.28), lineWidth: 0.6)
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -927,6 +989,169 @@ struct WatchSolarpunkMiniRingView: View {
                 let tip = CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
                 let dropRect = CGRect(x: tip.x - 2.3, y: tip.y - 2.3, width: 4.6, height: 4.6)
                 context.fill(Path(ellipseIn: dropRect), with: .color(WatchTheme.solarpunkCream))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Dress Watch 1920 para Apple Watch 42mm (Tema Art Déco 1920)
+
+/// Retângulo escalonado compacto Art Déco para cards e pílulas no Apple Watch 42mm.
+struct WatchArtDecoSteppedRectangle: InsettableShape, Sendable {
+    var step: CGFloat = 4.5
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> WatchArtDecoSteppedRectangle {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard r.width > 0, r.height > 0 else { return Path() }
+        let s = min(max(step - insetAmount * 0.2, 1.5), min(r.width, r.height) * 0.28)
+        var path = Path()
+        path.move(to: CGPoint(x: r.minX + s, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX - s, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX - s, y: r.minY + s))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.minY + s))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - s))
+        path.addLine(to: CGPoint(x: r.maxX - s, y: r.maxY - s))
+        path.addLine(to: CGPoint(x: r.maxX - s, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX + s, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX + s, y: r.maxY - s))
+        path.addLine(to: CGPoint(x: r.minX, y: r.maxY - s))
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY + s))
+        path.addLine(to: CGPoint(x: r.minX + s, y: r.minY + s))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Arco Sunburst compacto 270° da Bateria Corporal no Modo Dress Watch 1920 (42mm):
+/// raios sunburst em ouro champanhe, filete duplo fino, arco esmaltado e losango dourado na ponta.
+struct WatchArtDecoSunburstArcView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 10.0
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let trackR = side / 2 - thickness * 0.85
+            let innerGoldR = max(6, trackR - thickness * 0.85)
+            let outerGoldR = min(side / 2 - 1.5, trackR + thickness * 0.72)
+            let startDeg = 135.0
+            let sweepDeg = 270.0
+
+            // Raios sunburst finos em ouro champanhe ao redor do mostrador Dress Watch 1920
+            let rays = 24
+            for idx in 0...rays {
+                let frac = Double(idx) / Double(rays)
+                let rad = (startDeg + frac * sweepDeg) * .pi / 180.0
+                let isMajor = (idx % 4 == 0)
+                let r0 = isMajor ? (innerGoldR - 3.0) : innerGoldR
+                let r1 = isMajor ? outerGoldR : (outerGoldR - 2.2)
+                var ray = Path()
+                ray.move(to: CGPoint(x: center.x + cos(rad) * r0, y: center.y + sin(rad) * r0))
+                ray.addLine(to: CGPoint(x: center.x + cos(rad) * r1, y: center.y + sin(rad) * r1))
+                context.stroke(
+                    ray,
+                    with: .color(WatchTheme.artDecoGold.opacity(isMajor ? 0.45 : 0.18)),
+                    lineWidth: isMajor ? 1.0 : 0.6
+                )
+            }
+
+            // Filete duplo fino em ouro champanhe (interno e externo)
+            var innerArc = Path()
+            innerArc.addArc(center: center, radius: innerGoldR, startAngle: .degrees(startDeg), endAngle: .degrees(startDeg + sweepDeg), clockwise: false)
+            context.stroke(innerArc, with: .color(WatchTheme.artDecoGold.opacity(0.62)), lineWidth: 1.0)
+
+            var outerArc = Path()
+            outerArc.addArc(center: center, radius: outerGoldR, startAngle: .degrees(startDeg), endAngle: .degrees(startDeg + sweepDeg), clockwise: false)
+            context.stroke(outerArc, with: .color(WatchTheme.artDecoGold.opacity(0.32)), lineWidth: 0.75)
+
+            // Trilha escura obsidiana
+            var track = Path()
+            track.addArc(center: center, radius: trackR, startAngle: .degrees(startDeg), endAngle: .degrees(startDeg + sweepDeg), clockwise: false)
+            context.stroke(track, with: .color(WatchTheme.artDecoSurfaceElevated), style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .butt))
+
+            // Arco esmaltado + losango dourado na ponta
+            if clamped > 0 {
+                let endDeg = startDeg + sweepDeg * clamped
+                var active = Path()
+                active.addArc(center: center, radius: trackR, startAngle: .degrees(startDeg), endAngle: .degrees(endDeg), clockwise: false)
+                context.stroke(active, with: .color(activeColor.opacity(0.24)), style: StrokeStyle(lineWidth: thickness * 1.08, lineCap: .butt))
+                context.stroke(
+                    active,
+                    with: .conicGradient(
+                        Gradient(colors: [WatchTheme.artDecoEmerald, activeColor, WatchTheme.artDecoGold]),
+                        center: center,
+                        angle: .degrees(startDeg)
+                    ),
+                    style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .butt)
+                )
+
+                // Losango dourado na ponta do valor atual
+                let rad = endDeg * .pi / 180.0
+                let tip = CGPoint(x: center.x + cos(rad) * trackR, y: center.y + sin(rad) * trackR)
+                let d: CGFloat = 4.6
+                var diamond = Path()
+                diamond.move(to: CGPoint(x: tip.x, y: tip.y - d))
+                diamond.addLine(to: CGPoint(x: tip.x + d, y: tip.y))
+                diamond.addLine(to: CGPoint(x: tip.x, y: tip.y + d))
+                diamond.addLine(to: CGPoint(x: tip.x - d, y: tip.y))
+                diamond.closeSubpath()
+                context.fill(diamond, with: .color(WatchTheme.artDecoGoldHighlight))
+                context.stroke(diamond, with: .color(WatchTheme.artDecoBackground), lineWidth: 1.2)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Mini-anel Sunburst fechado 360° para o trio superior no Modo Dress Watch 1920 (42mm).
+struct WatchArtDecoMiniRingView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 5.0
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = side / 2 - thickness * 0.75
+            let innerGoldR = max(4, r - thickness * 0.80)
+
+            var innerGold = Path()
+            innerGold.addArc(center: center, radius: innerGoldR, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
+            context.stroke(innerGold, with: .color(WatchTheme.artDecoGold.opacity(0.55)), lineWidth: 0.85)
+
+            var track = Path()
+            track.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+            context.stroke(track, with: .color(WatchTheme.artDecoSurfaceElevated), style: StrokeStyle(lineWidth: thickness, lineCap: .butt))
+
+            if clamped > 0 {
+                let endDeg = -90.0 + 360.0 * clamped
+                var active = Path()
+                active.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(endDeg), clockwise: false)
+                context.stroke(active, with: .color(activeColor), style: StrokeStyle(lineWidth: thickness, lineCap: .butt))
+
+                let rad = endDeg * .pi / 180.0
+                let tip = CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
+                let d: CGFloat = 2.6
+                var diamond = Path()
+                diamond.move(to: CGPoint(x: tip.x, y: tip.y - d))
+                diamond.addLine(to: CGPoint(x: tip.x + d, y: tip.y))
+                diamond.addLine(to: CGPoint(x: tip.x, y: tip.y + d))
+                diamond.addLine(to: CGPoint(x: tip.x - d, y: tip.y))
+                diamond.closeSubpath()
+                context.fill(diamond, with: .color(WatchTheme.artDecoGoldHighlight))
             }
         }
         .accessibilityHidden(true)

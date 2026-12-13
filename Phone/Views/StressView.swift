@@ -172,6 +172,7 @@ struct StressView: View {
         case .eightBit: 0.12
         case .pitWall: 0.14
         case .solarpunk: 0.16
+        case .artDeco: 0.15
         }
         let radialCoreOpacity: Double = switch theme.mode {
         case .light: 0.20
@@ -180,6 +181,7 @@ struct StressView: View {
         case .eightBit: 0.16
         case .pitWall: 0.20
         case .solarpunk: 0.22
+        case .artDeco: 0.20
         }
         let radialMidOpacity: Double = switch theme.mode {
         case .light: 0.07
@@ -188,6 +190,7 @@ struct StressView: View {
         case .eightBit: 0.06
         case .pitWall: 0.08
         case .solarpunk: 0.09
+        case .artDeco: 0.08
         }
 
         return ZStack(alignment: .top) {
@@ -314,7 +317,7 @@ struct StressView: View {
         case .light: Color.white.opacity(0.84)
         case .darkGray: theme.surface.opacity(0.88)
         case .megaDark: theme.surface.opacity(0.92)
-        case .eightBit, .pitWall, .solarpunk: theme.surface
+        case .eightBit, .pitWall, .solarpunk, .artDeco: theme.surface
         }
 
         return Group {
@@ -437,6 +440,13 @@ struct StressView: View {
                         .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.62)
+                } else if theme.isArtDeco {
+                    Text(zoneText)
+                        .font(.system(size: 9.5, weight: .semibold, design: .serif))
+                        .tracking(1.1)
+                        .foregroundStyle(theme.artDecoGold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.62)
                 } else {
                     PixelLabel(
                         text: zoneText,
@@ -546,6 +556,10 @@ struct StressView: View {
                                 RuleMark(y: .value("BaseLatão", 0))
                                     .lineStyle(StrokeStyle(lineWidth: 1.0))
                                     .foregroundStyle(theme.solarpunkBrass.opacity(0.60))
+                            } else if theme.isArtDeco {
+                                RuleMark(y: .value("BaseOuro", 0))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.15))
+                                    .foregroundStyle(theme.artDecoGold.opacity(0.80))
                             }
 
                             ForEach(series.segments) { segment in
@@ -629,6 +643,20 @@ struct StressView: View {
                                                 )
                                                 .frame(width: 10, height: 10)
                                                 .overlay(Circle().strokeBorder(theme.solarpunkBrass, lineWidth: 1.25))
+                                        }
+                                    } else if theme.isArtDeco {
+                                        PointMark(
+                                            x: .value("Selecionado", centerHour),
+                                            y: .value("Stress", val)
+                                        )
+                                        .symbol {
+                                            ArtDecoDiamondShape()
+                                                .fill(ArtDecoPaletteTokens.goldHighlight)
+                                                .frame(width: 11, height: 11)
+                                                .overlay(
+                                                    ArtDecoDiamondShape()
+                                                        .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.25)
+                                                )
                                         }
                                     } else {
                                         PointMark(
@@ -768,7 +796,7 @@ private struct StressElevatedCardModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
             content.pixelCardStyle(
                 horizontalPadding: padding,
                 verticalPadding: padding,
@@ -911,6 +939,11 @@ struct StressPatternMatrixView: View {
                             Text(theme.assetResolver.stressMatrixSubtitle(for: level))
                                 .font(.system(size: 10.5, weight: .bold, design: .rounded))
                                 .tracking(0.8)
+                                .foregroundStyle(theme.matrixColor(for: level))
+                        } else if theme.isArtDeco {
+                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
+                                .font(.system(size: 10.2, weight: .semibold, design: .serif))
+                                .tracking(1.1)
                                 .foregroundStyle(theme.matrixColor(for: level))
                         } else {
                             PixelLabel(
@@ -1155,6 +1188,12 @@ struct StressLevelsDonutView: View {
                                         .tracking(0.75)
                                         .foregroundStyle(color)
                                         .lineLimit(1)
+                                } else if theme.isArtDeco {
+                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
+                                        .font(.system(size: 10.2, weight: .semibold, design: .serif))
+                                        .tracking(1.0)
+                                        .foregroundStyle(color)
+                                        .lineLimit(1)
                                 } else {
                                     PixelLabel(
                                         text: item.level.pixelTitle,
@@ -1207,6 +1246,13 @@ struct StressLevelsDonutView: View {
                             progress: fraction,
                             tint: color,
                             endTint: theme.solarpunkPollen,
+                            height: 4.5
+                        )
+                    } else if theme.isArtDeco {
+                        ArtDecoSteppedProgressBarView(
+                            progress: fraction,
+                            tint: color,
+                            endTint: theme.artDecoGold,
                             height: 4.5
                         )
                     } else {

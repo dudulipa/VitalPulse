@@ -25,6 +25,7 @@ struct WatchRootDashboardView: View {
 
     private var isPitWall: Bool { visualTheme == .pitWall }
     private var isSolarpunk: Bool { visualTheme == .solarpunk }
+    private var isArtDeco: Bool { visualTheme == .artDeco }
 
     @State private var navPath: [WatchDestination]
     @State private var didApplyInitialScroll = false
@@ -326,6 +327,12 @@ struct WatchRootDashboardView: View {
                         activeColor: accent,
                         thickness: lineWidth
                     )
+                } else if isArtDeco {
+                    WatchArtDecoMiniRingView(
+                        progress: clamped,
+                        activeColor: accent,
+                        thickness: lineWidth
+                    )
                 } else {
                     Circle()
                         .stroke(Color.white.opacity(0.13), lineWidth: lineWidth)
@@ -441,6 +448,8 @@ struct WatchRootDashboardView: View {
                     WatchChamferedRectangle(cut: 6).fill(WatchTheme.pitWallSurface)
                 } else if isSolarpunk {
                     shape.fill(WatchTheme.solarpunkSurface)
+                } else if isArtDeco {
+                    WatchArtDecoSteppedRectangle(step: 4.5).fill(WatchTheme.artDecoSurface)
                 } else {
                     shape.fill(Color.white.opacity(0.07))
                 }
@@ -452,6 +461,8 @@ struct WatchRootDashboardView: View {
                     WatchChamferedRectangle(cut: 6).strokeBorder(WatchTheme.pitWallCyan.opacity(0.35), lineWidth: 0.9)
                 } else if isSolarpunk {
                     shape.strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
+                } else if isArtDeco {
+                    WatchArtDecoSteppedRectangle(step: 4.5).strokeBorder(WatchTheme.artDecoGold.opacity(0.72), lineWidth: 1.0)
                 } else {
                     shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
                 }
@@ -701,6 +712,8 @@ struct WatchRootDashboardView: View {
                 WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
             } else if isSolarpunk {
                 shape.fill(WatchTheme.solarpunkSurface)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4).fill(WatchTheme.artDecoSurface)
             } else {
                 shape.fill(Color.white.opacity(0.07))
             }
@@ -712,6 +725,8 @@ struct WatchRootDashboardView: View {
                 WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.30), lineWidth: 0.9)
             } else if isSolarpunk {
                 shape.strokeBorder(WatchTheme.solarpunkBrass.opacity(0.60), lineWidth: 1.2)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4).strokeBorder(WatchTheme.artDecoGold.opacity(0.70), lineWidth: 1.0)
             } else {
                 shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
             }

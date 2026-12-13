@@ -12,6 +12,7 @@ struct WatchBatteryDetailView: View {
 
     private var isPitWall: Bool { visualTheme == .pitWall }
     private var isSolarpunk: Bool { visualTheme == .solarpunk }
+    private var isArtDeco: Bool { visualTheme == .artDeco }
 
     var body: some View {
         ScrollView {
@@ -25,7 +26,7 @@ struct WatchBatteryDetailView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 18)
         }
-        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : "Bateria"))
+        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : (isArtDeco ? "1920" : "Bateria")))
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
             WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
@@ -103,6 +104,12 @@ struct WatchBatteryDetailView: View {
                     activeColor: accent,
                     thickness: min(lineWidth, 11.0)
                 )
+            } else if isArtDeco {
+                WatchArtDecoSunburstArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 10.5)
+                )
             } else {
                 Circle()
                     .trim(from: 0, to: 0.75)
@@ -124,7 +131,7 @@ struct WatchBatteryDetailView: View {
                 }
             }
 
-            VStack(spacing: (isEightBit || isPitWall || isSolarpunk) ? 1 : -2) {
+            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco) ? 1 : -2) {
                 if isPitWall {
                     Text("ERS")
                         .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
@@ -135,6 +142,11 @@ struct WatchBatteryDetailView: View {
                         .font(.system(size: 8.0, weight: .bold, design: .rounded))
                         .tracking(0.9)
                         .foregroundStyle(WatchTheme.solarpunkBrass)
+                } else if isArtDeco {
+                    Text("ART DÉCO")
+                        .font(.system(size: 7.8, weight: .semibold, design: .serif))
+                        .tracking(1.4)
+                        .foregroundStyle(WatchTheme.artDecoGold)
                 }
 
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
@@ -143,11 +155,13 @@ struct WatchBatteryDetailView: View {
                             ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
                             : (isPitWall
                                 ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
-                                : .system(size: min(heroNumberSize * (isSolarpunk ? 0.88 : 1.0), isSolarpunk ? 35 : 40), weight: .bold, design: .rounded))
+                                : (isArtDeco
+                                    ? .system(size: min(heroNumberSize * 0.88, 35), weight: .semibold, design: .serif)
+                                    : .system(size: min(heroNumberSize * (isSolarpunk ? 0.88 : 1.0), isSolarpunk ? 35 : 40), weight: .bold, design: .rounded)))
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(isSolarpunk ? WatchTheme.solarpunkCream : WatchTheme.textPrimary)
+                    .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : WatchTheme.textPrimary))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
 
@@ -210,6 +224,9 @@ struct WatchBatteryDetailView: View {
             } else if isSolarpunk {
                 Capsule(style: .continuous)
                     .fill(WatchTheme.solarpunkSurface)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4)
+                    .fill(WatchTheme.artDecoSurface)
             } else {
                 Capsule(style: .continuous)
                     .fill(WatchTheme.glassFill)
@@ -225,6 +242,9 @@ struct WatchBatteryDetailView: View {
             } else if isSolarpunk {
                 Capsule(style: .continuous)
                     .strokeBorder(WatchTheme.solarpunkBrass.opacity(0.65), lineWidth: 1.2)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4)
+                    .strokeBorder(WatchTheme.artDecoGold.opacity(0.78), lineWidth: 1.0)
             } else {
                 Capsule(style: .continuous)
                     .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
@@ -253,6 +273,8 @@ struct WatchBatteryDetailView: View {
                 WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
             } else if isSolarpunk {
                 Capsule(style: .continuous).fill(WatchTheme.solarpunkSurface)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4).fill(WatchTheme.artDecoSurface)
             } else {
                 Capsule(style: .continuous).fill(WatchTheme.glassFill)
             }
@@ -264,6 +286,8 @@ struct WatchBatteryDetailView: View {
                 WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.40), lineWidth: 0.9)
             } else if isSolarpunk {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
+            } else if isArtDeco {
+                WatchArtDecoSteppedRectangle(step: 4).strokeBorder(WatchTheme.artDecoGold.opacity(0.72), lineWidth: 1.0)
             } else {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
             }

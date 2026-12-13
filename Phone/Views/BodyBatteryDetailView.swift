@@ -104,10 +104,14 @@ struct BodyBatteryDetailView: View {
                         .foregroundStyle(theme.textPrimary)
 
                     HStack(spacing: 6) {
-                        Text(theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" : (theme.isSolarpunk ? "BIO-LAB • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA"))
+                        Text(
+                            theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" :
+                            (theme.isSolarpunk ? "BIO-LAB • NÍVEL DE ENERGIA" :
+                            (theme.isArtDeco ? "ART DÉCO • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA"))
+                        )
                             .vitalFont(.badge)
-                            .tracking(theme.isEightBit ? 0.4 : 1.1)
-                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk) ? theme.accent : theme.textSecondary)
+                            .tracking(theme.isEightBit ? 0.4 : (theme.isArtDeco ? 1.5 : 1.1))
+                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? theme.accent : theme.textSecondary)
                     }
                 }
 
@@ -303,11 +307,15 @@ struct BodyBatteryDetailView: View {
                 }
             }
 
-                    // Linha de base fina em latão no tema Solarpunk
+                    // Linha de base fina em latão no tema Solarpunk ou ouro champanhe no Art Déco
                     if theme.isSolarpunk {
                         RuleMark(y: .value("BaseLatão", 0))
                             .lineStyle(StrokeStyle(lineWidth: 1.1))
                             .foregroundStyle(theme.solarpunkBrass.opacity(0.65))
+                    } else if theme.isArtDeco {
+                        RuleMark(y: .value("BaseOuro", 0))
+                            .lineStyle(StrokeStyle(lineWidth: 1.2))
+                            .foregroundStyle(theme.artDecoGold.opacity(0.85))
                     }
 
             // 4. Área suave em gradiente + curva lime → âmbar (ou .stepCenter no .eightBit / .catmullRom no .solarpunk)
@@ -329,11 +337,17 @@ struct BodyBatteryDetailView: View {
                                         .init(color: theme.solarpunkDew.opacity(0.16), location: 0.58),
                                         .init(color: theme.solarpunkDew.opacity(0.02), location: 1.0)
                                     ]
-                                    : [
-                                        .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
-                                        .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
-                                        .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
-                                    ],
+                                    : (theme.isArtDeco
+                                        ? [
+                                            .init(color: theme.artDecoEmerald.opacity(0.34), location: 0.0),
+                                            .init(color: theme.artDecoGold.opacity(0.16), location: 0.58),
+                                            .init(color: theme.artDecoGold.opacity(0.02), location: 1.0)
+                                        ]
+                                        : [
+                                            .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
+                                            .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
+                                            .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
+                                        ]),
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -419,6 +433,19 @@ struct BodyBatteryDetailView: View {
                                 .overlay(
                                     Circle()
                                         .strokeBorder(theme.solarpunkBrass, lineWidth: 1.5)
+                                )
+                        }
+                    } else if theme.isArtDeco {
+                        ZStack {
+                            ArtDecoDiamondShape()
+                                .fill(theme.artDecoGold.opacity(0.30))
+                                .frame(width: 20, height: 20)
+                            ArtDecoDiamondShape()
+                                .fill(ArtDecoPaletteTokens.goldHighlight)
+                                .frame(width: 12, height: 12)
+                                .overlay(
+                                    ArtDecoDiamondShape()
+                                        .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.4)
                                 )
                         }
                     } else {

@@ -10,7 +10,7 @@ extension ThemePalette {
             return (background, opacity)
         case .darkGray, .megaDark:
             return (.black, opacity)
-        case .eightBit, .pitWall, .solarpunk:
+        case .eightBit, .pitWall, .solarpunk, .artDeco:
             return (background, opacity)
         }
     }
@@ -33,7 +33,7 @@ extension ThemePalette {
         case .darkGray: return Color.black.opacity(0.34)
         case .megaDark: return Color.black.opacity(0.42)
         case .eightBit: return background.opacity(0.65)
-        case .pitWall, .solarpunk: return background.opacity(0.88)
+        case .pitWall, .solarpunk, .artDeco: return background.opacity(0.90)
         }
     }
 

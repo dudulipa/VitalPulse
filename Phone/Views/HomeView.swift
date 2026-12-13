@@ -315,6 +315,16 @@ struct HomeView: View {
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
+                    } else if theme.isArtDeco {
+                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            ArtDecoGildedBadge(text: "ART DÉCO • INSIGHT", accent: theme.artDecoGold)
+                            Text(insight.title)
+                                .vitalFont(.cardTitle)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -568,7 +578,7 @@ struct HomeView: View {
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk) ? 8 : 0) {
+            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 8 : 0) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
                         if theme.isEightBit {
@@ -606,6 +616,30 @@ struct HomeView: View {
                                 )
                                 .rotationEffect(.degrees(-90))
                                 .padding(1.5)
+                        } else if theme.isArtDeco {
+                            Circle()
+                                .fill(theme.surfaceElevated)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(theme.artDecoGold.opacity(0.75), lineWidth: 1.1)
+                                )
+                                .overlay(
+                                    Circle()
+                                        .inset(by: 2.5)
+                                        .strokeBorder(theme.artDecoGold.opacity(0.30), lineWidth: 0.65)
+                                )
+                            Circle()
+                                .trim(from: 0, to: clamped)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [theme.artDecoEmerald, theme.artDecoGold],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    style: StrokeStyle(lineWidth: 2.4, lineCap: .butt)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .padding(1.5)
                         } else {
                             Circle()
                                 .stroke(theme.ringTrack, lineWidth: 3.5)
@@ -626,7 +660,7 @@ struct HomeView: View {
                         ThemedIcon(
                             sfSymbol: item.icon,
                             pixelAsset: item.pixelAsset,
-                            size: (theme.isPitWall || theme.isSolarpunk) ? 21 : 16,
+                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 21 : 16,
                             sfSize: 11,
                             weight: .bold
                         )
@@ -684,6 +718,13 @@ struct HomeView: View {
                         progress: clamped,
                         tint: theme.solarpunkChlorophyll,
                         endTint: theme.solarpunkPollen,
+                        height: 4.5
+                    )
+                } else if theme.isArtDeco {
+                    ArtDecoSteppedProgressBarView(
+                        progress: clamped,
+                        tint: theme.artDecoEmerald,
+                        endTint: theme.artDecoGold,
                         height: 4.5
                     )
                 }
@@ -970,6 +1011,12 @@ struct HomeHeroRingTile: View {
                         )
                     } else if theme.isSolarpunk {
                         SolarpunkBotanicalRingView(
+                            progress: valuePercent != nil ? progress : nil,
+                            gradientColors: gradientColors,
+                            displayValue: displayValue
+                        )
+                    } else if theme.isArtDeco {
+                        ArtDecoSunburstRingView(
                             progress: valuePercent != nil ? progress : nil,
                             gradientColors: gradientColors,
                             displayValue: displayValue
@@ -1432,6 +1479,11 @@ struct VerticalRangeIndicatorView: View {
             )
         } else if theme.isSolarpunk {
             SolarpunkGraduatedPipetteView(
+                normalizedPosition: normalizedPosition,
+                tint: tint
+            )
+        } else if theme.isArtDeco {
+            ArtDecoBrassElevatorIndicatorView(
                 normalizedPosition: normalizedPosition,
                 tint: tint
             )

@@ -17,6 +17,8 @@ enum VitalTheme {
             case .solarpunk:
                 if radius >= pill { return pill }
                 return min(radius, 18)
+            case .artDeco:
+                return min(radius, 4)
             case .light, .darkGray, .megaDark: return radius
             }
         }
@@ -134,6 +136,21 @@ private struct VitalOuterSectionModifier: ViewModifier {
                         borderLineWidth: 1.2,
                         shadowColor: theme.cardShadow.color,
                         showCornerOrnaments: true
+                    )
+                }
+        } else if theme.isArtDeco {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    ArtDecoCardBackground(
+                        surface: theme.outerSectionSurface,
+                        borderColor: theme.border,
+                        step: 8,
+                        borderLineWidth: 1.0,
+                        shadowColor: theme.cardShadow.color,
+                        showTopDiamond: true,
+                        diamondColor: theme.artDecoGold
                     )
                 }
         } else {

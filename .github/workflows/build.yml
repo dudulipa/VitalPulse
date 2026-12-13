@@ -445,7 +445,15 @@ jobs:
             capture_phone "screenshots/iphone_activity_solarpunk.png" "activity" "solarpunk"
             capture_phone "screenshots/iphone_battery_detail_solarpunk.png" "home" "solarpunk" -openBatteryDetail
 
-            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk Bio-Lab) ==="
+            echo "=== Tema Art Déco 1920 (Etapa 3: Autômatos Dourados, Leque Solar, Clube Atlético & Watch 42mm) ==="
+            capture_phone "screenshots/iphone_home_artdeco.png" "home" "artDeco"
+            capture_phone "screenshots/iphone_home_monitor_artdeco.png" "home" "artDeco" -homeScrollToMonitor
+            capture_phone "screenshots/iphone_biology_artdeco.png" "biology" "artDeco" -biologySection bioAge
+            capture_phone "screenshots/iphone_stress_artdeco.png" "stress" "artDeco"
+            capture_phone "screenshots/iphone_activity_artdeco.png" "activity" "artDeco"
+            capture_phone "screenshots/iphone_battery_detail_artdeco.png" "home" "artDeco" -openBatteryDetail
+
+            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_01_dashboard.png" "dashboard"
@@ -456,6 +464,7 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_8bit.png" "battery_detail" -appTheme eightBit
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_pitwall.png" "battery_detail" -appTheme pitWall
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_solarpunk.png" "battery_detail" -appTheme solarpunk
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_artdeco.png" "battery_detail" -appTheme artDeco
             xcrun simctl shutdown "$WATCH_UDID" || true
 
             echo "=== Screenshots ==="
