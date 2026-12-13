@@ -94,6 +94,7 @@ struct BiologyView: View {
         case .megaDark: 0.26
         case .eightBit: 0.12
         case .pitWall: 0.16
+        case .solarpunk: 0.18
         }
         let midRadialOpacity: Double = switch theme.mode {
         case .light: 0.06
@@ -101,6 +102,7 @@ struct BiologyView: View {
         case .megaDark: 0.11
         case .eightBit: 0.04
         case .pitWall: 0.06
+        case .solarpunk: 0.08
         }
         let linearTopOpacity: Double = switch theme.mode {
         case .light: 0.10
@@ -108,6 +110,7 @@ struct BiologyView: View {
         case .megaDark: 0.16
         case .eightBit: 0.08
         case .pitWall: 0.10
+        case .solarpunk: 0.12
         }
 
         return ZStack(alignment: .top) {
@@ -208,7 +211,7 @@ struct BiologyView: View {
                     if theme.isEightBit {
                         PixelSpriteView(.iconDNA, size: 26)
                             .frame(width: 34, height: 34)
-                    } else if theme.isPitWall {
+                    } else if theme.isPitWall || theme.isSolarpunk {
                         ThemedIcon(sfSymbol: "camera.macro", pixelAsset: .iconDNA, size: 26)
                             .frame(width: 34, height: 34)
                     } else {
@@ -249,6 +252,16 @@ struct BiologyView: View {
                             shadowColor: theme.cardShadow.color,
                             showCrosshairs: false
                         )
+                    } else if theme.isSolarpunk {
+                        SolarpunkCardBackground(
+                            surface: isOverview ? theme.surfaceElevated : theme.surface,
+                            borderColor: isOverview ? theme.statusGood.opacity(0.75) : theme.solarpunkBrass.opacity(0.55),
+                            tintOverlay: isOverview ? theme.statusGood.opacity(0.10) : nil,
+                            cornerRadius: 18,
+                            borderLineWidth: isOverview ? 1.3 : 1.1,
+                            shadowColor: theme.cardShadow.color,
+                            showCornerOrnaments: false
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood))
@@ -269,7 +282,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else if !theme.isPitWall {
+                    } else if !theme.isPitWall && !theme.isSolarpunk {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
@@ -293,7 +306,7 @@ struct BiologyView: View {
                     if theme.isEightBit {
                         PixelSpriteView(.iconHourglass, size: 26)
                             .frame(width: 34, height: 34)
-                    } else if theme.isPitWall {
+                    } else if theme.isPitWall || theme.isSolarpunk {
                         ThemedIcon(sfSymbol: "speedometer", pixelAsset: .iconTimer, size: 26)
                             .frame(width: 34, height: 34)
                     } else {
@@ -340,6 +353,16 @@ struct BiologyView: View {
                             shadowColor: theme.cardShadow.color,
                             showCrosshairs: false
                         )
+                    } else if theme.isSolarpunk {
+                        SolarpunkCardBackground(
+                            surface: isBioAge ? theme.surfaceElevated : theme.surface,
+                            borderColor: isBioAge ? bioAccent.opacity(0.80) : theme.solarpunkBrass.opacity(0.55),
+                            tintOverlay: isBioAge ? bioAccent.opacity(0.10) : nil,
+                            cornerRadius: 18,
+                            borderLineWidth: isBioAge ? 1.3 : 1.1,
+                            shadowColor: theme.cardShadow.color,
+                            showCornerOrnaments: false
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent))
@@ -360,7 +383,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else if !theme.isPitWall {
+                    } else if !theme.isPitWall && !theme.isSolarpunk {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
@@ -389,7 +412,7 @@ struct BiologyView: View {
             let top = isSelected ? theme.surfaceElevated.opacity(0.92) : theme.surface.opacity(0.55)
             let bottom = isSelected ? theme.surface.opacity(0.88) : theme.surface.opacity(0.36)
             return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case .eightBit, .pitWall:
+        case .eightBit, .pitWall, .solarpunk:
             let fill = isSelected ? theme.surfaceElevated : theme.surface
             return LinearGradient(colors: [fill, fill], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -808,6 +831,14 @@ struct BiologyView: View {
                                 height: 5,
                                 targetFraction: 0.62
                             )
+                        } else if theme.isSolarpunk {
+                            SolarpunkOrganicProgressBarView(
+                                progress: progress,
+                                tint: tint,
+                                endTint: endTint,
+                                height: 5.5,
+                                targetFraction: 0.62
+                            )
                         } else {
                             GeometryReader { geo in
                                 let width = geo.size.width
@@ -1006,8 +1037,14 @@ struct BiologyView: View {
 
             Chart {
                 RuleMark(y: .value("Idade Atual", result.chronologicalAgeYears))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .foregroundStyle(theme.textSecondary.opacity(0.45))
+                    .lineStyle(StrokeStyle(lineWidth: theme.isSolarpunk ? 1.2 : 1, dash: theme.isSolarpunk ? [3, 3] : [4, 4]))
+                    .foregroundStyle(theme.isSolarpunk ? theme.solarpunkBrass.opacity(0.75) : theme.textSecondary.opacity(0.45))
+
+                if theme.isSolarpunk {
+                    RuleMark(y: .value("BaseLatão", minAge))
+                        .lineStyle(StrokeStyle(lineWidth: 1.0))
+                        .foregroundStyle(theme.solarpunkBrass.opacity(0.55))
+                }
 
                 ForEach(points) { point in
                     AreaMark(
@@ -1049,6 +1086,25 @@ struct BiologyView: View {
                                 .fill(accent)
                                 .frame(width: isLast ? 9 : 6, height: isLast ? 9 : 6)
                                 .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1))
+                        }
+                    } else if theme.isSolarpunk {
+                        PointMark(
+                            x: .value("Período", point.label),
+                            y: .value("Idade Biológica", point.biologicalAge)
+                        )
+                        .symbol {
+                            let isLast = point.id == points.last?.id
+                            Circle()
+                                .fill(
+                                    RadialGradient(
+                                        colors: [SolarpunkPaletteTokens.creamInk, accent],
+                                        center: UnitPoint(x: 0.35, y: 0.30),
+                                        startRadius: 0.5,
+                                        endRadius: isLast ? 6 : 4
+                                    )
+                                )
+                                .frame(width: isLast ? 10 : 7, height: isLast ? 10 : 7)
+                                .overlay(Circle().strokeBorder(theme.solarpunkBrass, lineWidth: 1.2))
                         }
                     } else {
                         PointMark(
@@ -1374,7 +1430,7 @@ struct BiologyView: View {
             return theme.surface.opacity(0.92)
         case .megaDark:
             return theme.surface.opacity(0.94)
-        case .eightBit, .pitWall:
+        case .eightBit, .pitWall, .solarpunk:
             return theme.surface
         }
     }
@@ -1595,6 +1651,14 @@ private struct BiologicalAgeHeroArcView: View {
                 arcDiameter: 236
             )
             .padding(.top, 6)
+        } else if theme.isSolarpunk {
+            SolarpunkBiologyArcView(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                arcDiameter: 240
+            )
+            .padding(.top, 6)
         } else {
             classicBody
         }
@@ -1786,6 +1850,11 @@ private struct PaceOfAgingSpeedometerCard: View {
                     normalizedPace: normalizedPace,
                     paceColor: paceColor
                 )
+            } else if theme.isSolarpunk {
+                SolarpunkVitalityPaceBarView(
+                    normalizedPace: normalizedPace,
+                    paceColor: paceColor
+                )
             } else {
                 GeometryReader { geo in
                     let width = geo.size.width
@@ -1883,7 +1952,7 @@ private struct BiologySurfaceCardModifier: ViewModifier {
     let borderWidth: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
             content.pixelCardStyle(
                 horizontalPadding: horizontalPadding,
                 verticalPadding: verticalPadding,

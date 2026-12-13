@@ -305,6 +305,16 @@ struct HomeView: View {
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
+                    } else if theme.isSolarpunk {
+                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            SolarpunkBioBadge(text: "BIO-LAB • INSIGHT", accent: theme.solarpunkChlorophyll)
+                            Text(insight.title)
+                                .vitalFont(.cardTitle)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -558,7 +568,7 @@ struct HomeView: View {
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: theme.isPitWall ? 8 : 0) {
+            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk) ? 8 : 0) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
                         if theme.isEightBit {
@@ -577,6 +587,25 @@ struct HomeView: View {
                                     ChamferedRectangle(cut: 6)
                                         .strokeBorder(item.tint.opacity(0.45), lineWidth: 1)
                                 )
+                        } else if theme.isSolarpunk {
+                            Circle()
+                                .fill(theme.surfaceElevated)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(theme.solarpunkBrass.opacity(0.45), lineWidth: 1.0)
+                                )
+                            Circle()
+                                .trim(from: 0, to: clamped)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [theme.solarpunkChlorophyll, theme.solarpunkPollen],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .padding(1.5)
                         } else {
                             Circle()
                                 .stroke(theme.ringTrack, lineWidth: 3.5)
@@ -597,7 +626,7 @@ struct HomeView: View {
                         ThemedIcon(
                             sfSymbol: item.icon,
                             pixelAsset: item.pixelAsset,
-                            size: theme.isPitWall ? 22 : 16,
+                            size: (theme.isPitWall || theme.isSolarpunk) ? 21 : 16,
                             sfSize: 11,
                             weight: .bold
                         )
@@ -649,6 +678,13 @@ struct HomeView: View {
                         tint: item.tint,
                         sectors: 3,
                         height: 4
+                    )
+                } else if theme.isSolarpunk {
+                    SolarpunkOrganicProgressBarView(
+                        progress: clamped,
+                        tint: theme.solarpunkChlorophyll,
+                        endTint: theme.solarpunkPollen,
+                        height: 4.5
                     )
                 }
             }
@@ -930,6 +966,12 @@ struct HomeHeroRingTile: View {
                             activeColor: gradientColors.last ?? theme.accent,
                             secondaryColor: gradientColors.first ?? theme.accent,
                             microTag: pitWallMicroTag,
+                            displayValue: displayValue
+                        )
+                    } else if theme.isSolarpunk {
+                        SolarpunkBotanicalRingView(
+                            progress: valuePercent != nil ? progress : nil,
+                            gradientColors: gradientColors,
                             displayValue: displayValue
                         )
                     } else {
@@ -1385,6 +1427,11 @@ struct VerticalRangeIndicatorView: View {
             )
         } else if theme.isPitWall {
             PitWallThermalSensorBarView(
+                normalizedPosition: normalizedPosition,
+                tint: tint
+            )
+        } else if theme.isSolarpunk {
+            SolarpunkGraduatedPipetteView(
                 normalizedPosition: normalizedPosition,
                 tint: tint
             )

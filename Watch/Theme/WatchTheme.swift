@@ -54,6 +54,17 @@ enum WatchTheme {
         static let pitWallGreen: UInt32 = 0x22E584
         static let pitWallAmber: UInt32 = 0xFFD12E
         static let pitWallRed: UInt32 = 0xFF4D2E
+
+        // Tema Solarpunk (Modo Bio-Lab 42mm)
+        static let solarpunkBackground: UInt32 = 0x07110D
+        static let solarpunkSurface: UInt32 = 0x102019
+        static let solarpunkSurfaceElevated: UInt32 = 0x172D23
+        static let solarpunkBrass: UInt32 = 0xC88A3E
+        static let solarpunkChlorophyll: UInt32 = 0x34D399
+        static let solarpunkPollen: UInt32 = 0xFBBF24
+        static let solarpunkDew: UInt32 = 0x38BDF8
+        static let solarpunkTerracotta: UInt32 = 0xE86A4A
+        static let solarpunkCream: UInt32 = 0xF3F7F2
     }
 
     // Cores do tema 8-Bit no Watch
@@ -72,6 +83,17 @@ enum WatchTheme {
     static let pitWallGreen = Color(hex: Hex.pitWallGreen)
     static let pitWallAmber = Color(hex: Hex.pitWallAmber)
     static let pitWallRed = Color(hex: Hex.pitWallRed)
+
+    // Cores do tema Solarpunk (Modo Bio-Lab 42mm) no Watch
+    static let solarpunkBackground = Color(hex: Hex.solarpunkBackground)
+    static let solarpunkSurface = Color(hex: Hex.solarpunkSurface)
+    static let solarpunkSurfaceElevated = Color(hex: Hex.solarpunkSurfaceElevated)
+    static let solarpunkBrass = Color(hex: Hex.solarpunkBrass)
+    static let solarpunkChlorophyll = Color(hex: Hex.solarpunkChlorophyll)
+    static let solarpunkPollen = Color(hex: Hex.solarpunkPollen)
+    static let solarpunkDew = Color(hex: Hex.solarpunkDew)
+    static let solarpunkTerracotta = Color(hex: Hex.solarpunkTerracotta)
+    static let solarpunkCream = Color(hex: Hex.solarpunkCream)
 
     /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
     static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
@@ -98,6 +120,12 @@ enum WatchTheme {
             case 70...: return pitWallGreen
             case 40..<70: return pitWallAmber
             default: return pitWallRed
+            }
+        case .solarpunk:
+            switch level {
+            case 70...: return solarpunkChlorophyll
+            case 40..<70: return solarpunkPollen
+            default: return solarpunkTerracotta
             }
         }
     }
@@ -350,6 +378,7 @@ enum WatchVisualTheme: String, Sendable {
     case classic
     case eightBit
     case pitWall
+    case solarpunk
 }
 
 private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
@@ -430,6 +459,20 @@ struct WatchAmbientBackground: View {
                 )
             }
             .ignoresSafeArea()
+        } else if visualTheme == .solarpunk {
+            ZStack {
+                WatchTheme.solarpunkBackground
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchTheme.solarpunkChlorophyll.opacity(0.16), location: 0.0),
+                        .init(color: WatchTheme.solarpunkBrass.opacity(0.06), location: 0.35),
+                        .init(color: WatchTheme.solarpunkBackground, location: 0.72)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
         } else {
             ZStack {
                 WatchTheme.background
@@ -499,6 +542,21 @@ struct WatchGlassSurface: ViewModifier {
                 }
                 .overlay {
                     shape.strokeBorder(border, lineWidth: isSelected ? 1.25 : 0.9)
+                }
+        } else if visualTheme == .solarpunk {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            let border = isSelected ? (tint ?? WatchTheme.solarpunkChlorophyll) : WatchTheme.solarpunkBrass.opacity(0.62)
+            content
+                .background {
+                    ZStack {
+                        shape.fill(WatchTheme.solarpunkSurface)
+                        if let tint {
+                            shape.fill(tint.opacity(isSelected ? 0.18 : 0.07))
+                        }
+                    }
+                }
+                .overlay {
+                    shape.strokeBorder(border, lineWidth: 1.2)
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -741,6 +799,134 @@ struct WatchPitWallMiniTachRingView: View {
                 tick.move(to: CGPoint(x: center.x + cos(rad) * (outerR - 2.5), y: center.y + sin(rad) * (outerR - 2.5)))
                 tick.addLine(to: CGPoint(x: center.x + cos(rad) * outerR, y: center.y + sin(rad) * outerR))
                 context.stroke(tick, with: .color(WatchTheme.pitWallCyan.opacity(0.45)), lineWidth: 0.9)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Arco Botânico Bio-Lab 42mm para Apple Watch (Tema Solarpunk)
+
+/// Arco aberto de 270° da Bateria Corporal no Modo Bio-Lab 42mm:
+/// trilho fino de latão concêntrico interno + arco orgânico clorofila + gotícula luminosa na ponta.
+struct WatchSolarpunkBotanicalArcView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 10.5
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let trackR = side / 2 - thickness * 0.78
+            let innerBrassR = max(6, trackR - thickness * 0.82)
+            let startDeg = 135.0
+            let sweepDeg = 270.0
+
+            // Trilho interno concêntrico fino em latão escovado
+            var brassInner = Path()
+            brassInner.addArc(
+                center: center,
+                radius: innerBrassR,
+                startAngle: .degrees(startDeg),
+                endAngle: .degrees(startDeg + sweepDeg),
+                clockwise: false
+            )
+            context.stroke(
+                brassInner,
+                with: .color(WatchTheme.solarpunkBrass.opacity(0.55)),
+                style: StrokeStyle(lineWidth: 1.2, lineCap: .round)
+            )
+
+            // Trilho translúcido escuro do arco principal
+            var track = Path()
+            track.addArc(
+                center: center,
+                radius: trackR,
+                startAngle: .degrees(startDeg),
+                endAngle: .degrees(startDeg + sweepDeg),
+                clockwise: false
+            )
+            context.stroke(
+                track,
+                with: .color(WatchTheme.solarpunkSurfaceElevated),
+                style: StrokeStyle(lineWidth: thickness * 0.78, lineCap: .round)
+            )
+
+            // Arco botânico clorofila luminoso + gotícula na ponta
+            if clamped > 0 {
+                let endDeg = startDeg + sweepDeg * clamped
+                var active = Path()
+                active.addArc(
+                    center: center,
+                    radius: trackR,
+                    startAngle: .degrees(startDeg),
+                    endAngle: .degrees(endDeg),
+                    clockwise: false
+                )
+                context.stroke(
+                    active,
+                    with: .color(activeColor.opacity(0.28)),
+                    style: StrokeStyle(lineWidth: thickness * 1.15, lineCap: .round)
+                )
+                context.stroke(
+                    active,
+                    with: .conicGradient(
+                        Gradient(colors: [WatchTheme.solarpunkChlorophyll, activeColor, WatchTheme.solarpunkPollen]),
+                        center: center,
+                        angle: .degrees(startDeg)
+                    ),
+                    style: StrokeStyle(lineWidth: thickness * 0.78, lineCap: .round)
+                )
+
+                // Gotícula luminosa na ponta do arco
+                let rad = endDeg * .pi / 180.0
+                let tip = CGPoint(x: center.x + cos(rad) * trackR, y: center.y + sin(rad) * trackR)
+                let haloRect = CGRect(x: tip.x - 6.0, y: tip.y - 6.0, width: 12.0, height: 12.0)
+                context.fill(Path(ellipseIn: haloRect), with: .color(activeColor.opacity(0.45)))
+
+                let dropRect = CGRect(x: tip.x - 3.6, y: tip.y - 3.6, width: 7.2, height: 7.2)
+                context.fill(Path(ellipseIn: dropRect), with: .color(WatchTheme.solarpunkCream))
+                context.stroke(Path(ellipseIn: dropRect), with: .color(WatchTheme.solarpunkBrass), lineWidth: 1.3)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Mini-anel botânico fechado 360° para o trio superior no Modo Bio-Lab 42mm.
+struct WatchSolarpunkMiniRingView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 5.0
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = side / 2 - thickness * 0.75
+            let brassR = max(4, r - thickness * 0.80)
+
+            var innerBrass = Path()
+            innerBrass.addArc(center: center, radius: brassR, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
+            context.stroke(innerBrass, with: .color(WatchTheme.solarpunkBrass.opacity(0.48)), lineWidth: 0.9)
+
+            var track = Path()
+            track.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+            context.stroke(track, with: .color(WatchTheme.solarpunkSurfaceElevated), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
+
+            if clamped > 0 {
+                let endDeg = -90.0 + 360.0 * clamped
+                var active = Path()
+                active.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(endDeg), clockwise: false)
+                context.stroke(active, with: .color(activeColor), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
+
+                let rad = endDeg * .pi / 180.0
+                let tip = CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
+                let dropRect = CGRect(x: tip.x - 2.3, y: tip.y - 2.3, width: 4.6, height: 4.6)
+                context.fill(Path(ellipseIn: dropRect), with: .color(WatchTheme.solarpunkCream))
             }
         }
         .accessibilityHidden(true)

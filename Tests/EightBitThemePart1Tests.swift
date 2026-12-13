@@ -6,11 +6,11 @@ import XCTest
 
 final class EightBitThemePart1Tests: XCTestCase {
 
-    // MARK: - 1. 5 Casos de AppThemeMode e Retrocompatibilidade Codable/Parse
+    // MARK: - 1. 6 Casos de AppThemeMode e Retrocompatibilidade Codable/Parse
 
     func testFourThemeModesCodableAndBackwardCompatibleParsing() throws {
-        XCTAssertEqual(AppThemeMode.allCases.count, 5)
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall])
+        XCTAssertEqual(AppThemeMode.allCases.count, 6)
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk])
 
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

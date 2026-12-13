@@ -9,7 +9,7 @@ final class PitWallThemeTests: XCTestCase {
     // MARK: - 1. Os 5 Temas, Parsing & Paleta Pit Wall F1
 
     func testPitWallThemeModeParsingAndPaletteAnchors() throws {
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall])
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk])
         XCTAssertEqual(AppThemeMode.pitWall.title, "Pit Wall F1")
         XCTAssertEqual(AppThemeMode.pitWall.preferredColorScheme, .dark)
         XCTAssertTrue(AppThemeMode.pitWall.isDark)

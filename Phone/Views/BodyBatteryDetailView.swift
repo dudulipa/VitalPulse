@@ -104,10 +104,10 @@ struct BodyBatteryDetailView: View {
                         .foregroundStyle(theme.textPrimary)
 
                     HStack(spacing: 6) {
-                        Text(theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA")
+                        Text(theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" : (theme.isSolarpunk ? "BIO-LAB • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA"))
                             .vitalFont(.badge)
                             .tracking(theme.isEightBit ? 0.4 : 1.1)
-                            .foregroundStyle(theme.isPitWall ? theme.accent : theme.textSecondary)
+                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk) ? theme.accent : theme.textSecondary)
                     }
                 }
 
@@ -303,7 +303,14 @@ struct BodyBatteryDetailView: View {
                 }
             }
 
-            // 4. Área suave em gradiente + curva lime → âmbar (ou .stepCenter no .eightBit)
+                    // Linha de base fina em latão no tema Solarpunk
+                    if theme.isSolarpunk {
+                        RuleMark(y: .value("BaseLatão", 0))
+                            .lineStyle(StrokeStyle(lineWidth: 1.1))
+                            .foregroundStyle(theme.solarpunkBrass.opacity(0.65))
+                    }
+
+            // 4. Área suave em gradiente + curva lime → âmbar (ou .stepCenter no .eightBit / .catmullRom no .solarpunk)
             ForEach(curveSegments) { segment in
                 ForEach(segment.points) { point in
                     if !segment.isGap {
@@ -313,14 +320,20 @@ struct BodyBatteryDetailView: View {
                             yEnd: .value("Energia", point.batteryValue),
                             series: .value("SegArea", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
                         .foregroundStyle(
                             LinearGradient(
-                                stops: [
-                                    .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
-                                    .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
-                                    .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
-                                ],
+                                stops: theme.isSolarpunk
+                                    ? [
+                                        .init(color: theme.solarpunkChlorophyll.opacity(0.36), location: 0.0),
+                                        .init(color: theme.solarpunkDew.opacity(0.16), location: 0.58),
+                                        .init(color: theme.solarpunkDew.opacity(0.02), location: 1.0)
+                                    ]
+                                    : [
+                                        .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
+                                        .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
+                                        .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
+                                    ],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -331,7 +344,7 @@ struct BodyBatteryDetailView: View {
                             y: .value("Energia", point.batteryValue),
                             series: .value("SegLine", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
                         .lineStyle(
                             StrokeStyle(
                                 lineWidth: theme.isPitWall ? 2.4 : 2.75,
@@ -387,6 +400,26 @@ struct BodyBatteryDetailView: View {
                             Text("+")
                                 .font(.system(size: 8, weight: .bold, design: .monospaced))
                                 .foregroundStyle(theme.textPrimary)
+                        }
+                    } else if theme.isSolarpunk {
+                        ZStack {
+                            Circle()
+                                .fill(theme.solarpunkChlorophyll.opacity(0.30))
+                                .frame(width: 20, height: 20)
+                            Circle()
+                                .fill(
+                                    RadialGradient(
+                                        colors: [SolarpunkPaletteTokens.creamInk, theme.solarpunkDew],
+                                        center: UnitPoint(x: 0.35, y: 0.30),
+                                        startRadius: 0.5,
+                                        endRadius: 6
+                                    )
+                                )
+                                .frame(width: 11, height: 11)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(theme.solarpunkBrass, lineWidth: 1.5)
+                                )
                         }
                     } else {
                         ZStack {

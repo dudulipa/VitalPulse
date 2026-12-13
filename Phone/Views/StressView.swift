@@ -171,6 +171,7 @@ struct StressView: View {
         case .megaDark: 0.22
         case .eightBit: 0.12
         case .pitWall: 0.14
+        case .solarpunk: 0.16
         }
         let radialCoreOpacity: Double = switch theme.mode {
         case .light: 0.20
@@ -178,6 +179,7 @@ struct StressView: View {
         case .megaDark: 0.32
         case .eightBit: 0.16
         case .pitWall: 0.20
+        case .solarpunk: 0.22
         }
         let radialMidOpacity: Double = switch theme.mode {
         case .light: 0.07
@@ -185,6 +187,7 @@ struct StressView: View {
         case .megaDark: 0.13
         case .eightBit: 0.06
         case .pitWall: 0.08
+        case .solarpunk: 0.09
         }
 
         return ZStack(alignment: .top) {
@@ -311,7 +314,7 @@ struct StressView: View {
         case .light: Color.white.opacity(0.84)
         case .darkGray: theme.surface.opacity(0.88)
         case .megaDark: theme.surface.opacity(0.92)
-        case .eightBit, .pitWall: theme.surface
+        case .eightBit, .pitWall, .solarpunk: theme.surface
         }
 
         return Group {
@@ -427,6 +430,13 @@ struct StressView: View {
                         .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                } else if theme.isSolarpunk {
+                    Text(zoneText)
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .tracking(0.6)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.62)
                 } else {
                     PixelLabel(
                         text: zoneText,
@@ -532,6 +542,12 @@ struct StressView: View {
                                 .foregroundStyle(theme.chartWorkoutBandFill)
                             }
 
+                            if theme.isSolarpunk {
+                                RuleMark(y: .value("BaseLatão", 0))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.0))
+                                    .foregroundStyle(theme.solarpunkBrass.opacity(0.60))
+                            }
+
                             ForEach(series.segments) { segment in
                                 ForEach(segment.points) { point in
                                     if !segment.isInterpolated {
@@ -541,7 +557,7 @@ struct StressView: View {
                                             yEnd: .value("Stress", point.value),
                                             series: .value("Segmento", segment.segmentID)
                                         )
-                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
+                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
                                         .foregroundStyle(theme.stressAreaGradient())
                                     }
 
@@ -550,7 +566,7 @@ struct StressView: View {
                                         y: .value("Stress", point.value),
                                         series: .value("Segmento", segment.segmentID)
                                     )
-                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
+                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
                                     .lineStyle(
                                         segment.isInterpolated
                                             ? StrokeStyle(
@@ -595,6 +611,24 @@ struct StressView: View {
                                                 .fill(theme.moodColor(for: classification.mood))
                                                 .frame(width: 9, height: 9)
                                                 .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
+                                        }
+                                    } else if theme.isSolarpunk {
+                                        PointMark(
+                                            x: .value("Selecionado", centerHour),
+                                            y: .value("Stress", val)
+                                        )
+                                        .symbol {
+                                            Circle()
+                                                .fill(
+                                                    RadialGradient(
+                                                        colors: [SolarpunkPaletteTokens.creamInk, theme.moodColor(for: classification.mood)],
+                                                        center: UnitPoint(x: 0.35, y: 0.30),
+                                                        startRadius: 0.5,
+                                                        endRadius: 5.5
+                                                    )
+                                                )
+                                                .frame(width: 10, height: 10)
+                                                .overlay(Circle().strokeBorder(theme.solarpunkBrass, lineWidth: 1.25))
                                         }
                                     } else {
                                         PointMark(
@@ -734,7 +768,7 @@ private struct StressElevatedCardModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
             content.pixelCardStyle(
                 horizontalPadding: padding,
                 verticalPadding: padding,
@@ -872,6 +906,11 @@ struct StressPatternMatrixView: View {
                             Text(theme.assetResolver.stressMatrixSubtitle(for: level))
                                 .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                                 .tracking(0.9)
+                                .foregroundStyle(theme.matrixColor(for: level))
+                        } else if theme.isSolarpunk {
+                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
+                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                .tracking(0.8)
                                 .foregroundStyle(theme.matrixColor(for: level))
                         } else {
                             PixelLabel(
@@ -1110,6 +1149,12 @@ struct StressLevelsDonutView: View {
                                         .tracking(0.85)
                                         .foregroundStyle(color)
                                         .lineLimit(1)
+                                } else if theme.isSolarpunk {
+                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
+                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                        .tracking(0.75)
+                                        .foregroundStyle(color)
+                                        .lineLimit(1)
                                 } else {
                                     PixelLabel(
                                         text: item.level.pixelTitle,
@@ -1155,6 +1200,13 @@ struct StressLevelsDonutView: View {
                             progress: fraction,
                             tint: color,
                             sectors: 3,
+                            height: 4.5
+                        )
+                    } else if theme.isSolarpunk {
+                        SolarpunkOrganicProgressBarView(
+                            progress: fraction,
+                            tint: color,
+                            endTint: theme.solarpunkPollen,
                             height: 4.5
                         )
                     } else {

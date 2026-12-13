@@ -34,7 +34,7 @@ struct ActivityCoachStageView: View {
 
     private var effectiveCoachHeight: CGFloat {
         if theme.isEightBit { return 192 }
-        if theme.isPitWall { return 212 }
+        if theme.isPitWall || theme.isSolarpunk { return 212 }
         return coachHeight
     }
 
@@ -46,6 +46,9 @@ struct ActivityCoachStageView: View {
                     if theme.isPitWall {
                         return 18 + PitWallTeamRadioBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                     }
+                    if theme.isSolarpunk {
+                        return 18 + SolarpunkGreenhouseBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                    }
                     return 18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                 }
 
@@ -54,8 +57,8 @@ struct ActivityCoachStageView: View {
                 .alignmentGuide(.coachTail) { d in d.width * coachHeadFraction }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, theme.isEightBit ? 14 : (theme.isPitWall ? 18 : 30))
-        .padding(.bottom, theme.isEightBit ? 10 : (theme.isPitWall ? 18 : 34))
+        .padding(.top, theme.isEightBit ? 14 : ((theme.isPitWall || theme.isSolarpunk) ? 18 : 30))
+        .padding(.bottom, theme.isEightBit ? 10 : ((theme.isPitWall || theme.isSolarpunk) ? 18 : 34))
         .background { backdrop }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 6)
@@ -110,6 +113,51 @@ struct ActivityCoachStageView: View {
                             .font(Theme.Typography.subheadline)
                             .foregroundStyle(theme.textPrimary.opacity(isPlaceholder && pulse ? 0.45 : 0.94))
                             .lineSpacing(2.5)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentTransition(.opacity)
+                            .animation(.easeInOut(duration: 0.3), value: text)
+                    }
+                }
+            } else if theme.isSolarpunk {
+                SolarpunkGreenhouseBubbleView(tailFraction: tailFraction) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .center, spacing: 6) {
+                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 16)
+
+                            Text(isGenerating ? "BIO-COACH • ANALISANDO..." : "BIO-COACH • RESUMO DA SEMANA")
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .tracking(0.85)
+                                .foregroundStyle(SolarpunkPaletteTokens.antiqueBrassInk)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .opacity(isGenerating && pulse ? 0.45 : 1)
+
+                            Spacer(minLength: 4)
+
+                            Button(action: onRefresh) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 11.5, weight: .bold))
+                                    .foregroundStyle(SolarpunkPaletteTokens.antiqueBrassInk)
+                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
+                                    .frame(width: 26, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isGenerating)
+                            .accessibilityLabel("Atualizar resumo da semana")
+                        }
+
+                        Rectangle()
+                            .fill(SolarpunkPaletteTokens.brass.opacity(0.40))
+                            .frame(height: 0.75)
+
+                        Text(text)
+                            .font(.system(.subheadline, design: .rounded).weight(.medium))
+                            .foregroundStyle(SolarpunkPaletteTokens.botanicalInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
+                            .lineSpacing(2.2)
                             .multilineTextAlignment(.leading)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
                             .fixedSize(horizontal: false, vertical: true)
@@ -190,7 +238,7 @@ struct ActivityCoachStageView: View {
             usesPixelInterpolation: resolver.usesPixelInterpolation
         )
         .frame(height: h)
-        .shadow(color: theme.coachRimGlow, radius: theme.isPitWall ? 7 : 5, x: 0, y: 0)
+        .shadow(color: theme.coachRimGlow, radius: (theme.isPitWall || theme.isSolarpunk) ? 7 : 5, x: 0, y: 0)
         .background(alignment: .center) {
             // Rim glow suave atrás da silhueta (ciano elétrico no Pit Wall F1).
             Ellipse()
@@ -229,7 +277,7 @@ struct ActivityCoachStageView: View {
                     .scaledToFill()
                     .frame(width: size.width + 40, height: size.height + 40)
                     .blur(radius: resolver.activityBackgroundBlurRadius, opaque: true)
-                    .saturation(theme.isPitWall ? 0.88 : 0.8)
+                    .saturation((theme.isPitWall || theme.isSolarpunk) ? 0.88 : 0.8)
                     .frame(width: size.width, height: size.height)
                     .clipped()
 

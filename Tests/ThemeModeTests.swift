@@ -34,8 +34,8 @@ final class ThemeModeTests: XCTestCase {
         let initial = makeAppState()
         XCTAssertEqual(initial.selectedTheme, .megaDark)
 
-        // 2. Persistência de cada um dos 5 temas entre instâncias de AppState
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall])
+        // 2. Persistência de cada um dos 6 temas entre instâncias de AppState
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk])
         for mode in AppThemeMode.allCases {
             initial.selectedTheme = mode
             XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)
@@ -68,9 +68,13 @@ final class ThemeModeTests: XCTestCase {
         let forcedPitWall = makeAppState(arguments: ["-useMockData", "-appTheme", "pitWall"])
         XCTAssertEqual(forcedPitWall.selectedTheme, .pitWall)
         XCTAssertEqual(forcedPitWall.themePalette.mode, .pitWall)
+
+        let forcedSolarpunk = makeAppState(arguments: ["-useMockData", "-appTheme", "solarpunk"])
+        XCTAssertEqual(forcedSolarpunk.selectedTheme, .solarpunk)
+        XCTAssertEqual(forcedSolarpunk.themePalette.mode, .solarpunk)
     }
 
-    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite), Mega Escuro, 8-Bit e Pit Wall F1
+    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite), Mega Escuro, 8-Bit, Pit Wall F1 e Solarpunk
 
     func testThreeThemePalettesHaveDistinctBackgroundsSurfacesAndLuminanceOrder() {
         let light = ThemePalette.forMode(.light)
@@ -78,6 +82,7 @@ final class ThemeModeTests: XCTestCase {
         let megaDark = ThemePalette.forMode(.megaDark)
         let eightBit = ThemePalette.forMode(.eightBit)
         let pitWall = ThemePalette.forMode(.pitWall)
+        let solarpunk = ThemePalette.forMode(.solarpunk)
 
         // Paletas completas devem ser distintas entre si
         XCTAssertNotEqual(light, darkGray)
@@ -90,6 +95,11 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertNotEqual(pitWall, darkGray)
         XCTAssertNotEqual(pitWall, megaDark)
         XCTAssertNotEqual(pitWall, eightBit)
+        XCTAssertNotEqual(solarpunk, light)
+        XCTAssertNotEqual(solarpunk, darkGray)
+        XCTAssertNotEqual(solarpunk, megaDark)
+        XCTAssertNotEqual(solarpunk, eightBit)
+        XCTAssertNotEqual(solarpunk, pitWall)
 
         // ColorScheme nativo do iOS
         XCTAssertEqual(AppThemeMode.light.preferredColorScheme, .light)
@@ -97,6 +107,7 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertEqual(AppThemeMode.megaDark.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeMode.eightBit.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeMode.pitWall.preferredColorScheme, .dark)
+        XCTAssertEqual(AppThemeMode.solarpunk.preferredColorScheme, .dark)
 
         // Fundos e superfícies devem ser genuinamente distintos entre Escuro (grafite) e Mega Escuro (preto profundo)
         XCTAssertNotEqual(darkGray.backgroundHex, megaDark.backgroundHex)
@@ -121,6 +132,7 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertGreaterThan(Self.relativeLuminance(megaDark.surfaceHex), Self.relativeLuminance(megaDark.backgroundHex))
         XCTAssertGreaterThan(Self.relativeLuminance(eightBit.surfaceHex), Self.relativeLuminance(eightBit.backgroundHex))
         XCTAssertGreaterThan(Self.relativeLuminance(pitWall.surfaceHex), Self.relativeLuminance(pitWall.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(solarpunk.surfaceHex), Self.relativeLuminance(solarpunk.backgroundHex))
 
         // Títulos oficiais em português
         XCTAssertEqual(AppThemeMode.light.title, "Claro")
@@ -128,9 +140,10 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertEqual(AppThemeMode.megaDark.title, "Mega Escuro")
         XCTAssertEqual(AppThemeMode.eightBit.title, "8-Bit")
         XCTAssertEqual(AppThemeMode.pitWall.title, "Pit Wall F1")
+        XCTAssertEqual(AppThemeMode.solarpunk.title, "Solarpunk")
 
-        // Helpers editoriais da tela Biology presentes e determinísticos nos 5 temas
-        for palette in [light, darkGray, megaDark, eightBit, pitWall] {
+        // Helpers editoriais da tela Biology presentes e determinísticos nos 6 temas
+        for palette in [light, darkGray, megaDark, eightBit, pitWall, solarpunk] {
             for delta in [-3.5, 0.0, 2.5] {
                 _ = palette.biologySculpturalArcGradient(for: delta)
                 _ = palette.biologyHeroNumberGradient(for: delta)

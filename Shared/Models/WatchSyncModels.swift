@@ -517,6 +517,13 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         return raw == "pitwall" || raw == "pit_wall" || raw == "pit-wall" || raw == "pitwallf1" || raw == "f1"
     }
 
+    var isSolarpunkTheme: Bool {
+        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return false
+        }
+        return raw == "solarpunk" || raw == "solar_punk" || raw == "solar-punk" || raw == "terrario" || raw == "biolab" || raw == "bio-lab"
+    }
+
     /// Atualiza apenas o estado resumido do check-in (Tags + Hooper) sem recalcular métricas.
     func applyingJournal(_ entry: DailyJournalEntry?) -> WatchSyncSnapshot {
         var copy = self

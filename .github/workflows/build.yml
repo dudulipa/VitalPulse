@@ -436,7 +436,16 @@ jobs:
             capture_phone "screenshots/iphone_activity_pitwall.png" "activity" "pitWall"
             capture_phone "screenshots/iphone_battery_detail_pitwall.png" "home" "pitWall" -openBatteryDetail
 
-            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + Tema 8-Bit + Tema Pit Wall F1) ==="
+            echo "=== Tema Solarpunk Bio-Lab (Etapa 2: Espíritos Botânicos, Provetas 2x3, Estufa & Watch 42mm) ==="
+            capture_phone "screenshots/iphone_home_solarpunk.png" "home" "solarpunk"
+            capture_phone "screenshots/iphone_home_monitor_solarpunk.png" "home" "solarpunk" -homeScrollToMonitor
+            capture_phone "screenshots/iphone_biology_solarpunk.png" "biology" "solarpunk" -biologySection bioAge
+            capture_phone "screenshots/iphone_stress_solarpunk.png" "stress" "solarpunk"
+            capture_phone "screenshots/iphone_stress_great_solarpunk.png" "stress" "solarpunk" -stressMockZone great
+            capture_phone "screenshots/iphone_activity_solarpunk.png" "activity" "solarpunk"
+            capture_phone "screenshots/iphone_battery_detail_solarpunk.png" "home" "solarpunk" -openBatteryDetail
+
+            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk Bio-Lab) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_01_dashboard.png" "dashboard"
@@ -446,6 +455,7 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_05_checkin.png" "checkin"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_8bit.png" "battery_detail" -appTheme eightBit
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_pitwall.png" "battery_detail" -appTheme pitWall
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_solarpunk.png" "battery_detail" -appTheme solarpunk
             xcrun simctl shutdown "$WATCH_UDID" || true
 
             echo "=== Screenshots ==="

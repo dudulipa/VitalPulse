@@ -95,7 +95,7 @@ struct ProfileSheetView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    // MARK: - 0. Aparência (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1)
+    // MARK: - 0. Aparência (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk)
 
     private var appearanceCard: some View {
         let columns = dynamicTypeSize.isAccessibilitySize
@@ -122,7 +122,7 @@ struct ProfileSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
             }
 
-            Text("Escolha entre Claro, Escuro (cinza grafite), Mega Escuro (preto profundo), 8-Bit (Dark RPG) ou Pit Wall F1 (Telemetria F1). A troca é imediata em todo o app.")
+            Text("Escolha entre Claro, Escuro (cinza grafite), Mega Escuro (preto profundo), 8-Bit (Dark RPG), Pit Wall F1 (Telemetria F1) ou Solarpunk (Estufa Bio-Lab). A troca é imediata em todo o app.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -234,7 +234,9 @@ struct ProfileSheetView: View {
                         .font(
                             mode.isEightBit
                                 ? PixelFont.font(size: 11, bold: false, relativeTo: .caption2)
-                                : (mode.isPitWall ? Font.system(size: 11.5, weight: .bold, design: .monospaced) : Theme.Typography.captionBold)
+                                : (mode.isPitWall
+                                    ? Font.system(size: 11.5, weight: .bold, design: .monospaced)
+                                    : (mode.isSolarpunk ? Font.system(size: 12, weight: .bold, design: .serif) : Theme.Typography.captionBold))
                         )
                         .foregroundStyle(isSelected ? theme.accent : theme.textPrimary)
                         .lineLimit(1)

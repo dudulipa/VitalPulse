@@ -11,6 +11,7 @@ struct WatchBatteryDetailView: View {
     @ScaledMetric(relativeTo: .title) private var ringLineWidth = WatchTheme.Metric.ringLineWidth
 
     private var isPitWall: Bool { visualTheme == .pitWall }
+    private var isSolarpunk: Bool { visualTheme == .solarpunk }
 
     var body: some View {
         ScrollView {
@@ -24,7 +25,7 @@ struct WatchBatteryDetailView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 18)
         }
-        .navigationTitle(isPitWall ? "ERS // BAT" : "Bateria")
+        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : "Bateria"))
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
             WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
@@ -96,6 +97,12 @@ struct WatchBatteryDetailView: View {
                     activeColor: accent,
                     thickness: min(lineWidth, 10.5)
                 )
+            } else if isSolarpunk {
+                WatchSolarpunkBotanicalArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 11.0)
+                )
             } else {
                 Circle()
                     .trim(from: 0, to: 0.75)
@@ -117,12 +124,17 @@ struct WatchBatteryDetailView: View {
                 }
             }
 
-            VStack(spacing: (isEightBit || isPitWall) ? 1 : -2) {
+            VStack(spacing: (isEightBit || isPitWall || isSolarpunk) ? 1 : -2) {
                 if isPitWall {
                     Text("ERS")
                         .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
                         .tracking(1.0)
                         .foregroundStyle(WatchTheme.pitWallCyan)
+                } else if isSolarpunk {
+                    Text("BIO-LAB")
+                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(WatchTheme.solarpunkBrass)
                 }
 
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
@@ -131,11 +143,11 @@ struct WatchBatteryDetailView: View {
                             ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
                             : (isPitWall
                                 ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
-                                : .system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded))
+                                : .system(size: min(heroNumberSize * (isSolarpunk ? 0.88 : 1.0), isSolarpunk ? 35 : 40), weight: .bold, design: .rounded))
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(WatchTheme.textPrimary)
+                    .foregroundStyle(isSolarpunk ? WatchTheme.solarpunkCream : WatchTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
 
@@ -195,6 +207,9 @@ struct WatchBatteryDetailView: View {
             } else if isPitWall {
                 WatchChamferedRectangle(cut: 5)
                     .fill(WatchTheme.pitWallSurface)
+            } else if isSolarpunk {
+                Capsule(style: .continuous)
+                    .fill(WatchTheme.solarpunkSurface)
             } else {
                 Capsule(style: .continuous)
                     .fill(WatchTheme.glassFill)
@@ -207,6 +222,9 @@ struct WatchBatteryDetailView: View {
             } else if isPitWall {
                 WatchChamferedRectangle(cut: 5)
                     .strokeBorder(tint.opacity(0.55), lineWidth: 1.0)
+            } else if isSolarpunk {
+                Capsule(style: .continuous)
+                    .strokeBorder(WatchTheme.solarpunkBrass.opacity(0.65), lineWidth: 1.2)
             } else {
                 Capsule(style: .continuous)
                     .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
@@ -233,6 +251,8 @@ struct WatchBatteryDetailView: View {
                 Rectangle().fill(WatchTheme.eightBitSurface)
             } else if isPitWall {
                 WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
+            } else if isSolarpunk {
+                Capsule(style: .continuous).fill(WatchTheme.solarpunkSurface)
             } else {
                 Capsule(style: .continuous).fill(WatchTheme.glassFill)
             }
@@ -242,6 +262,8 @@ struct WatchBatteryDetailView: View {
                 Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
             } else if isPitWall {
                 WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.40), lineWidth: 0.9)
+            } else if isSolarpunk {
+                Capsule(style: .continuous).strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
             } else {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
             }

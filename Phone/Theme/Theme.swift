@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 5-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1)
+// MARK: - 6-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk)
 
 enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case light
@@ -9,6 +9,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case megaDark
     case eightBit
     case pitWall
+    case solarpunk
 
     var id: String { rawValue }
 
@@ -19,6 +20,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .megaDark: return "Mega Escuro"
         case .eightBit: return "8-Bit"
         case .pitWall: return "Pit Wall F1"
+        case .solarpunk: return "Solarpunk"
         }
     }
 
@@ -29,6 +31,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .megaDark: return "Preto profundo"
         case .eightBit: return "Dark RPG"
         case .pitWall: return "Telemetria F1"
+        case .solarpunk: return "Estufa Bio-Lab"
         }
     }
 
@@ -39,13 +42,14 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .megaDark: return "moon.stars.fill"
         case .eightBit: return "gamecontroller.fill"
         case .pitWall: return "flag.checkered"
+        case .solarpunk: return "leaf.fill"
         }
     }
 
     var preferredColorScheme: ColorScheme {
         switch self {
         case .light: return .light
-        case .darkGray, .megaDark, .eightBit, .pitWall: return .dark
+        case .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk: return .dark
         }
     }
 
@@ -59,6 +63,10 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var isPitWall: Bool {
         self == .pitWall
+    }
+
+    var isSolarpunk: Bool {
+        self == .solarpunk
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -77,6 +85,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
             return .eightBit
         case "pitwall", "pit_wall", "pit-wall", "pitwallf1", "pit wall f1", "pit wall", "f1", "telemetry":
             return .pitWall
+        case "solarpunk", "solar_punk", "solar-punk", "terrario", "terrário", "botanical", "biolab", "bio-lab":
+            return .solarpunk
         default:
             return nil
         }
@@ -268,12 +278,28 @@ struct ThemePalette: Equatable, Sendable {
 
     var isEightBit: Bool { mode == .eightBit }
     var isPitWall: Bool { mode == .pitWall }
+    var isSolarpunk: Bool { mode == .solarpunk }
 
     /// Acento ciano elétrico de telemetria do tema `.pitWall` (`#00E5FF`).
     var pitWallCyan: Color { Self.hex(0x00E5FF) }
 
     /// Acento vermelho de corrida do tema `.pitWall` (`#FF4D2E`).
     var pitWallRed: Color { Self.hex(0xFF4D2E) }
+
+    /// Latão/cobre escovado do tema `.solarpunk` (`#C88A3E`).
+    var solarpunkBrass: Color { Self.hex(0xC88A3E) }
+
+    /// Clorofila bio-luminescente do tema `.solarpunk` (`#34D399`).
+    var solarpunkChlorophyll: Color { Self.hex(0x34D399) }
+
+    /// Ouro pólen do tema `.solarpunk` (`#FBBF24`).
+    var solarpunkPollen: Color { Self.hex(0xFBBF24) }
+
+    /// Orvalho azul-celeste do tema `.solarpunk` (`#38BDF8`).
+    var solarpunkDew: Color { Self.hex(0x38BDF8) }
+
+    /// Terracota orgânica de alerta do tema `.solarpunk` (`#E86A4A`).
+    var solarpunkTerracotta: Color { Self.hex(0xE86A4A) }
 
     /// Contorno externo escuro das janelas RPG no tema `.eightBit` (`#080A10`).
     var pixelOuterBorder: Color { Self.hex(0x080A10) }
@@ -284,7 +310,7 @@ struct ThemePalette: Equatable, Sendable {
     /// Acento violeta sólido do tema `.eightBit` (`#A578FF`).
     var pixelBiologyViolet: Color { Self.hex(0xA578FF) }
 
-    /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, precisa no `.pitWall`, mola fluida nos temas base).
+    /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, precisa no `.pitWall`, orgânica fluida no `.solarpunk` e temas base).
     func standardAnimation(reduceMotion: Bool) -> Animation? {
         guard !reduceMotion else { return nil }
         if isEightBit { return .linear(duration: 0.12) }
@@ -295,10 +321,11 @@ struct ThemePalette: Equatable, Sendable {
     /// Interpolação de linhas/áreas em `Swift Charts` (`.stepCenter` no `.eightBit`).
     var usesStepChartInterpolation: Bool { isEightBit }
 
-    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`).
+    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`, orgânico `5` no `.solarpunk`).
     func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
         if isEightBit { return 0 }
         if isPitWall { return 1.5 }
+        if isSolarpunk { return max(radius, 5) }
         return radius
     }
 
@@ -316,6 +343,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: return .megaDark
         case .eightBit: return .eightBit
         case .pitWall: return .pitWall
+        case .solarpunk: return .solarpunk
         }
     }
 
@@ -1099,6 +1127,162 @@ struct ThemePalette: Equatable, Sendable {
         )
     )
 
+    // MARK: - 6. Solarpunk (Terrário Bio-Lab / Estufa Botânica de Vidro & Latão)
+
+    static let solarpunk = ThemePalette(
+        mode: .solarpunk,
+        backgroundHex: 0x0B1712,
+        outerSectionHex: 0x0F1F18,
+        surfaceHex: 0x13241C,
+        surfaceElevatedHex: 0x1A3126,
+        background: hex(0x0B1712),
+        outerSectionSurface: hex(0x0F1F18),
+        surface: hex(0x13241C),
+        surfaceElevated: hex(0x1A3126),
+        textPrimary: hex(0xF3F7F2),
+        textSecondary: hex(0xA6BEB0),
+        border: hex(0xC88A3E, alpha: 0.55),
+        accent: hex(0x34D399),
+        accentSoft: hex(0x34D399, alpha: 0.16),
+        onAccent: hex(0x07140E),
+        metricTime: hex(0xFBBF24),
+        metricDistance: hex(0x38BDF8),
+        metricCalories: hex(0xE86A4A),
+        metricHeartRate: hex(0xE86A4A),
+        metricHeroLime: hex(0x34D399),
+        onHeroLime: hex(0x07140E),
+        metricSleep: hex(0x38BDF8),
+        metricHRV: hex(0x34D399),
+        metricResp: hex(0x38BDF8),
+        metricTemp: hex(0xFBBF24),
+        metricFatigue: hex(0xE86A4A),
+        sportStrength: hex(0xC88A3E),
+        sportYoga: hex(0x34D399),
+        arcTrack: hex(0x1E382C),
+        batteryHigh: hex(0x34D399),
+        batteryHighStart: hex(0x10B981),
+        batteryHighEnd: hex(0x6EE7B7),
+        batteryMedium: hex(0xFBBF24),
+        batteryMediumStart: hex(0xC88A3E),
+        batteryMediumEnd: hex(0xFBBF24),
+        batteryLow: hex(0xE86A4A),
+        batteryLowStart: hex(0xD95338),
+        batteryLowEnd: hex(0xF08B6E),
+        arcThumbRing: hex(0xF3F7F2),
+        stressCalm: hex(0x38BDF8),
+        stressModerate: hex(0xFBBF24),
+        stressHigh: hex(0xE86A4A),
+        moodGreat: hex(0x34D399),
+        moodNormal: hex(0x38BDF8),
+        moodPayAttention: hex(0xFBBF24),
+        moodOverload: hex(0xE86A4A),
+        moodFeatureInk: hex(0x0B1712),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.30),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0x34D399),
+        matrixNormal: hex(0x38BDF8),
+        matrixHigh: hex(0xE86A4A),
+        matrixEmptyDot: hex(0x88A596, alpha: 0.42),
+        matrixFutureRing: hex(0xC88A3E, alpha: 0.50),
+        matrixConnectorLine: hex(0xC88A3E, alpha: 0.28),
+        ringTrack: hex(0x1E362B),
+        mockBadgeBackground: hex(0xC88A3E, alpha: 0.20),
+        mockBadgeForeground: hex(0xFBBF24),
+        liveBadgeBackground: hex(0x34D399, alpha: 0.18),
+        liveBadgeForeground: hex(0x34D399),
+        errorSoft: hex(0xE86A4A, alpha: 0.18),
+        errorForeground: hex(0xF28C72),
+        warningSoft: hex(0xFBBF24, alpha: 0.16),
+        warningForeground: hex(0xFBBF24),
+        headerBackground: hex(0x0B1712, alpha: 0.94),
+        skeletonFill: hex(0x1D3329),
+        glassFallbackTint: hex(0x1A3126, alpha: 0.90),
+        glassSpecularTop: hex(0xC88A3E, alpha: 0.52),
+        glassSpecularBottom: hex(0x34D399, alpha: 0.22),
+        segmentedActivePillFill: hex(0x34D399, alpha: 0.22),
+        heroFloatingButtonForeground: hex(0xF3F7F2),
+        heroFloatingButtonBorder: hex(0xC88A3E, alpha: 0.58),
+        heroOverlaySecondaryText: hex(0xCBDAD1),
+        heroTopScrimColor: hex(0x07110D, alpha: 0.52),
+        chartGridLine: hex(0xC88A3E, alpha: 0.24),
+        chartAxisLabel: hex(0xA6BEB0),
+        chartSelectionLine: hex(0xC88A3E, alpha: 0.88),
+        chartNoDataFill: hex(0x284336, alpha: 0.24),
+        chartSleepBandFill: hex(0x38BDF8, alpha: 0.13),
+        chartWorkoutBandFill: hex(0xFBBF24, alpha: 0.15),
+        timelineLine: hex(0x34D399),
+        timelineAreaTop: hex(0x34D399, alpha: 0.30),
+        timelineAreaBottom: hex(0x38BDF8, alpha: 0.03),
+        stressZoneCalmFill: hex(0x38BDF8, alpha: 0.08),
+        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.08),
+        stressZoneHighFill: hex(0xE86A4A, alpha: 0.10),
+        zone1: hex(0x38BDF8),
+        zone2: hex(0x34D399),
+        zone3: hex(0xFBBF24),
+        zone4: hex(0xC88A3E),
+        zone5: hex(0xE86A4A),
+        mapRouteStroke: hex(0x34D399),
+        mapStartPin: hex(0x34D399),
+        mapEndPin: hex(0xE86A4A),
+        hrCurveLine: hex(0xE86A4A),
+        hrCurveAreaTop: hex(0xE86A4A, alpha: 0.28),
+        hrCurveAreaBottom: hex(0xE86A4A, alpha: 0.02),
+        historyReferenceBandFill: hex(0x34D399, alpha: 0.14),
+        historyGoalLine: hex(0xC88A3E, alpha: 0.88),
+        historyBarMuted: hex(0x2B4437, alpha: 0.48),
+        gaugeTrack: hex(0x0E1D17),
+        gaugeTick: hex(0xC88A3E, alpha: 0.60),
+        statusGood: hex(0x34D399),
+        statusLow: hex(0x38BDF8),
+        statusHigh: hex(0xFBBF24),
+        statusAlert: hex(0xE86A4A),
+        statusNeutral: hex(0xA6BEB0),
+        chipInactiveBackground: hex(0x172B22),
+        chipInactiveBorder: hex(0xC88A3E, alpha: 0.42),
+        modalCloseBackground: hex(0x1A3126),
+        noteFieldBackground: hex(0x13241C),
+        badgeForeground: hex(0x07140E),
+        strainStart: hex(0xFBBF24),
+        strainEnd: hex(0xE86A4A),
+        batteryRingStart: hex(0x34D399),
+        batteryRingEnd: hex(0xFBBF24),
+        sleepRingStart: hex(0x38BDF8),
+        sleepRingEnd: hex(0x34D399),
+        statusActiveMint: hex(0x34D399),
+        statusSickAmber: hex(0xFBBF24),
+        statusInjuredCoral: hex(0xE86A4A),
+        statusBreakBlue: hex(0x38BDF8),
+        chartNapBandFill: hex(0x34D399, alpha: 0.14),
+        chartSleepBar: hex(0x38BDF8),
+        chartWorkoutBar: hex(0xE86A4A),
+        chartNapBar: hex(0x34D399),
+        chargeStripActive: hex(0x34D399),
+        chargeStripTrack: hex(0x1E362B),
+        chartCurveLime: hex(0x34D399),
+        chartCurveAmber: hex(0xFBBF24),
+        chatAmbientTop: hex(0x34D399, alpha: 0.22),
+        chatAmbientMid: hex(0xC88A3E, alpha: 0.09),
+        chatComposerStripBg: hex(0x172D23),
+        chatAccent: hex(0x34D399),
+        chatOrbCore: hex(0x34D399),
+        chatOrbHalo: hex(0xFBBF24, alpha: 0.42),
+        biologyYoungStart: hex(0x34D399),
+        biologyYoungEnd: hex(0x38BDF8),
+        biologyAlignedStart: hex(0x34D399),
+        biologyAlignedEnd: hex(0xFBBF24),
+        biologyOlderStart: hex(0xFBBF24),
+        biologyOlderEnd: hex(0xE86A4A),
+        rangeIndicatorTrack: hex(0x0D1B15),
+        rangeIndicatorTick: hex(0xC88A3E, alpha: 0.65),
+        rangeIndicatorDotCenter: hex(0xF3F7F2),
+        cardShadow: ShadowStyle(
+            color: hex(0x020A07, alpha: 0.44),
+            radius: 10,
+            x: 0,
+            y: 4
+        )
+    )
+
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
@@ -1156,6 +1340,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.18
         case .eightBit: 0.08
         case .pitWall: 0.14
+        case .solarpunk: 0.16
         }
         let midOpacity: Double = switch mode {
         case .light: 0.04
@@ -1163,6 +1348,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.07
         case .eightBit: 0.02
         case .pitWall: 0.05
+        case .solarpunk: 0.06
         }
         return RadialGradient(
             stops: [
@@ -1183,6 +1369,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.34
         case .eightBit: 0.22
         case .pitWall: 0.28
+        case .solarpunk: 0.28
         }
         let midOpacity: Double = switch mode {
         case .light: 0.09
@@ -1190,6 +1377,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.14
         case .eightBit: 0.08
         case .pitWall: 0.11
+        case .solarpunk: 0.12
         }
         return RadialGradient(
             stops: [
@@ -1335,6 +1523,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.11
         case .eightBit: 0.10
         case .pitWall: 0.12
+        case .solarpunk: 0.11
         }
         let midAlpha: Double = switch mode {
         case .light: 0.015
@@ -1342,6 +1531,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.03
         case .eightBit: 0.10
         case .pitWall: 0.04
+        case .solarpunk: 0.035
         }
         return LinearGradient(
             stops: [
@@ -1368,6 +1558,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.34
         case .eightBit: 0.85
         case .pitWall: 0.55
+        case .solarpunk: 0.55
         }
         return LinearGradient(
             stops: [
@@ -1395,6 +1586,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.10
         case .eightBit: 0.08
         case .pitWall: 0.10
+        case .solarpunk: 0.10
         }
         return LinearGradient(
             stops: [
@@ -1420,6 +1612,7 @@ struct ThemePalette: Equatable, Sendable {
         case .megaDark: 0.24
         case .eightBit: 0.70
         case .pitWall: 0.45
+        case .solarpunk: 0.48
         }
         return LinearGradient(
             stops: [
@@ -1509,6 +1702,12 @@ struct ThemePalette: Equatable, Sendable {
                     .init(color: Color(.sRGB, red: 0.22, green: 0.78, blue: 0.98, opacity: 1.0), location: 0.84),
                     .init(color: Color(.sRGB, red: 0.40, green: 0.90, blue: 0.99, opacity: 1.0), location: 1.0)
                 ]
+            case .solarpunk:
+                stops = [
+                    .init(color: solarpunkDew, location: 0.0),
+                    .init(color: solarpunkChlorophyll, location: 0.50),
+                    .init(color: solarpunkPollen, location: 1.0)
+                ]
             }
         } else if deltaYears > 0.25 {
             stops = [
@@ -1539,6 +1738,9 @@ struct ThemePalette: Equatable, Sendable {
             return LinearGradient(colors: [solid, solid], startPoint: .top, endPoint: .bottom)
         }
         if deltaYears < -0.25 {
+            if mode == .solarpunk {
+                return LinearGradient(colors: [solarpunkChlorophyll, solarpunkDew], startPoint: .top, endPoint: .bottom)
+            }
             let topColor = mode == .light
                 ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
                 : Color(.sRGB, red: 0.44, green: 0.88, blue: 1.0, opacity: 1.0)
@@ -1559,6 +1761,9 @@ struct ThemePalette: Equatable, Sendable {
             return biologyAccentColor(for: deltaYears)
         }
         if deltaYears < -0.25 {
+            if mode == .solarpunk {
+                return solarpunkChlorophyll
+            }
             return mode == .light
                 ? Color(.sRGB, red: 0.14, green: 0.58, blue: 0.94, opacity: 1.0)
                 : Color(.sRGB, red: 0.20, green: 0.62, blue: 0.98, opacity: 1.0)
@@ -1649,30 +1854,37 @@ enum Theme {
         static func font(_ role: AdaptiveRole, for mode: AppThemeMode) -> Font {
             let isPixel = (mode == .eightBit)
             let isPitWall = (mode == .pitWall)
+            let isSolarpunk = (mode == .solarpunk)
             switch role {
             case .screenTitle:
                 if isPixel { return PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(.largeTitle, design: .default, weight: .heavy) }
+                if isSolarpunk { return Font.system(.largeTitle, design: .serif, weight: .bold) }
                 return largeTitle
             case .screenGreeting:
                 if isPixel { return PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(size: 27, weight: .bold, design: .default) }
+                if isSolarpunk { return Font.system(size: 29, weight: .bold, design: .serif) }
                 return Font.system(size: 30, weight: .bold, design: .rounded)
             case .sectionTitle:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
                 if isPitWall { return Font.system(.title3, design: .monospaced, weight: .bold) }
+                if isSolarpunk { return Font.system(.title2, design: .serif, weight: .bold) }
                 return title
             case .sectionHeader:
                 if isPixel { return PixelFont.font(size: 14, bold: false, relativeTo: .headline) }
                 if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .monospaced) }
+                if isSolarpunk { return Font.system(.headline, design: .serif, weight: .semibold) }
                 return headline
             case .cardTitle:
                 if isPixel { return PixelFont.font(size: 13.5, bold: false, relativeTo: .headline) }
                 if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .default) }
+                if isSolarpunk { return Font.system(size: 15, weight: .semibold, design: .rounded) }
                 return Font.system(size: 15, weight: .bold, design: .rounded)
             case .dateHeader:
                 if isPixel { return PixelFont.font(size: 16, bold: false, relativeTo: .title3) }
                 if isPitWall { return Font.system(size: 19, weight: .bold, design: .monospaced) }
+                if isSolarpunk { return Font.system(size: 20, weight: .bold, design: .serif) }
                 return Font.system(size: 20, weight: .bold, design: .rounded)
             case .heroGiantNumber:
                 if isPixel { return PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle) }
@@ -1980,6 +2192,21 @@ struct PixelCardModifier: ViewModifier {
                         crosshairColor: theme.accent.opacity(0.30)
                     )
                 }
+        } else if theme.isSolarpunk {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    SolarpunkCardBackground(
+                        surface: surface,
+                        borderColor: tintBorder ?? theme.border,
+                        cornerRadius: min(cornerRadius, 18),
+                        borderLineWidth: 1.2,
+                        shadowColor: shadow.color,
+                        showCornerOrnaments: true
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2021,6 +2248,8 @@ struct VitalScreenBackground: View {
                 .accessibilityHidden(true)
             } else if theme.isPitWall {
                 PitWallCarbonGridBackground()
+            } else if theme.isSolarpunk {
+                SolarpunkConservatoryBackground()
             }
         }
     }
@@ -2101,6 +2330,23 @@ private struct VitalTintedCardModifier: ViewModifier {
                         crosshairColor: tint.opacity(0.45)
                     )
                 }
+        } else if theme.isSolarpunk {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    SolarpunkCardBackground(
+                        surface: theme.surface,
+                        borderColor: tint.opacity(0.62),
+                        tintOverlay: tint.opacity(0.10),
+                        cornerRadius: min(cornerRadius, 18),
+                        borderLineWidth: 1.2,
+                        shadowColor: shadow.color,
+                        showCornerOrnaments: true,
+                        ornamentColor: tint.opacity(0.65)
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2173,6 +2419,22 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                         shadowColor: shadow.color,
                         showCrosshairs: true,
                         crosshairColor: tint.opacity(0.38)
+                    )
+                }
+        } else if theme.isSolarpunk {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    SolarpunkCardBackground(
+                        surface: theme.surface,
+                        borderColor: theme.solarpunkBrass.opacity(0.55),
+                        tintOverlay: tint.opacity(0.08),
+                        cornerRadius: min(cornerRadius, 18),
+                        borderLineWidth: 1.2,
+                        shadowColor: shadow.color,
+                        showCornerOrnaments: true
                     )
                 }
         } else {

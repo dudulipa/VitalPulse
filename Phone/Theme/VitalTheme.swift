@@ -14,6 +14,9 @@ enum VitalTheme {
             switch mode {
             case .eightBit: return 0
             case .pitWall: return min(radius, 4)
+            case .solarpunk:
+                if radius >= pill { return pill }
+                return min(radius, 18)
             case .light, .darkGray, .megaDark: return radius
             }
         }
@@ -117,6 +120,20 @@ private struct VitalOuterSectionModifier: ViewModifier {
                         shadowColor: theme.cardShadow.color,
                         showCrosshairs: true,
                         crosshairColor: theme.accent.opacity(0.28)
+                    )
+                }
+        } else if theme.isSolarpunk {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    SolarpunkCardBackground(
+                        surface: theme.outerSectionSurface,
+                        borderColor: theme.border,
+                        cornerRadius: 20,
+                        borderLineWidth: 1.2,
+                        shadowColor: theme.cardShadow.color,
+                        showCornerOrnaments: true
                     )
                 }
         } else {

@@ -14,7 +14,7 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit || theme.isPitWall {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
             content()
         } else {
             #if compiler(>=6.2)
@@ -51,6 +51,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
             eightBitBlock(content)
         } else if theme.isPitWall {
             pitWallBlock(content)
+        } else if theme.isSolarpunk {
+            solarpunkBlock(content)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -97,6 +99,21 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .overlay(
                         ChamferedRectangle(cut: 7)
                             .strokeBorder(theme.accent.opacity(0.38), lineWidth: 1.0)
+                    )
+                    .allowsHitTesting(false)
+            }
+    }
+
+    /// Controle botânico de vidro e latão do tema `.solarpunk` (sombra estritamente na camada de fundo).
+    private func solarpunkBlock(_ content: Content) -> some View {
+        content
+            .background {
+                shape
+                    .fill(theme.surfaceElevated.opacity(0.94))
+                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
+                    .overlay(
+                        shape
+                            .strokeBorder(theme.solarpunkBrass.opacity(0.58), lineWidth: 1.2)
                     )
                     .allowsHitTesting(false)
             }
@@ -178,6 +195,25 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                                 .strokeBorder(
                                     prominent ? theme.textPrimary.opacity(0.45) : theme.accent.opacity(0.45),
                                     lineWidth: 1.0
+                                )
+                        )
+                        .allowsHitTesting(false)
+                }
+        } else if theme.isSolarpunk {
+            content
+                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, 6)
+                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(prominent ? theme.accent : theme.surfaceElevated)
+                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    prominent ? theme.solarpunkPollen.opacity(0.55) : theme.solarpunkBrass.opacity(0.60),
+                                    lineWidth: 1.15
                                 )
                         )
                         .allowsHitTesting(false)

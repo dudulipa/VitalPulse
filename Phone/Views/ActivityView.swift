@@ -154,6 +154,14 @@ struct ActivityView: View {
                                                     .strokeBorder(theme.accent.opacity(0.85), lineWidth: 1.0)
                                             )
                                             .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
+                                    } else if theme.isSolarpunk {
+                                        Capsule(style: .continuous)
+                                            .fill(theme.solarpunkChlorophyll.opacity(0.22))
+                                            .overlay(
+                                                Capsule(style: .continuous)
+                                                    .strokeBorder(theme.solarpunkBrass.opacity(0.85), lineWidth: 1.1)
+                                            )
+                                            .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
                                     } else {
                                         RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                                             .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
@@ -175,7 +183,7 @@ struct ActivityView: View {
             .padding(Theme.Spacing.xxs)
             .vitalGlassCapsule(interactive: true)
             .overlay {
-                if !theme.isEightBit && !theme.isPitWall {
+                if !theme.isEightBit && !theme.isPitWall && !theme.isSolarpunk {
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
@@ -569,7 +577,7 @@ private struct ActivityHeroCardChromeModifier: ViewModifier {
     let tint: Color
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk {
             content
                 .pixelCardStyle(
                     horizontalPadding: 12,
