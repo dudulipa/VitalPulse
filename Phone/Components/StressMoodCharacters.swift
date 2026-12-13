@@ -1,34 +1,38 @@
 import SwiftUI
 
-// MARK: - Sprites Pixel Art 8-Bits (Regra Obrigatória: .interpolation(.none) antes de .resizable())
+// MARK: - Sprites de Stress via ThemeAssetResolver (Regra: .interpolation(.none) apenas quando usesPixelInterpolation == true)
 
-/// Renderiza um dos 4 bonequinhos 8-bits em pixel art nítido (`stress_char_*`).
+/// Renderiza o personagem de Stress do tema ativo (`stress_char_*` ou `pw_stress_char_*`).
 struct StressPixelCharacterView: View {
+    @Environment(\.vitalTheme) private var theme
     let mood: StressMoodLevel
     var size: CGFloat = 128
 
     var body: some View {
-        Image(mood.spriteAssetName)
-            .interpolation(.none)
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        let resolver = theme.assetResolver
+        ThemedSpriteImage(
+            name: resolver.stressCharacterAsset(for: mood),
+            usesPixelInterpolation: resolver.usesPixelInterpolation
+        )
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
-/// Renderiza uma das 3 carinhas circulares 8-bits (`stress_face_low`, `stress_face_normal`, `stress_face_high`).
+/// Renderiza a mini-carinha de Stress do tema ativo (`stress_face_*` ou `pw_stress_face_*`).
 struct StressPixelFaceView: View {
+    @Environment(\.vitalTheme) private var theme
     let level: StressMatrixLevel
     var size: CGFloat = 18
 
     var body: some View {
-        Image(level.faceAssetName)
-            .interpolation(.none)
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        let resolver = theme.assetResolver
+        ThemedSpriteImage(
+            name: resolver.stressFaceAsset(for: level),
+            usesPixelInterpolation: resolver.usesPixelInterpolation
+        )
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 }
 
@@ -114,10 +118,13 @@ struct StressHeroStageView: View {
                         .scaleEffect(isFloatingUp ? 0.9 : 1.0)
                         .offset(y: classification == nil ? 54 : 60)
 
-                    // Sprite 8-bits centralizado (128x128pt, pixels 100% nítidos)
+                    // Sprite centralizado (128x128pt no legado/8-Bit, 148x148pt no Pit Wall F1 ilustrado)
                     Group {
                         if let classification {
-                            StressPixelCharacterView(mood: classification.mood, size: 128)
+                            StressPixelCharacterView(
+                                mood: classification.mood,
+                                size: theme.isPitWall ? 148 : 128
+                            )
                                 .id(classification.mood)
                                 .transition(
                                     reduceMotion
@@ -128,19 +135,19 @@ struct StressHeroStageView: View {
                                         )
                                 )
                         } else {
-                            StressPixelCharacterView(mood: .normal, size: 116)
+                            StressPixelCharacterView(mood: .normal, size: theme.isPitWall ? 132 : 116)
                                 .opacity(0.45)
                         }
                     }
                     .offset(y: isFloatingUp ? -3 : 3)
                     .shadow(
-                        color: accentColor.opacity(theme.mode == .light ? 0.22 : 0.42),
+                        color: accentColor.opacity(theme.mode == .light ? 0.22 : (theme.isPitWall ? 0.34 : 0.42)),
                         radius: theme.mode == .light ? 12 : 18,
                         x: 0,
                         y: 6
                     )
                 }
-                .frame(height: 168)
+                .frame(height: theme.isPitWall ? 182 : 168)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
@@ -150,22 +157,35 @@ struct StressHeroStageView: View {
                 value: classification?.mood
             )
 
-            // 2. Rótulo 8-Bits em Destaque Colorido
+            // 2. Rótulo de Zona (8-Bits nos temas base/RPG; badge técnico Pit Wall F1 em .pitWall)
             VStack(spacing: Theme.Spacing.xs) {
                 if let classification {
-                    PixelLabel(
-                        text: classification.mood.pixelTitle,
-                        size: 20,
-                        color: accentColor,
-                        bold: !theme.isEightBit,
-                        tracking: 1.4,
-                        glowRadius: theme.mode == .light ? 0 : (theme.isEightBit ? 0 : 10),
-                        glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
-                        relativeTo: .title3
-                    )
-                    .shadow(color: theme.isEightBit ? .clear : theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
-                    .id("label_\(classification.mood.rawValue)")
-                    .transition(.opacity)
+                    let zoneLabel = theme.assetResolver.stressZoneSubtitle(for: classification.mood)
+                    if theme.isPitWall {
+                        VStack(spacing: 5) {
+                            PitWallTelemetryTag(text: "THM // STRESS", accent: accentColor)
+                            Text(zoneLabel)
+                                .font(.system(size: 22, weight: .bold, design: .monospaced))
+                                .tracking(2.0)
+                                .foregroundStyle(accentColor)
+                                .id("label_\(classification.mood.rawValue)")
+                                .transition(.opacity)
+                        }
+                    } else {
+                        PixelLabel(
+                            text: zoneLabel,
+                            size: 20,
+                            color: accentColor,
+                            bold: !theme.isEightBit,
+                            tracking: 1.4,
+                            glowRadius: theme.mode == .light ? 0 : (theme.isEightBit ? 0 : 10),
+                            glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
+                            relativeTo: .title3
+                        )
+                        .shadow(color: theme.isEightBit ? .clear : theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
+                        .id("label_\(classification.mood.rawValue)")
+                        .transition(.opacity)
+                    }
 
                     // 3. Pílula Translúcida Refinada (`58 • 14:00`)
                     scorePill(score: classification.score, date: latestDate, color: accentColor)
@@ -179,7 +199,7 @@ struct StressHeroStageView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 312)
                         .padding(.top, 2)
-                        .shadow(color: theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
+                        .shadow(color: theme.isPitWall ? .clear : theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
                 } else {
                     PixelLabel(
                         text: "SEM LEITURA",
@@ -226,6 +246,7 @@ struct StressHeroStageView: View {
         case .darkGray: theme.surfaceElevated.opacity(0.88)
         case .megaDark: theme.surfaceElevated.opacity(0.92)
         case .eightBit: theme.surfaceElevated
+        case .pitWall: theme.surface.opacity(0.94)
         }
 
         return HStack(spacing: Theme.Spacing.xs) {
@@ -261,6 +282,10 @@ struct StressHeroStageView: View {
                     offsetX: 2,
                     offsetY: 2
                 )
+            } else if theme.isPitWall {
+                ChamferedRectangle(cut: 6)
+                    .fill(pillFill)
+                    .shadow(color: color.opacity(0.20), radius: 8, x: 0, y: 3)
             } else {
                 RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                     .fill(pillFill)
@@ -272,13 +297,18 @@ struct StressHeroStageView: View {
                     )
             }
         }
-        .overlay(
-            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                .strokeBorder(
-                    theme.isEightBit ? color : color.opacity(theme.mode == .light ? 0.34 : 0.38),
-                    lineWidth: theme.isEightBit ? 1.5 : 0.85
-                )
-        )
+        .overlay {
+            if theme.isPitWall {
+                ChamferedRectangle(cut: 6)
+                    .strokeBorder(color.opacity(0.55), lineWidth: 1.0)
+            } else {
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    .strokeBorder(
+                        theme.isEightBit ? color : color.opacity(theme.mode == .light ? 0.34 : 0.38),
+                        lineWidth: theme.isEightBit ? 1.5 : 0.85
+                    )
+            }
+        }
     }
 
     private func startAmbientAnimations() {
@@ -347,16 +377,17 @@ struct StressHeroStageView: View {
         let offsetX = min(max(rawOffset, -overflowX), overflowX)
         let scrim = theme.stressStageScrim(for: mood)
         let tint = theme.moodColor(for: mood)
+        let resolver = theme.assetResolver
         // Centro do personagem em fração da altura do palco.
         let characterCenter = UnitPoint(x: 0.5, y: 0.34)
 
         return ZStack {
-            Image(mood.backgroundAssetName)
+            Image(resolver.stressBackgroundAsset(for: mood))
                 .resizable()
                 .aspectRatio(contentMode: .fill)
                 .frame(width: scaledWidth, height: scaledHeight)
-                .blur(radius: Self.backdropBlurRadius, opaque: true)
-                .saturation(0.76)
+                .blur(radius: resolver.stressBackgroundBlurRadius, opaque: true)
+                .saturation(theme.isPitWall ? 0.88 : 0.76)
                 .offset(x: offsetX)
                 .frame(width: size.width, height: size.height)
                 .clipped()
@@ -413,6 +444,7 @@ struct StressHeroStageView: View {
         case .darkGray: return 0.34
         case .megaDark: return 0.40
         case .eightBit: return 0.28
+        case .pitWall: return 0.30
         }
     }
 
@@ -422,6 +454,7 @@ struct StressHeroStageView: View {
         case .darkGray: return 0.14
         case .megaDark: return 0.17
         case .eightBit: return 0.10
+        case .pitWall: return 0.12
         }
     }
 
@@ -431,6 +464,7 @@ struct StressHeroStageView: View {
         case .darkGray: return 0.42
         case .megaDark: return 0.48
         case .eightBit: return 0.34
+        case .pitWall: return 0.36
         }
     }
 
@@ -440,6 +474,7 @@ struct StressHeroStageView: View {
         case .darkGray: return 0.16
         case .megaDark: return 0.19
         case .eightBit: return 0.12
+        case .pitWall: return 0.14
         }
     }
 

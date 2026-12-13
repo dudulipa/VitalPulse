@@ -5,9 +5,12 @@ import SwiftUI
 struct WatchBatteryDetailView: View {
     @EnvironmentObject private var sync: WatchSyncManager
     @Environment(\.watchEightBitTheme) private var isEightBit
+    @Environment(\.watchVisualTheme) private var visualTheme
     @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var ringDiameter = WatchTheme.Metric.ringDiameter
     @ScaledMetric(relativeTo: .title) private var ringLineWidth = WatchTheme.Metric.ringLineWidth
+
+    private var isPitWall: Bool { visualTheme == .pitWall }
 
     var body: some View {
         ScrollView {
@@ -21,7 +24,7 @@ struct WatchBatteryDetailView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 18)
         }
-        .navigationTitle("Bateria")
+        .navigationTitle(isPitWall ? "ERS // BAT" : "Bateria")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
             WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
@@ -38,7 +41,7 @@ struct WatchBatteryDetailView: View {
 
     @ViewBuilder
     private func content(_ s: WatchSyncSnapshot) -> some View {
-        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, isEightBit: isEightBit) : WatchTheme.textSecondary
+        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: visualTheme) : WatchTheme.textSecondary
 
         heroGauge(s, accent: accent)
 
@@ -87,6 +90,12 @@ struct WatchBatteryDetailView: View {
                     thickness: lineWidth,
                     segmentCount: 16
                 )
+            } else if isPitWall {
+                WatchPitWallTachometerArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 10.5)
+                )
             } else {
                 Circle()
                     .trim(from: 0, to: 0.75)
@@ -108,12 +117,21 @@ struct WatchBatteryDetailView: View {
                 }
             }
 
-            VStack(spacing: isEightBit ? 1 : -2) {
+            VStack(spacing: (isEightBit || isPitWall) ? 1 : -2) {
+                if isPitWall {
+                    Text("ERS")
+                        .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(WatchTheme.pitWallCyan)
+                }
+
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
                     .font(
                         isEightBit
                             ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
-                            : .system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded)
+                            : (isPitWall
+                                ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
+                                : .system(size: min(heroNumberSize, 40), weight: .bold, design: .rounded))
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -121,11 +139,11 @@ struct WatchBatteryDetailView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
 
-                Text(statusLabel)
-                    .font(.caption2.weight(.semibold))
+                Text(isPitWall ? statusLabel.uppercased() : statusLabel)
+                    .font(isPitWall ? WatchTheme.pitWallMonoFont(size: 9.5, weight: .bold) : .caption2.weight(.semibold))
                     .foregroundStyle(accent)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    .minimumScaleFactor(0.72)
             }
             .padding(.horizontal, lineWidth + 6)
             .offset(y: -2)
@@ -160,7 +178,9 @@ struct WatchBatteryDetailView: View {
                 .font(
                     isEightBit
                         ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
-                        : .system(.footnote, design: .rounded).weight(.bold)
+                        : (isPitWall
+                            ? WatchTheme.pitWallMonoFont(size: 12, weight: .bold)
+                            : .system(.footnote, design: .rounded).weight(.bold))
                 )
                 .monospacedDigit()
                 .foregroundStyle(tint)
@@ -172,6 +192,9 @@ struct WatchBatteryDetailView: View {
         .background {
             if isEightBit {
                 Rectangle().fill(WatchTheme.eightBitSurface)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5)
+                    .fill(WatchTheme.pitWallSurface)
             } else {
                 Capsule(style: .continuous)
                     .fill(WatchTheme.glassFill)
@@ -181,6 +204,9 @@ struct WatchBatteryDetailView: View {
         .overlay {
             if isEightBit {
                 Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5)
+                    .strokeBorder(tint.opacity(0.55), lineWidth: 1.0)
             } else {
                 Capsule(style: .continuous)
                     .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
@@ -205,6 +231,8 @@ struct WatchBatteryDetailView: View {
         .background {
             if isEightBit {
                 Rectangle().fill(WatchTheme.eightBitSurface)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
             } else {
                 Capsule(style: .continuous).fill(WatchTheme.glassFill)
             }
@@ -212,6 +240,8 @@ struct WatchBatteryDetailView: View {
         .overlay {
             if isEightBit {
                 Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.40), lineWidth: 0.9)
             } else {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
             }
@@ -285,7 +315,9 @@ struct WatchBatteryDetailView: View {
                 .font(
                     isEightBit
                         ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
-                        : .system(.footnote, design: .rounded).weight(.bold)
+                        : (isPitWall
+                            ? WatchTheme.pitWallMonoFont(size: 12, weight: .bold)
+                            : .system(.footnote, design: .rounded).weight(.bold))
                 )
                 .monospacedDigit()
                 .foregroundStyle(tint)

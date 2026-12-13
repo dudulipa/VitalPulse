@@ -73,13 +73,16 @@ enum PixelAsset: String, CaseIterable, Sendable {
     }
 }
 
-/// Exibe o ícone pixel art `px_icon_*` (com `.interpolation(.none)` antes de `.resizable().scaledToFit()`)
-/// quando o tema `.eightBit` está ativo, e mantém o `SF Symbol` original nos outros 3 temas.
+/// Exibe o ícone do tema ativo via `ThemeAssetResolver`:
+/// - `.eightBit`: ícone pixel art `px_icon_*` com `.interpolation(.none)`
+/// - `.pitWall`: ícone HUD `pw_icon_*` com `.interpolation(.high)` + `.antialiased(true)`
+/// - Temas padrão (`light`, `darkGray`, `megaDark`): `SF Symbol` original preservado.
 struct ThemedIcon: View {
     @Environment(\.vitalTheme) private var theme
 
     let sfSymbol: String
     let pixelAsset: String
+    let iconKey: VitalIconKey?
     let size: CGFloat
     let sfSize: CGFloat
     let weight: Font.Weight
@@ -88,6 +91,7 @@ struct ThemedIcon: View {
     init(
         sfSymbol: String,
         pixelAsset: String,
+        iconKey: VitalIconKey? = nil,
         size: CGFloat = 16,
         sfSize: CGFloat? = nil,
         weight: Font.Weight = .semibold,
@@ -95,6 +99,7 @@ struct ThemedIcon: View {
     ) {
         self.sfSymbol = sfSymbol
         self.pixelAsset = pixelAsset
+        self.iconKey = iconKey ?? PixelAsset(rawValue: pixelAsset).flatMap(VitalIconKey.from(pixelAsset:)) ?? VitalIconKey.forSymbol(sfSymbol)
         self.size = size
         self.sfSize = sfSize ?? size
         self.weight = weight
@@ -112,6 +117,7 @@ struct ThemedIcon: View {
         self.init(
             sfSymbol: sfSymbol,
             pixelAsset: pixelAsset.rawValue,
+            iconKey: VitalIconKey.from(pixelAsset: pixelAsset) ?? VitalIconKey.forSymbol(sfSymbol),
             size: size,
             sfSize: sfSize,
             weight: weight,
@@ -120,11 +126,12 @@ struct ThemedIcon: View {
     }
 
     var body: some View {
+        let resolver = theme.assetResolver
         if theme.isEightBit {
-            Image(pixelAsset)
-                .interpolation(.none)
-                .resizable()
-                .scaledToFit()
+            ThemedSpriteImage(name: pixelAsset, usesPixelInterpolation: true)
+                .frame(width: size, height: size)
+        } else if let key = iconKey, let resolvedAsset = resolver.iconAsset(for: key) {
+            ThemedSpriteImage(name: resolvedAsset, usesPixelInterpolation: resolver.usesPixelInterpolation)
                 .frame(width: size, height: size)
         } else if hierarchical {
             Image(systemName: sfSymbol)

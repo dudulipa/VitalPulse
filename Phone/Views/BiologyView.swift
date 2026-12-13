@@ -93,18 +93,21 @@ struct BiologyView: View {
         case .darkGray: 0.22
         case .megaDark: 0.26
         case .eightBit: 0.12
+        case .pitWall: 0.16
         }
         let midRadialOpacity: Double = switch theme.mode {
         case .light: 0.06
         case .darkGray: 0.09
         case .megaDark: 0.11
         case .eightBit: 0.04
+        case .pitWall: 0.06
         }
         let linearTopOpacity: Double = switch theme.mode {
         case .light: 0.10
         case .darkGray: 0.14
         case .megaDark: 0.16
         case .eightBit: 0.08
+        case .pitWall: 0.10
         }
 
         return ZStack(alignment: .top) {
@@ -205,6 +208,9 @@ struct BiologyView: View {
                     if theme.isEightBit {
                         PixelSpriteView(.iconDNA, size: 26)
                             .frame(width: 34, height: 34)
+                    } else if theme.isPitWall {
+                        ThemedIcon(sfSymbol: "camera.macro", pixelAsset: .iconDNA, size: 26)
+                            .frame(width: 34, height: 34)
                     } else {
                         multicolorLongevityIcon
                             .frame(width: 34, height: 34)
@@ -233,9 +239,25 @@ struct BiologyView: View {
                             surface: isOverview ? theme.surfaceElevated : theme.surface,
                             shadowColor: isOverview ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.65)
                         )
+                    } else if theme.isPitWall {
+                        PitWallCardBackground(
+                            surface: isOverview ? theme.surfaceElevated : theme.surface,
+                            borderColor: isOverview ? theme.statusGood.opacity(0.75) : theme.border,
+                            tintOverlay: isOverview ? theme.statusGood.opacity(0.10) : nil,
+                            cut: 9,
+                            borderLineWidth: isOverview ? 1.2 : 1.0,
+                            shadowColor: theme.cardShadow.color,
+                            showCrosshairs: false
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood))
+                            .shadow(
+                                color: isOverview ? theme.cardShadow.color : .clear,
+                                radius: isOverview ? 10 : 0,
+                                x: 0,
+                                y: isOverview ? 4 : 0
+                            )
                     }
                 }
                 .overlay {
@@ -247,7 +269,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else {
+                    } else if !theme.isPitWall {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
@@ -255,12 +277,6 @@ struct BiologyView: View {
                             )
                     }
                 }
-                .shadow(
-                    color: (!theme.isEightBit && isOverview) ? theme.cardShadow.color : .clear,
-                    radius: (!theme.isEightBit && isOverview) ? 10 : 0,
-                    x: 0,
-                    y: (!theme.isEightBit && isOverview) ? 4 : 0
-                )
                 .contentShape(selectorShape)
             }
             .buttonStyle(.plain)
@@ -276,6 +292,9 @@ struct BiologyView: View {
                 HStack(spacing: 10) {
                     if theme.isEightBit {
                         PixelSpriteView(.iconHourglass, size: 26)
+                            .frame(width: 34, height: 34)
+                    } else if theme.isPitWall {
+                        ThemedIcon(sfSymbol: "speedometer", pixelAsset: .iconTimer, size: 26)
                             .frame(width: 34, height: 34)
                     } else {
                         ZStack {
@@ -311,9 +330,25 @@ struct BiologyView: View {
                             surface: isBioAge ? theme.surfaceElevated : theme.surface,
                             shadowColor: isBioAge ? theme.cardShadow.color : theme.pixelOuterBorder.opacity(0.65)
                         )
+                    } else if theme.isPitWall {
+                        PitWallCardBackground(
+                            surface: isBioAge ? theme.surfaceElevated : theme.surface,
+                            borderColor: isBioAge ? bioAccent.opacity(0.78) : theme.border,
+                            tintOverlay: isBioAge ? bioAccent.opacity(0.10) : nil,
+                            cut: 9,
+                            borderLineWidth: isBioAge ? 1.2 : 1.0,
+                            shadowColor: theme.cardShadow.color,
+                            showCrosshairs: false
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent))
+                            .shadow(
+                                color: isBioAge ? theme.cardShadow.color : .clear,
+                                radius: isBioAge ? 10 : 0,
+                                x: 0,
+                                y: isBioAge ? 4 : 0
+                            )
                     }
                 }
                 .overlay {
@@ -325,7 +360,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else {
+                    } else if !theme.isPitWall {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
@@ -333,12 +368,6 @@ struct BiologyView: View {
                             )
                     }
                 }
-                .shadow(
-                    color: (!theme.isEightBit && isBioAge) ? theme.cardShadow.color : .clear,
-                    radius: (!theme.isEightBit && isBioAge) ? 10 : 0,
-                    x: 0,
-                    y: (!theme.isEightBit && isBioAge) ? 4 : 0
-                )
                 .contentShape(selectorShape)
             }
             .buttonStyle(.plain)
@@ -360,7 +389,7 @@ struct BiologyView: View {
             let top = isSelected ? theme.surfaceElevated.opacity(0.92) : theme.surface.opacity(0.55)
             let bottom = isSelected ? theme.surface.opacity(0.88) : theme.surface.opacity(0.36)
             return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case .eightBit:
+        case .eightBit, .pitWall:
             let fill = isSelected ? theme.surfaceElevated : theme.surface
             return LinearGradient(colors: [fill, fill], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -769,6 +798,14 @@ struct BiologyView: View {
                                 tint: tint,
                                 segmentCount: 14,
                                 height: 6,
+                                targetFraction: 0.62
+                            )
+                        } else if theme.isPitWall {
+                            PitWallSectorProgressBarView(
+                                progress: progress,
+                                tint: tint,
+                                sectors: 3,
+                                height: 5,
                                 targetFraction: 0.62
                             )
                         } else {
@@ -1337,7 +1374,7 @@ struct BiologyView: View {
             return theme.surface.opacity(0.92)
         case .megaDark:
             return theme.surface.opacity(0.94)
-        case .eightBit:
+        case .eightBit, .pitWall:
             return theme.surface
         }
     }
@@ -1550,6 +1587,14 @@ private struct BiologicalAgeHeroArcView: View {
             )
             .padding(.top, 2)
             .padding(.horizontal, 12)
+        } else if theme.isPitWall {
+            PitWallBiologyTelemetryArcView(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                arcDiameter: 236
+            )
+            .padding(.top, 6)
         } else {
             classicBody
         }
@@ -1703,12 +1748,16 @@ private struct PaceOfAgingSpeedometerCard: View {
                     )
                     .foregroundStyle(paceColor)
 
-                    Text(String(format: "%.1fx • %@", paceOfAging, paceLabel))
-                        .vitalFont(.microBold)
-                        .foregroundStyle(theme.textPrimary)
+                    Text(
+                        theme.isPitWall
+                            ? String(format: "%.1fx • %@", paceOfAging, PitWallAeroBalanceBarView.aeroStatusLabel(for: paceOfAging))
+                            : String(format: "%.1fx • %@", paceOfAging, paceLabel)
+                    )
+                        .vitalFont(theme.isPitWall ? .badge : .microBold)
+                        .foregroundStyle(theme.isPitWall ? paceColor : theme.textPrimary)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(0.82)
                 }
 
                 Spacer(minLength: 4)
@@ -1726,9 +1775,14 @@ private struct PaceOfAgingSpeedometerCard: View {
                     )
             }
 
-            // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo (ou blocos HP no .eightBit)
+            // Barra de escala visual 0.0x → 1.0x → 2.0x+ com ponto indicador vivo (ou blocos HP no .eightBit / aero no .pitWall)
             if theme.isEightBit {
                 PixelPaceOfAgingBarView(
+                    normalizedPace: normalizedPace,
+                    paceColor: paceColor
+                )
+            } else if theme.isPitWall {
+                PitWallAeroBalanceBarView(
                     normalizedPace: normalizedPace,
                     paceColor: paceColor
                 )
@@ -1829,7 +1883,7 @@ private struct BiologySurfaceCardModifier: ViewModifier {
     let borderWidth: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit {
+        if theme.isEightBit || theme.isPitWall {
             content.pixelCardStyle(
                 horizontalPadding: horizontalPadding,
                 verticalPadding: verticalPadding,
@@ -1840,15 +1894,18 @@ private struct BiologySurfaceCardModifier: ViewModifier {
             content
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
-                .background(softSurface, in: shape)
+                .background {
+                    shape
+                        .fill(softSurface)
+                        .shadow(
+                            color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.70),
+                            radius: theme.mode == .light ? 11 : 8,
+                            x: 0,
+                            y: 4
+                        )
+                }
                 .overlay(
                     shape.strokeBorder(specularBorder, lineWidth: borderWidth)
-                )
-                .shadow(
-                    color: theme.cardShadow.color.opacity(theme.mode == .light ? 0.90 : 0.70),
-                    radius: theme.mode == .light ? 11 : 8,
-                    x: 0,
-                    y: 4
                 )
         }
     }

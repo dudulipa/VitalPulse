@@ -20,7 +20,10 @@ enum WatchDestination: Hashable {
 struct WatchRootDashboardView: View {
     @EnvironmentObject private var sync: WatchSyncManager
     @Environment(\.watchEightBitTheme) private var isEightBit
+    @Environment(\.watchVisualTheme) private var visualTheme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var isPitWall: Bool { visualTheme == .pitWall }
 
     @State private var navPath: [WatchDestination]
     @State private var didApplyInitialScroll = false
@@ -310,6 +313,12 @@ struct WatchRootDashboardView: View {
                         thickness: lineWidth,
                         segmentCount: 12
                     )
+                } else if isPitWall {
+                    WatchPitWallMiniTachRingView(
+                        progress: clamped,
+                        activeColor: accent,
+                        thickness: lineWidth
+                    )
                 } else {
                     Circle()
                         .stroke(Color.white.opacity(0.13), lineWidth: lineWidth)
@@ -330,7 +339,9 @@ struct WatchRootDashboardView: View {
                     .font(
                         isEightBit
                             ? WatchTheme.pixelNumberFont(size: isPrimary ? 15 : 11.5, relativeTo: .headline)
-                            : .system(size: fontSize, weight: .bold, design: .rounded)
+                            : (isPitWall
+                                ? WatchTheme.pitWallMonoFont(size: isPrimary ? 19 : 14.5, weight: .bold)
+                                : .system(size: fontSize, weight: .bold, design: .rounded))
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -416,8 +427,24 @@ struct WatchRootDashboardView: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
-            .background(shape.fill(isEightBit ? WatchTheme.eightBitSurface : Color.white.opacity(0.07)))
-            .overlay(shape.strokeBorder(isEightBit ? WatchTheme.eightBitBorder : Color.white.opacity(0.11), lineWidth: isEightBit ? 2 : 0.75))
+            .background {
+                if isEightBit {
+                    shape.fill(WatchTheme.eightBitSurface)
+                } else if isPitWall {
+                    WatchChamferedRectangle(cut: 6).fill(WatchTheme.pitWallSurface)
+                } else {
+                    shape.fill(Color.white.opacity(0.07))
+                }
+            }
+            .overlay {
+                if isEightBit {
+                    shape.strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+                } else if isPitWall {
+                    WatchChamferedRectangle(cut: 6).strokeBorder(WatchTheme.pitWallCyan.opacity(0.35), lineWidth: 0.9)
+                } else {
+                    shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+                }
+            }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -635,7 +662,9 @@ struct WatchRootDashboardView: View {
                         .font(
                             isEightBit
                                 ? WatchTheme.pixelNumberFont(size: 13, relativeTo: .callout)
-                                : .system(.callout, design: .rounded).weight(.bold)
+                                : (isPitWall
+                                    ? WatchTheme.pitWallMonoFont(size: 14, weight: .bold)
+                                    : .system(.callout, design: .rounded).weight(.bold))
                         )
                         .monospacedDigit()
                         .foregroundStyle(WatchTheme.textPrimary)
@@ -654,8 +683,24 @@ struct WatchRootDashboardView: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(isEightBit ? WatchTheme.eightBitSurface : Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(isEightBit ? WatchTheme.eightBitBorder : Color.white.opacity(0.11), lineWidth: isEightBit ? 2 : 0.75))
+        .background {
+            if isEightBit {
+                shape.fill(WatchTheme.eightBitSurface)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
+            } else {
+                shape.fill(Color.white.opacity(0.07))
+            }
+        }
+        .overlay {
+            if isEightBit {
+                shape.strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
+            } else if isPitWall {
+                WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.30), lineWidth: 0.9)
+            } else {
+                shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
+            }
+        }
         .contentShape(shape)
         .accessibilityElement(children: .combine)
     }

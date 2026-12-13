@@ -146,14 +146,24 @@ struct ActivityView: View {
                             .padding(.horizontal, Theme.Spacing.xxs)
                             .background {
                                 if isSelected {
-                                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                                        .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                                                .strokeBorder(theme.isEightBit ? theme.pixelOuterBorder : theme.glassSpecularTop, lineWidth: theme.isEightBit ? 1.5 : 0.5)
-                                        )
-                                        .shadow(color: theme.isEightBit ? .clear : theme.cardShadow.color.opacity(0.6), radius: 4, x: 0, y: 1)
-                                        .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
+                                    if theme.isPitWall {
+                                        ChamferedRectangle(cut: 6)
+                                            .fill(theme.accent.opacity(0.22))
+                                            .overlay(
+                                                ChamferedRectangle(cut: 6)
+                                                    .strokeBorder(theme.accent.opacity(0.85), lineWidth: 1.0)
+                                            )
+                                            .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
+                                    } else {
+                                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                            .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                                    .strokeBorder(theme.isEightBit ? theme.pixelOuterBorder : theme.glassSpecularTop, lineWidth: theme.isEightBit ? 1.5 : 0.5)
+                                            )
+                                            .shadow(color: theme.isEightBit ? .clear : theme.cardShadow.color.opacity(0.6), radius: 4, x: 0, y: 1)
+                                            .matchedGeometryEffect(id: "activePeriodPill", in: periodNamespace)
+                                    }
                                 }
                             }
                             .contentShape(Rectangle())
@@ -165,7 +175,7 @@ struct ActivityView: View {
             .padding(Theme.Spacing.xxs)
             .vitalGlassCapsule(interactive: true)
             .overlay {
-                if !theme.isEightBit {
+                if !theme.isEightBit && !theme.isPitWall {
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
@@ -559,7 +569,7 @@ private struct ActivityHeroCardChromeModifier: ViewModifier {
     let tint: Color
 
     func body(content: Content) -> some View {
-        if theme.isEightBit {
+        if theme.isEightBit || theme.isPitWall {
             content
                 .pixelCardStyle(
                     horizontalPadding: 12,

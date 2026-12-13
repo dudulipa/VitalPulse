@@ -16,6 +16,7 @@ struct VitalPulseWatchApp: App {
             WatchRootDashboardView(initialScreen: syncManager.initialScreen)
                 .environmentObject(syncManager)
                 .environment(\.watchEightBitTheme, syncManager.isEightBitTheme)
+                .environment(\.watchVisualTheme, syncManager.activeVisualTheme)
                 .modifier(MockDynamicTypeOverride(size: syncManager.mockDynamicTypeSize))
         }
     }

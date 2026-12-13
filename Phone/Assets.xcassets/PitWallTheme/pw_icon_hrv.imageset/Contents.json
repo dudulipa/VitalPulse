@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "pw_icon_hrv.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

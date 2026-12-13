@@ -1,13 +1,14 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 4-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit)
+// MARK: - 5-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1)
 
 enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case light
     case darkGray
     case megaDark
     case eightBit
+    case pitWall
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .darkGray: return "Escuro"
         case .megaDark: return "Mega Escuro"
         case .eightBit: return "8-Bit"
+        case .pitWall: return "Pit Wall F1"
         }
     }
 
@@ -26,6 +28,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .darkGray: return "Cinza grafite"
         case .megaDark: return "Preto profundo"
         case .eightBit: return "Dark RPG"
+        case .pitWall: return "Telemetria F1"
         }
     }
 
@@ -35,13 +38,14 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .darkGray: return "circle.lefthalf.filled"
         case .megaDark: return "moon.stars.fill"
         case .eightBit: return "gamecontroller.fill"
+        case .pitWall: return "flag.checkered"
         }
     }
 
     var preferredColorScheme: ColorScheme {
         switch self {
         case .light: return .light
-        case .darkGray, .megaDark, .eightBit: return .dark
+        case .darkGray, .megaDark, .eightBit, .pitWall: return .dark
         }
     }
 
@@ -51,6 +55,10 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var isEightBit: Bool {
         self == .eightBit
+    }
+
+    var isPitWall: Bool {
+        self == .pitWall
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -67,6 +75,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
             return .megaDark
         case "eightbit", "eight_bit", "eight-bit", "8bit", "8-bit", "8_bit", "pixel", "rpg":
             return .eightBit
+        case "pitwall", "pit_wall", "pit-wall", "pitwallf1", "pit wall f1", "pit wall", "f1", "telemetry":
+            return .pitWall
         default:
             return nil
         }
@@ -257,6 +267,13 @@ struct ThemePalette: Equatable, Sendable {
     let cardShadow: ShadowStyle
 
     var isEightBit: Bool { mode == .eightBit }
+    var isPitWall: Bool { mode == .pitWall }
+
+    /// Acento ciano elétrico de telemetria do tema `.pitWall` (`#00E5FF`).
+    var pitWallCyan: Color { Self.hex(0x00E5FF) }
+
+    /// Acento vermelho de corrida do tema `.pitWall` (`#FF4D2E`).
+    var pitWallRed: Color { Self.hex(0xFF4D2E) }
 
     /// Contorno externo escuro das janelas RPG no tema `.eightBit` (`#080A10`).
     var pixelOuterBorder: Color { Self.hex(0x080A10) }
@@ -267,18 +284,22 @@ struct ThemePalette: Equatable, Sendable {
     /// Acento violeta sólido do tema `.eightBit` (`#A578FF`).
     var pixelBiologyViolet: Color { Self.hex(0xA578FF) }
 
-    /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, mola fluida nos outros 3 temas).
+    /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, precisa no `.pitWall`, mola fluida nos temas base).
     func standardAnimation(reduceMotion: Bool) -> Animation? {
         guard !reduceMotion else { return nil }
-        return isEightBit ? .linear(duration: 0.12) : .spring(response: 0.35, dampingFraction: 0.84)
+        if isEightBit { return .linear(duration: 0.12) }
+        if isPitWall { return .easeOut(duration: 0.22) }
+        return .spring(response: 0.35, dampingFraction: 0.84)
     }
 
     /// Interpolação de linhas/áreas em `Swift Charts` (`.stepCenter` no `.eightBit`).
     var usesStepChartInterpolation: Bool { isEightBit }
 
-    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`).
+    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`).
     func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
-        isEightBit ? 0 : radius
+        if isEightBit { return 0 }
+        if isPitWall { return 1.5 }
+        return radius
     }
 
     private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
@@ -294,6 +315,7 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: return .darkGray
         case .megaDark: return .megaDark
         case .eightBit: return .eightBit
+        case .pitWall: return .pitWall
         }
     }
 
@@ -921,6 +943,162 @@ struct ThemePalette: Equatable, Sendable {
         )
     )
 
+    // MARK: - 5. Pit Wall F1 (Telemetria Motorsport / Carbon Graphite)
+
+    static let pitWall = ThemePalette(
+        mode: .pitWall,
+        backgroundHex: 0x0B0D11,
+        outerSectionHex: 0x10141C,
+        surfaceHex: 0x141820,
+        surfaceElevatedHex: 0x1B202B,
+        background: hex(0x0B0D11),
+        outerSectionSurface: hex(0x10141C),
+        surface: hex(0x141820),
+        surfaceElevated: hex(0x1B202B),
+        textPrimary: hex(0xF3F6FA),
+        textSecondary: hex(0x8D9BB0),
+        border: hex(0x2A3548),
+        accent: hex(0x00E5FF),
+        accentSoft: hex(0x00E5FF, alpha: 0.16),
+        onAccent: hex(0x071018),
+        metricTime: hex(0xFFD12E),
+        metricDistance: hex(0x00E5FF),
+        metricCalories: hex(0xFF4D2E),
+        metricHeartRate: hex(0xFF4D2E),
+        metricHeroLime: hex(0x22E584),
+        onHeroLime: hex(0x07120B),
+        metricSleep: hex(0x38BDF8),
+        metricHRV: hex(0x22E584),
+        metricResp: hex(0x00E5FF),
+        metricTemp: hex(0xFFD12E),
+        metricFatigue: hex(0xFF7A2F),
+        sportStrength: hex(0x00E5FF),
+        sportYoga: hex(0x38BDF8),
+        arcTrack: hex(0x202836),
+        batteryHigh: hex(0x22E584),
+        batteryHighStart: hex(0x00E5FF),
+        batteryHighEnd: hex(0x22E584),
+        batteryMedium: hex(0xFFD12E),
+        batteryMediumStart: hex(0xFF8A1F),
+        batteryMediumEnd: hex(0xFFD12E),
+        batteryLow: hex(0xFF4D2E),
+        batteryLowStart: hex(0xDC2626),
+        batteryLowEnd: hex(0xFF4D2E),
+        arcThumbRing: hex(0xF3F6FA),
+        stressCalm: hex(0x00E5FF),
+        stressModerate: hex(0xFFD12E),
+        stressHigh: hex(0xFF4D2E),
+        moodGreat: hex(0x22E584),
+        moodNormal: hex(0x00E5FF),
+        moodPayAttention: hex(0xFFD12E),
+        moodOverload: hex(0xFF4D2E),
+        moodFeatureInk: hex(0x0B0D11),
+        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
+        moodGlassesGlint: hex(0xFFFFFF),
+        matrixLow: hex(0x22E584),
+        matrixNormal: hex(0x00E5FF),
+        matrixHigh: hex(0xFF4D2E),
+        matrixEmptyDot: hex(0x6C7B93, alpha: 0.42),
+        matrixFutureRing: hex(0x6C7B93, alpha: 0.56),
+        matrixConnectorLine: hex(0x2A3548, alpha: 0.65),
+        ringTrack: hex(0x232B3A),
+        mockBadgeBackground: hex(0x00E5FF, alpha: 0.16),
+        mockBadgeForeground: hex(0x7CF4FF),
+        liveBadgeBackground: hex(0x22E584, alpha: 0.18),
+        liveBadgeForeground: hex(0x22E584),
+        errorSoft: hex(0xFF4D2E, alpha: 0.18),
+        errorForeground: hex(0xFF6E54),
+        warningSoft: hex(0xFFD12E, alpha: 0.16),
+        warningForeground: hex(0xFFD12E),
+        headerBackground: hex(0x0B0D11, alpha: 0.94),
+        skeletonFill: hex(0x1E2532),
+        glassFallbackTint: hex(0x1B202B, alpha: 0.92),
+        glassSpecularTop: hex(0x00E5FF, alpha: 0.38),
+        glassSpecularBottom: hex(0x2A3548, alpha: 0.85),
+        segmentedActivePillFill: hex(0x00E5FF, alpha: 0.20),
+        heroFloatingButtonForeground: hex(0xF3F6FA),
+        heroFloatingButtonBorder: hex(0x00E5FF, alpha: 0.40),
+        heroOverlaySecondaryText: hex(0xB9C6D8),
+        heroTopScrimColor: hex(0x07090C, alpha: 0.52),
+        chartGridLine: hex(0x2A3548, alpha: 0.65),
+        chartAxisLabel: hex(0x8D9BB0),
+        chartSelectionLine: hex(0x00E5FF, alpha: 0.90),
+        chartNoDataFill: hex(0x334155, alpha: 0.20),
+        chartSleepBandFill: hex(0x00E5FF, alpha: 0.12),
+        chartWorkoutBandFill: hex(0xFF4D2E, alpha: 0.15),
+        timelineLine: hex(0x00E5FF),
+        timelineAreaTop: hex(0x00E5FF, alpha: 0.28),
+        timelineAreaBottom: hex(0x00E5FF, alpha: 0.02),
+        stressZoneCalmFill: hex(0x00E5FF, alpha: 0.08),
+        stressZoneModerateFill: hex(0xFFD12E, alpha: 0.08),
+        stressZoneHighFill: hex(0xFF4D2E, alpha: 0.10),
+        zone1: hex(0x00E5FF),
+        zone2: hex(0x22E584),
+        zone3: hex(0xFFD12E),
+        zone4: hex(0xFF8A1F),
+        zone5: hex(0xFF4D2E),
+        mapRouteStroke: hex(0x00E5FF),
+        mapStartPin: hex(0x22E584),
+        mapEndPin: hex(0xFF4D2E),
+        hrCurveLine: hex(0xFF4D2E),
+        hrCurveAreaTop: hex(0xFF4D2E, alpha: 0.30),
+        hrCurveAreaBottom: hex(0xFF4D2E, alpha: 0.02),
+        historyReferenceBandFill: hex(0x22E584, alpha: 0.14),
+        historyGoalLine: hex(0x22E584, alpha: 0.88),
+        historyBarMuted: hex(0x334155, alpha: 0.45),
+        gaugeTrack: hex(0x0F131B),
+        gaugeTick: hex(0x475569, alpha: 0.72),
+        statusGood: hex(0x22E584),
+        statusLow: hex(0x00E5FF),
+        statusHigh: hex(0xFFD12E),
+        statusAlert: hex(0xFF4D2E),
+        statusNeutral: hex(0x8D9BB0),
+        chipInactiveBackground: hex(0x181D27),
+        chipInactiveBorder: hex(0x2A3548),
+        modalCloseBackground: hex(0x1B202B),
+        noteFieldBackground: hex(0x141820),
+        badgeForeground: hex(0x071018),
+        strainStart: hex(0xFFD12E),
+        strainEnd: hex(0xFF4D2E),
+        batteryRingStart: hex(0x00E5FF),
+        batteryRingEnd: hex(0x22E584),
+        sleepRingStart: hex(0x38BDF8),
+        sleepRingEnd: hex(0x00E5FF),
+        statusActiveMint: hex(0x22E584),
+        statusSickAmber: hex(0xFFD12E),
+        statusInjuredCoral: hex(0xFF4D2E),
+        statusBreakBlue: hex(0x00E5FF),
+        chartNapBandFill: hex(0x22E584, alpha: 0.14),
+        chartSleepBar: hex(0x00E5FF),
+        chartWorkoutBar: hex(0xFF4D2E),
+        chartNapBar: hex(0x22E584),
+        chargeStripActive: hex(0x22E584),
+        chargeStripTrack: hex(0x202836),
+        chartCurveLime: hex(0x22E584),
+        chartCurveAmber: hex(0xFFD12E),
+        chatAmbientTop: hex(0x00E5FF, alpha: 0.20),
+        chatAmbientMid: hex(0xFF4D2E, alpha: 0.08),
+        chatComposerStripBg: hex(0x181E2B),
+        chatAccent: hex(0x00E5FF),
+        chatOrbCore: hex(0x00E5FF),
+        chatOrbHalo: hex(0x00E5FF, alpha: 0.42),
+        biologyYoungStart: hex(0x00E5FF),
+        biologyYoungEnd: hex(0x22E584),
+        biologyAlignedStart: hex(0x22E584),
+        biologyAlignedEnd: hex(0x00E5FF),
+        biologyOlderStart: hex(0xFFD12E),
+        biologyOlderEnd: hex(0xFF4D2E),
+        rangeIndicatorTrack: hex(0x0F131B),
+        rangeIndicatorTick: hex(0x64748B, alpha: 0.65),
+        rangeIndicatorDotCenter: hex(0xF3F6FA),
+        cardShadow: ShadowStyle(
+            color: hex(0x000000, alpha: 0.44),
+            radius: 10,
+            x: 0,
+            y: 4
+        )
+    )
+
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
@@ -977,12 +1155,14 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.16
         case .megaDark: 0.18
         case .eightBit: 0.08
+        case .pitWall: 0.14
         }
         let midOpacity: Double = switch mode {
         case .light: 0.04
         case .darkGray: 0.06
         case .megaDark: 0.07
         case .eightBit: 0.02
+        case .pitWall: 0.05
         }
         return RadialGradient(
             stops: [
@@ -1002,12 +1182,14 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.30
         case .megaDark: 0.34
         case .eightBit: 0.22
+        case .pitWall: 0.28
         }
         let midOpacity: Double = switch mode {
         case .light: 0.09
         case .darkGray: 0.13
         case .megaDark: 0.14
         case .eightBit: 0.08
+        case .pitWall: 0.11
         }
         return RadialGradient(
             stops: [
@@ -1152,12 +1334,14 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.10
         case .megaDark: 0.11
         case .eightBit: 0.10
+        case .pitWall: 0.12
         }
         let midAlpha: Double = switch mode {
         case .light: 0.015
         case .darkGray: 0.025
         case .megaDark: 0.03
         case .eightBit: 0.10
+        case .pitWall: 0.04
         }
         return LinearGradient(
             stops: [
@@ -1183,6 +1367,7 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.30
         case .megaDark: 0.34
         case .eightBit: 0.85
+        case .pitWall: 0.55
         }
         return LinearGradient(
             stops: [
@@ -1209,6 +1394,7 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.09
         case .megaDark: 0.10
         case .eightBit: 0.08
+        case .pitWall: 0.10
         }
         return LinearGradient(
             stops: [
@@ -1233,6 +1419,7 @@ struct ThemePalette: Equatable, Sendable {
         case .darkGray: 0.22
         case .megaDark: 0.24
         case .eightBit: 0.70
+        case .pitWall: 0.45
         }
         return LinearGradient(
             stops: [
@@ -1315,7 +1502,7 @@ struct ThemePalette: Equatable, Sendable {
                     .init(color: Color(.sRGB, red: 0.06, green: 0.68, blue: 0.92, opacity: 1.0), location: 0.82),
                     .init(color: Color(.sRGB, red: 0.14, green: 0.80, blue: 0.94, opacity: 1.0), location: 1.0)
                 ]
-            case .darkGray, .megaDark, .eightBit:
+            case .darkGray, .megaDark, .eightBit, .pitWall:
                 stops = [
                     .init(color: Color(.sRGB, red: 0.67, green: 0.60, blue: 0.98, opacity: 1.0), location: 0.0),
                     .init(color: Color(.sRGB, red: 0.24, green: 0.52, blue: 0.98, opacity: 1.0), location: 0.46),
@@ -1461,59 +1648,60 @@ enum Theme {
 
         static func font(_ role: AdaptiveRole, for mode: AppThemeMode) -> Font {
             let isPixel = (mode == .eightBit)
+            let isPitWall = (mode == .pitWall)
             switch role {
             case .screenTitle:
-                return isPixel
-                    ? PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle)
-                    : largeTitle
+                if isPixel { return PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle) }
+                if isPitWall { return Font.system(.largeTitle, design: .default, weight: .heavy) }
+                return largeTitle
             case .screenGreeting:
-                return isPixel
-                    ? PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle)
-                    : Font.system(size: 30, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle) }
+                if isPitWall { return Font.system(size: 27, weight: .bold, design: .default) }
+                return Font.system(size: 30, weight: .bold, design: .rounded)
             case .sectionTitle:
-                return isPixel
-                    ? PixelFont.font(size: 18, bold: false, relativeTo: .title2)
-                    : title
+                if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
+                if isPitWall { return Font.system(.title3, design: .monospaced, weight: .bold) }
+                return title
             case .sectionHeader:
-                return isPixel
-                    ? PixelFont.font(size: 14, bold: false, relativeTo: .headline)
-                    : headline
+                if isPixel { return PixelFont.font(size: 14, bold: false, relativeTo: .headline) }
+                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .monospaced) }
+                return headline
             case .cardTitle:
-                return isPixel
-                    ? PixelFont.font(size: 13.5, bold: false, relativeTo: .headline)
-                    : Font.system(size: 15, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 13.5, bold: false, relativeTo: .headline) }
+                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .default) }
+                return Font.system(size: 15, weight: .bold, design: .rounded)
             case .dateHeader:
-                return isPixel
-                    ? PixelFont.font(size: 16, bold: false, relativeTo: .title3)
-                    : Font.system(size: 20, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 16, bold: false, relativeTo: .title3) }
+                if isPitWall { return Font.system(size: 19, weight: .bold, design: .monospaced) }
+                return Font.system(size: 20, weight: .bold, design: .rounded)
             case .heroGiantNumber:
-                return isPixel
-                    ? PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle)
-                    : Font.system(size: 58, weight: .heavy, design: .rounded)
+                if isPixel { return PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle) }
+                if isPitWall { return Font.system(size: 54, weight: .bold, design: .monospaced) }
+                return Font.system(size: 58, weight: .heavy, design: .rounded)
             case .metricHero:
-                return isPixel
-                    ? PixelFont.font(size: 24, bold: false, relativeTo: .title)
-                    : Font.system(size: 28, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 24, bold: false, relativeTo: .title) }
+                if isPitWall { return Font.system(size: 27, weight: .bold, design: .monospaced) }
+                return Font.system(size: 28, weight: .bold, design: .rounded)
             case .metricValue:
-                return isPixel
-                    ? PixelFont.font(size: 18, bold: false, relativeTo: .title2)
-                    : Font.system(size: 22, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
+                if isPitWall { return Font.system(size: 21, weight: .bold, design: .monospaced) }
+                return Font.system(size: 22, weight: .bold, design: .rounded)
             case .compactMetricValue:
-                return isPixel
-                    ? PixelFont.font(size: 13.5, bold: false, relativeTo: .headline)
-                    : Font.system(size: 15, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 13.5, bold: false, relativeTo: .headline) }
+                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .monospaced) }
+                return Font.system(size: 15, weight: .bold, design: .rounded)
             case .ringValue:
-                return isPixel
-                    ? PixelFont.font(size: 15, bold: false, relativeTo: .title3)
-                    : Font.system(size: 20, weight: .bold, design: .rounded)
+                if isPixel { return PixelFont.font(size: 15, bold: false, relativeTo: .title3) }
+                if isPitWall { return Font.system(size: 19, weight: .bold, design: .monospaced) }
+                return Font.system(size: 20, weight: .bold, design: .rounded)
             case .badge:
-                return isPixel
-                    ? PixelFont.font(size: 10.5, bold: false, relativeTo: .caption2)
-                    : captionBold
+                if isPixel { return PixelFont.font(size: 10.5, bold: false, relativeTo: .caption2) }
+                if isPitWall { return Font.system(size: 10.5, weight: .bold, design: .monospaced) }
+                return captionBold
             case .segmentedControl:
-                return isPixel
-                    ? PixelFont.font(size: 11.5, bold: false, relativeTo: .caption)
-                    : captionBold
+                if isPixel { return PixelFont.font(size: 11.5, bold: false, relativeTo: .caption) }
+                if isPitWall { return Font.system(size: 11.5, weight: .bold, design: .monospaced) }
+                return captionBold
             case .subheadline:
                 return subheadline
             case .body:
@@ -1776,23 +1964,42 @@ struct PixelCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
+        } else if theme.isPitWall {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    PitWallCardBackground(
+                        surface: surface,
+                        borderColor: tintBorder ?? theme.border,
+                        cut: 10,
+                        borderLineWidth: 1.0,
+                        shadowColor: shadow.color,
+                        showCrosshairs: true,
+                        crosshairColor: theme.accent.opacity(0.30)
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(surface)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .background {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(surface)
+                        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                }
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(tintBorder ?? theme.border, lineWidth: borderLineWidth)
                 )
-                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
         }
     }
 }
 
-/// Fundo de tela reativo ao tema: cor pura nos 3 temas atuais e micro-textura scanline sutil (`opacity 0.03`) no `.eightBit`.
+/// Fundo de tela reativo ao tema: cor pura nos 3 temas base, scanline no `.eightBit`
+/// e micro-grade milimetrada + fibra de carbono ultrafina no `.pitWall`.
 struct VitalScreenBackground: View {
     @Environment(\.vitalTheme) private var theme
 
@@ -1812,6 +2019,8 @@ struct VitalScreenBackground: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            } else if theme.isPitWall {
+                PitWallCarbonGridBackground()
             }
         }
     }
@@ -1875,18 +2084,37 @@ private struct VitalTintedCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
+        } else if theme.isPitWall {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    PitWallCardBackground(
+                        surface: theme.surface,
+                        borderColor: tint.opacity(0.55),
+                        tintOverlay: tint.opacity(0.11),
+                        cut: 10,
+                        borderLineWidth: 1.0,
+                        shadowColor: shadow.color,
+                        showCrosshairs: true,
+                        crosshairColor: tint.opacity(0.45)
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
+                .background {
                     ZStack {
-                        theme.surface
-                        theme.tintedCardFill(for: tint)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(theme.surface)
+                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(theme.tintedCardFill(for: tint))
                     }
-                )
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                }
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(
@@ -1894,7 +2122,6 @@ private struct VitalTintedCardModifier: ViewModifier {
                             lineWidth: Theme.Sizes.borderWidth
                         )
                 )
-                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
         }
     }
 }
@@ -1931,18 +2158,37 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
+        } else if theme.isPitWall {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    PitWallCardBackground(
+                        surface: theme.surface,
+                        borderColor: tint.opacity(0.42),
+                        tintOverlay: tint.opacity(0.09),
+                        cut: 10,
+                        borderLineWidth: 1.0,
+                        shadowColor: shadow.color,
+                        showCrosshairs: true,
+                        crosshairColor: tint.opacity(0.38)
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
+                .background {
                     ZStack {
-                        theme.surface
-                        theme.softMetricCardFill(for: tint)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(theme.surface)
+                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(theme.softMetricCardFill(for: tint))
                     }
-                )
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                }
                 .overlay(
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(
@@ -1950,7 +2196,6 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                             lineWidth: Theme.Sizes.softBorderWidth
                         )
                 )
-                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
         }
     }
 }

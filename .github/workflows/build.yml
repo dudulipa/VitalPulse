@@ -429,7 +429,14 @@ jobs:
             capture_phone "screenshots/iphone_activity_8bit_hp.png" "activity" "eightBit"
             capture_phone "screenshots/iphone_battery_detail_8bit.png" "home" "eightBit" -openBatteryDetail
 
-            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + Tema 8-Bit) ==="
+            echo "=== Tema Pit Wall F1 (Etapa 1: Telemetria F1 + Personagens Stress/Activity + HUD) ==="
+            capture_phone "screenshots/iphone_home_pitwall.png" "home" "pitWall"
+            capture_phone "screenshots/iphone_biology_pitwall.png" "biology" "pitWall" -biologySection bioAge
+            capture_phone "screenshots/iphone_stress_pitwall.png" "stress" "pitWall"
+            capture_phone "screenshots/iphone_activity_pitwall.png" "activity" "pitWall"
+            capture_phone "screenshots/iphone_battery_detail_pitwall.png" "home" "pitWall" -openBatteryDetail
+
+            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + Tema 8-Bit + Tema Pit Wall F1) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_01_dashboard.png" "dashboard"
@@ -438,6 +445,7 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_04_stress_detail.png" "stress_detail"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_05_checkin.png" "checkin"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_8bit.png" "battery_detail" -appTheme eightBit
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_pitwall.png" "battery_detail" -appTheme pitWall
             xcrun simctl shutdown "$WATCH_UDID" || true
 
             echo "=== Screenshots ==="

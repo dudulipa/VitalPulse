@@ -2,29 +2,16 @@ import SwiftUI
 
 /// Tokens semânticos do palco hero da aba Stress (cenários dinâmicos por zona), por tema.
 extension ThemePalette {
-    /// Escurecimento (temas escuros) ou véu claro (tema Claro) sobre o cenário, calibrado pela luminância de cada cena.
+    /// Escurecimento (temas escuros) ou véu claro (tema Claro) sobre o cenário, calibrado via `ThemeAssetResolver`.
     func stressStageScrim(for mood: StressMoodLevel) -> (color: Color, opacity: Double) {
-        let darkBase: Double = switch mood {
-        case .great: 0.56
-        case .normal: 0.52
-        case .payAttention: 0.46
-        case .overload: 0.42
-        }
+        let opacity = assetResolver.stressBackgroundScrim(for: mood, isLight: mode == .light)
         switch mode {
         case .light:
-            let veil: Double = switch mood {
-            case .great: 0.44
-            case .normal: 0.36
-            case .payAttention: 0.34
-            case .overload: 0.30
-            }
-            return (background, veil)
-        case .darkGray:
-            return (.black, darkBase)
-        case .megaDark:
-            return (.black, min(darkBase + 0.06, 0.66))
-        case .eightBit:
-            return (background, min(darkBase + 0.08, 0.68))
+            return (background, opacity)
+        case .darkGray, .megaDark:
+            return (.black, opacity)
+        case .eightBit, .pitWall:
+            return (background, opacity)
         }
     }
 
@@ -46,6 +33,7 @@ extension ThemePalette {
         case .darkGray: return Color.black.opacity(0.34)
         case .megaDark: return Color.black.opacity(0.42)
         case .eightBit: return background.opacity(0.65)
+        case .pitWall: return background.opacity(0.86)
         }
     }
 

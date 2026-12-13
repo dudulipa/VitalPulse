@@ -130,6 +130,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         snapshot?.isEightBitTheme ?? false
     }
 
+    /// `true` quando o iPhone sincronizou o tema Pit Wall F1 (ou `-appTheme pitWall` em `-useMockData`).
+    var isPitWallTheme: Bool {
+        snapshot?.isPitWallTheme ?? false
+    }
+
+    /// Tema visual ativo no Apple Watch (Clássico, 8-Bit ou Pit Wall F1 Cockpit OLED).
+    var activeVisualTheme: WatchVisualTheme {
+        if isEightBitTheme { return .eightBit }
+        if isPitWallTheme { return .pitWall }
+        return .classic
+    }
+
     /// Mostra o selo de iPhone fora de alcance (real ou simulado em `-watchMockEdgeState disconnected`).
     var isPhoneOffline: Bool {
         if isMockMode { return mockEdgeState == .disconnected }

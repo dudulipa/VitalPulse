@@ -510,6 +510,13 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         return raw == "eightbit" || raw == "8-bit" || raw == "8bit"
     }
 
+    var isPitWallTheme: Bool {
+        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return false
+        }
+        return raw == "pitwall" || raw == "pit_wall" || raw == "pit-wall" || raw == "pitwallf1" || raw == "f1"
+    }
+
     /// Atualiza apenas o estado resumido do check-in (Tags + Hooper) sem recalcular métricas.
     func applyingJournal(_ entry: DailyJournalEntry?) -> WatchSyncSnapshot {
         var copy = self

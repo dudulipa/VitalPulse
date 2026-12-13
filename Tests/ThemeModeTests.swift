@@ -34,8 +34,8 @@ final class ThemeModeTests: XCTestCase {
         let initial = makeAppState()
         XCTAssertEqual(initial.selectedTheme, .megaDark)
 
-        // 2. Persistência de cada um dos 4 temas entre instâncias de AppState
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit])
+        // 2. Persistência de cada um dos 5 temas entre instâncias de AppState
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall])
         for mode in AppThemeMode.allCases {
             initial.selectedTheme = mode
             XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)
@@ -64,15 +64,20 @@ final class ThemeModeTests: XCTestCase {
         let forcedEightBit = makeAppState(arguments: ["-useMockData", "-appTheme", "eightBit"])
         XCTAssertEqual(forcedEightBit.selectedTheme, .eightBit)
         XCTAssertEqual(forcedEightBit.themePalette.mode, .eightBit)
+
+        let forcedPitWall = makeAppState(arguments: ["-useMockData", "-appTheme", "pitWall"])
+        XCTAssertEqual(forcedPitWall.selectedTheme, .pitWall)
+        XCTAssertEqual(forcedPitWall.themePalette.mode, .pitWall)
     }
 
-    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite), Mega Escuro e 8-Bit
+    // MARK: - 2. Diferença real entre paletas Claro, Escuro (Cinza Grafite), Mega Escuro, 8-Bit e Pit Wall F1
 
     func testThreeThemePalettesHaveDistinctBackgroundsSurfacesAndLuminanceOrder() {
         let light = ThemePalette.forMode(.light)
         let darkGray = ThemePalette.forMode(.darkGray)
         let megaDark = ThemePalette.forMode(.megaDark)
         let eightBit = ThemePalette.forMode(.eightBit)
+        let pitWall = ThemePalette.forMode(.pitWall)
 
         // Paletas completas devem ser distintas entre si
         XCTAssertNotEqual(light, darkGray)
@@ -81,12 +86,17 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertNotEqual(eightBit, light)
         XCTAssertNotEqual(eightBit, darkGray)
         XCTAssertNotEqual(eightBit, megaDark)
+        XCTAssertNotEqual(pitWall, light)
+        XCTAssertNotEqual(pitWall, darkGray)
+        XCTAssertNotEqual(pitWall, megaDark)
+        XCTAssertNotEqual(pitWall, eightBit)
 
         // ColorScheme nativo do iOS
         XCTAssertEqual(AppThemeMode.light.preferredColorScheme, .light)
         XCTAssertEqual(AppThemeMode.darkGray.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeMode.megaDark.preferredColorScheme, .dark)
         XCTAssertEqual(AppThemeMode.eightBit.preferredColorScheme, .dark)
+        XCTAssertEqual(AppThemeMode.pitWall.preferredColorScheme, .dark)
 
         // Fundos e superfícies devem ser genuinamente distintos entre Escuro (grafite) e Mega Escuro (preto profundo)
         XCTAssertNotEqual(darkGray.backgroundHex, megaDark.backgroundHex)
@@ -110,15 +120,17 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertGreaterThan(Self.relativeLuminance(darkGray.surfaceHex), Self.relativeLuminance(darkGray.backgroundHex))
         XCTAssertGreaterThan(Self.relativeLuminance(megaDark.surfaceHex), Self.relativeLuminance(megaDark.backgroundHex))
         XCTAssertGreaterThan(Self.relativeLuminance(eightBit.surfaceHex), Self.relativeLuminance(eightBit.backgroundHex))
+        XCTAssertGreaterThan(Self.relativeLuminance(pitWall.surfaceHex), Self.relativeLuminance(pitWall.backgroundHex))
 
         // Títulos oficiais em português
         XCTAssertEqual(AppThemeMode.light.title, "Claro")
         XCTAssertEqual(AppThemeMode.darkGray.title, "Escuro")
         XCTAssertEqual(AppThemeMode.megaDark.title, "Mega Escuro")
         XCTAssertEqual(AppThemeMode.eightBit.title, "8-Bit")
+        XCTAssertEqual(AppThemeMode.pitWall.title, "Pit Wall F1")
 
-        // Helpers editoriais da tela Biology presentes e determinísticos nos 4 temas
-        for palette in [light, darkGray, megaDark, eightBit] {
+        // Helpers editoriais da tela Biology presentes e determinísticos nos 5 temas
+        for palette in [light, darkGray, megaDark, eightBit, pitWall] {
             for delta in [-3.5, 0.0, 2.5] {
                 _ = palette.biologySculpturalArcGradient(for: delta)
                 _ = palette.biologyHeroNumberGradient(for: delta)

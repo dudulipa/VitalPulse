@@ -14,7 +14,7 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit {
+        if theme.isEightBit || theme.isPitWall {
             content()
         } else {
             #if compiler(>=6.2)
@@ -49,6 +49,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         if theme.isEightBit {
             eightBitBlock(content)
+        } else if theme.isPitWall {
+            pitWallBlock(content)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -83,6 +85,21 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                     .allowsHitTesting(false)
             )
+    }
+
+    /// Controle chanfrado técnico do tema `.pitWall` (sombra estritamente na camada de fundo).
+    private func pitWallBlock(_ content: Content) -> some View {
+        content
+            .background {
+                ChamferedRectangle(cut: 7)
+                    .fill(theme.surfaceElevated)
+                    .shadow(color: Color.black.opacity(0.40), radius: 8, x: 0, y: 3)
+                    .overlay(
+                        ChamferedRectangle(cut: 7)
+                            .strokeBorder(theme.accent.opacity(0.38), lineWidth: 1.0)
+                    )
+                    .allowsHitTesting(false)
+            }
     }
 
     private func fallbackGlass(_ content: Content) -> some View {
@@ -146,6 +163,25 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
+        } else if theme.isPitWall {
+            content
+                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, 6)
+                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
+                .background {
+                    ChamferedRectangle(cut: 6)
+                        .fill(prominent ? theme.accent : theme.surfaceElevated)
+                        .shadow(color: Color.black.opacity(0.38), radius: 6, x: 0, y: 2)
+                        .overlay(
+                            ChamferedRectangle(cut: 6)
+                                .strokeBorder(
+                                    prominent ? theme.textPrimary.opacity(0.45) : theme.accent.opacity(0.45),
+                                    lineWidth: 1.0
+                                )
+                        )
+                        .allowsHitTesting(false)
+                }
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {

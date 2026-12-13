@@ -91,7 +91,7 @@ final class AppState {
     var pendingCoachChatSeed: CoachChatSeed?
     var shouldShowMockChatPreview: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
-    var selectedActivityPeriod: ActivityPeriodFilter = .days30
+    var selectedActivityPeriod: ActivityPeriodFilter = .days7
     var selectedWorkoutForDetail: RawWorkoutSummary?
     var activeHistoryRequest: HistoryModalRequest?
     var selectedHistoryRange: HistoryRange = .days30

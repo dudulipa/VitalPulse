@@ -11,7 +11,11 @@ enum VitalTheme {
         static let pill: CGFloat = 999
 
         static func adaptive(_ radius: CGFloat, for mode: AppThemeMode) -> CGFloat {
-            mode == .eightBit ? 0 : radius
+            switch mode {
+            case .eightBit: return 0
+            case .pitWall: return min(radius, 4)
+            case .light, .darkGray, .megaDark: return radius
+            }
         }
 
         static func outerSection(for mode: AppThemeMode) -> CGFloat {
@@ -100,6 +104,21 @@ private struct VitalOuterSectionModifier: ViewModifier {
                         .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                         .allowsHitTesting(false)
                 )
+        } else if theme.isPitWall {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    PitWallCardBackground(
+                        surface: theme.outerSectionSurface,
+                        borderColor: theme.border,
+                        cut: 12,
+                        borderLineWidth: 1.0,
+                        shadowColor: theme.cardShadow.color,
+                        showCrosshairs: true,
+                        crosshairColor: theme.accent.opacity(0.28)
+                    )
+                }
         } else {
             content
                 .padding(padding)

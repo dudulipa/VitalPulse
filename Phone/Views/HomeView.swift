@@ -247,6 +247,7 @@ struct HomeView: View {
                 title: "Esforço",
                 valuePercent: strain,
                 gradientColors: [theme.strainStart, theme.strainEnd],
+                pitWallMicroTag: "LOAD",
                 action: {
                     appState.selectedTab = .activity
                 }
@@ -256,6 +257,7 @@ struct HomeView: View {
                 title: "Bateria",
                 valuePercent: battery,
                 gradientColors: [theme.batteryRingStart, theme.batteryRingEnd],
+                pitWallMicroTag: "ERS",
                 action: {
                     appState.isBodyBatteryDetailPresented = true
                 }
@@ -265,6 +267,7 @@ struct HomeView: View {
                 title: "Sono",
                 valuePercent: sleep,
                 gradientColors: [theme.sleepRingStart, theme.sleepRingEnd],
+                pitWallMicroTag: "SLEEP",
                 action: {
                     appState.openHistory(
                         for: .sleepDuration,
@@ -292,6 +295,16 @@ struct HomeView: View {
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
+                    } else if theme.isPitWall {
+                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 22)
+                        VStack(alignment: .leading, spacing: 3) {
+                            PitWallTelemetryTag(text: "ERS // CARGA", accent: theme.accent)
+                            Text(insight.title)
+                                .vitalFont(.cardTitle)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -503,8 +516,9 @@ struct HomeView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text("Metas Diárias")
+                Text(theme.isPitWall ? "METAS DIÁRIAS" : "Metas Diárias")
                     .vitalFont(.sectionHeader)
+                    .tracking(theme.isPitWall ? 1.0 : 0)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -544,81 +558,99 @@ struct HomeView: View {
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            HStack(alignment: .center, spacing: 10) {
-                ZStack {
-                    if theme.isEightBit {
-                        PixelSegmentedRingView(
-                            progress: clamped,
-                            activeColor: item.tint,
-                            segmentCount: 12,
-                            thickness: 4,
-                            gapDegrees: 7.5,
-                            outlineWidth: 0.75
-                        )
-                    } else {
-                        Circle()
-                            .stroke(theme.ringTrack, lineWidth: 3.5)
-
-                        Circle()
-                            .trim(from: 0, to: clamped)
-                            .stroke(
-                                item.tint,
-                                style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+            VStack(alignment: .leading, spacing: theme.isPitWall ? 8 : 0) {
+                HStack(alignment: .center, spacing: 10) {
+                    ZStack {
+                        if theme.isEightBit {
+                            PixelSegmentedRingView(
+                                progress: clamped,
+                                activeColor: item.tint,
+                                segmentCount: 12,
+                                thickness: 4,
+                                gapDegrees: 7.5,
+                                outlineWidth: 0.75
                             )
-                            .rotationEffect(.degrees(-90))
-                            .animation(
-                                reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
-                                value: clamped
-                            )
-                    }
+                        } else if theme.isPitWall {
+                            ChamferedRectangle(cut: 6)
+                                .fill(theme.surfaceElevated)
+                                .overlay(
+                                    ChamferedRectangle(cut: 6)
+                                        .strokeBorder(item.tint.opacity(0.45), lineWidth: 1)
+                                )
+                        } else {
+                            Circle()
+                                .stroke(theme.ringTrack, lineWidth: 3.5)
 
-                    ThemedIcon(
-                        sfSymbol: item.icon,
-                        pixelAsset: item.pixelAsset,
-                        size: 16,
-                        sfSize: 11,
-                        weight: .bold
-                    )
-                    .foregroundStyle(item.tint)
-                }
-                .frame(width: 34, height: 34)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 4) {
-                        Text(item.title)
-                            .vitalFont(.microBold)
-                            .foregroundStyle(theme.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-
-                        if item.achieved {
-                            ThemedIcon(
-                                sfSymbol: "checkmark.circle.fill",
-                                pixelAsset: .iconTrophy,
-                                size: 13,
-                                sfSize: 10,
-                                weight: .regular
-                            )
-                            .foregroundStyle(item.tint)
+                            Circle()
+                                .trim(from: 0, to: clamped)
+                                .stroke(
+                                    item.tint,
+                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .animation(
+                                    reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
+                                    value: clamped
+                                )
                         }
+
+                        ThemedIcon(
+                            sfSymbol: item.icon,
+                            pixelAsset: item.pixelAsset,
+                            size: theme.isPitWall ? 22 : 16,
+                            sfSize: 11,
+                            weight: .bold
+                        )
+                        .foregroundStyle(item.tint)
+                    }
+                    .frame(width: 34, height: 34)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(item.title)
+                                .vitalFont(.microBold)
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+
+                            if item.achieved {
+                                ThemedIcon(
+                                    sfSymbol: "checkmark.circle.fill",
+                                    pixelAsset: .iconTrophy,
+                                    size: 13,
+                                    sfSize: 10,
+                                    weight: .regular
+                                )
+                                .foregroundStyle(item.tint)
+                            }
+                        }
+
+                        Text(item.currentValue)
+                            .vitalFont(.compactMetricValue)
+                            .foregroundStyle(theme.textPrimary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
+
+                        Text(item.targetText)
+                            .vitalFont(.microLabel)
+                            .foregroundStyle(theme.textSecondary.opacity(0.85))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.76)
                     }
 
-                    Text(item.currentValue)
-                        .vitalFont(.compactMetricValue)
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
-
-                    Text(item.targetText)
-                        .vitalFont(.microLabel)
-                        .foregroundStyle(theme.textSecondary.opacity(0.85))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
+                    Spacer(minLength: 0)
                 }
 
-                Spacer(minLength: 0)
+                if theme.isPitWall {
+                    PitWallSectorProgressBarView(
+                        progress: clamped,
+                        tint: item.tint,
+                        sectors: 3,
+                        height: 4
+                    )
+                }
             }
             .pixelCardStyle(
                 horizontalPadding: 12,
@@ -838,6 +870,7 @@ struct HomeHeroRingTile: View {
     let title: String
     let valuePercent: Int?
     let gradientColors: [Color]
+    var pitWallMicroTag: String = "SYS"
     let action: () -> Void
 
     private var progress: Double {
@@ -882,6 +915,23 @@ struct HomeHeroRingTile: View {
                             outlineWidth: 1.0
                         )
                         .padding(14)
+
+                        Text(displayValue)
+                            .vitalFont(.ringValue)
+                            .foregroundStyle(theme.textPrimary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .contentTransition(.numericText())
+                            .padding(.horizontal, 18)
+                    } else if theme.isPitWall {
+                        PitWallTachometerRingView(
+                            progress: valuePercent != nil ? progress : nil,
+                            activeColor: gradientColors.last ?? theme.accent,
+                            secondaryColor: gradientColors.first ?? theme.accent,
+                            microTag: pitWallMicroTag,
+                            displayValue: displayValue
+                        )
                     } else {
                         Circle()
                             .fill(theme.surface)
@@ -916,23 +966,24 @@ struct HomeHeroRingTile: View {
                                     value: progress
                                 )
                         }
-                    }
 
-                    // Percentual central em negrito .monospacedDigit() (Silkscreen-Regular no .eightBit)
-                    Text(displayValue)
-                        .vitalFont(.ringValue)
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .contentTransition(.numericText())
-                        .padding(.horizontal, theme.isEightBit ? 18 : 14)
+                        // Percentual central em negrito .monospacedDigit()
+                        Text(displayValue)
+                            .vitalFont(.ringValue)
+                            .foregroundStyle(theme.textPrimary)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .contentTransition(.numericText())
+                            .padding(.horizontal, 14)
+                    }
                 }
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: 108)
 
-                Text(title)
+                Text(theme.isPitWall ? title.uppercased() : title)
                     .vitalFont(.badge)
+                    .tracking(theme.isPitWall ? 0.8 : 0)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
             }
@@ -984,10 +1035,15 @@ struct HealthMonitorGridView: View {
         let cards = buildMonitorCards()
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Monitor de Saúde")
+            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
+                Text(theme.isPitWall ? "MONITOR DE SAÚDE" : "Monitor de Saúde")
                     .vitalFont(.sectionHeader)
+                    .tracking(theme.isPitWall ? 1.0 : 0)
                     .foregroundStyle(theme.textPrimary)
+
+                if theme.isPitWall {
+                    PitWallTelemetryTag(text: "SYS.01 // VFC", accent: theme.batteryHigh)
+                }
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -1324,6 +1380,11 @@ struct VerticalRangeIndicatorView: View {
     var body: some View {
         if theme.isEightBit {
             PixelVerticalRangeBarView(
+                normalizedPosition: normalizedPosition,
+                tint: tint
+            )
+        } else if theme.isPitWall {
+            PitWallThermalSensorBarView(
                 normalizedPosition: normalizedPosition,
                 tint: tint
             )

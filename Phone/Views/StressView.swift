@@ -170,18 +170,21 @@ struct StressView: View {
         case .darkGray: 0.19
         case .megaDark: 0.22
         case .eightBit: 0.12
+        case .pitWall: 0.14
         }
         let radialCoreOpacity: Double = switch theme.mode {
         case .light: 0.20
         case .darkGray: 0.27
         case .megaDark: 0.32
         case .eightBit: 0.16
+        case .pitWall: 0.20
         }
         let radialMidOpacity: Double = switch theme.mode {
         case .light: 0.07
         case .darkGray: 0.10
         case .megaDark: 0.13
         case .eightBit: 0.06
+        case .pitWall: 0.08
         }
 
         return ZStack(alignment: .top) {
@@ -308,7 +311,7 @@ struct StressView: View {
         case .light: Color.white.opacity(0.84)
         case .darkGray: theme.surface.opacity(0.88)
         case .megaDark: theme.surface.opacity(0.92)
-        case .eightBit: theme.surface
+        case .eightBit, .pitWall: theme.surface
         }
 
         return Group {
@@ -400,7 +403,7 @@ struct StressView: View {
         color: Color
     ) -> some View {
         let valueStr = classification.map { String($0.score) } ?? stress.current.map(String.init) ?? "--"
-        let zoneText = classification?.mood.pixelTitle ?? "SEM LEITURA"
+        let zoneText = classification.map { theme.assetResolver.stressZoneSubtitle(for: $0.mood) } ?? "SEM LEITURA"
         return Button {
             appState.openHistory(for: .stressDailyAverage, inputs: stress.inputsBreakdown)
         } label: {
@@ -417,15 +420,24 @@ struct StressView: View {
                     .minimumScaleFactor(0.75)
                     .contentTransition(reduceMotion ? .identity : .numericText())
 
-                PixelLabel(
-                    text: zoneText,
-                    size: 10,
-                    color: color,
-                    bold: !theme.isEightBit,
-                    tracking: 0.7,
-                    lineLimit: 1,
-                    relativeTo: .caption2
-                )
+                if theme.isPitWall {
+                    Text(zoneText)
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    PixelLabel(
+                        text: zoneText,
+                        size: 10,
+                        color: color,
+                        bold: !theme.isEightBit,
+                        tracking: 0.7,
+                        lineLimit: 1,
+                        relativeTo: .caption2
+                    )
+                }
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 8)
@@ -529,7 +541,7 @@ struct StressView: View {
                                             yEnd: .value("Stress", point.value),
                                             series: .value("Segmento", segment.segmentID)
                                         )
-                                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
+                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
                                         .foregroundStyle(theme.stressAreaGradient())
                                     }
 
@@ -538,7 +550,7 @@ struct StressView: View {
                                         y: .value("Stress", point.value),
                                         series: .value("Segmento", segment.segmentID)
                                     )
-                                    .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
+                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
                                     .lineStyle(
                                         segment.isInterpolated
                                             ? StrokeStyle(
@@ -722,7 +734,7 @@ private struct StressElevatedCardModifier: ViewModifier {
     let padding: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit {
+        if theme.isEightBit || theme.isPitWall {
             content.pixelCardStyle(
                 horizontalPadding: padding,
                 verticalPadding: padding,
@@ -734,14 +746,17 @@ private struct StressElevatedCardModifier: ViewModifier {
             content
                 .padding(padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(theme.surface, in: shape)
+                .background {
+                    shape
+                        .fill(theme.surface)
+                        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+                }
                 .overlay(
                     shape.strokeBorder(
                         theme.border.opacity(theme.mode == .light ? 0.65 : 0.75),
                         lineWidth: 0.75
                     )
                 )
-                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
         }
     }
 }
@@ -853,14 +868,21 @@ struct StressPatternMatrixView: View {
                 ForEach(StressMatrixLevel.allCases) { level in
                     HStack(spacing: 6) {
                         StressPixelFaceView(level: level, size: 18)
-                        PixelLabel(
-                            text: level.pixelTitle,
-                            size: 10.5,
-                            color: theme.matrixColor(for: level),
-                            bold: !theme.isEightBit,
-                            tracking: 0.9,
-                            relativeTo: .caption2
-                        )
+                        if theme.isPitWall {
+                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
+                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                .tracking(0.9)
+                                .foregroundStyle(theme.matrixColor(for: level))
+                        } else {
+                            PixelLabel(
+                                text: level.pixelTitle,
+                                size: 10.5,
+                                color: theme.matrixColor(for: level),
+                                bold: !theme.isEightBit,
+                                tracking: 0.9,
+                                relativeTo: .caption2
+                            )
+                        }
                     }
                     if level != StressMatrixLevel.allCases.last {
                         Spacer(minLength: 4)
@@ -1082,15 +1104,23 @@ struct StressLevelsDonutView: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                PixelLabel(
-                                    text: item.level.pixelTitle,
-                                    size: 10.5,
-                                    color: color,
-                                    bold: !theme.isEightBit,
-                                    tracking: 0.85,
-                                    alignment: .leading,
-                                    relativeTo: .caption2
-                                )
+                                if theme.isPitWall {
+                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                        .tracking(0.85)
+                                        .foregroundStyle(color)
+                                        .lineLimit(1)
+                                } else {
+                                    PixelLabel(
+                                        text: item.level.pixelTitle,
+                                        size: 10.5,
+                                        color: color,
+                                        bold: !theme.isEightBit,
+                                        tracking: 0.85,
+                                        alignment: .leading,
+                                        relativeTo: .caption2
+                                    )
+                                }
                                 Spacer(minLength: 4)
                                 Text("\(pctInt)%")
                                     .vitalFont(.microBold)
@@ -1112,13 +1142,20 @@ struct StressLevelsDonutView: View {
                         }
                     }
 
-                    // Micro-barra proporcional na base de cada nível (blocos HP no .eightBit)
+                    // Micro-barra proporcional na base de cada nível (blocos HP no .eightBit / setores no .pitWall)
                     if theme.isEightBit {
                         PixelLinearHPBarView(
                             progress: fraction,
                             tint: color,
                             segmentCount: 10,
                             height: 5
+                        )
+                    } else if theme.isPitWall {
+                        PitWallSectorProgressBarView(
+                            progress: fraction,
+                            tint: color,
+                            sectors: 3,
+                            height: 4.5
                         )
                     } else {
                         GeometryReader { geo in

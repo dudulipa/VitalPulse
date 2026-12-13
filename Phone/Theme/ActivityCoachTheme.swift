@@ -42,20 +42,31 @@ extension ThemePalette {
         case .darkGray: return 0.52
         case .megaDark: return 0.62
         case .eightBit: return 0.62
+        case .pitWall: return 0.52
         }
     }
 
     /// Véu lateral: claro no tema Claro, escuro (vinheta) nos temas escuros.
     var coachStageEdgeVeil: Color {
-        mode == .light ? background.opacity(0.38) : coachHex(0x000000, alpha: 0.42)
+        switch mode {
+        case .light: return background.opacity(0.38)
+        case .pitWall: return background.opacity(0.75)
+        default: return coachHex(0x000000, alpha: 0.42)
+        }
     }
 
     var coachStageSpotlight: Color {
-        coachHex(0xFFE9C2, alpha: mode == .light ? 0.22 : 0.16)
+        if mode == .pitWall {
+            return coachHex(0x00E5FF, alpha: 0.16)
+        }
+        return coachHex(0xFFE9C2, alpha: mode == .light ? 0.22 : 0.16)
     }
 
     var coachRimGlow: Color {
-        mode == .light ? coachHex(0x34D399, alpha: 0.55) : coachHex(0x5EEAD4, alpha: 0.50)
+        if mode == .pitWall {
+            return coachHex(0x00E5FF, alpha: 0.65)
+        }
+        return mode == .light ? coachHex(0x34D399, alpha: 0.55) : coachHex(0x5EEAD4, alpha: 0.50)
     }
 
     var coachContactShadow: Color {
@@ -79,7 +90,7 @@ extension ThemePalette {
         case .light: return coachHex(0xFFFFFF, alpha: 0.86)
         case .darkGray: return coachHex(0xFFFFFF, alpha: 0.06)
         case .megaDark: return coachHex(0xFFFFFF, alpha: 0.05)
-        case .eightBit: return surface
+        case .eightBit, .pitWall: return surface
         }
     }
 

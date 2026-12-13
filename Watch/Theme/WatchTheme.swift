@@ -44,6 +44,16 @@ enum WatchTheme {
         static let eightBitGoldXP: UInt32 = 0xFFCC33
         static let eightBitCyanSleep: UInt32 = 0x48B8FF
         static let eightBitCoralAlert: UInt32 = 0xFF4D5E
+
+        // Tema Pit Wall F1 (Modo Cockpit OLED — Watch 42mm)
+        static let pitWallBackground: UInt32 = 0x07090C
+        static let pitWallSurface: UInt32 = 0x121720
+        static let pitWallSurfaceElevated: UInt32 = 0x19202D
+        static let pitWallBorder: UInt32 = 0x2B394F
+        static let pitWallCyan: UInt32 = 0x00E5FF
+        static let pitWallGreen: UInt32 = 0x22E584
+        static let pitWallAmber: UInt32 = 0xFFD12E
+        static let pitWallRed: UInt32 = 0xFF4D2E
     }
 
     // Cores do tema 8-Bit no Watch
@@ -53,18 +63,47 @@ enum WatchTheme {
     static let eightBitBorder = Color(hex: Hex.eightBitBorder)
     static let eightBitOutline = Color(hex: Hex.eightBitOutline)
 
+    // Cores do tema Pit Wall F1 (Modo Cockpit OLED) no Watch
+    static let pitWallBackground = Color(hex: Hex.pitWallBackground)
+    static let pitWallSurface = Color(hex: Hex.pitWallSurface)
+    static let pitWallSurfaceElevated = Color(hex: Hex.pitWallSurfaceElevated)
+    static let pitWallBorder = Color(hex: Hex.pitWallBorder)
+    static let pitWallCyan = Color(hex: Hex.pitWallCyan)
+    static let pitWallGreen = Color(hex: Hex.pitWallGreen)
+    static let pitWallAmber = Color(hex: Hex.pitWallAmber)
+    static let pitWallRed = Color(hex: Hex.pitWallRed)
+
     /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
     static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
         .custom("Silkscreen-Regular", size: size, relativeTo: textStyle)
     }
 
-    static func batteryColor(for level: Int, isEightBit: Bool) -> Color {
-        guard isEightBit else { return batteryColor(for: level) }
-        switch level {
-        case 70...: return Color(hex: Hex.eightBitGreenHP)
-        case 40..<70: return Color(hex: Hex.eightBitGoldXP)
-        default: return Color(hex: Hex.eightBitCoralAlert)
+    /// Fonte monoespaçada de telemetria para o modo Cockpit OLED Pit Wall F1 no Watch 42mm.
+    static func pitWallMonoFont(size: CGFloat, weight: Font.Weight = .bold) -> Font {
+        .system(size: size, weight: weight, design: .monospaced)
+    }
+
+    static func batteryColor(for level: Int, visualTheme: WatchVisualTheme) -> Color {
+        switch visualTheme {
+        case .classic:
+            return batteryColor(for: level)
+        case .eightBit:
+            switch level {
+            case 70...: return Color(hex: Hex.eightBitGreenHP)
+            case 40..<70: return Color(hex: Hex.eightBitGoldXP)
+            default: return Color(hex: Hex.eightBitCoralAlert)
+            }
+        case .pitWall:
+            switch level {
+            case 70...: return pitWallGreen
+            case 40..<70: return pitWallAmber
+            default: return pitWallRed
+            }
         }
+    }
+
+    static func batteryColor(for level: Int, isEightBit: Bool) -> Color {
+        batteryColor(for: level, visualTheme: isEightBit ? .eightBit : .classic)
     }
 
     // Cores base e hierarquia tipográfica
@@ -307,8 +346,18 @@ enum WatchTheme {
     }
 }
 
+enum WatchVisualTheme: String, Sendable {
+    case classic
+    case eightBit
+    case pitWall
+}
+
 private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
     static let defaultValue: Bool = false
+}
+
+private struct WatchVisualThemeEnvironmentKey: EnvironmentKey {
+    static let defaultValue: WatchVisualTheme = .classic
 }
 
 extension EnvironmentValues {
@@ -316,22 +365,71 @@ extension EnvironmentValues {
         get { self[WatchEightBitThemeEnvironmentKey.self] }
         set { self[WatchEightBitThemeEnvironmentKey.self] = newValue }
     }
+
+    var watchVisualTheme: WatchVisualTheme {
+        get { self[WatchVisualThemeEnvironmentKey.self] }
+        set { self[WatchVisualThemeEnvironmentKey.self] = newValue }
+    }
+}
+
+/// Retângulo chanfrado a 45° para o Modo Cockpit OLED Pit Wall F1 no Apple Watch (zero UIKit).
+struct WatchChamferedRectangle: InsettableShape, Sendable {
+    var cut: CGFloat = 6
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> WatchChamferedRectangle {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard r.width > 0, r.height > 0 else { return Path() }
+        let c = min(cut, min(r.width, r.height) * 0.40)
+
+        var path = Path()
+        path.move(to: CGPoint(x: r.minX + c, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX - c, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.minY + c))
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - c))
+        path.addLine(to: CGPoint(x: r.maxX - c, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX + c, y: r.maxY))
+        path.addLine(to: CGPoint(x: r.minX, y: r.maxY - c))
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY + c))
+        path.closeSubpath()
+        return path
+    }
 }
 
 /// Fundo OLED com brilho ambiente sutil saindo do topo na cor semântica da tela
 /// (`topOpacity` no topo → `#000000` puro na base), aplicado via `.containerBackground(for: .navigation)`.
-/// No tema 8-Bit usa fundo sólido `#0C0F1A` sem gradiente suave.
+/// No tema 8-Bit usa fundo sólido `#0C0F1A`; no Pit Wall F1 usa Modo Cockpit OLED `#07090C` com leve halo ciano no topo.
 struct WatchAmbientBackground: View {
     @Environment(\.watchEightBitTheme) private var isEightBit
+    @Environment(\.watchVisualTheme) private var visualTheme
 
     let accent: Color
     var secondary: Color? = nil
     var topOpacity: Double = 0.24
 
     var body: some View {
-        if isEightBit {
+        if isEightBit || visualTheme == .eightBit {
             WatchTheme.eightBitBackground
                 .ignoresSafeArea()
+        } else if visualTheme == .pitWall {
+            ZStack {
+                WatchTheme.pitWallBackground
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchTheme.pitWallCyan.opacity(0.14), location: 0.0),
+                        .init(color: WatchTheme.pitWallBackground, location: 0.55)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
         } else {
             ZStack {
                 WatchTheme.background
@@ -363,13 +461,14 @@ struct WatchAmbientBackground: View {
 /// No tema 8-Bit aplica raio `0` e borda sólida `2pt` (`#3E4E78`).
 struct WatchGlassSurface: ViewModifier {
     @Environment(\.watchEightBitTheme) private var isEightBit
+    @Environment(\.watchVisualTheme) private var visualTheme
 
     var tint: Color? = nil
     var cornerRadius: CGFloat = WatchTheme.Radius.card
     var isSelected: Bool = false
 
     func body(content: Content) -> some View {
-        if isEightBit {
+        if isEightBit || visualTheme == .eightBit {
             content
                 .background {
                     ZStack {
@@ -385,6 +484,21 @@ struct WatchGlassSurface: ViewModifier {
                             isSelected ? (tint ?? WatchTheme.eightBitBorder) : WatchTheme.eightBitBorder,
                             lineWidth: 2
                         )
+                }
+        } else if visualTheme == .pitWall {
+            let shape = WatchChamferedRectangle(cut: 6)
+            let border = isSelected ? (tint ?? WatchTheme.pitWallCyan) : WatchTheme.pitWallCyan.opacity(0.35)
+            content
+                .background {
+                    ZStack {
+                        shape.fill(WatchTheme.pitWallSurface)
+                        if let tint {
+                            shape.fill(tint.opacity(isSelected ? 0.18 : 0.07))
+                        }
+                    }
+                }
+                .overlay {
+                    shape.strokeBorder(border, lineWidth: isSelected ? 1.25 : 0.9)
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -513,6 +627,120 @@ struct WatchPixelHPRingView: View {
                     with: .color(WatchTheme.eightBitOutline),
                     style: StrokeStyle(lineWidth: 0.8, lineJoin: .miter)
                 )
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Tacômetro Compacto Cockpit OLED para Apple Watch 42mm (Tema Pit Wall F1)
+
+/// Tacômetro radial de 270° para Bateria Corporal no Modo Cockpit OLED do Watch 42mm.
+struct WatchPitWallTachometerArcView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 9.5
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let outerR = side / 2 - 1.5
+            let trackR = outerR - thickness * 0.72
+            let startDeg = 135.0
+            let sweepDeg = 270.0
+
+            // Trilho grafite
+            var track = Path()
+            track.addArc(
+                center: center,
+                radius: trackR,
+                startAngle: .degrees(startDeg),
+                endAngle: .degrees(startDeg + sweepDeg),
+                clockwise: false
+            )
+            context.stroke(
+                track,
+                with: .color(WatchTheme.pitWallSurfaceElevated),
+                style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .butt)
+            )
+
+            // Arco luminoso de carga ERS
+            if clamped > 0 {
+                var active = Path()
+                active.addArc(
+                    center: center,
+                    radius: trackR,
+                    startAngle: .degrees(startDeg),
+                    endAngle: .degrees(startDeg + sweepDeg * clamped),
+                    clockwise: false
+                )
+                context.stroke(
+                    active,
+                    with: .color(activeColor.opacity(0.28)),
+                    style: StrokeStyle(lineWidth: thickness * 1.05, lineCap: .butt)
+                )
+                context.stroke(
+                    active,
+                    with: .color(activeColor),
+                    style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .butt)
+                )
+            }
+
+            // 20 ticks radiais (principais a cada 10%)
+            let ticks = 20
+            for idx in 0...ticks {
+                let frac = Double(idx) / Double(ticks)
+                let rad = (startDeg + frac * sweepDeg) * .pi / 180.0
+                let isMajor = (idx % 2 == 0)
+                let inR = outerR - (isMajor ? 4.8 : 2.6)
+                var tick = Path()
+                tick.move(to: CGPoint(x: center.x + cos(rad) * inR, y: center.y + sin(rad) * inR))
+                tick.addLine(to: CGPoint(x: center.x + cos(rad) * outerR, y: center.y + sin(rad) * outerR))
+
+                let isLit = frac <= clamped + 0.001 && clamped > 0
+                let color: Color = isLit
+                    ? (frac >= 0.85 ? WatchTheme.pitWallRed : WatchTheme.pitWallCyan)
+                    : WatchTheme.pitWallBorder
+                context.stroke(tick, with: .color(color), lineWidth: isMajor ? 1.4 : 0.8)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Mini-tacômetro fechado 360° para o trio superior no Modo Cockpit OLED do Watch 42mm.
+struct WatchPitWallMiniTachRingView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 5.0
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let r = side / 2 - thickness * 0.7
+
+            var track = Path()
+            track.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
+            context.stroke(track, with: .color(WatchTheme.pitWallSurfaceElevated), style: StrokeStyle(lineWidth: thickness, lineCap: .butt))
+
+            if clamped > 0 {
+                var active = Path()
+                active.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * clamped), clockwise: false)
+                context.stroke(active, with: .color(activeColor), style: StrokeStyle(lineWidth: thickness, lineCap: .butt))
+            }
+
+            let ticks = 12
+            let outerR = side / 2 - 0.5
+            for idx in 0..<ticks {
+                let rad = (-90.0 + Double(idx) * 30.0) * .pi / 180.0
+                var tick = Path()
+                tick.move(to: CGPoint(x: center.x + cos(rad) * (outerR - 2.5), y: center.y + sin(rad) * (outerR - 2.5)))
+                tick.addLine(to: CGPoint(x: center.x + cos(rad) * outerR, y: center.y + sin(rad) * outerR))
+                context.stroke(tick, with: .color(WatchTheme.pitWallCyan.opacity(0.45)), lineWidth: 0.9)
             }
         }
         .accessibilityHidden(true)

@@ -48,7 +48,7 @@ struct BodyBatteryDetailView: View {
                 .padding(.top, Theme.Spacing.xs)
                 .padding(.bottom, Theme.Spacing.xl)
             }
-            .background(theme.background.ignoresSafeArea())
+            .background { VitalScreenBackground() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -103,10 +103,12 @@ struct BodyBatteryDetailView: View {
                         .fontWeight(.semibold)
                         .foregroundStyle(theme.textPrimary)
 
-                    Text("NÍVEL DE ENERGIA")
-                        .vitalFont(.badge)
-                        .tracking(theme.isEightBit ? 0.4 : 1.1)
-                        .foregroundStyle(theme.textSecondary)
+                    HStack(spacing: 6) {
+                        Text(theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA")
+                            .vitalFont(.badge)
+                            .tracking(theme.isEightBit ? 0.4 : 1.1)
+                            .foregroundStyle(theme.isPitWall ? theme.accent : theme.textSecondary)
+                    }
                 }
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -141,6 +143,20 @@ struct BodyBatteryDetailView: View {
                 VStack(spacing: 4) {
                     energyLevelMainChart(series: series, inspectedPoint: inspectedPoint)
                     rechargeBottomStrip(series: series)
+                    if theme.isPitWall {
+                        HStack(spacing: 4) {
+                            Text("ERS HARVEST ⚡")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .tracking(0.9)
+                                .foregroundStyle(theme.chargeStripActive)
+                            Spacer()
+                            Text("TELEMETRY 24H")
+                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                .tracking(0.8)
+                                .foregroundStyle(theme.textSecondary.opacity(0.85))
+                        }
+                        .padding(.top, 1)
+                    }
                 }
             }
 
@@ -187,8 +203,17 @@ struct BodyBatteryDetailView: View {
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    ThemedIcon(sfSymbol: "moon.stars.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
-                        .foregroundStyle(theme.chartSleepBar)
+                    if theme.isPitWall {
+                        Text("S1 SONO")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(theme.chartSleepBar)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(theme.surface, in: Rectangle())
+                    } else {
+                        ThemedIcon(sfSymbol: "moon.stars.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
+                            .foregroundStyle(theme.chartSleepBar)
+                    }
                 }
             }
 
@@ -218,14 +243,23 @@ struct BodyBatteryDetailView: View {
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    ThemedIcon(
-                        sfSymbol: band.symbolName,
-                        pixelAsset: PixelAsset.forSymbol(band.symbolName) ?? .iconSteps,
-                        size: 13,
-                        sfSize: 11,
-                        weight: .semibold
-                    )
-                    .foregroundStyle(theme.chartWorkoutBar)
+                    if theme.isPitWall {
+                        Text("S2 TREINO")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(theme.chartWorkoutBar)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(theme.surface, in: Rectangle())
+                    } else {
+                        ThemedIcon(
+                            sfSymbol: band.symbolName,
+                            pixelAsset: PixelAsset.forSymbol(band.symbolName) ?? .iconSteps,
+                            size: 13,
+                            sfSize: 11,
+                            weight: .semibold
+                        )
+                        .foregroundStyle(theme.chartWorkoutBar)
+                    }
                 }
             }
 
@@ -255,8 +289,17 @@ struct BodyBatteryDetailView: View {
                     y: .value("Ícone Y", 107)
                 )
                 .symbol {
-                    ThemedIcon(sfSymbol: "moon.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
-                        .foregroundStyle(theme.chartNapBar)
+                    if theme.isPitWall {
+                        Text("S3 COCHILO")
+                            .font(.system(size: 8.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(theme.chartNapBar)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(theme.surface, in: Rectangle())
+                    } else {
+                        ThemedIcon(sfSymbol: "moon.fill", pixelAsset: .iconSleep, size: 13, sfSize: 11, weight: .semibold)
+                            .foregroundStyle(theme.chartNapBar)
+                    }
                 }
             }
 
@@ -270,7 +313,7 @@ struct BodyBatteryDetailView: View {
                             yEnd: .value("Energia", point.batteryValue),
                             series: .value("SegArea", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
                         .foregroundStyle(
                             LinearGradient(
                                 stops: [
@@ -288,12 +331,12 @@ struct BodyBatteryDetailView: View {
                             y: .value("Energia", point.batteryValue),
                             series: .value("SegLine", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : .monotone))
                         .lineStyle(
                             StrokeStyle(
-                                lineWidth: 2.75,
-                                lineCap: theme.isEightBit ? .square : .round,
-                                lineJoin: theme.isEightBit ? .miter : .round
+                                lineWidth: theme.isPitWall ? 2.4 : 2.75,
+                                lineCap: (theme.isEightBit || theme.isPitWall) ? .square : .round,
+                                lineJoin: (theme.isEightBit || theme.isPitWall) ? .miter : .round
                             )
                         )
                         .foregroundStyle(curveStroke(for: segment))
@@ -330,6 +373,21 @@ struct BodyBatteryDetailView: View {
                                 Rectangle()
                                     .strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25)
                             )
+                    } else if theme.isPitWall {
+                        ZStack {
+                            Rectangle()
+                                .fill(theme.accent.opacity(0.24))
+                                .frame(width: 15, height: 15)
+                                .rotationEffect(.degrees(45))
+                            Rectangle()
+                                .fill(theme.surface)
+                                .frame(width: 9, height: 9)
+                                .overlay(Rectangle().strokeBorder(theme.accent, lineWidth: 1.75))
+                                .rotationEffect(.degrees(45))
+                            Text("+")
+                                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                                .foregroundStyle(theme.textPrimary)
+                        }
                     } else {
                         ZStack {
                             Circle()
@@ -502,14 +560,14 @@ struct BodyBatteryDetailView: View {
 
     private func chartLegendRow(series: TimelineSeriesData, battery: BodyBatteryResult) -> some View {
         HStack(spacing: Theme.Spacing.sm) {
-            legendBadge(icon: "moon.stars.fill", pixelAsset: .iconSleep, label: "Sono", color: theme.chartSleepBar)
+            legendBadge(icon: "moon.stars.fill", pixelAsset: .iconSleep, label: theme.isPitWall ? "S1 SONO" : "Sono", color: theme.chartSleepBar)
             if !series.workoutIntervals.isEmpty {
-                legendBadge(icon: "figure.run", pixelAsset: .iconSteps, label: "Treino", color: theme.chartWorkoutBar)
+                legendBadge(icon: "figure.run", pixelAsset: .iconSteps, label: theme.isPitWall ? "S2 TREINO" : "Treino", color: theme.chartWorkoutBar)
             }
             if !series.napIntervals.isEmpty {
-                legendBadge(icon: "moon.fill", pixelAsset: .iconSleep, label: "Cochilo", color: theme.chartNapBar)
+                legendBadge(icon: "moon.fill", pixelAsset: .iconSleep, label: theme.isPitWall ? "S3 COCHILO" : "Cochilo", color: theme.chartNapBar)
             }
-            legendBadge(icon: "bolt.fill", pixelAsset: .iconBattery, label: "Recarga", color: theme.chargeStripActive)
+            legendBadge(icon: "bolt.fill", pixelAsset: .iconBattery, label: theme.isPitWall ? "ERS HARVEST ⚡" : "Recarga", color: theme.chargeStripActive)
             Spacer(minLength: 0)
         }
         .padding(.top, 2)
