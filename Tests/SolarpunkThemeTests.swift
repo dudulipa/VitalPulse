@@ -73,7 +73,7 @@ final class SolarpunkThemeTests: XCTestCase {
         // Activity Bio-Coach & Academia Estufa
         XCTAssertEqual(solarpunk.activityCoachAsset, "sp_activity_coach")
         XCTAssertEqual(solarpunk.activityBackgroundAsset, "sp_activity_bg")
-        XCTAssertEqual(solarpunk.stressBackgroundBlurRadius, 1.1, accuracy: 0.01)
+        XCTAssertEqual(solarpunk.stressBackgroundBlurRadius, 0.4, accuracy: 0.01)
 
         // Scrim calibrado especialmente para o cenário ensolarado GREAT
         let greatScrim = solarpunk.stressBackgroundScrim(for: .great, isLight: false)

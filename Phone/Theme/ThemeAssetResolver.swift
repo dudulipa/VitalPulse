@@ -466,7 +466,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
     }
 
     /// Raio de blur dos cenários de fundo (Stress e Activity), igual em todos os temas.
-    static let stageBackgroundBlurRadius: CGFloat = 1.1
+    static let stageBackgroundBlurRadius: CGFloat = 0.4
 
     var stressBackgroundBlurRadius: CGFloat { Self.stageBackgroundBlurRadius }
 
