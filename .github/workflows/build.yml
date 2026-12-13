@@ -411,6 +411,7 @@ jobs:
             capture_phone "screenshots/iphone_date_picker_sheet.png" "home" "darkGray" -openDatePickerSheet
             capture_phone "screenshots/iphone_home_monitor_mega_dark.png" "home" "megaDark" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_hero_mega_dark.png" "biology" "megaDark" -biologySection bioAge
+            capture_phone "screenshots/iphone_biology_dark.png" "biology" "darkGray" -biologySection bioAge
             capture_phone "screenshots/iphone_biology_drivers.png" "biology" "darkGray" -biologySection drivers
             capture_phone "screenshots/iphone_stress_hero_dark.png" "stress" "megaDark"
             capture_phone "screenshots/iphone_stress_matrix_levels_dark.png" "stress" "megaDark" -stressScrollToMatrix
@@ -424,7 +425,7 @@ jobs:
 
             echo "=== Tema 8-Bit (Parte 2: Fix Sombras/Silkscreen-Regular + Blocos HP + Gráficos .stepCenter) ==="
             capture_phone "screenshots/iphone_home_8bit_hp.png" "home" "eightBit"
-            capture_phone "screenshots/iphone_biology_8bit_hp.png" "biology" "eightBit" -biologySection bioAge
+            capture_phone "screenshots/iphone_biology_8bit.png" "biology" "eightBit" -biologySection bioAge
             capture_phone "screenshots/iphone_stress_8bit_blur04.png" "stress" "eightBit"
             capture_phone "screenshots/iphone_activity_8bit_blur04.png" "activity" "eightBit"
             capture_phone "screenshots/iphone_battery_detail_8bit.png" "home" "eightBit" -openBatteryDetail

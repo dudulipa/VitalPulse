@@ -559,19 +559,15 @@ struct SolarpunkBiologyArcView: View {
     let deltaYears: Double
     let formattedDelta: String
     let subtitleUppercase: String
-    var arcDiameter: CGFloat = 240
-
-    private let startDegrees: Double = 135.0
-    private let sweepDegrees: Double = 270.0
-
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
+    var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
-        let ringRadius = arcDiameter * 0.405
+        let ringRadius = metrics.radius
+        let lineWidth = metrics.lineWidth
+        let startDegrees = metrics.startDegrees
+        let sweepDegrees = metrics.sweepDegrees
+        let indicatorAngle = metrics.indicatorAngle(for: deltaYears)
 
         ZStack {
             // Halo celular/clorofila orgânico atrás do arco
@@ -585,54 +581,43 @@ struct SolarpunkBiologyArcView: View {
                         ],
                         center: .center,
                         startRadius: 12,
-                        endRadius: arcDiameter * 0.58
+                        endRadius: metrics.arcDiameter * 0.58
                     )
                 )
-                .frame(width: arcDiameter + 44, height: arcDiameter + 44)
+                .frame(width: metrics.arcDiameter + 44, height: metrics.arcDiameter + 44)
                 .allowsHitTesting(false)
 
             Canvas(rendersAsynchronously: false) { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2 + 6)
-                let outerBrassR = ringRadius + 15.5
-                let innerBrassR = ringRadius - 14.5
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let innerEdge = ringRadius - lineWidth / 2
+                let outerEdge = ringRadius + lineWidth / 2
+                // Anel de latão interno colado ao traço e anel externo graduado na margem de ornamentos
+                let innerBrassR = innerEdge - 3
+                let outerBrassR = outerEdge + 9
+
+                func ringPath(_ radius: CGFloat) -> Path {
+                    var path = Path()
+                    path.addArc(
+                        center: center,
+                        radius: radius,
+                        startAngle: .degrees(startDegrees),
+                        endAngle: .degrees(startDegrees + sweepDegrees),
+                        clockwise: false
+                    )
+                    return path
+                }
 
                 // Anéis concêntricos finos de latão (corte celular botânico)
-                var innerRing = Path()
-                innerRing.addArc(
-                    center: center,
-                    radius: innerBrassR,
-                    startAngle: .degrees(startDegrees),
-                    endAngle: .degrees(startDegrees + sweepDegrees),
-                    clockwise: false
-                )
-                context.stroke(innerRing, with: .color(SolarpunkPaletteTokens.brass.opacity(0.42)), lineWidth: 1.1)
+                context.stroke(ringPath(innerBrassR), with: .color(SolarpunkPaletteTokens.brass.opacity(0.42)), lineWidth: 1.1)
+                context.stroke(ringPath(outerBrassR), with: .color(SolarpunkPaletteTokens.brass.opacity(0.26)), lineWidth: 0.9)
 
-                var outerRing = Path()
-                outerRing.addArc(
-                    center: center,
-                    radius: outerBrassR,
-                    startAngle: .degrees(startDegrees),
-                    endAngle: .degrees(startDegrees + sweepDegrees),
-                    clockwise: false
-                )
-                context.stroke(outerRing, with: .color(SolarpunkPaletteTokens.brass.opacity(0.26)), lineWidth: 0.9)
-
-                // Trilho translúcido do arco principal
-                var bgArc = Path()
-                bgArc.addArc(
-                    center: center,
-                    radius: ringRadius,
-                    startAngle: .degrees(startDegrees),
-                    endAngle: .degrees(startDegrees + sweepDegrees),
-                    clockwise: false
-                )
-                context.stroke(bgArc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: 16, lineCap: .round))
-
-                // Arco orgânico bio-luminescente completo com gradiente botânico
+                // Trilho translúcido + arco orgânico bio-luminescente com gradiente botânico
+                let bgArc = ringPath(ringRadius)
+                context.stroke(bgArc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 context.stroke(
                     bgArc,
                     with: .color(accent.opacity(0.22)),
-                    style: StrokeStyle(lineWidth: 22, lineCap: .round)
+                    style: StrokeStyle(lineWidth: lineWidth + 4, lineCap: .round)
                 )
                 context.stroke(
                     bgArc,
@@ -647,29 +632,30 @@ struct SolarpunkBiologyArcView: View {
                         center: center,
                         angle: .degrees(startDegrees)
                     ),
-                    style: StrokeStyle(lineWidth: 15, lineCap: .round)
+                    style: StrokeStyle(lineWidth: lineWidth - 1, lineCap: .round)
                 )
 
-                // Graduação radial em latão ao redor do arco (32 divisões botânicas)
+                // Graduação radial em latão na margem externa (32 divisões botânicas)
                 let ticks = 32
-                for idx in 0...ticks {
-                    let frac = Double(idx) / Double(ticks)
-                    let rad = (startDegrees + frac * sweepDegrees) * .pi / 180.0
-                    let isCenter = (idx == ticks / 2)
+                for idx in 0...ticks where idx != ticks / 2 {
+                    let rad = (startDegrees + Double(idx) / Double(ticks) * sweepDegrees) * .pi / 180.0
                     let isMajor = (idx % 4 == 0)
-                    let tIn = isCenter ? (innerBrassR - 3) : (isMajor ? outerBrassR - 5.5 : outerBrassR - 3.0)
-                    let tOut = isCenter ? (outerBrassR + 3.5) : outerBrassR
+                    let tIn = isMajor ? outerEdge + 3 : outerEdge + 5.5
 
                     var tick = Path()
                     tick.move(to: CGPoint(x: center.x + cos(rad) * tIn, y: center.y + sin(rad) * tIn))
-                    tick.addLine(to: CGPoint(x: center.x + cos(rad) * tOut, y: center.y + sin(rad) * tOut))
+                    tick.addLine(to: CGPoint(x: center.x + cos(rad) * outerBrassR, y: center.y + sin(rad) * outerBrassR))
 
-                    let col = isCenter
-                        ? SolarpunkPaletteTokens.creamInk
-                        : (isMajor ? SolarpunkPaletteTokens.brass.opacity(0.75) : SolarpunkPaletteTokens.brass.opacity(0.32))
-                    context.stroke(tick, with: .color(col), style: StrokeStyle(lineWidth: isCenter ? 1.8 : (isMajor ? 1.1 : 0.75), lineCap: .round))
+                    let col = isMajor ? SolarpunkPaletteTokens.brass.opacity(0.75) : SolarpunkPaletteTokens.brass.opacity(0.32)
+                    context.stroke(tick, with: .color(col), style: StrokeStyle(lineWidth: isMajor ? 1.1 : 0.75, lineCap: .round))
                 }
             }
+
+            // Marcador 0.0 em creme contido dentro da espessura do trilho
+            Capsule()
+                .fill(SolarpunkPaletteTokens.creamInk)
+                .frame(width: 2.5, height: 14)
+                .offset(y: -ringRadius)
 
             // Orbe gotícula luminosa cravada na posição exata do delta
             ZStack {
@@ -692,37 +678,15 @@ struct SolarpunkBiologyArcView: View {
                     )
             }
             .offset(y: -ringRadius)
-            .rotationEffect(.degrees(indicatorAngleFromTop))
-            .offset(y: 6)
+            .rotationEffect(.degrees(indicatorAngle))
             .animation(
                 reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.80),
-                value: indicatorAngleFromTop
+                value: indicatorAngle
             )
 
             // Leitura central elegante em creme-marfim / clorofila
-            VStack(spacing: 4) {
-                SolarpunkBioBadge(text: "BIO-LAB • VITALIDADE", accent: accent)
-
-                Text(formattedDelta)
-                    .font(.system(size: 54, weight: .bold, design: .rounded))
-                    .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .tracking(1.4)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 12)
+            BiologicalAgeCenterLabel(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase)
         }
-        .frame(width: arcDiameter, height: arcDiameter + 18)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 

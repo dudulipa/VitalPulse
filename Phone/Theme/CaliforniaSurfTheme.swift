@@ -503,8 +503,8 @@ struct CaliforniaSurfStripedProgressBarView: View {
 
 // MARK: - 4. Biology: Horizonte Solar Anos 70
 
-/// Arco de Idade Biológica como um horizonte de pôr do sol 70s: faixas concêntricas sutis ao fundo,
-/// arco turquesa → ouro → coral, sol dourado marcando `0.0` no topo e um sol-ponteiro no delta atual.
+/// Arco de Idade Biológica como um horizonte de pôr do sol 70s: faixas listradas na margem externa,
+/// arco turquesa → ouro → coral, solzinho dourado logo acima de `0.0` e um sol-ponteiro no delta atual.
 struct CaliforniaSurfSolarHorizonArcView: View {
     @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -512,18 +512,14 @@ struct CaliforniaSurfSolarHorizonArcView: View {
     let deltaYears: Double
     let formattedDelta: String
     let subtitleUppercase: String
-    var arcDiameter: CGFloat = 244
-
-    private let startDegrees: Double = 135.0
-    private let sweepDegrees: Double = 270.0
-
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
+    var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
-        let ringRadius = arcDiameter * 0.40
+        let ringRadius = metrics.radius
+        let lineWidth = metrics.lineWidth
+        let startDegrees = metrics.startDegrees
+        let endDegrees = metrics.startDegrees + metrics.sweepDegrees
+        let indicatorAngle = metrics.indicatorAngle(for: deltaYears)
 
         ZStack {
             Circle()
@@ -536,36 +532,33 @@ struct CaliforniaSurfSolarHorizonArcView: View {
                         ],
                         center: .center,
                         startRadius: 12,
-                        endRadius: arcDiameter * 0.58
+                        endRadius: metrics.arcDiameter * 0.58
                     )
                 )
-                .frame(width: arcDiameter + 46, height: arcDiameter + 46)
+                .frame(width: metrics.arcDiameter + 46, height: metrics.arcDiameter + 46)
                 .allowsHitTesting(false)
 
             Canvas(rendersAsynchronously: false) { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2 + 8)
-                let outerR = ringRadius + 18.0
-                let endDegrees = startDegrees + sweepDegrees
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let outerEdge = ringRadius + lineWidth / 2
 
-                // 1. Faixas concêntricas do sol listrado 70s ao fundo
+                // 1. Faixas listradas do sol 70s na margem externa do traço
                 let bands: [(CGFloat, Color)] = [
-                    (ringRadius * 0.52, CaliforniaSurfPaletteTokens.coral.opacity(0.10)),
-                    (ringRadius * 0.64, CaliforniaSurfPaletteTokens.sunsetOrange.opacity(0.10)),
-                    (ringRadius * 0.76, CaliforniaSurfPaletteTokens.mustard.opacity(0.09)),
-                    (outerR - 3.0, CaliforniaSurfPaletteTokens.turquoise.opacity(0.10)),
-                    (outerR + 4.0, CaliforniaSurfPaletteTokens.turquoise.opacity(0.06))
+                    (outerEdge + 3.5, CaliforniaSurfPaletteTokens.mustard.opacity(0.16)),
+                    (outerEdge + 7.0, CaliforniaSurfPaletteTokens.sunsetOrange.opacity(0.13)),
+                    (outerEdge + 10.5, CaliforniaSurfPaletteTokens.coral.opacity(0.10))
                 ]
                 for (radius, color) in bands {
                     var band = Path()
                     band.addArc(center: center, radius: radius, startAngle: .degrees(startDegrees), endAngle: .degrees(endDegrees), clockwise: false)
-                    context.stroke(band, with: .color(color), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                    context.stroke(band, with: .color(color), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
                 }
 
                 // 2. Trilho + arco turquesa-ouro vibrante
                 var arc = Path()
                 arc.addArc(center: center, radius: ringRadius, startAngle: .degrees(startDegrees), endAngle: .degrees(endDegrees), clockwise: false)
-                context.stroke(arc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: 15.5, lineCap: .round))
-                context.stroke(arc, with: .color(CaliforniaSurfPaletteTokens.turquoise.opacity(0.16)), style: StrokeStyle(lineWidth: 21.0, lineCap: .round))
+                context.stroke(arc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                context.stroke(arc, with: .color(CaliforniaSurfPaletteTokens.turquoise.opacity(0.16)), style: StrokeStyle(lineWidth: lineWidth + 4, lineCap: .round))
                 context.stroke(
                     arc,
                     with: .conicGradient(
@@ -580,54 +573,30 @@ struct CaliforniaSurfSolarHorizonArcView: View {
                         center: center,
                         angle: .degrees(startDegrees)
                     ),
-                    style: StrokeStyle(lineWidth: 14.5, lineCap: .round)
+                    style: StrokeStyle(lineWidth: lineWidth - 1, lineCap: .round)
                 )
 
-                // 3. Sol dourado sobre a linha do horizonte marcando 0.0 no topo
-                let sunCenter = CGPoint(x: center.x, y: center.y - (outerR + 10.0))
-                for (dy, color) in [(CGFloat(6.5), CaliforniaSurfPaletteTokens.sunsetOrange), (CGFloat(9.0), CaliforniaSurfPaletteTokens.turquoise)] {
-                    var horizon = Path()
-                    horizon.move(to: CGPoint(x: sunCenter.x - 15, y: sunCenter.y + dy))
-                    horizon.addLine(to: CGPoint(x: sunCenter.x + 15, y: sunCenter.y + dy))
-                    context.stroke(horizon, with: .color(color.opacity(0.85)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
-                }
-                CaliforniaSurfSunMarker.drawSun(in: context, at: sunCenter, radius: 4.4)
+                // 3. Solzinho dourado discreto logo acima do trilho marcando 0.0
+                CaliforniaSurfSunMarker.drawSun(in: context, at: CGPoint(x: center.x, y: center.y - (outerEdge + 6.5)), radius: 3.6)
             }
 
             // 4. Sol-ponteiro na posição exata do delta
             CaliforniaSurfSunMarker(size: 26, core: theme.biologyAccentColor(for: deltaYears))
                 .offset(y: -ringRadius)
-                .rotationEffect(.degrees(indicatorAngleFromTop))
-                .offset(y: 8)
+                .rotationEffect(.degrees(indicatorAngle))
                 .animation(
                     reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
-                    value: indicatorAngleFromTop
+                    value: indicatorAngle
                 )
 
             // 5. Leitura central arredondada
-            VStack(spacing: 4) {
-                CaliforniaSurfBadge(text: "HORIZONTE • VITALIDADE", accent: CaliforniaSurfPaletteTokens.mustard)
-
-                Text(formattedDelta)
-                    .font(.system(size: 52, weight: .bold, design: .rounded))
-                    .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundStyle(CaliforniaSurfPaletteTokens.sandMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 14)
+            BiologicalAgeCenterLabel(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                subtitleColor: CaliforniaSurfPaletteTokens.sandMuted
+            )
         }
-        .frame(width: arcDiameter, height: arcDiameter + 24)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 

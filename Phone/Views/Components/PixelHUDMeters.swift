@@ -93,18 +93,9 @@ struct PixelSegmentedBiologyArcView: View {
     let deltaYears: Double
     let formattedDelta: String
     let subtitleUppercase: String
-    var arcDiameter: CGFloat = 212
-    var strokeWidth: CGFloat = 24
+    var metrics: BiologicalAgeGaugeMetrics = .hero
 
-    private let startDegrees: Double = 135
-    private let sweepDegrees: Double = 270
     private let segmentCount: Int = 24
-
-    /// Ângulo em graus a partir do topo (`0°` = 12h, `-135°` = `-10 anos`, `+135°` = `+10 anos`).
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
 
     /// Índice do segmento onde o indicador está posicionado (0...segmentCount-1).
     private var activeSegmentIndex: Int {
@@ -114,7 +105,11 @@ struct PixelSegmentedBiologyArcView: View {
 
     var body: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
-        let midRadius = (arcDiameter - strokeWidth) / 2.0
+        let midRadius = metrics.radius
+        let strokeWidth = metrics.lineWidth
+        let startDegrees = metrics.startDegrees
+        let sweepDegrees = metrics.sweepDegrees
+        let indicatorAngleFromTop = metrics.indicatorAngle(for: deltaYears)
         let emptyColor = theme.surfaceElevated
         let outlineColor = theme.pixelOuterBorder
         let halfIndex = segmentCount / 2
@@ -124,8 +119,9 @@ struct PixelSegmentedBiologyArcView: View {
             // 1. 24 segmentos discretos ao longo dos 270°
             Canvas(rendersAsynchronously: false) { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let outerR = min(size.width, size.height) / 2 - 1
-                let innerR = max(4, outerR - strokeWidth)
+                // Contorno de 1.25pt contido no traço: a linha média dos blocos fica cravada em `midRadius`.
+                let outerR = midRadius + strokeWidth / 2 - 0.75
+                let innerR = midRadius - strokeWidth / 2 + 0.75
                 let stepDeg = sweepDegrees / Double(segmentCount)
                 let gapDeg = 2.6
                 let arcSpan = max(2.0, stepDeg - gapDeg)
@@ -174,7 +170,7 @@ struct PixelSegmentedBiologyArcView: View {
             // 3. Indicador quadrado pixelado cravado exatamente na linha média do arco
             Rectangle()
                 .fill(accent)
-                .frame(width: 16, height: 16)
+                .frame(width: 18, height: 18)
                 .overlay(
                     Rectangle()
                         .inset(by: 1.5)
@@ -192,27 +188,13 @@ struct PixelSegmentedBiologyArcView: View {
                 )
 
             // 4. Número central em Silkscreen-Regular + subtítulo uppercase
-            VStack(spacing: 4) {
-                Text(formattedDelta)
-                    .vitalFont(.heroGiantNumber)
-                    .foregroundStyle(accent)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .vitalFont(.badge)
-                    .tracking(0.4)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 6)
+            BiologicalAgeCenterLabel(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                numberStyle: AnyShapeStyle(accent)
+            )
         }
-        .frame(width: arcDiameter, height: arcDiameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 

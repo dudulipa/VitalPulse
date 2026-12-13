@@ -632,8 +632,8 @@ struct ArtDecoSteppedProgressBarView: View {
 // MARK: - 4. Biology: Leque Solar Art Déco (*Sunburst Fan*)
 
 /// Transforma o arco de Idade Biológica em um Leque Solar Art Déco (*Sunburst Fan*):
-/// raios dourados graduados sutis ao fundo, arco esmeralda/ouro de alto contraste,
-/// linha `0.0` no topo coroada por um losango dourado e ponteiro em losango no delta atual.
+/// raios dourados muito sutis por dentro do traço, arco esmeralda/ouro de alto contraste,
+/// pequeno losango dourado no topo externo de `0.0` e ponteiro em losango no delta atual.
 struct ArtDecoSunburstBiologyArcView: View {
     @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -641,19 +641,14 @@ struct ArtDecoSunburstBiologyArcView: View {
     let deltaYears: Double
     let formattedDelta: String
     let subtitleUppercase: String
-    var arcDiameter: CGFloat = 246
-
-    private let startDegrees: Double = 135.0
-    private let sweepDegrees: Double = 270.0
-
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
+    var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
-        let accent = theme.biologyAccentColor(for: deltaYears)
-        let ringRadius = arcDiameter * 0.40
+        let ringRadius = metrics.radius
+        let lineWidth = metrics.lineWidth
+        let startDegrees = metrics.startDegrees
+        let sweepDegrees = metrics.sweepDegrees
+        let indicatorAngle = metrics.indicatorAngle(for: deltaYears)
 
         ZStack {
             // Brilho radial dourado sutil por trás do leque solar
@@ -667,76 +662,66 @@ struct ArtDecoSunburstBiologyArcView: View {
                         ],
                         center: .center,
                         startRadius: 12,
-                        endRadius: arcDiameter * 0.58
+                        endRadius: metrics.arcDiameter * 0.58
                     )
                 )
-                .frame(width: arcDiameter + 46, height: arcDiameter + 46)
+                .frame(width: metrics.arcDiameter + 46, height: metrics.arcDiameter + 46)
                 .allowsHitTesting(false)
 
             Canvas(rendersAsynchronously: false) { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2 + 8)
-                let innerR = ringRadius - 17.0
-                let outerR = ringRadius + 18.0
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let innerEdge = ringRadius - lineWidth / 2
+                let outerEdge = ringRadius + lineWidth / 2
 
-                // 1. Leque Solar Art Déco: 36 raios dourados graduados sutis ao fundo
+                func ringPath(_ radius: CGFloat) -> Path {
+                    var path = Path()
+                    path.addArc(
+                        center: center,
+                        radius: radius,
+                        startAngle: .degrees(startDegrees),
+                        endAngle: .degrees(startDegrees + sweepDegrees),
+                        clockwise: false
+                    )
+                    return path
+                }
+
+                // 1. Leque Solar Art Déco: 36 raios dourados em baixa opacidade, longe do texto central
                 let rayCount = 36
                 for idx in 0...rayCount {
-                    let frac = Double(idx) / Double(rayCount)
-                    let deg = startDegrees + frac * sweepDegrees
-                    let rad = deg * .pi / 180.0
-                    let isZeroLine = (idx == rayCount / 2)
+                    let rad = (startDegrees + Double(idx) / Double(rayCount) * sweepDegrees) * .pi / 180.0
                     let isMajor = (idx % 3 == 0)
                     let isMedium = (idx % 2 == 0)
-
-                    let rStart: CGFloat = isZeroLine ? (ringRadius * 0.42) : (isMajor ? ringRadius * 0.54 : ringRadius * 0.68)
-                    let rEnd: CGFloat = isZeroLine ? (outerR + 8.0) : (isMajor ? outerR + 3.5 : (isMedium ? outerR - 2.5 : outerR - 7.0))
+                    let rStart: CGFloat = ringRadius * (isMajor ? 0.68 : (isMedium ? 0.74 : 0.80))
+                    let rEnd: CGFloat = innerEdge - 7
 
                     var ray = Path()
                     ray.move(to: CGPoint(x: center.x + cos(rad) * rStart, y: center.y + sin(rad) * rStart))
                     ray.addLine(to: CGPoint(x: center.x + cos(rad) * rEnd, y: center.y + sin(rad) * rEnd))
 
-                    let opacity: Double = isZeroLine ? 0.88 : (isMajor ? 0.34 : (isMedium ? 0.18 : 0.10))
-                    let width: CGFloat = isZeroLine ? 1.6 : (isMajor ? 1.15 : 0.7)
+                    let opacity: Double = isMajor ? 0.24 : (isMedium ? 0.13 : 0.08)
                     context.stroke(
                         ray,
                         with: .color(ArtDecoPaletteTokens.champagneGold.opacity(opacity)),
-                        style: StrokeStyle(lineWidth: width, lineCap: .butt)
+                        style: StrokeStyle(lineWidth: isMajor ? 1.1 : 0.7, lineCap: .butt)
                     )
                 }
 
-                // 2. Filetes concêntricos escalonados em ouro champanhe (interno e externo ao arco)
+                // 2. Filetes concêntricos escalonados em ouro champanhe (colados por dentro e por fora do traço)
                 for (r, op, lw) in [
-                    (innerR, 0.52, 1.0 as CGFloat),
-                    (innerR - 4.0, 0.22, 0.7),
-                    (outerR - 2.0, 0.42, 0.9)
+                    (innerEdge - 3.0, 0.52, 1.0 as CGFloat),
+                    (innerEdge - 7.0, 0.22, 0.7),
+                    (outerEdge + 3.0, 0.42, 0.9)
                 ] {
-                    var ring = Path()
-                    ring.addArc(
-                        center: center,
-                        radius: r,
-                        startAngle: .degrees(startDegrees),
-                        endAngle: .degrees(startDegrees + sweepDegrees),
-                        clockwise: false
-                    )
-                    context.stroke(ring, with: .color(ArtDecoPaletteTokens.champagneGold.opacity(op)), lineWidth: lw)
+                    context.stroke(ringPath(r), with: .color(ArtDecoPaletteTokens.champagneGold.opacity(op)), lineWidth: lw)
                 }
 
-                // 3. Trilho escuro obsidiana do arco principal
-                var bgArc = Path()
-                bgArc.addArc(
-                    center: center,
-                    radius: ringRadius,
-                    startAngle: .degrees(startDegrees),
-                    endAngle: .degrees(startDegrees + sweepDegrees),
-                    clockwise: false
-                )
-                context.stroke(bgArc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: 15.5, lineCap: .butt))
-
-                // 4. Arco esmeralda/ouro de alto contraste
+                // 3. Trilho escuro obsidiana + 4. arco esmeralda/ouro de alto contraste
+                let bgArc = ringPath(ringRadius)
+                context.stroke(bgArc, with: .color(theme.arcTrack), style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                 context.stroke(
                     bgArc,
                     with: .color(ArtDecoPaletteTokens.emeraldBright.opacity(0.20)),
-                    style: StrokeStyle(lineWidth: 21.0, lineCap: .butt)
+                    style: StrokeStyle(lineWidth: lineWidth + 4, lineCap: .butt)
                 )
                 context.stroke(
                     bgArc,
@@ -752,11 +737,11 @@ struct ArtDecoSunburstBiologyArcView: View {
                         center: center,
                         angle: .degrees(startDegrees)
                     ),
-                    style: StrokeStyle(lineWidth: 14.5, lineCap: .butt)
+                    style: StrokeStyle(lineWidth: lineWidth - 1, lineCap: .butt)
                 )
 
-                // 5. Linha 0.0 no topo coroada por um losango dourado clássico
-                let crownCenter = CGPoint(x: center.x, y: center.y - (outerR + 10.5))
+                // 5. Pequeno losango dourado encostado no topo externo de 0.0
+                let crownCenter = CGPoint(x: center.x, y: center.y - (outerEdge + 6.5))
                 let cd: CGFloat = 5.2
                 var crown = Path()
                 crown.move(to: CGPoint(x: crownCenter.x, y: crownCenter.y - cd))
@@ -788,37 +773,20 @@ struct ArtDecoSunburstBiologyArcView: View {
                     )
             }
             .offset(y: -ringRadius)
-            .rotationEffect(.degrees(indicatorAngleFromTop))
-            .offset(y: 8)
+            .rotationEffect(.degrees(indicatorAngle))
             .animation(
                 reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
-                value: indicatorAngleFromTop
+                value: indicatorAngle
             )
 
-            // 7. Leitura central elegante com serifa dourada + número limpo
-            VStack(spacing: 4) {
-                ArtDecoGildedBadge(text: "SOLAR • VITALIDADE", accent: ArtDecoPaletteTokens.champagneGold)
-
-                Text(formattedDelta)
-                    .font(.system(size: 52, weight: .bold, design: .serif))
-                    .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .font(.system(size: 10.5, weight: .semibold, design: .serif))
-                    .tracking(1.6)
-                    .foregroundStyle(ArtDecoPaletteTokens.ivoryMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 14)
+            // 7. Leitura central com serifa dourada + número limpo
+            BiologicalAgeCenterLabel(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                subtitleColor: ArtDecoPaletteTokens.ivoryMuted
+            )
         }
-        .frame(width: arcDiameter, height: arcDiameter + 24)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 

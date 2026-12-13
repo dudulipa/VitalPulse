@@ -143,7 +143,7 @@ struct PitWallCarbonGridBackground: View {
     }
 }
 
-/// Micro-tag de telemetria F1 (`ERS // CARGA`, `SYS.01 // VFC`, `BIO // DELTA`, `THM // STRESS`).
+/// Micro-tag de telemetria F1 (`ERS // CARGA`, `SYS.01 // VFC`, `THM // STRESS`).
 struct PitWallTelemetryTag: View {
     let text: String
     var accent: Color = Color(.sRGB, red: 0.0, green: 0.90, blue: 1.0, opacity: 1.0)
@@ -426,7 +426,7 @@ struct PitWallSectorProgressBarView: View {
     }
 }
 
-// MARK: - 4. Biology: Arco Radial de Telemetria (`0.0 BASELINE`)
+// MARK: - 4. Biology: Arco Radial de Telemetria (`0.0` no topo)
 
 struct PitWallBiologyTelemetryArcView: View {
     @Environment(\.vitalTheme) private var theme
@@ -435,25 +435,20 @@ struct PitWallBiologyTelemetryArcView: View {
     let deltaYears: Double
     let formattedDelta: String
     let subtitleUppercase: String
-    var arcDiameter: CGFloat = 236
-
-    private let startDegrees: Double = 135.0
-    private let sweepDegrees: Double = 270.0
-
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
+    var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
-        let ringRadius = arcDiameter * 0.405
+        let ringRadius = metrics.radius
+        let lineWidth = metrics.lineWidth
+        let startDegrees = metrics.startDegrees
+        let sweepDegrees = metrics.sweepDegrees
+        let indicatorAngle = metrics.indicatorAngle(for: deltaYears)
 
         ZStack {
             Canvas(rendersAsynchronously: false) { context, size in
-                let center = CGPoint(x: size.width / 2, y: size.height / 2 + 8)
-                let outerR = ringRadius + 14
-                let innerR = ringRadius - 12
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let outerEdge = ringRadius + lineWidth / 2
 
                 // Trilho de fundo técnico
                 var bgArc = Path()
@@ -467,12 +462,12 @@ struct PitWallBiologyTelemetryArcView: View {
                 context.stroke(
                     bgArc,
                     with: .color(theme.ringTrack),
-                    style: StrokeStyle(lineWidth: 12, lineCap: .butt)
+                    style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt)
                 )
 
-                // Arco de delta a partir do topo (270° = 0.0 BASELINE) até o ângulo atual
+                // Arco de delta a partir do topo (270° = 0.0) até o ângulo atual
                 let topDeg = 270.0
-                let targetDeg = topDeg + indicatorAngleFromTop
+                let targetDeg = topDeg + indicatorAngle
                 let sDeg = min(topDeg, targetDeg)
                 let eDeg = max(topDeg, targetDeg)
 
@@ -488,89 +483,59 @@ struct PitWallBiologyTelemetryArcView: View {
                     context.stroke(
                         deltaArc,
                         with: .color(accent.opacity(0.28)),
-                        style: StrokeStyle(lineWidth: 18, lineCap: .butt)
+                        style: StrokeStyle(lineWidth: lineWidth + 4, lineCap: .butt)
                     )
                     context.stroke(
                         deltaArc,
                         with: .color(accent),
-                        style: StrokeStyle(lineWidth: 12, lineCap: .butt)
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt)
                     )
                 }
 
-                // Escala radial de 40 ticks ao redor do arco (principais a cada 5 anos / 2.5 anos)
+                // Escala radial de 40 ticks na margem externa (principais a cada 2.5 anos)
                 let totalTicks = 40
-                for idx in 0...totalTicks {
-                    let frac = Double(idx) / Double(totalTicks)
-                    let deg = startDegrees + frac * sweepDegrees
-                    let rad = deg * .pi / 180.0
-                    let isCenter = (idx == totalTicks / 2)
+                for idx in 0...totalTicks where idx != totalTicks / 2 {
+                    let rad = (startDegrees + Double(idx) / Double(totalTicks) * sweepDegrees) * .pi / 180.0
                     let isMajor = (idx % 4 == 0)
-                    let tIn = isCenter ? (innerR - 4) : (isMajor ? outerR - 8 : outerR - 4.5)
-                    let tOut = isCenter ? (outerR + 4) : outerR
+                    let tIn = outerEdge + 3
+                    let tOut = outerEdge + (isMajor ? 11 : 7)
 
                     var tick = Path()
                     tick.move(to: CGPoint(x: center.x + cos(rad) * tIn, y: center.y + sin(rad) * tIn))
                     tick.addLine(to: CGPoint(x: center.x + cos(rad) * tOut, y: center.y + sin(rad) * tOut))
 
-                    let color: Color = isCenter
-                        ? theme.textPrimary
-                        : (isMajor ? theme.accent.opacity(0.65) : theme.textSecondary.opacity(0.32))
-                    context.stroke(tick, with: .color(color), lineWidth: isCenter ? 2.0 : (isMajor ? 1.3 : 0.8))
+                    let color: Color = isMajor ? theme.accent.opacity(0.65) : theme.textSecondary.opacity(0.32)
+                    context.stroke(tick, with: .color(color), lineWidth: isMajor ? 1.3 : 0.8)
                 }
             }
 
-            // Rótulo "0.0 BASELINE" no topo
-            Text("0.0 BASELINE")
-                .font(.system(size: 9, weight: .bold, design: .monospaced))
-                .tracking(1.0)
-                .foregroundStyle(theme.textSecondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background {
-                    ChamferedRectangle(cut: 3)
-                        .fill(theme.surface)
-                        .overlay(ChamferedRectangle(cut: 3).strokeBorder(theme.border, lineWidth: 0.75))
-                }
-                .offset(y: -(ringRadius + 24))
+            // Marcador 0.0 contido dentro da espessura do trilho
+            Rectangle()
+                .fill(theme.textPrimary)
+                .frame(width: 2.5, height: 14)
+                .offset(y: -ringRadius)
 
             // Marcador losango técnico na posição exata do delta
             Rectangle()
                 .fill(theme.textPrimary)
-                .frame(width: 11, height: 11)
+                .frame(width: 15, height: 15)
                 .overlay(Rectangle().strokeBorder(accent, lineWidth: 2))
                 .rotationEffect(.degrees(45))
                 .offset(y: -ringRadius)
-                .rotationEffect(.degrees(indicatorAngleFromTop))
-                .offset(y: 8)
+                .rotationEffect(.degrees(indicatorAngle))
                 .animation(
                     reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.82),
-                    value: indicatorAngleFromTop
+                    value: indicatorAngle
                 )
 
-            // Leitura central monoespaçada + tag BIO // DELTA
-            VStack(spacing: 4) {
-                PitWallTelemetryTag(text: "BIO // DELTA", accent: accent)
-
-                Text(formattedDelta)
-                    .font(.system(size: 52, weight: .bold, design: .monospaced))
-                    .foregroundStyle(accent)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                    .tracking(1.3)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 12)
+            // Leitura central monoespaçada
+            BiologicalAgeCenterLabel(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                numberStyle: AnyShapeStyle(accent)
+            )
         }
-        .frame(width: arcDiameter, height: arcDiameter + 18)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 

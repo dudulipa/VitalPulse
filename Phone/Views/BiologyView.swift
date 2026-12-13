@@ -529,61 +529,62 @@ struct BiologyView: View {
         let accent = theme.biologyAccentColor(for: result.deltaYears)
 
         return VStack(spacing: theme.isEightBit ? 12 : Theme.Spacing.lg) {
-            // C. Hero Gauge Escultórico flutuando diretamente sobre o canvas editorial
-            ZStack(alignment: .topTrailing) {
-                BiologicalAgeHeroArcView(
-                    deltaYears: result.deltaYears,
-                    formattedDelta: result.formattedSignedDelta,
-                    subtitleUppercase: result.deltaSubtitleUppercase
-                )
-                .frame(maxWidth: .infinity)
-                .padding(.top, theme.isEightBit ? 0 : Theme.Spacing.xs)
+            VStack(spacing: theme.isEightBit ? 8 : Theme.Spacing.md) {
+                // C. Hero Gauge Escultórico flutuando diretamente sobre o canvas editorial
+                ZStack(alignment: .topTrailing) {
+                    BiologicalAgeHeroArcView(
+                        deltaYears: result.deltaYears,
+                        formattedDelta: result.formattedSignedDelta,
+                        subtitleUppercase: result.deltaSubtitleUppercase
+                    )
+                    .frame(maxWidth: .infinity)
 
-                // Botão (i) discreto no canto superior direito da área do gauge
-                Button {
-                    isMethodologySheetPresented = true
-                } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(theme.textSecondary)
-                        .frame(width: 34, height: 34)
-                        .background(
-                            theme.surface.opacity(theme.mode == .light ? 0.78 : (theme.isEightBit ? 1.0 : 0.56)),
-                            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                        )
-                        .overlay {
-                            if theme.isEightBit {
-                                Rectangle()
-                                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
-                            } else {
-                                Circle()
-                                    .strokeBorder(
-                                        specularBorderGradient(isSelected: false, accent: accent),
-                                        lineWidth: 0.75
-                                    )
+                    // Botão (i) discreto no canto superior direito da área do gauge
+                    Button {
+                        isMethodologySheetPresented = true
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(theme.textSecondary)
+                            .frame(width: 34, height: 34)
+                            .background(
+                                theme.surface.opacity(theme.mode == .light ? 0.78 : (theme.isEightBit ? 1.0 : 0.56)),
+                                in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            )
+                            .overlay {
+                                if theme.isEightBit {
+                                    Rectangle()
+                                        .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
+                                } else {
+                                    Circle()
+                                        .strokeBorder(
+                                            specularBorderGradient(isSelected: false, accent: accent),
+                                            lineWidth: 0.75
+                                        )
+                                }
                             }
-                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Metodologia científica e aviso de bem-estar")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Metodologia científica e aviso de bem-estar")
-            }
 
-            // D1. Tipografia Editorial Forte (sem moldura pesada)
-            VStack(spacing: theme.isEightBit ? 4 : Theme.Spacing.xs) {
-                Text(result.headline)
-                    .vitalFont(.sectionTitle)
-                    .tracking(theme.isEightBit ? 0 : -0.35)
-                    .foregroundStyle(theme.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                // D1. Tipografia Editorial Forte (sem moldura pesada)
+                VStack(spacing: theme.isEightBit ? 4 : Theme.Spacing.xs) {
+                    Text(result.headline)
+                        .vitalFont(.sectionTitle)
+                        .tracking(theme.isEightBit ? 0 : -0.35)
+                        .foregroundStyle(theme.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Text(result.narrative)
-                    .font(Theme.Typography.subheadline)
-                    .foregroundStyle(theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(theme.isEightBit ? 2.0 : 3.5)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Theme.Spacing.xs)
+                    Text(result.narrative)
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(theme.isEightBit ? 2.0 : 3.5)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Theme.Spacing.xs)
+                }
             }
 
             // D2. Bloco Comparativo Limpo de 2 Colunas separado por divisor ultrafino
@@ -1701,7 +1702,7 @@ struct BiologyView: View {
     }
 }
 
-// MARK: - Hero Gauge Escultórico (28pt, 242pt, 270° + Bolinha Matematicamente Cravada)
+// MARK: - Hero Gauge Escultórico (BiologicalAgeGaugeMetrics.hero nos 8 temas)
 
 private struct BiologicalAgeHeroArcView: View {
     @Environment(\.vitalTheme) private var theme
@@ -1711,99 +1712,59 @@ private struct BiologicalAgeHeroArcView: View {
     let formattedDelta: String
     let subtitleUppercase: String
 
-    // Arco escultórico de 270° simétrico em torno do topo (12h):
-    // Início em 135° (7h30) → topo 270° (0.0 / 12h) → fim em 405° / 45° (4h30)
-    private let startDegrees: Double = 135
-    private let sweepDegrees: Double = 270
-    private let arcDiameter: CGFloat = 242
-    private let strokeWidth: CGFloat = 28
-
-    /// Ângulo em graus a partir do topo (`0°` = 12h, `-135°` = `-10 anos`, `+135°` = `+10 anos`).
-    private var indicatorAngleFromTop: Double {
-        let clamped = min(max(deltaYears, -10.0), 10.0)
-        return (clamped / 10.0) * (sweepDegrees / 2.0)
-    }
-
     var body: some View {
-        if theme.isEightBit {
-            PixelSegmentedBiologyArcView(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                arcDiameter: 204,
-                strokeWidth: 24
-            )
-            .padding(.top, 2)
-            .padding(.horizontal, 12)
-        } else if theme.isPitWall {
-            PitWallBiologyTelemetryArcView(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                arcDiameter: 236
-            )
-            .padding(.top, 6)
-        } else if theme.isSolarpunk {
-            SolarpunkBiologyArcView(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                arcDiameter: 240
-            )
-            .padding(.top, 6)
-        } else if theme.isArtDeco {
-            ArtDecoSunburstBiologyArcView(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                arcDiameter: 246
-            )
-            .padding(.top, 6)
-        } else if theme.isCaliforniaSurf {
-            CaliforniaSurfSolarHorizonArcView(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                arcDiameter: 244
-            )
-            .padding(.top, 6)
-        } else {
-            classicBody
+        let metrics = BiologicalAgeGaugeMetrics.forTheme(theme.mode)
+
+        Group {
+            if theme.isEightBit {
+                PixelSegmentedBiologyArcView(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase, metrics: metrics)
+            } else if theme.isPitWall {
+                PitWallBiologyTelemetryArcView(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase, metrics: metrics)
+            } else if theme.isSolarpunk {
+                SolarpunkBiologyArcView(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase, metrics: metrics)
+            } else if theme.isArtDeco {
+                ArtDecoSunburstBiologyArcView(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase, metrics: metrics)
+            } else if theme.isCaliforniaSurf {
+                CaliforniaSurfSolarHorizonArcView(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase, metrics: metrics)
+            } else {
+                classicBody(metrics: metrics)
+            }
         }
+        // Mesma caixa hero nos 8 temas; o vão inferior da ferradura não ocupa layout.
+        .frame(width: metrics.boxSide, height: metrics.boxSide)
+        .frame(height: metrics.visibleHeight, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 
-    @ViewBuilder
-    private var classicBody: some View {
+    private func classicBody(metrics: BiologicalAgeGaugeMetrics) -> some View {
         let accent = theme.biologyAccentColor(for: deltaYears)
-        let radius = arcDiameter / 2.0
-        let trimFraction = CGFloat(sweepDegrees / 360.0)
+        let trimFraction = CGFloat(metrics.sweepDegrees / 360.0)
+        let indicatorAngle = metrics.indicatorAngle(for: deltaYears)
 
-        ZStack {
-            // 1. Trilho de fundo (28pt, centrado exatamente no raio = diameter / 2)
+        return ZStack {
+            // 1. Trilho de fundo
             Circle()
                 .trim(from: 0, to: trimFraction)
-                .stroke(
-                    theme.arcTrack,
-                    style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
-                )
-                .rotationEffect(.degrees(startDegrees))
+                .stroke(theme.arcTrack, style: StrokeStyle(lineWidth: metrics.lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(metrics.startDegrees))
 
             // 2. Arco ativo multi-stop com brilho difuso sutil
             Circle()
                 .trim(from: 0, to: trimFraction)
                 .stroke(
                     theme.biologySculpturalArcGradient(for: deltaYears),
-                    style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
+                    style: StrokeStyle(lineWidth: metrics.lineWidth, lineCap: .round)
                 )
-                .rotationEffect(.degrees(startDegrees))
+                .rotationEffect(.degrees(metrics.startDegrees))
                 .shadow(color: accent.opacity(0.26), radius: 18, x: 0, y: 4)
 
-            // 3. Marcador superior (0.0 / Idade Cronológica) contido dentro da faixa de 28pt
+            // 3. Marcador superior (0.0 / Idade Cronológica) contido dentro do traço
             Capsule()
                 .fill(Color.white.opacity(theme.mode == .light ? 0.94 : 0.88))
                 .frame(width: 2.5, height: 14)
                 .shadow(color: Color.black.opacity(0.22), radius: 2, x: 0, y: 0)
-                .offset(y: -radius)
+                .offset(y: -metrics.radius)
 
             // 4. Bolinha (orb 15pt com halo interno sutil) cravada no centro do traço via offset + rotação
             ZStack {
@@ -1814,62 +1775,30 @@ private struct BiologicalAgeHeroArcView: View {
                 Circle()
                     .fill(
                         RadialGradient(
-                            colors: [
-                                Color.white.opacity(0.95),
-                                accent,
-                                accent
-                            ],
+                            colors: [Color.white.opacity(0.95), accent, accent],
                             center: UnitPoint(x: 0.36, y: 0.30),
                             startRadius: 0.5,
                             endRadius: 9.0
                         )
                     )
                     .frame(width: 15, height: 15)
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(0.90), lineWidth: 1.75)
-                    )
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.90), lineWidth: 1.75))
                     .shadow(color: Color.black.opacity(0.28), radius: 4, x: 0, y: 1.5)
             }
-            .offset(y: -radius)
-            .rotationEffect(.degrees(indicatorAngleFromTop))
-            .animation(
-                reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.80),
-                value: indicatorAngleFromTop
-            )
+            .offset(y: -metrics.radius)
+            .rotationEffect(.degrees(indicatorAngle))
+            .animation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.80), value: indicatorAngle)
 
-            // 5. Centro do Gauge: número gigante 58pt Heavy Rounded (ou Silkscreen no .eightBit) + subtítulo uppercase rastreado
-            VStack(spacing: 5) {
-                Text(formattedDelta)
-                    .vitalFont(.heroGiantNumber)
-                    .tracking(theme.isEightBit ? 0 : -1.8)
-                    .foregroundStyle(theme.biologyHeroNumberGradient(for: deltaYears))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .contentTransition(.numericText())
-
-                Text(subtitleUppercase)
-                    .vitalFont(.badge)
-                    .tracking(theme.isEightBit ? 0.4 : 1.5)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .offset(y: 8)
+            // 5. Centro do Gauge
+            BiologicalAgeCenterLabel(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase)
         }
-        .frame(width: arcDiameter, height: arcDiameter)
+        .frame(width: metrics.arcDiameter, height: metrics.arcDiameter)
         .background(
             Circle()
                 .fill(theme.heroAmbientGlow(for: accent))
-                .frame(width: arcDiameter + 54, height: arcDiameter + 54)
+                .frame(width: metrics.arcDiameter + 54, height: metrics.arcDiameter + 54)
                 .allowsHitTesting(false)
         )
-        // Espaço externo no topo e laterais para metade do stroke (14pt) + sombra difusa nunca cortar
-        .padding(.top, strokeWidth / 2.0 + 4.0)
-        .padding(.horizontal, strokeWidth / 2.0 + 4.0)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
     }
 }
 
