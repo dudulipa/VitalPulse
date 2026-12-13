@@ -107,11 +107,12 @@ struct BodyBatteryDetailView: View {
                         Text(
                             theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" :
                             (theme.isSolarpunk ? "BIO-LAB • NÍVEL DE ENERGIA" :
-                            (theme.isArtDeco ? "ART DÉCO • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA"))
+                            (theme.isArtDeco ? "ART DÉCO • NÍVEL DE ENERGIA" :
+                            (theme.isCaliforniaSurf ? "SURF REPORT • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA")))
                         )
                             .vitalFont(.badge)
                             .tracking(theme.isEightBit ? 0.4 : (theme.isArtDeco ? 1.5 : 1.1))
-                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? theme.accent : theme.textSecondary)
+                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? theme.accent : theme.textSecondary)
                     }
                 }
 
@@ -316,6 +317,10 @@ struct BodyBatteryDetailView: View {
                         RuleMark(y: .value("BaseOuro", 0))
                             .lineStyle(StrokeStyle(lineWidth: 1.2))
                             .foregroundStyle(theme.artDecoGold.opacity(0.85))
+                    } else if theme.isCaliforniaSurf {
+                        RuleMark(y: .value("BaseMostarda", 0))
+                            .lineStyle(StrokeStyle(lineWidth: 1.2))
+                            .foregroundStyle(theme.californiaSurfMustard.opacity(0.75))
                     }
 
             // 4. Área suave em gradiente + curva lime → âmbar (ou .stepCenter no .eightBit / .catmullRom no .solarpunk)
@@ -328,26 +333,10 @@ struct BodyBatteryDetailView: View {
                             yEnd: .value("Energia", point.batteryValue),
                             series: .value("SegArea", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
                         .foregroundStyle(
                             LinearGradient(
-                                stops: theme.isSolarpunk
-                                    ? [
-                                        .init(color: theme.solarpunkChlorophyll.opacity(0.36), location: 0.0),
-                                        .init(color: theme.solarpunkDew.opacity(0.16), location: 0.58),
-                                        .init(color: theme.solarpunkDew.opacity(0.02), location: 1.0)
-                                    ]
-                                    : (theme.isArtDeco
-                                        ? [
-                                            .init(color: theme.artDecoEmerald.opacity(0.34), location: 0.0),
-                                            .init(color: theme.artDecoGold.opacity(0.16), location: 0.58),
-                                            .init(color: theme.artDecoGold.opacity(0.02), location: 1.0)
-                                        ]
-                                        : [
-                                            .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
-                                            .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
-                                            .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
-                                        ]),
+                                stops: areaGradientStops,
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -358,7 +347,7 @@ struct BodyBatteryDetailView: View {
                             y: .value("Energia", point.batteryValue),
                             series: .value("SegLine", segment.id)
                         )
-                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : (theme.isSolarpunk ? .catmullRom : .monotone)))
+                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
                         .lineStyle(
                             StrokeStyle(
                                 lineWidth: theme.isPitWall ? 2.4 : 2.75,
@@ -448,6 +437,8 @@ struct BodyBatteryDetailView: View {
                                         .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.4)
                                 )
                         }
+                    } else if theme.isCaliforniaSurf {
+                        CaliforniaSurfSunMarker(size: 18, core: theme.chartCurveLime)
                     } else {
                         ZStack {
                             Circle()
@@ -953,6 +944,36 @@ struct BodyBatteryDetailView: View {
         let isGap: Bool
         let points: [TimelineChartPoint]
         let minLevel: Int
+    }
+
+    /// Degradê da área sob a curva: latão no Solarpunk, ouro no Art Déco, turquesa → pôr do sol no Califórnia Surf.
+    private var areaGradientStops: [Gradient.Stop] {
+        if theme.isSolarpunk {
+            return [
+                .init(color: theme.solarpunkChlorophyll.opacity(0.36), location: 0.0),
+                .init(color: theme.solarpunkDew.opacity(0.16), location: 0.58),
+                .init(color: theme.solarpunkDew.opacity(0.02), location: 1.0)
+            ]
+        }
+        if theme.isArtDeco {
+            return [
+                .init(color: theme.artDecoEmerald.opacity(0.34), location: 0.0),
+                .init(color: theme.artDecoGold.opacity(0.16), location: 0.58),
+                .init(color: theme.artDecoGold.opacity(0.02), location: 1.0)
+            ]
+        }
+        if theme.isCaliforniaSurf {
+            return [
+                .init(color: theme.californiaSurfTurquoise.opacity(0.34), location: 0.0),
+                .init(color: theme.californiaSurfMustard.opacity(0.14), location: 0.58),
+                .init(color: theme.californiaSurfOrange.opacity(0.03), location: 1.0)
+            ]
+        }
+        return [
+            .init(color: theme.chartCurveLime.opacity(0.32), location: 0.0),
+            .init(color: theme.chartCurveLime.opacity(0.12), location: 0.60),
+            .init(color: theme.chartCurveAmber.opacity(0.02), location: 1.0)
+        ]
     }
 
     private func curveStroke(for segment: CurveSegment) -> LinearGradient {

@@ -11,11 +11,11 @@ final class ArtDecoThemeTests: XCTestCase {
     func testArtDecoThemeModeParsingAndPaletteAnchors() throws {
         XCTAssertEqual(
             AppThemeMode.allCases,
-            [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco]
+            [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
         )
-        XCTAssertEqual(AppThemeMode.allCases.count, 7)
+        XCTAssertEqual(AppThemeMode.allCases.count, 8)
         XCTAssertEqual(AppThemeMode.classicModes, [.light, .darkGray, .megaDark])
-        XCTAssertEqual(AppThemeMode.signatureModes, [.eightBit, .pitWall, .solarpunk, .artDeco])
+        XCTAssertEqual(AppThemeMode.signatureModes, [.eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
         XCTAssertEqual(AppThemeMode.classicModes + AppThemeMode.signatureModes, AppThemeMode.allCases)
 
         XCTAssertEqual(AppThemeMode.artDeco.title, "Art Déco 1920")

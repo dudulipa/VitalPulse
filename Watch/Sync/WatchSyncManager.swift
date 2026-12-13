@@ -145,12 +145,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         snapshot?.isArtDecoTheme ?? false
     }
 
+    /// `true` quando o iPhone sincronizou o tema Califórnia Surf 70 (ou `-appTheme californiaSurf` em `-useMockData`).
+    var isCaliforniaSurfTheme: Bool {
+        snapshot?.isCaliforniaSurfTheme ?? false
+    }
+
     /// Tema visual ativo no Apple Watch (Clássico, 8-Bit, Pit Wall F1, Solarpunk Bio-Lab ou Art Déco 1920 Dress Watch 42mm).
     var activeVisualTheme: WatchVisualTheme {
         if isEightBitTheme { return .eightBit }
         if isPitWallTheme { return .pitWall }
         if isSolarpunkTheme { return .solarpunk }
         if isArtDecoTheme { return .artDeco }
+        if isCaliforniaSurfTheme { return .californiaSurf }
         return .classic
     }
 

@@ -96,6 +96,7 @@ struct BiologyView: View {
         case .pitWall: 0.16
         case .solarpunk: 0.18
         case .artDeco: 0.17
+        case .californiaSurf: 0.17
         }
         let midRadialOpacity: Double = switch theme.mode {
         case .light: 0.06
@@ -105,6 +106,7 @@ struct BiologyView: View {
         case .pitWall: 0.06
         case .solarpunk: 0.08
         case .artDeco: 0.075
+        case .californiaSurf: 0.075
         }
         let linearTopOpacity: Double = switch theme.mode {
         case .light: 0.10
@@ -114,6 +116,7 @@ struct BiologyView: View {
         case .pitWall: 0.10
         case .solarpunk: 0.12
         case .artDeco: 0.11
+        case .californiaSurf: 0.11
         }
 
         return ZStack(alignment: .top) {
@@ -214,7 +217,7 @@ struct BiologyView: View {
                     if theme.isEightBit {
                         PixelSpriteView(.iconDNA, size: 26)
                             .frame(width: 34, height: 34)
-                    } else if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
+                    } else if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
                         ThemedIcon(sfSymbol: "camera.macro", pixelAsset: .iconDNA, size: 26)
                             .frame(width: 34, height: 34)
                     } else {
@@ -275,6 +278,15 @@ struct BiologyView: View {
                             shadowColor: theme.cardShadow.color,
                             showTopDiamond: isOverview
                         )
+                    } else if theme.isCaliforniaSurf {
+                        CaliforniaSurfCardBackground(
+                            surface: isOverview ? theme.surfaceElevated : theme.surface,
+                            borderColor: isOverview ? theme.statusGood.opacity(0.80) : theme.border,
+                            tintOverlay: isOverview ? theme.statusGood.opacity(0.10) : nil,
+                            cornerRadius: 18,
+                            shadowColor: theme.cardShadow.color,
+                            showStripes: isOverview
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isOverview, accent: theme.statusGood))
@@ -295,7 +307,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else if !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco {
+                    } else if !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco && !theme.isCaliforniaSurf {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isOverview, accent: theme.statusGood),
@@ -319,7 +331,7 @@ struct BiologyView: View {
                     if theme.isEightBit {
                         PixelSpriteView(.iconHourglass, size: 26)
                             .frame(width: 34, height: 34)
-                    } else if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
+                    } else if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
                         ThemedIcon(sfSymbol: "speedometer", pixelAsset: .iconTimer, size: 26)
                             .frame(width: 34, height: 34)
                     } else {
@@ -386,6 +398,15 @@ struct BiologyView: View {
                             shadowColor: theme.cardShadow.color,
                             showTopDiamond: isBioAge
                         )
+                    } else if theme.isCaliforniaSurf {
+                        CaliforniaSurfCardBackground(
+                            surface: isBioAge ? theme.surfaceElevated : theme.surface,
+                            borderColor: isBioAge ? bioAccent.opacity(0.80) : theme.border,
+                            tintOverlay: isBioAge ? bioAccent.opacity(0.10) : nil,
+                            cornerRadius: 18,
+                            shadowColor: theme.cardShadow.color,
+                            showStripes: isBioAge
+                        )
                     } else {
                         selectorShape
                             .fill(selectorCapsuleFill(isSelected: isBioAge, accent: bioAccent))
@@ -406,7 +427,7 @@ struct BiologyView: View {
                         Rectangle()
                             .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
                             .allowsHitTesting(false)
-                    } else if !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco {
+                    } else if !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco && !theme.isCaliforniaSurf {
                         selectorShape
                             .strokeBorder(
                                 specularBorderGradient(isSelected: isBioAge, accent: bioAccent),
@@ -435,7 +456,7 @@ struct BiologyView: View {
             let top = isSelected ? theme.surfaceElevated.opacity(0.92) : theme.surface.opacity(0.55)
             let bottom = isSelected ? theme.surface.opacity(0.88) : theme.surface.opacity(0.36)
             return LinearGradient(colors: [top, bottom], startPoint: .topLeading, endPoint: .bottomTrailing)
-        case .eightBit, .pitWall, .solarpunk, .artDeco:
+        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf:
             let fill = isSelected ? theme.surfaceElevated : theme.surface
             return LinearGradient(colors: [fill, fill], startPoint: .topLeading, endPoint: .bottomTrailing)
         }
@@ -870,6 +891,14 @@ struct BiologyView: View {
                                 height: 5.5,
                                 targetFraction: 0.62
                             )
+                        } else if theme.isCaliforniaSurf {
+                            CaliforniaSurfStripedProgressBarView(
+                                progress: progress,
+                                tint: tint,
+                                endTint: theme.californiaSurfMustard,
+                                height: 5.5,
+                                targetFraction: 0.62
+                            )
                         } else {
                             GeometryReader { geo in
                                 let width = geo.size.width
@@ -1068,8 +1097,8 @@ struct BiologyView: View {
 
             Chart {
                 RuleMark(y: .value("Idade Atual", result.chronologicalAgeYears))
-                    .lineStyle(StrokeStyle(lineWidth: (theme.isSolarpunk || theme.isArtDeco) ? 1.2 : 1, dash: (theme.isSolarpunk || theme.isArtDeco) ? [3, 3] : [4, 4]))
-                    .foregroundStyle(theme.isArtDeco ? theme.artDecoGold.opacity(0.80) : (theme.isSolarpunk ? theme.solarpunkBrass.opacity(0.75) : theme.textSecondary.opacity(0.45)))
+                    .lineStyle(StrokeStyle(lineWidth: (theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 1.2 : 1, dash: (theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? [3, 3] : [4, 4]))
+                    .foregroundStyle(theme.isArtDeco ? theme.artDecoGold.opacity(0.80) : (theme.isSolarpunk ? theme.solarpunkBrass.opacity(0.75) : (theme.isCaliforniaSurf ? theme.californiaSurfMustard.opacity(0.80) : theme.textSecondary.opacity(0.45))))
 
                 if theme.isSolarpunk {
                     RuleMark(y: .value("BaseLatão", minAge))
@@ -1079,6 +1108,10 @@ struct BiologyView: View {
                     RuleMark(y: .value("BaseOuro", minAge))
                         .lineStyle(StrokeStyle(lineWidth: 1.15))
                         .foregroundStyle(theme.artDecoGold.opacity(0.78))
+                } else if theme.isCaliforniaSurf {
+                    RuleMark(y: .value("BaseMostarda", minAge))
+                        .lineStyle(StrokeStyle(lineWidth: 1.15))
+                        .foregroundStyle(theme.californiaSurfMustard.opacity(0.72))
                 }
 
                 ForEach(points) { point in
@@ -1155,6 +1188,15 @@ struct BiologyView: View {
                                     ArtDecoDiamondShape()
                                         .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.2)
                                 )
+                        }
+                    } else if theme.isCaliforniaSurf {
+                        PointMark(
+                            x: .value("Período", point.label),
+                            y: .value("Idade Biológica", point.biologicalAge)
+                        )
+                        .symbol {
+                            let isLast = point.id == points.last?.id
+                            CaliforniaSurfSunMarker(size: isLast ? 16 : 11, core: isLast ? accent : nil)
                         }
                     } else {
                         PointMark(
@@ -1480,7 +1522,7 @@ struct BiologyView: View {
             return theme.surface.opacity(0.92)
         case .megaDark:
             return theme.surface.opacity(0.94)
-        case .eightBit, .pitWall, .solarpunk, .artDeco:
+        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf:
             return theme.surface
         }
     }
@@ -1717,6 +1759,14 @@ private struct BiologicalAgeHeroArcView: View {
                 arcDiameter: 246
             )
             .padding(.top, 6)
+        } else if theme.isCaliforniaSurf {
+            CaliforniaSurfSolarHorizonArcView(
+                deltaYears: deltaYears,
+                formattedDelta: formattedDelta,
+                subtitleUppercase: subtitleUppercase,
+                arcDiameter: 244
+            )
+            .padding(.top, 6)
         } else {
             classicBody
         }
@@ -1918,6 +1968,11 @@ private struct PaceOfAgingSpeedometerCard: View {
                     normalizedPace: normalizedPace,
                     paceColor: paceColor
                 )
+            } else if theme.isCaliforniaSurf {
+                CaliforniaSurfSunPaceBarView(
+                    normalizedPace: normalizedPace,
+                    paceColor: paceColor
+                )
             } else {
                 GeometryReader { geo in
                     let width = geo.size.width
@@ -2015,7 +2070,7 @@ private struct BiologySurfaceCardModifier: ViewModifier {
     let borderWidth: CGFloat
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
             content.pixelCardStyle(
                 horizontalPadding: horizontalPadding,
                 verticalPadding: verticalPadding,

@@ -9,7 +9,7 @@ final class SolarpunkThemeTests: XCTestCase {
     // MARK: - 1. Os 6 Temas, Parsing & Paleta Solarpunk Bio-Lab
 
     func testSolarpunkThemeModeParsingAndPaletteAnchors() throws {
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco])
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
         XCTAssertEqual(AppThemeMode.solarpunk.title, "Solarpunk")
         XCTAssertEqual(AppThemeMode.solarpunk.preferredColorScheme, .dark)
         XCTAssertTrue(AppThemeMode.solarpunk.isDark)

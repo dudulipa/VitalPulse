@@ -95,7 +95,7 @@ struct ProfileSheetView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    // MARK: - 0. Aparência — Galeria de 7 Temas (Clássicos + Signature Skins)
+    // MARK: - 0. Aparência — Galeria de 8 Temas (Clássicos + Signature Skins)
 
     private var appearanceCard: some View {
         let classicColumns = dynamicTypeSize.isAccessibilitySize
@@ -129,7 +129,7 @@ struct ProfileSheetView: View {
                     .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
             }
 
-            Text("Escolha entre os 3 temas Clássicos ou as 4 Signature Skins completas com personagens, cenários e Watch 42mm. A troca é imediata em todo o app.")
+            Text("Escolha entre os \(AppThemeMode.classicModes.count) temas Clássicos ou as \(AppThemeMode.signatureModes.count) Signature Skins completas com personagens, cenários e Watch 42mm. A troca é imediata em todo o app.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -145,7 +145,7 @@ struct ProfileSheetView: View {
                 }
             }
 
-            // Seção 2: Signature Skins (4 temas em grade 2×2 simétrica)
+            // Seção 2: Signature Skins (grade de 2 colunas)
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 themeSectionHeader(title: "SIGNATURE SKINS", count: AppThemeMode.signatureModes.count)
 

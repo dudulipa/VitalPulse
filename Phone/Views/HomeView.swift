@@ -325,6 +325,16 @@ struct HomeView: View {
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
+                    } else if theme.isCaliforniaSurf {
+                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            CaliforniaSurfBadge(text: "SURF REPORT • INSIGHT")
+                            Text(insight.title)
+                                .vitalFont(.cardTitle)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -578,7 +588,7 @@ struct HomeView: View {
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 8 : 0) {
+            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 8 : 0) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
                         if theme.isEightBit {
@@ -640,6 +650,31 @@ struct HomeView: View {
                                 )
                                 .rotationEffect(.degrees(-90))
                                 .padding(1.5)
+                        } else if theme.isCaliforniaSurf {
+                            // Ícone emoldurado em anel dourado/turquesa
+                            Circle()
+                                .fill(theme.surfaceElevated)
+                                .overlay(
+                                    Circle()
+                                        .strokeBorder(theme.californiaSurfMustard.opacity(0.75), lineWidth: 1.1)
+                                )
+                                .overlay(
+                                    Circle()
+                                        .inset(by: 2.5)
+                                        .strokeBorder(theme.californiaSurfTurquoise.opacity(0.40), lineWidth: 0.7)
+                                )
+                            Circle()
+                                .trim(from: 0, to: clamped)
+                                .stroke(
+                                    LinearGradient(
+                                        colors: [theme.californiaSurfTurquoise, theme.californiaSurfMustard],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    style: StrokeStyle(lineWidth: 2.6, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .padding(1.5)
                         } else {
                             Circle()
                                 .stroke(theme.ringTrack, lineWidth: 3.5)
@@ -660,7 +695,7 @@ struct HomeView: View {
                         ThemedIcon(
                             sfSymbol: item.icon,
                             pixelAsset: item.pixelAsset,
-                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 21 : 16,
+                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 21 : 16,
                             sfSize: 11,
                             weight: .bold
                         )
@@ -725,6 +760,13 @@ struct HomeView: View {
                         progress: clamped,
                         tint: theme.artDecoEmerald,
                         endTint: theme.artDecoGold,
+                        height: 4.5
+                    )
+                } else if theme.isCaliforniaSurf {
+                    CaliforniaSurfStripedProgressBarView(
+                        progress: clamped,
+                        tint: theme.californiaSurfPalm,
+                        endTint: theme.californiaSurfTurquoise,
                         height: 4.5
                     )
                 }
@@ -1017,6 +1059,12 @@ struct HomeHeroRingTile: View {
                         )
                     } else if theme.isArtDeco {
                         ArtDecoSunburstRingView(
+                            progress: valuePercent != nil ? progress : nil,
+                            gradientColors: gradientColors,
+                            displayValue: displayValue
+                        )
+                    } else if theme.isCaliforniaSurf {
+                        CaliforniaSurfTubeRingView(
                             progress: valuePercent != nil ? progress : nil,
                             gradientColors: gradientColors,
                             displayValue: displayValue
@@ -1484,6 +1532,11 @@ struct VerticalRangeIndicatorView: View {
             )
         } else if theme.isArtDeco {
             ArtDecoBrassElevatorIndicatorView(
+                normalizedPosition: normalizedPosition,
+                tint: tint
+            )
+        } else if theme.isCaliforniaSurf {
+            CaliforniaSurfTideGaugeView(
                 normalizedPosition: normalizedPosition,
                 tint: tint
             )

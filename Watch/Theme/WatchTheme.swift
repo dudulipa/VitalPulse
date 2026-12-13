@@ -76,6 +76,17 @@ enum WatchTheme {
         static let artDecoAmber: UInt32 = 0xF59E0B
         static let artDecoCrimson: UInt32 = 0xD64550
         static let artDecoIvory: UInt32 = 0xF5EFE0
+
+        // Tema Califórnia Surf 70 (Modo Sunset Surf — 42mm)
+        static let californiaSurfBackground: UInt32 = 0x0E0B16
+        static let californiaSurfSurface: UInt32 = 0x1C1628
+        static let californiaSurfSurfaceElevated: UInt32 = 0x2B233D
+        static let californiaSurfOrange: UInt32 = 0xFF6B35
+        static let californiaSurfMustard: UInt32 = 0xF7B538
+        static let californiaSurfTurquoise: UInt32 = 0x2EC4B6
+        static let californiaSurfPalm: UInt32 = 0x34D399
+        static let californiaSurfCoral: UInt32 = 0xFF5A36
+        static let californiaSurfCream: UInt32 = 0xFAF3E6
     }
 
     // Cores do tema 8-Bit no Watch
@@ -117,6 +128,17 @@ enum WatchTheme {
     static let artDecoCrimson = Color(hex: Hex.artDecoCrimson)
     static let artDecoIvory = Color(hex: Hex.artDecoIvory)
 
+    // Cores do tema Califórnia Surf 70 (Modo Pôr do Sol Califórnia — 42mm) no Watch
+    static let californiaSurfBackground = Color(hex: Hex.californiaSurfBackground)
+    static let californiaSurfSurface = Color(hex: Hex.californiaSurfSurface)
+    static let californiaSurfSurfaceElevated = Color(hex: Hex.californiaSurfSurfaceElevated)
+    static let californiaSurfOrange = Color(hex: Hex.californiaSurfOrange)
+    static let californiaSurfMustard = Color(hex: Hex.californiaSurfMustard)
+    static let californiaSurfTurquoise = Color(hex: Hex.californiaSurfTurquoise)
+    static let californiaSurfPalm = Color(hex: Hex.californiaSurfPalm)
+    static let californiaSurfCoral = Color(hex: Hex.californiaSurfCoral)
+    static let californiaSurfCream = Color(hex: Hex.californiaSurfCream)
+
     /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
     static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
         .custom("Silkscreen-Regular", size: size, relativeTo: textStyle)
@@ -154,6 +176,12 @@ enum WatchTheme {
             case 70...: return artDecoEmerald
             case 40..<70: return artDecoAmber
             default: return artDecoCrimson
+            }
+        case .californiaSurf:
+            switch level {
+            case 70...: return californiaSurfPalm
+            case 40..<70: return californiaSurfMustard
+            default: return californiaSurfCoral
             }
         }
     }
@@ -408,6 +436,7 @@ enum WatchVisualTheme: String, Sendable {
     case pitWall
     case solarpunk
     case artDeco
+    case californiaSurf
 }
 
 private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
@@ -510,6 +539,20 @@ struct WatchAmbientBackground: View {
                         .init(color: WatchTheme.artDecoGold.opacity(0.14), location: 0.0),
                         .init(color: WatchTheme.artDecoEmerald.opacity(0.05), location: 0.36),
                         .init(color: WatchTheme.artDecoBackground, location: 0.72)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
+        } else if visualTheme == .californiaSurf {
+            ZStack {
+                WatchTheme.californiaSurfBackground
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchTheme.californiaSurfOrange.opacity(0.22), location: 0.0),
+                        .init(color: WatchTheme.californiaSurfMustard.opacity(0.07), location: 0.34),
+                        .init(color: WatchTheme.californiaSurfBackground, location: 0.72)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -619,6 +662,24 @@ struct WatchGlassSurface: ViewModifier {
                 }
                 .overlay {
                     inner.strokeBorder(WatchTheme.artDecoGold.opacity(0.28), lineWidth: 0.6)
+                }
+        } else if visualTheme == .californiaSurf {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            let border = isSelected ? (tint ?? WatchTheme.californiaSurfOrange) : WatchTheme.californiaSurfOrange.opacity(0.60)
+            content
+                .background {
+                    ZStack {
+                        shape.fill(WatchTheme.californiaSurfSurface)
+                        if let tint {
+                            shape.fill(tint.opacity(isSelected ? 0.18 : 0.07))
+                        }
+                    }
+                }
+                .overlay {
+                    ZStack {
+                        shape.strokeBorder(border, lineWidth: 1.2)
+                        shape.inset(by: 2.4).strokeBorder(WatchTheme.californiaSurfTurquoise.opacity(0.30), lineWidth: 0.7)
+                    }
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -1152,6 +1213,88 @@ struct WatchArtDecoMiniRingView: View {
                 diamond.addLine(to: CGPoint(x: tip.x - d, y: tip.y))
                 diamond.closeSubpath()
                 context.fill(diamond, with: .color(WatchTheme.artDecoGoldHighlight))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Arco 270° da Bateria Corporal no Modo Sunset Surf (42mm): crista de onda turquesa por fora,
+/// filete interno em degradê pôr do sol, arco vibrante e sol dourado na ponta.
+struct WatchCaliforniaSurfWaveArcView: View {
+    let progress: Double
+    let activeColor: Color
+    var thickness: CGFloat = 10.0
+
+    var body: some View {
+        let clamped = min(max(progress, 0.0), 1.0)
+        Canvas(rendersAsynchronously: false) { context, size in
+            let side = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let trackR = side / 2 - thickness * 0.85
+            let innerR = max(6, trackR - thickness * 0.85)
+            let crestR = min(side / 2 - 2.0, trackR + thickness * 0.70)
+            let startDeg = 135.0
+            let sweepDeg = 270.0
+
+            // Crista ondulada (onda tubular) acompanhando o arco por fora
+            var crest = Path()
+            let steps = 90
+            for idx in 0...steps {
+                let deg = startDeg + sweepDeg * Double(idx) / Double(steps)
+                let rad = deg * .pi / 180.0
+                let r = crestR + CGFloat(sin(Double(idx) / Double(steps) * 18.0 * .pi)) * 1.3
+                let point = CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
+                if idx == 0 { crest.move(to: point) } else { crest.addLine(to: point) }
+            }
+            context.stroke(crest, with: .color(WatchTheme.californiaSurfTurquoise.opacity(0.45)), lineWidth: 0.9)
+
+            // Filete interno em degradê pôr do sol
+            var inner = Path()
+            inner.addArc(center: center, radius: innerR, startAngle: .degrees(startDeg), endAngle: .degrees(startDeg + sweepDeg), clockwise: false)
+            context.stroke(
+                inner,
+                with: .conicGradient(
+                    Gradient(colors: [WatchTheme.californiaSurfTurquoise, WatchTheme.californiaSurfMustard, WatchTheme.californiaSurfOrange, WatchTheme.californiaSurfCoral]),
+                    center: center,
+                    angle: .degrees(startDeg)
+                ),
+                lineWidth: 1.0
+            )
+
+            var track = Path()
+            track.addArc(center: center, radius: trackR, startAngle: .degrees(startDeg), endAngle: .degrees(startDeg + sweepDeg), clockwise: false)
+            context.stroke(track, with: .color(WatchTheme.californiaSurfSurfaceElevated), style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .round))
+
+            if clamped > 0 {
+                let endDeg = startDeg + sweepDeg * clamped
+                var active = Path()
+                active.addArc(center: center, radius: trackR, startAngle: .degrees(startDeg), endAngle: .degrees(endDeg), clockwise: false)
+                context.stroke(active, with: .color(activeColor.opacity(0.24)), style: StrokeStyle(lineWidth: thickness * 1.08, lineCap: .round))
+                context.stroke(
+                    active,
+                    with: .conicGradient(
+                        Gradient(colors: [WatchTheme.californiaSurfTurquoise, activeColor, WatchTheme.californiaSurfMustard]),
+                        center: center,
+                        angle: .degrees(startDeg)
+                    ),
+                    style: StrokeStyle(lineWidth: thickness * 0.72, lineCap: .round)
+                )
+
+                // Sol dourado na ponta do valor atual
+                let rad = endDeg * .pi / 180.0
+                let tip = CGPoint(x: center.x + cos(rad) * trackR, y: center.y + sin(rad) * trackR)
+                let r: CGFloat = 3.6
+                for idx in 0..<8 {
+                    let a = Double(idx) / 8.0 * 2.0 * .pi
+                    var ray = Path()
+                    ray.move(to: CGPoint(x: tip.x + cos(a) * r * 1.4, y: tip.y + sin(a) * r * 1.4))
+                    ray.addLine(to: CGPoint(x: tip.x + cos(a) * r * 1.9, y: tip.y + sin(a) * r * 1.9))
+                    context.stroke(ray, with: .color(WatchTheme.californiaSurfMustard), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+                }
+                let disc = Path(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: r * 2, height: r * 2))
+                context.fill(disc, with: .color(WatchTheme.californiaSurfMustard))
+                context.stroke(disc, with: .color(WatchTheme.californiaSurfBackground), lineWidth: 1.0)
             }
         }
         .accessibilityHidden(true)

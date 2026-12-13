@@ -123,7 +123,7 @@ struct StressHeroStageView: View {
                         if let classification {
                             StressPixelCharacterView(
                                 mood: classification.mood,
-                                size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 148 : 128
+                                size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 148 : 128
                             )
                                 .id(classification.mood)
                                 .transition(
@@ -135,19 +135,19 @@ struct StressHeroStageView: View {
                                         )
                                 )
                         } else {
-                            StressPixelCharacterView(mood: .normal, size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 132 : 116)
+                            StressPixelCharacterView(mood: .normal, size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 132 : 116)
                                 .opacity(0.45)
                         }
                     }
                     .offset(y: isFloatingUp ? -3 : 3)
                     .shadow(
-                        color: accentColor.opacity(theme.mode == .light ? 0.22 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 0.34 : 0.42)),
+                        color: accentColor.opacity(theme.mode == .light ? 0.22 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.34 : 0.42)),
                         radius: theme.mode == .light ? 12 : 18,
                         x: 0,
                         y: 6
                     )
                 }
-                .frame(height: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 182 : 168)
+                .frame(height: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 182 : 168)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
@@ -195,6 +195,18 @@ struct StressHeroStageView: View {
                                 .id("label_\(classification.mood.rawValue)")
                                 .transition(.opacity)
                         }
+                    } else if theme.isCaliforniaSurf {
+                        VStack(spacing: 5) {
+                            CaliforniaSurfBadge(text: "SURF REPORT • ESTRESSE", accent: theme.californiaSurfMustard)
+                            Text(zoneLabel)
+                                .font(.system(size: 19, weight: .heavy, design: .rounded))
+                                .tracking(1.0)
+                                .foregroundStyle(accentColor)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.68)
+                                .id("label_\(classification.mood.rawValue)")
+                                .transition(.opacity)
+                        }
                     } else {
                         PixelLabel(
                             text: zoneLabel,
@@ -223,7 +235,7 @@ struct StressHeroStageView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 312)
                         .padding(.top, 2)
-                        .shadow(color: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? .clear : theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
+                        .shadow(color: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? .clear : theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
                 } else {
                     PixelLabel(
                         text: "SEM LEITURA",
@@ -270,7 +282,7 @@ struct StressHeroStageView: View {
         case .darkGray: theme.surfaceElevated.opacity(0.88)
         case .megaDark: theme.surfaceElevated.opacity(0.92)
         case .eightBit: theme.surfaceElevated
-        case .pitWall, .solarpunk, .artDeco: theme.surface.opacity(0.94)
+        case .pitWall, .solarpunk, .artDeco, .californiaSurf: theme.surface.opacity(0.94)
         }
 
         return HStack(spacing: Theme.Spacing.xs) {
@@ -331,6 +343,9 @@ struct StressHeroStageView: View {
             } else if theme.isArtDeco {
                 ArtDecoSteppedRectangle(step: 5)
                     .strokeBorder(theme.artDecoGold.opacity(0.78), lineWidth: 1.0)
+            } else if theme.isCaliforniaSurf {
+                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                    .strokeBorder(theme.californiaSurfOrange.opacity(0.65), lineWidth: 1.1)
             } else {
                 RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
                     .strokeBorder(
@@ -415,7 +430,7 @@ struct StressHeroStageView: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(width: scaledWidth, height: scaledHeight)
                 .blur(radius: resolver.stressBackgroundBlurRadius, opaque: true)
-                .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 0.88 : 0.76)
+                .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.88 : 0.76)
                 .offset(x: offsetX)
                 .frame(width: size.width, height: size.height)
                 .clipped()
@@ -475,6 +490,7 @@ struct StressHeroStageView: View {
         case .pitWall: return 0.30
         case .solarpunk: return 0.32
         case .artDeco: return 0.30
+        case .californiaSurf: return 0.30
         }
     }
 
@@ -487,6 +503,7 @@ struct StressHeroStageView: View {
         case .pitWall: return 0.12
         case .solarpunk: return 0.13
         case .artDeco: return 0.12
+        case .californiaSurf: return 0.12
         }
     }
 
@@ -499,6 +516,7 @@ struct StressHeroStageView: View {
         case .pitWall: return 0.36
         case .solarpunk: return 0.38
         case .artDeco: return 0.36
+        case .californiaSurf: return 0.36
         }
     }
 
@@ -511,6 +529,7 @@ struct StressHeroStageView: View {
         case .pitWall: return 0.14
         case .solarpunk: return 0.15
         case .artDeco: return 0.14
+        case .californiaSurf: return 0.14
         }
     }
 

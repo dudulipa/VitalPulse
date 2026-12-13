@@ -531,6 +531,13 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         return raw == "artdeco" || raw == "art_deco" || raw == "art-deco" || raw == "art deco" || raw == "art déco" || raw == "artdeco1920" || raw == "deco" || raw == "1920"
     }
 
+    var isCaliforniaSurfTheme: Bool {
+        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
+            return false
+        }
+        return raw == "californiasurf" || raw == "california_surf" || raw == "california-surf" || raw == "california surf" || raw == "surf"
+    }
+
     /// Atualiza apenas o estado resumido do check-in (Tags + Hooper) sem recalcular métricas.
     func applyingJournal(_ entry: DailyJournalEntry?) -> WatchSyncSnapshot {
         var copy = self

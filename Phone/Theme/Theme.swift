@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 7-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk / Art Déco 1920)
+// MARK: - 8-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk / Art Déco 1920 / Califórnia Surf 70)
 
 enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case light
@@ -11,6 +11,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case pitWall
     case solarpunk
     case artDeco
+    case californiaSurf
 
     var id: String { rawValue }
 
@@ -23,6 +24,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "Pit Wall F1"
         case .solarpunk: return "Solarpunk"
         case .artDeco: return "Art Déco 1920"
+        case .californiaSurf: return "Califórnia Surf 70"
         }
     }
 
@@ -35,6 +37,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "Telemetria F1"
         case .solarpunk: return "Estufa Bio-Lab"
         case .artDeco: return "Ouro & Obsidiana"
+        case .californiaSurf: return "Pôr do Sol Califórnia"
         }
     }
 
@@ -47,13 +50,14 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "flag.checkered"
         case .solarpunk: return "leaf.fill"
         case .artDeco: return "diamond.fill"
+        case .californiaSurf: return "sun.horizon.fill"
         }
     }
 
     var preferredColorScheme: ColorScheme {
         switch self {
         case .light: return .light
-        case .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco: return .dark
+        case .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf: return .dark
         }
     }
 
@@ -77,13 +81,17 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         self == .artDeco
     }
 
+    var isCaliforniaSurf: Bool {
+        self == .californiaSurf
+    }
+
     /// Agrupamento oficial da galeria de temas (Clássicos vs Signature Skins).
     static var classicModes: [AppThemeMode] {
         [.light, .darkGray, .megaDark]
     }
 
     static var signatureModes: [AppThemeMode] {
-        [.eightBit, .pitWall, .solarpunk, .artDeco]
+        [.eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -106,6 +114,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
             return .solarpunk
         case "artdeco", "art_deco", "art-deco", "art deco", "art déco", "artdeco1920", "art deco 1920", "art déco 1920", "deco", "gatsby", "1920":
             return .artDeco
+        case "californiasurf", "california_surf", "california-surf", "california surf", "california surf 70", "califórnia surf", "califórnia surf 70", "surf", "surf70", "california", "califórnia":
+            return .californiaSurf
         default:
             return nil
         }
@@ -299,6 +309,22 @@ struct ThemePalette: Equatable, Sendable {
     var isPitWall: Bool { mode == .pitWall }
     var isSolarpunk: Bool { mode == .solarpunk }
     var isArtDeco: Bool { mode == .artDeco }
+    var isCaliforniaSurf: Bool { mode == .californiaSurf }
+
+    /// Laranja pôr do sol do tema `.californiaSurf` (`#FF6B35`).
+    var californiaSurfOrange: Color { Self.hex(0xFF6B35) }
+
+    /// Mostarda 70s do tema `.californiaSurf` (`#F7B538`).
+    var californiaSurfMustard: Color { Self.hex(0xF7B538) }
+
+    /// Turquesa do mar do tema `.californiaSurf` (`#2EC4B6`).
+    var californiaSurfTurquoise: Color { Self.hex(0x2EC4B6) }
+
+    /// Coral de alerta do tema `.californiaSurf` (`#FF5A36`).
+    var californiaSurfCoral: Color { Self.hex(0xFF5A36) }
+
+    /// Verde palmeira (bateria, recuperação e metas) do tema `.californiaSurf` (`#34D399`).
+    var californiaSurfPalm: Color { Self.hex(0x34D399) }
 
     /// Ouro champanhe clássico do tema `.artDeco` (`#D4AF37`).
     var artDecoGold: Color { Self.hex(0xD4AF37) }
@@ -362,6 +388,7 @@ struct ThemePalette: Equatable, Sendable {
     /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`, orgânico `5` no `.solarpunk`, simétrico `1` no `.artDeco`).
     func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
         if isEightBit { return 0 }
+        if isCaliforniaSurf { return max(radius, 6) }
         if isPitWall { return 1.5 }
         if isArtDeco { return 1.0 }
         if isSolarpunk { return max(radius, 5) }
@@ -384,6 +411,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: return .pitWall
         case .solarpunk: return .solarpunk
         case .artDeco: return .artDeco
+        case .californiaSurf: return .californiaSurf
         }
     }
 
@@ -1479,6 +1507,162 @@ struct ThemePalette: Equatable, Sendable {
         )
     )
 
+    // MARK: - 8. Califórnia Surf 70 (Índigo Crepúsculo, Laranja Pôr do Sol, Mostarda, Turquesa & Creme)
+
+    static let californiaSurf = ThemePalette(
+        mode: .californiaSurf,
+        backgroundHex: 0x161221,
+        outerSectionHex: 0x1B1628,
+        surfaceHex: 0x211B2E,
+        surfaceElevatedHex: 0x2B233D,
+        background: hex(0x161221),
+        outerSectionSurface: hex(0x1B1628),
+        surface: hex(0x211B2E),
+        surfaceElevated: hex(0x2B233D),
+        textPrimary: hex(0xFAF3E6),
+        textSecondary: hex(0xC9B8A6),
+        border: hex(0xFF6B35, alpha: 0.42),
+        accent: hex(0xFF6B35),
+        accentSoft: hex(0xFF6B35, alpha: 0.16),
+        onAccent: hex(0x161221),
+        metricTime: hex(0xFF6B35),
+        metricDistance: hex(0x2EC4B6),
+        metricCalories: hex(0xF7B538),
+        metricHeartRate: hex(0xFF5A36),
+        metricHeroLime: hex(0x34D399),
+        onHeroLime: hex(0x161221),
+        metricSleep: hex(0x2EC4B6),
+        metricHRV: hex(0x2EC4B6),
+        metricResp: hex(0x2EC4B6),
+        metricTemp: hex(0xF7B538),
+        metricFatigue: hex(0xFF6B35),
+        sportStrength: hex(0xFF6B35),
+        sportYoga: hex(0x2EC4B6),
+        arcTrack: hex(0x342A4A),
+        batteryHigh: hex(0x34D399),
+        batteryHighStart: hex(0x1FA77A),
+        batteryHighEnd: hex(0x34D399),
+        batteryMedium: hex(0xF7B538),
+        batteryMediumStart: hex(0xF7B538),
+        batteryMediumEnd: hex(0xFF6B35),
+        batteryLow: hex(0xFF5A36),
+        batteryLowStart: hex(0xD9431F),
+        batteryLowEnd: hex(0xFF5A36),
+        arcThumbRing: hex(0xFF6B35),
+        stressCalm: hex(0x34D399),
+        stressModerate: hex(0xF7B538),
+        stressHigh: hex(0xFF5A36),
+        moodGreat: hex(0x34D399),
+        moodNormal: hex(0x2EC4B6),
+        moodPayAttention: hex(0xF7B538),
+        moodOverload: hex(0xFF5A36),
+        moodFeatureInk: hex(0x161221),
+        moodHeartHighlight: hex(0xFFD27A, alpha: 0.36),
+        moodGlassesGlint: hex(0xFAF3E6),
+        matrixLow: hex(0x34D399),
+        matrixNormal: hex(0x2EC4B6),
+        matrixHigh: hex(0xFF5A36),
+        matrixEmptyDot: hex(0xF7B538, alpha: 0.28),
+        matrixFutureRing: hex(0xF7B538, alpha: 0.44),
+        matrixConnectorLine: hex(0xF7B538, alpha: 0.14),
+        ringTrack: hex(0x30273F),
+        mockBadgeBackground: hex(0xF7B538, alpha: 0.16),
+        mockBadgeForeground: hex(0xFFD27A),
+        liveBadgeBackground: hex(0x34D399, alpha: 0.20),
+        liveBadgeForeground: hex(0x34D399),
+        errorSoft: hex(0xFF5A36, alpha: 0.18),
+        errorForeground: hex(0xFFA59B),
+        warningSoft: hex(0xF7B538, alpha: 0.18),
+        warningForeground: hex(0xFFD27A),
+        headerBackground: hex(0x161221, alpha: 0.92),
+        skeletonFill: hex(0x342A4A),
+        glassFallbackTint: hex(0x211B2E, alpha: 0.92),
+        glassSpecularTop: hex(0xF7B538, alpha: 0.50),
+        glassSpecularBottom: hex(0xF7B538, alpha: 0.14),
+        segmentedActivePillFill: hex(0xF7B538, alpha: 0.22),
+        heroFloatingButtonForeground: hex(0xFAF3E6),
+        heroFloatingButtonBorder: hex(0xF7B538, alpha: 0.65),
+        heroOverlaySecondaryText: hex(0xF2E2C4),
+        heroTopScrimColor: hex(0x161221, alpha: 0.56),
+        chartGridLine: hex(0xF7B538, alpha: 0.14),
+        chartAxisLabel: hex(0xC9B8A6),
+        chartSelectionLine: hex(0xFF6B35, alpha: 0.92),
+        chartNoDataFill: hex(0x372D4C, alpha: 0.35),
+        chartSleepBandFill: hex(0x1A9E93, alpha: 0.16),
+        chartWorkoutBandFill: hex(0xF7B538, alpha: 0.18),
+        timelineLine: hex(0x2EC4B6),
+        timelineAreaTop: hex(0x1A9E93, alpha: 0.34),
+        timelineAreaBottom: hex(0xF7B538, alpha: 0.03),
+        stressZoneCalmFill: hex(0x34D399, alpha: 0.09),
+        stressZoneModerateFill: hex(0xF7B538, alpha: 0.09),
+        stressZoneHighFill: hex(0xFF5A36, alpha: 0.10),
+        zone1: hex(0x2EC4B6),
+        zone2: hex(0x34D399),
+        zone3: hex(0xF7B538),
+        zone4: hex(0xFF6B35),
+        zone5: hex(0xFF5A36),
+        mapRouteStroke: hex(0xFF6B35),
+        mapStartPin: hex(0x34D399),
+        mapEndPin: hex(0xFF5A36),
+        hrCurveLine: hex(0xFF5A36),
+        hrCurveAreaTop: hex(0xFF5A36, alpha: 0.32),
+        hrCurveAreaBottom: hex(0xF7B538, alpha: 0.03),
+        historyReferenceBandFill: hex(0x34D399, alpha: 0.14),
+        historyGoalLine: hex(0xFF6B35, alpha: 0.88),
+        historyBarMuted: hex(0x3C3252, alpha: 0.55),
+        gaugeTrack: hex(0x120E1C),
+        gaugeTick: hex(0xF7B538, alpha: 0.68),
+        statusGood: hex(0x34D399),
+        statusLow: hex(0x2EC4B6),
+        statusHigh: hex(0xFF6B35),
+        statusAlert: hex(0xFF5A36),
+        statusNeutral: hex(0xC9B8A6),
+        chipInactiveBackground: hex(0x241D33),
+        chipInactiveBorder: hex(0xF7B538, alpha: 0.42),
+        modalCloseBackground: hex(0x2B233D),
+        noteFieldBackground: hex(0x211B2E),
+        badgeForeground: hex(0x161221),
+        strainStart: hex(0xF7B538),
+        strainEnd: hex(0xFF6B35),
+        batteryRingStart: hex(0x1FA77A),
+        batteryRingEnd: hex(0x34D399),
+        sleepRingStart: hex(0x1A9E93),
+        sleepRingEnd: hex(0x2EC4B6),
+        statusActiveMint: hex(0x34D399),
+        statusSickAmber: hex(0xF7B538),
+        statusInjuredCoral: hex(0xFF5A36),
+        statusBreakBlue: hex(0x2EC4B6),
+        chartNapBandFill: hex(0x1A9E93, alpha: 0.16),
+        chartSleepBar: hex(0x2EC4B6),
+        chartWorkoutBar: hex(0xF7B538),
+        chartNapBar: hex(0x1A9E93),
+        chargeStripActive: hex(0x34D399),
+        chargeStripTrack: hex(0x342A4A),
+        chartCurveLime: hex(0x34D399),
+        chartCurveAmber: hex(0xFF6B35),
+        chatAmbientTop: hex(0xF7B538, alpha: 0.20),
+        chatAmbientMid: hex(0x1A9E93, alpha: 0.10),
+        chatComposerStripBg: hex(0x1E1829),
+        chatAccent: hex(0xFF6B35),
+        chatOrbCore: hex(0xFFD27A),
+        chatOrbHalo: hex(0xF7B538, alpha: 0.44),
+        biologyYoungStart: hex(0x2EC4B6),
+        biologyYoungEnd: hex(0xF7B538),
+        biologyAlignedStart: hex(0x1A9E93),
+        biologyAlignedEnd: hex(0xF7B538),
+        biologyOlderStart: hex(0xFF6B35),
+        biologyOlderEnd: hex(0xFF5A36),
+        rangeIndicatorTrack: hex(0x110D1B),
+        rangeIndicatorTick: hex(0xF7B538, alpha: 0.72),
+        rangeIndicatorDotCenter: hex(0xFFD27A),
+        cardShadow: ShadowStyle(
+            color: hex(0x08060E, alpha: 0.54),
+            radius: 12,
+            x: 0,
+            y: 5
+        )
+    )
+
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
@@ -1538,6 +1722,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.14
         case .solarpunk: 0.16
         case .artDeco: 0.15
+        case .californiaSurf: 0.15
         }
         let midOpacity: Double = switch mode {
         case .light: 0.04
@@ -1547,6 +1732,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.05
         case .solarpunk: 0.06
         case .artDeco: 0.055
+        case .californiaSurf: 0.055
         }
         return RadialGradient(
             stops: [
@@ -1569,6 +1755,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.28
         case .solarpunk: 0.28
         case .artDeco: 0.26
+        case .californiaSurf: 0.26
         }
         let midOpacity: Double = switch mode {
         case .light: 0.09
@@ -1578,6 +1765,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.11
         case .solarpunk: 0.12
         case .artDeco: 0.11
+        case .californiaSurf: 0.11
         }
         return RadialGradient(
             stops: [
@@ -1725,6 +1913,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.12
         case .solarpunk: 0.11
         case .artDeco: 0.10
+        case .californiaSurf: 0.10
         }
         let midAlpha: Double = switch mode {
         case .light: 0.015
@@ -1734,6 +1923,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.04
         case .solarpunk: 0.035
         case .artDeco: 0.03
+        case .californiaSurf: 0.03
         }
         return LinearGradient(
             stops: [
@@ -1762,6 +1952,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.55
         case .solarpunk: 0.55
         case .artDeco: 0.68
+        case .californiaSurf: 0.68
         }
         return LinearGradient(
             stops: [
@@ -1791,6 +1982,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.10
         case .solarpunk: 0.10
         case .artDeco: 0.09
+        case .californiaSurf: 0.09
         }
         return LinearGradient(
             stops: [
@@ -1818,6 +2010,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.45
         case .solarpunk: 0.48
         case .artDeco: 0.62
+        case .californiaSurf: 0.62
         }
         return LinearGradient(
             stops: [
@@ -1919,6 +2112,12 @@ struct ThemePalette: Equatable, Sendable {
                     .init(color: artDecoEmerald, location: 0.52),
                     .init(color: artDecoGold, location: 1.0)
                 ]
+            case .californiaSurf:
+                stops = [
+                    .init(color: californiaSurfTurquoise, location: 0.0),
+                    .init(color: californiaSurfMustard, location: 0.55),
+                    .init(color: californiaSurfOrange, location: 1.0)
+                ]
             }
         } else if deltaYears > 0.25 {
             stops = [
@@ -1954,6 +2153,9 @@ struct ThemePalette: Equatable, Sendable {
             }
             if mode == .artDeco {
                 return LinearGradient(colors: [artDecoIvory, artDecoGold], startPoint: .top, endPoint: .bottom)
+            }
+            if mode == .californiaSurf {
+                return LinearGradient(colors: [californiaSurfMustard, californiaSurfTurquoise], startPoint: .top, endPoint: .bottom)
             }
             let topColor = mode == .light
                 ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
@@ -2073,12 +2275,14 @@ enum Theme {
             let isPitWall = (mode == .pitWall)
             let isSolarpunk = (mode == .solarpunk)
             let isArtDeco = (mode == .artDeco)
+            let isCaliforniaSurf = (mode == .californiaSurf)
             switch role {
             case .screenTitle:
                 if isPixel { return PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(.largeTitle, design: .default, weight: .heavy) }
                 if isSolarpunk { return Font.system(.largeTitle, design: .serif, weight: .bold) }
                 if isArtDeco { return Font.system(.largeTitle, design: .serif).weight(.semibold) }
+                if isCaliforniaSurf { return Font.system(.largeTitle, design: .rounded, weight: .bold) }
                 return largeTitle
             case .screenGreeting:
                 if isPixel { return PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle) }
@@ -2091,6 +2295,7 @@ enum Theme {
                 if isPitWall { return Font.system(.title3, design: .monospaced, weight: .bold) }
                 if isSolarpunk { return Font.system(.title2, design: .serif, weight: .bold) }
                 if isArtDeco { return Font.system(.title2, design: .serif).weight(.semibold) }
+                if isCaliforniaSurf { return Font.system(.title2, design: .rounded, weight: .bold) }
                 return title
             case .sectionHeader:
                 if isPixel { return PixelFont.font(size: 14, bold: false, relativeTo: .headline) }
@@ -2114,11 +2319,13 @@ enum Theme {
                 if isPixel { return PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(size: 54, weight: .bold, design: .monospaced) }
                 if isArtDeco { return Font.system(size: 54, weight: .bold, design: .serif) }
+                if isCaliforniaSurf { return Font.system(size: 58, weight: .bold, design: .rounded).monospacedDigit() }
                 return Font.system(size: 58, weight: .heavy, design: .rounded)
             case .metricHero:
                 if isPixel { return PixelFont.font(size: 24, bold: false, relativeTo: .title) }
                 if isPitWall { return Font.system(size: 27, weight: .bold, design: .monospaced) }
                 if isArtDeco { return Font.system(size: 28, weight: .semibold, design: .serif) }
+                if isCaliforniaSurf { return Font.system(size: 28, weight: .bold, design: .rounded).monospacedDigit() }
                 return Font.system(size: 28, weight: .bold, design: .rounded)
             case .metricValue:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
@@ -2454,6 +2661,19 @@ struct PixelCardModifier: ViewModifier {
                         diamondColor: tintBorder ?? theme.artDecoGold
                     )
                 }
+        } else if theme.isCaliforniaSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    CaliforniaSurfCardBackground(
+                        surface: surface,
+                        borderColor: tintBorder ?? theme.border,
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2499,6 +2719,8 @@ struct VitalScreenBackground: View {
                 SolarpunkConservatoryBackground()
             } else if theme.isArtDeco {
                 ArtDecoPatternBackground()
+            } else if theme.isCaliforniaSurf {
+                CaliforniaSurfSunsetBackground()
             }
         }
     }
@@ -2631,6 +2853,20 @@ private struct VitalTintedCardModifier: ViewModifier {
                         diamondColor: tint.opacity(0.90)
                     )
                 }
+        } else if theme.isCaliforniaSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    CaliforniaSurfCardBackground(
+                        surface: theme.surface,
+                        borderColor: tint.opacity(0.55),
+                        tintOverlay: tint.opacity(0.10),
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2736,6 +2972,20 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                         shadowColor: shadow.color,
                         showTopDiamond: true,
                         diamondColor: theme.artDecoGold
+                    )
+                }
+        } else if theme.isCaliforniaSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    CaliforniaSurfCardBackground(
+                        surface: theme.surface,
+                        borderColor: theme.border,
+                        tintOverlay: tint.opacity(0.08),
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
                     )
                 }
         } else {
