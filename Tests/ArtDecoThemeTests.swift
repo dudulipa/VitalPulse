@@ -96,7 +96,7 @@ final class ArtDecoThemeTests: XCTestCase {
         // Activity Coach & Clube Atlético 1920
         XCTAssertEqual(artDeco.activityCoachAsset, "ad_activity_coach")
         XCTAssertEqual(artDeco.activityBackgroundAsset, "ad_activity_bg")
-        XCTAssertEqual(artDeco.stressBackgroundBlurRadius, 3.8, accuracy: 0.01)
+        XCTAssertEqual(artDeco.stressBackgroundBlurRadius, 1.1, accuracy: 0.01)
 
         // Scrim calibrado por cenário
         for zone in StressZone.allCases {

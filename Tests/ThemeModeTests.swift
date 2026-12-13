@@ -172,4 +172,15 @@ final class ThemeModeTests: XCTestCase {
         let b = Double(hex & 0xFF) / 255.0
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
+
+    // MARK: - Desfoque dos cenários de fundo (Stress & Activity)
+
+    func testStageBackgroundBlurIsOnePointOneAcrossAllThemes() {
+        XCTAssertEqual(AppThemeMode.allCases.count, 7)
+        for mode in AppThemeMode.allCases {
+            let resolver = ThemeAssetResolver(mode: mode)
+            XCTAssertEqual(resolver.stressBackgroundBlurRadius, 1.1, accuracy: 0.001, "\(mode)")
+            XCTAssertEqual(resolver.activityBackgroundBlurRadius, 1.1, accuracy: 0.001, "\(mode)")
+        }
+    }
 }

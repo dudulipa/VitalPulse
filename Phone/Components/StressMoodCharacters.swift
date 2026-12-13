@@ -355,8 +355,6 @@ struct StressHeroStageView: View {
 
     /// Proporção dos cenários `stress_bg_*` (1200x675).
     private static let backdropAspect: CGFloat = 1200.0 / 675.0
-    /// Desfoque leve: mantém o cenário reconhecível sem competir com o pixel art.
-    static let backdropBlurRadius: CGFloat = 1.2
 
     /// Ponto focal horizontal de cada cena (fração da largura da imagem).
     private func backdropFocusX(for mood: StressMoodLevel) -> CGFloat {

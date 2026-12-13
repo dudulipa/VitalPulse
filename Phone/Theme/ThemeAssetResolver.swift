@@ -465,13 +465,10 @@ struct ThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    /// Raio de blur do cenário de Stress (`3.8pt` nos temas ilustrados `pitWall` e `solarpunk`).
-    var stressBackgroundBlurRadius: CGFloat {
-        switch mode {
-        case .pitWall, .solarpunk, .artDeco: return 3.8
-        case .light, .darkGray, .megaDark, .eightBit: return 1.2
-        }
-    }
+    /// Raio de blur dos cenários de fundo (Stress e Activity), igual em todos os temas.
+    static let stageBackgroundBlurRadius: CGFloat = 1.1
+
+    var stressBackgroundBlurRadius: CGFloat { Self.stageBackgroundBlurRadius }
 
     // MARK: - Activity Coach (Personagem & Cenário)
 
@@ -493,12 +490,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    var activityBackgroundBlurRadius: CGFloat {
-        switch mode {
-        case .pitWall, .solarpunk, .artDeco: return 3.2
-        case .light, .darkGray, .megaDark, .eightBit: return 1.7
-        }
-    }
+    var activityBackgroundBlurRadius: CGFloat { Self.stageBackgroundBlurRadius }
 
     // MARK: - Ícones UI
 

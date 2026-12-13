@@ -425,32 +425,32 @@ jobs:
             echo "=== Tema 8-Bit (Parte 2: Fix Sombras/Silkscreen-Regular + Blocos HP + Gráficos .stepCenter) ==="
             capture_phone "screenshots/iphone_home_8bit_hp.png" "home" "eightBit"
             capture_phone "screenshots/iphone_biology_8bit_hp.png" "biology" "eightBit" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_8bit_hp.png" "stress" "eightBit"
-            capture_phone "screenshots/iphone_activity_8bit_hp.png" "activity" "eightBit"
+            capture_phone "screenshots/iphone_stress_8bit_blur11.png" "stress" "eightBit"
+            capture_phone "screenshots/iphone_activity_8bit_blur11.png" "activity" "eightBit"
             capture_phone "screenshots/iphone_battery_detail_8bit.png" "home" "eightBit" -openBatteryDetail
 
             echo "=== Tema Pit Wall F1 (Etapa 1: Telemetria F1 + Personagens Stress/Activity + HUD) ==="
             capture_phone "screenshots/iphone_home_pitwall.png" "home" "pitWall"
             capture_phone "screenshots/iphone_biology_pitwall.png" "biology" "pitWall" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_pitwall.png" "stress" "pitWall"
-            capture_phone "screenshots/iphone_activity_pitwall.png" "activity" "pitWall"
+            capture_phone "screenshots/iphone_stress_pitwall_blur11.png" "stress" "pitWall"
+            capture_phone "screenshots/iphone_activity_pitwall_blur11.png" "activity" "pitWall"
             capture_phone "screenshots/iphone_battery_detail_pitwall.png" "home" "pitWall" -openBatteryDetail
 
             echo "=== Tema Solarpunk Bio-Lab (Etapa 2: Espíritos Botânicos, Provetas 2x3, Estufa & Watch 42mm) ==="
             capture_phone "screenshots/iphone_home_solarpunk.png" "home" "solarpunk"
             capture_phone "screenshots/iphone_home_monitor_solarpunk.png" "home" "solarpunk" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_solarpunk.png" "biology" "solarpunk" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_solarpunk.png" "stress" "solarpunk"
+            capture_phone "screenshots/iphone_stress_solarpunk_blur11.png" "stress" "solarpunk"
             capture_phone "screenshots/iphone_stress_great_solarpunk.png" "stress" "solarpunk" -stressMockZone great
-            capture_phone "screenshots/iphone_activity_solarpunk.png" "activity" "solarpunk"
+            capture_phone "screenshots/iphone_activity_solarpunk_blur11.png" "activity" "solarpunk"
             capture_phone "screenshots/iphone_battery_detail_solarpunk.png" "home" "solarpunk" -openBatteryDetail
 
             echo "=== Tema Art Déco 1920 (Etapa 3: Autômatos Dourados, Leque Solar, Clube Atlético & Watch 42mm) ==="
             capture_phone "screenshots/iphone_home_artdeco.png" "home" "artDeco"
             capture_phone "screenshots/iphone_home_monitor_artdeco.png" "home" "artDeco" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_artdeco.png" "biology" "artDeco" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_artdeco.png" "stress" "artDeco"
-            capture_phone "screenshots/iphone_activity_artdeco.png" "activity" "artDeco"
+            capture_phone "screenshots/iphone_stress_artdeco_blur11.png" "stress" "artDeco"
+            capture_phone "screenshots/iphone_activity_artdeco_blur11.png" "activity" "artDeco"
             capture_phone "screenshots/iphone_battery_detail_artdeco.png" "home" "artDeco" -openBatteryDetail
 
             echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920) ==="
