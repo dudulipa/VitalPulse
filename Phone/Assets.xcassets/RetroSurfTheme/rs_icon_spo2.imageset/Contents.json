@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "rs_icon_spo2.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

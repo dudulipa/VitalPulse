@@ -453,7 +453,15 @@ jobs:
             capture_phone "screenshots/iphone_activity_artdeco_blur04.png" "activity" "artDeco"
             capture_phone "screenshots/iphone_battery_detail_artdeco.png" "home" "artDeco" -openBatteryDetail
 
-            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920) ==="
+            echo "=== Tema Retro Surf 70s (Surfista, Pôr do Sol Califórnia, Deck Fitness do Surf Shack & Watch 42mm) ==="
+            capture_phone "screenshots/iphone_home_retrosurf.png" "home" "retroSurf"
+            capture_phone "screenshots/iphone_home_monitor_retrosurf.png" "home" "retroSurf" -homeScrollToMonitor
+            capture_phone "screenshots/iphone_biology_retrosurf.png" "biology" "retroSurf" -biologySection bioAge
+            capture_phone "screenshots/iphone_stress_retrosurf.png" "stress" "retroSurf"
+            capture_phone "screenshots/iphone_activity_retrosurf.png" "activity" "retroSurf"
+            capture_phone "screenshots/iphone_battery_detail_retrosurf.png" "home" "retroSurf" -openBatteryDetail
+
+            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920 + Retro Surf 70s) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_01_dashboard.png" "dashboard"
@@ -465,6 +473,7 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_pitwall.png" "battery_detail" -appTheme pitWall
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_solarpunk.png" "battery_detail" -appTheme solarpunk
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_artdeco.png" "battery_detail" -appTheme artDeco
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_battery_retrosurf.png" "battery_detail" -appTheme retroSurf
             xcrun simctl shutdown "$WATCH_UDID" || true
 
             echo "=== Screenshots ==="

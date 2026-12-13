@@ -19,7 +19,7 @@ enum VitalTheme {
                 return min(radius, 18)
             case .artDeco:
                 return min(radius, 4)
-            case .light, .darkGray, .megaDark: return radius
+            case .light, .darkGray, .megaDark, .retroSurf: return radius
             }
         }
 
@@ -151,6 +151,19 @@ private struct VitalOuterSectionModifier: ViewModifier {
                         shadowColor: theme.cardShadow.color,
                         showTopDiamond: true,
                         diamondColor: theme.artDecoGold
+                    )
+                }
+        } else if theme.isRetroSurf {
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RetroSurfCardBackground(
+                        surface: theme.outerSectionSurface,
+                        borderColor: theme.border,
+                        cornerRadius: VitalTheme.Radii.outerSection,
+                        shadowColor: theme.cardShadow.color,
+                        showStripes: false
                     )
                 }
         } else {

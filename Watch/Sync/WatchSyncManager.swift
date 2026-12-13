@@ -145,12 +145,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         snapshot?.isArtDecoTheme ?? false
     }
 
+    /// `true` quando o iPhone sincronizou o tema Retro Surf 70s (ou `-appTheme retroSurf` em `-useMockData`).
+    var isRetroSurfTheme: Bool {
+        snapshot?.isRetroSurfTheme ?? false
+    }
+
     /// Tema visual ativo no Apple Watch (Clássico, 8-Bit, Pit Wall F1, Solarpunk Bio-Lab ou Art Déco 1920 Dress Watch 42mm).
     var activeVisualTheme: WatchVisualTheme {
         if isEightBitTheme { return .eightBit }
         if isPitWallTheme { return .pitWall }
         if isSolarpunkTheme { return .solarpunk }
         if isArtDecoTheme { return .artDeco }
+        if isRetroSurfTheme { return .retroSurf }
         return .classic
     }
 

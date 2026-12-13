@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - 7-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk / Art Déco 1920)
+// MARK: - 8-Theme Appearance Mode (Claro / Escuro Grafite / Mega Escuro / 8-Bit / Pit Wall F1 / Solarpunk / Art Déco 1920 / Retro Surf 70s)
 
 enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case light
@@ -11,6 +11,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
     case pitWall
     case solarpunk
     case artDeco
+    case retroSurf
 
     var id: String { rawValue }
 
@@ -23,6 +24,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "Pit Wall F1"
         case .solarpunk: return "Solarpunk"
         case .artDeco: return "Art Déco 1920"
+        case .retroSurf: return "Retro Surf 70s"
         }
     }
 
@@ -35,6 +37,7 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "Telemetria F1"
         case .solarpunk: return "Estufa Bio-Lab"
         case .artDeco: return "Ouro & Obsidiana"
+        case .retroSurf: return "Pôr do Sol Califórnia"
         }
     }
 
@@ -47,13 +50,14 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         case .pitWall: return "flag.checkered"
         case .solarpunk: return "leaf.fill"
         case .artDeco: return "diamond.fill"
+        case .retroSurf: return "sun.horizon.fill"
         }
     }
 
     var preferredColorScheme: ColorScheme {
         switch self {
         case .light: return .light
-        case .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco: return .dark
+        case .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf: return .dark
         }
     }
 
@@ -77,13 +81,17 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         self == .artDeco
     }
 
+    var isRetroSurf: Bool {
+        self == .retroSurf
+    }
+
     /// Agrupamento oficial da galeria de temas (Clássicos vs Signature Skins).
     static var classicModes: [AppThemeMode] {
         [.light, .darkGray, .megaDark]
     }
 
     static var signatureModes: [AppThemeMode] {
-        [.eightBit, .pitWall, .solarpunk, .artDeco]
+        [.eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf]
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -106,6 +114,8 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
             return .solarpunk
         case "artdeco", "art_deco", "art-deco", "art deco", "art déco", "artdeco1920", "art deco 1920", "art déco 1920", "deco", "gatsby", "1920":
             return .artDeco
+        case "retrosurf", "retro_surf", "retro-surf", "retro surf", "retro surf 70s", "surf", "surf70s", "70s", "california", "califórnia":
+            return .retroSurf
         default:
             return nil
         }
@@ -299,6 +309,19 @@ struct ThemePalette: Equatable, Sendable {
     var isPitWall: Bool { mode == .pitWall }
     var isSolarpunk: Bool { mode == .solarpunk }
     var isArtDeco: Bool { mode == .artDeco }
+    var isRetroSurf: Bool { mode == .retroSurf }
+
+    /// Laranja pôr do sol do tema `.retroSurf` (`#FF6B35`).
+    var retroSurfOrange: Color { Self.hex(0xFF6B35) }
+
+    /// Mostarda 70s do tema `.retroSurf` (`#F7B538`).
+    var retroSurfMustard: Color { Self.hex(0xF7B538) }
+
+    /// Turquesa do mar do tema `.retroSurf` (`#2EC4B6`).
+    var retroSurfTurquoise: Color { Self.hex(0x2EC4B6) }
+
+    /// Coral de alerta do tema `.retroSurf` (`#E8483B`).
+    var retroSurfCoral: Color { Self.hex(0xE8483B) }
 
     /// Ouro champanhe clássico do tema `.artDeco` (`#D4AF37`).
     var artDecoGold: Color { Self.hex(0xD4AF37) }
@@ -362,6 +385,7 @@ struct ThemePalette: Equatable, Sendable {
     /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`, orgânico `5` no `.solarpunk`, simétrico `1` no `.artDeco`).
     func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
         if isEightBit { return 0 }
+        if isRetroSurf { return max(radius, 6) }
         if isPitWall { return 1.5 }
         if isArtDeco { return 1.0 }
         if isSolarpunk { return max(radius, 5) }
@@ -384,6 +408,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: return .pitWall
         case .solarpunk: return .solarpunk
         case .artDeco: return .artDeco
+        case .retroSurf: return .retroSurf
         }
     }
 
@@ -1479,6 +1504,162 @@ struct ThemePalette: Equatable, Sendable {
         )
     )
 
+    // MARK: - 8. Retro Surf 70s (Índigo Crepúsculo, Laranja Pôr do Sol, Mostarda, Turquesa & Creme)
+
+    static let retroSurf = ThemePalette(
+        mode: .retroSurf,
+        backgroundHex: 0x1A1530,
+        outerSectionHex: 0x1F1938,
+        surfaceHex: 0x251D3F,
+        surfaceElevatedHex: 0x2F2550,
+        background: hex(0x1A1530),
+        outerSectionSurface: hex(0x1F1938),
+        surface: hex(0x251D3F),
+        surfaceElevated: hex(0x2F2550),
+        textPrimary: hex(0xFFF3DC),
+        textSecondary: hex(0xC9B8A6),
+        border: hex(0xF7B538, alpha: 0.45),
+        accent: hex(0xFF6B35),
+        accentSoft: hex(0xFF6B35, alpha: 0.16),
+        onAccent: hex(0x1A1530),
+        metricTime: hex(0xFF6B35),
+        metricDistance: hex(0x5DA9E9),
+        metricCalories: hex(0xE8483B),
+        metricHeartRate: hex(0xE8483B),
+        metricHeroLime: hex(0x2EC4B6),
+        onHeroLime: hex(0x1A1530),
+        metricSleep: hex(0x5DA9E9),
+        metricHRV: hex(0x2EC4B6),
+        metricResp: hex(0x2EC4B6),
+        metricTemp: hex(0xF7B538),
+        metricFatigue: hex(0xFF6B35),
+        sportStrength: hex(0xFF6B35),
+        sportYoga: hex(0x5DA9E9),
+        arcTrack: hex(0x352B57),
+        batteryHigh: hex(0x2EC4B6),
+        batteryHighStart: hex(0x1A9E93),
+        batteryHighEnd: hex(0xF7B538),
+        batteryMedium: hex(0xF7B538),
+        batteryMediumStart: hex(0xF7B538),
+        batteryMediumEnd: hex(0xFF6B35),
+        batteryLow: hex(0xE8483B),
+        batteryLowStart: hex(0xC8322A),
+        batteryLowEnd: hex(0xE8483B),
+        arcThumbRing: hex(0xFF6B35),
+        stressCalm: hex(0x2EC4B6),
+        stressModerate: hex(0xF7B538),
+        stressHigh: hex(0xE8483B),
+        moodGreat: hex(0x2EC4B6),
+        moodNormal: hex(0x5DA9E9),
+        moodPayAttention: hex(0xF7B538),
+        moodOverload: hex(0xE8483B),
+        moodFeatureInk: hex(0x1A1530),
+        moodHeartHighlight: hex(0xFFD27A, alpha: 0.36),
+        moodGlassesGlint: hex(0xFFF3DC),
+        matrixLow: hex(0x2EC4B6),
+        matrixNormal: hex(0x5DA9E9),
+        matrixHigh: hex(0xE8483B),
+        matrixEmptyDot: hex(0xF7B538, alpha: 0.28),
+        matrixFutureRing: hex(0xF7B538, alpha: 0.44),
+        matrixConnectorLine: hex(0xF7B538, alpha: 0.14),
+        ringTrack: hex(0x33295A),
+        mockBadgeBackground: hex(0xF7B538, alpha: 0.16),
+        mockBadgeForeground: hex(0xFFD27A),
+        liveBadgeBackground: hex(0x1A9E93, alpha: 0.22),
+        liveBadgeForeground: hex(0x2EC4B6),
+        errorSoft: hex(0xE8483B, alpha: 0.18),
+        errorForeground: hex(0xFFA59B),
+        warningSoft: hex(0xF7B538, alpha: 0.18),
+        warningForeground: hex(0xFFD27A),
+        headerBackground: hex(0x1A1530, alpha: 0.92),
+        skeletonFill: hex(0x352B57),
+        glassFallbackTint: hex(0x251D3F, alpha: 0.92),
+        glassSpecularTop: hex(0xF7B538, alpha: 0.50),
+        glassSpecularBottom: hex(0xF7B538, alpha: 0.14),
+        segmentedActivePillFill: hex(0xF7B538, alpha: 0.22),
+        heroFloatingButtonForeground: hex(0xFFF3DC),
+        heroFloatingButtonBorder: hex(0xF7B538, alpha: 0.65),
+        heroOverlaySecondaryText: hex(0xF2E2C4),
+        heroTopScrimColor: hex(0x1A1530, alpha: 0.56),
+        chartGridLine: hex(0xF7B538, alpha: 0.14),
+        chartAxisLabel: hex(0xC9B8A6),
+        chartSelectionLine: hex(0xFF6B35, alpha: 0.92),
+        chartNoDataFill: hex(0x3A3060, alpha: 0.35),
+        chartSleepBandFill: hex(0x3D8BD9, alpha: 0.16),
+        chartWorkoutBandFill: hex(0xF7B538, alpha: 0.18),
+        timelineLine: hex(0x2EC4B6),
+        timelineAreaTop: hex(0x1A9E93, alpha: 0.34),
+        timelineAreaBottom: hex(0xF7B538, alpha: 0.03),
+        stressZoneCalmFill: hex(0x1A9E93, alpha: 0.09),
+        stressZoneModerateFill: hex(0xF7B538, alpha: 0.09),
+        stressZoneHighFill: hex(0xE8483B, alpha: 0.10),
+        zone1: hex(0x5DA9E9),
+        zone2: hex(0x2EC4B6),
+        zone3: hex(0xF7B538),
+        zone4: hex(0xFF6B35),
+        zone5: hex(0xE8483B),
+        mapRouteStroke: hex(0xFF6B35),
+        mapStartPin: hex(0x2EC4B6),
+        mapEndPin: hex(0xE8483B),
+        hrCurveLine: hex(0xE8483B),
+        hrCurveAreaTop: hex(0xE8483B, alpha: 0.32),
+        hrCurveAreaBottom: hex(0xF7B538, alpha: 0.03),
+        historyReferenceBandFill: hex(0x1A9E93, alpha: 0.14),
+        historyGoalLine: hex(0xFF6B35, alpha: 0.88),
+        historyBarMuted: hex(0x40356A, alpha: 0.55),
+        gaugeTrack: hex(0x15112A),
+        gaugeTick: hex(0xF7B538, alpha: 0.68),
+        statusGood: hex(0x2EC4B6),
+        statusLow: hex(0x5DA9E9),
+        statusHigh: hex(0xFF6B35),
+        statusAlert: hex(0xE8483B),
+        statusNeutral: hex(0xC9B8A6),
+        chipInactiveBackground: hex(0x231C3C),
+        chipInactiveBorder: hex(0xF7B538, alpha: 0.42),
+        modalCloseBackground: hex(0x2F2550),
+        noteFieldBackground: hex(0x251D3F),
+        badgeForeground: hex(0x1A1530),
+        strainStart: hex(0xF7B538),
+        strainEnd: hex(0xFF6B35),
+        batteryRingStart: hex(0x1A9E93),
+        batteryRingEnd: hex(0x2EC4B6),
+        sleepRingStart: hex(0x3D8BD9),
+        sleepRingEnd: hex(0x5DA9E9),
+        statusActiveMint: hex(0x2EC4B6),
+        statusSickAmber: hex(0xF7B538),
+        statusInjuredCoral: hex(0xE8483B),
+        statusBreakBlue: hex(0x5DA9E9),
+        chartNapBandFill: hex(0x3D8BD9, alpha: 0.16),
+        chartSleepBar: hex(0x5DA9E9),
+        chartWorkoutBar: hex(0xF7B538),
+        chartNapBar: hex(0x3D8BD9),
+        chargeStripActive: hex(0x2EC4B6),
+        chargeStripTrack: hex(0x352B57),
+        chartCurveLime: hex(0x2EC4B6),
+        chartCurveAmber: hex(0xFF6B35),
+        chatAmbientTop: hex(0xF7B538, alpha: 0.20),
+        chatAmbientMid: hex(0x1A9E93, alpha: 0.10),
+        chatComposerStripBg: hex(0x221B3B),
+        chatAccent: hex(0xFF6B35),
+        chatOrbCore: hex(0xFFD27A),
+        chatOrbHalo: hex(0xF7B538, alpha: 0.44),
+        biologyYoungStart: hex(0x2EC4B6),
+        biologyYoungEnd: hex(0xF7B538),
+        biologyAlignedStart: hex(0x1A9E93),
+        biologyAlignedEnd: hex(0xF7B538),
+        biologyOlderStart: hex(0xFF6B35),
+        biologyOlderEnd: hex(0xE8483B),
+        rangeIndicatorTrack: hex(0x130F25),
+        rangeIndicatorTick: hex(0xF7B538, alpha: 0.72),
+        rangeIndicatorDotCenter: hex(0xFFD27A),
+        cardShadow: ShadowStyle(
+            color: hex(0x0B0818, alpha: 0.54),
+            radius: 12,
+            x: 0,
+            y: 5
+        )
+    )
+
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
@@ -1538,6 +1719,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.14
         case .solarpunk: 0.16
         case .artDeco: 0.15
+        case .retroSurf: 0.15
         }
         let midOpacity: Double = switch mode {
         case .light: 0.04
@@ -1547,6 +1729,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.05
         case .solarpunk: 0.06
         case .artDeco: 0.055
+        case .retroSurf: 0.055
         }
         return RadialGradient(
             stops: [
@@ -1569,6 +1752,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.28
         case .solarpunk: 0.28
         case .artDeco: 0.26
+        case .retroSurf: 0.26
         }
         let midOpacity: Double = switch mode {
         case .light: 0.09
@@ -1578,6 +1762,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.11
         case .solarpunk: 0.12
         case .artDeco: 0.11
+        case .retroSurf: 0.11
         }
         return RadialGradient(
             stops: [
@@ -1725,6 +1910,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.12
         case .solarpunk: 0.11
         case .artDeco: 0.10
+        case .retroSurf: 0.10
         }
         let midAlpha: Double = switch mode {
         case .light: 0.015
@@ -1734,6 +1920,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.04
         case .solarpunk: 0.035
         case .artDeco: 0.03
+        case .retroSurf: 0.03
         }
         return LinearGradient(
             stops: [
@@ -1762,6 +1949,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.55
         case .solarpunk: 0.55
         case .artDeco: 0.68
+        case .retroSurf: 0.68
         }
         return LinearGradient(
             stops: [
@@ -1791,6 +1979,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.10
         case .solarpunk: 0.10
         case .artDeco: 0.09
+        case .retroSurf: 0.09
         }
         return LinearGradient(
             stops: [
@@ -1818,6 +2007,7 @@ struct ThemePalette: Equatable, Sendable {
         case .pitWall: 0.45
         case .solarpunk: 0.48
         case .artDeco: 0.62
+        case .retroSurf: 0.62
         }
         return LinearGradient(
             stops: [
@@ -1919,6 +2109,12 @@ struct ThemePalette: Equatable, Sendable {
                     .init(color: artDecoEmerald, location: 0.52),
                     .init(color: artDecoGold, location: 1.0)
                 ]
+            case .retroSurf:
+                stops = [
+                    .init(color: retroSurfTurquoise, location: 0.0),
+                    .init(color: retroSurfMustard, location: 0.55),
+                    .init(color: retroSurfOrange, location: 1.0)
+                ]
             }
         } else if deltaYears > 0.25 {
             stops = [
@@ -1954,6 +2150,9 @@ struct ThemePalette: Equatable, Sendable {
             }
             if mode == .artDeco {
                 return LinearGradient(colors: [artDecoIvory, artDecoGold], startPoint: .top, endPoint: .bottom)
+            }
+            if mode == .retroSurf {
+                return LinearGradient(colors: [retroSurfMustard, retroSurfTurquoise], startPoint: .top, endPoint: .bottom)
             }
             let topColor = mode == .light
                 ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
@@ -2073,24 +2272,28 @@ enum Theme {
             let isPitWall = (mode == .pitWall)
             let isSolarpunk = (mode == .solarpunk)
             let isArtDeco = (mode == .artDeco)
+            let isRetroSurf = (mode == .retroSurf)
             switch role {
             case .screenTitle:
                 if isPixel { return PixelFont.font(size: 26, bold: true, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(.largeTitle, design: .default, weight: .heavy) }
                 if isSolarpunk { return Font.system(.largeTitle, design: .serif, weight: .bold) }
                 if isArtDeco { return Font.system(.largeTitle, design: .serif).weight(.semibold) }
+                if isRetroSurf { return Font.system(.largeTitle, design: .rounded, weight: .black) }
                 return largeTitle
             case .screenGreeting:
                 if isPixel { return PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(size: 27, weight: .bold, design: .default) }
                 if isSolarpunk { return Font.system(size: 29, weight: .bold, design: .serif) }
                 if isArtDeco { return Font.system(size: 28, weight: .semibold, design: .serif) }
+                if isRetroSurf { return Font.system(size: 30, weight: .heavy, design: .rounded) }
                 return Font.system(size: 30, weight: .bold, design: .rounded)
             case .sectionTitle:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
                 if isPitWall { return Font.system(.title3, design: .monospaced, weight: .bold) }
                 if isSolarpunk { return Font.system(.title2, design: .serif, weight: .bold) }
                 if isArtDeco { return Font.system(.title2, design: .serif).weight(.semibold) }
+                if isRetroSurf { return Font.system(.title2, design: .rounded, weight: .heavy) }
                 return title
             case .sectionHeader:
                 if isPixel { return PixelFont.font(size: 14, bold: false, relativeTo: .headline) }
@@ -2114,11 +2317,13 @@ enum Theme {
                 if isPixel { return PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle) }
                 if isPitWall { return Font.system(size: 54, weight: .bold, design: .monospaced) }
                 if isArtDeco { return Font.system(size: 54, weight: .bold, design: .serif) }
+                if isRetroSurf { return Font.system(size: 58, weight: .black, design: .rounded) }
                 return Font.system(size: 58, weight: .heavy, design: .rounded)
             case .metricHero:
                 if isPixel { return PixelFont.font(size: 24, bold: false, relativeTo: .title) }
                 if isPitWall { return Font.system(size: 27, weight: .bold, design: .monospaced) }
                 if isArtDeco { return Font.system(size: 28, weight: .semibold, design: .serif) }
+                if isRetroSurf { return Font.system(size: 28, weight: .heavy, design: .rounded) }
                 return Font.system(size: 28, weight: .bold, design: .rounded)
             case .metricValue:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
@@ -2454,6 +2659,19 @@ struct PixelCardModifier: ViewModifier {
                         diamondColor: tintBorder ?? theme.artDecoGold
                     )
                 }
+        } else if theme.isRetroSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RetroSurfCardBackground(
+                        surface: surface,
+                        borderColor: tintBorder ?? theme.border,
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2499,6 +2717,8 @@ struct VitalScreenBackground: View {
                 SolarpunkConservatoryBackground()
             } else if theme.isArtDeco {
                 ArtDecoPatternBackground()
+            } else if theme.isRetroSurf {
+                RetroSurfSunsetBackground()
             }
         }
     }
@@ -2631,6 +2851,20 @@ private struct VitalTintedCardModifier: ViewModifier {
                         diamondColor: tint.opacity(0.90)
                     )
                 }
+        } else if theme.isRetroSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RetroSurfCardBackground(
+                        surface: theme.surface,
+                        borderColor: tint.opacity(0.55),
+                        tintOverlay: tint.opacity(0.10),
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
+                    )
+                }
         } else {
             content
                 .padding(.horizontal, horizontalPadding)
@@ -2736,6 +2970,20 @@ private struct VitalSoftMetricCardModifier: ViewModifier {
                         shadowColor: shadow.color,
                         showTopDiamond: true,
                         diamondColor: theme.artDecoGold
+                    )
+                }
+        } else if theme.isRetroSurf {
+            content
+                .padding(.horizontal, horizontalPadding)
+                .padding(.vertical, verticalPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RetroSurfCardBackground(
+                        surface: theme.surface,
+                        borderColor: theme.border,
+                        tintOverlay: tint.opacity(0.08),
+                        cornerRadius: min(cornerRadius, 20),
+                        shadowColor: shadow.color
                     )
                 }
         } else {

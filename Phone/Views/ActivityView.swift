@@ -191,7 +191,7 @@ struct ActivityView: View {
             .padding(Theme.Spacing.xxs)
             .vitalGlassCapsule(interactive: true)
             .overlay {
-                if !theme.isEightBit && !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco {
+                if !theme.isEightBit && !theme.isPitWall && !theme.isSolarpunk && !theme.isArtDeco && !theme.isRetroSurf {
                     Capsule()
                         .strokeBorder(
                             LinearGradient(
@@ -585,7 +585,7 @@ private struct ActivityHeroCardChromeModifier: ViewModifier {
     let tint: Color
 
     func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf {
             content
                 .pixelCardStyle(
                     horizontalPadding: 12,

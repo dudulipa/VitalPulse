@@ -107,11 +107,12 @@ struct BodyBatteryDetailView: View {
                         Text(
                             theme.isPitWall ? "ERS // NÍVEL DE ENERGIA" :
                             (theme.isSolarpunk ? "BIO-LAB • NÍVEL DE ENERGIA" :
-                            (theme.isArtDeco ? "ART DÉCO • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA"))
+                            (theme.isArtDeco ? "ART DÉCO • NÍVEL DE ENERGIA" :
+                            (theme.isRetroSurf ? "SURF REPORT • NÍVEL DE ENERGIA" : "NÍVEL DE ENERGIA")))
                         )
                             .vitalFont(.badge)
                             .tracking(theme.isEightBit ? 0.4 : (theme.isArtDeco ? 1.5 : 1.1))
-                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? theme.accent : theme.textSecondary)
+                            .foregroundStyle((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? theme.accent : theme.textSecondary)
                     }
                 }
 

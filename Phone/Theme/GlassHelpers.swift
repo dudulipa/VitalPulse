@@ -14,7 +14,7 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco {
+        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf {
             content()
         } else {
             #if compiler(>=6.2)
@@ -55,6 +55,8 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
             solarpunkBlock(content)
         } else if theme.isArtDeco {
             artDecoBlock(content)
+        } else if theme.isRetroSurf {
+            retroSurfBlock(content)
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
@@ -135,6 +137,21 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
                     .overlay(
                         ArtDecoSteppedRectangle(step: 3.5, insetAmount: 2.5)
                             .strokeBorder(theme.artDecoGold.opacity(0.26), lineWidth: 0.65)
+                    )
+                    .allowsHitTesting(false)
+            }
+    }
+
+    /// Controle de pôster 70s do tema `.retroSurf`: índigo sólido + borda mostarda (sombra só no fundo).
+    private func retroSurfBlock(_ content: Content) -> some View {
+        content
+            .background {
+                shape
+                    .fill(theme.surfaceElevated.opacity(0.96))
+                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
+                    .overlay(
+                        shape
+                            .strokeBorder(theme.retroSurfMustard.opacity(0.60), lineWidth: 1.2)
                     )
                     .allowsHitTesting(false)
             }
@@ -254,6 +271,25 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
                                 .strokeBorder(
                                     prominent ? ArtDecoPaletteTokens.goldHighlight.opacity(0.85) : theme.artDecoGold.opacity(0.70),
                                     lineWidth: 1.0
+                                )
+                        )
+                        .allowsHitTesting(false)
+                }
+        } else if theme.isRetroSurf {
+            content
+                .buttonStyle(.plain)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, 6)
+                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(prominent ? theme.accent : theme.surfaceElevated)
+                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
+                        .overlay(
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    prominent ? theme.retroSurfMustard.opacity(0.75) : theme.retroSurfMustard.opacity(0.55),
+                                    lineWidth: 1.2
                                 )
                         )
                         .allowsHitTesting(false)

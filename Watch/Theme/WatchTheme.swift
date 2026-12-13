@@ -76,6 +76,15 @@ enum WatchTheme {
         static let artDecoAmber: UInt32 = 0xF59E0B
         static let artDecoCrimson: UInt32 = 0xD64550
         static let artDecoIvory: UInt32 = 0xF5EFE0
+
+        // Tema Retro Surf 70s (Modo Pôr do Sol Califórnia — 42mm)
+        static let retroSurfBackground: UInt32 = 0x140F26
+        static let retroSurfSurface: UInt32 = 0x221A3B
+        static let retroSurfOrange: UInt32 = 0xFF6B35
+        static let retroSurfMustard: UInt32 = 0xF7B538
+        static let retroSurfTurquoise: UInt32 = 0x2EC4B6
+        static let retroSurfCoral: UInt32 = 0xE8483B
+        static let retroSurfCream: UInt32 = 0xFFF3DC
     }
 
     // Cores do tema 8-Bit no Watch
@@ -117,6 +126,15 @@ enum WatchTheme {
     static let artDecoCrimson = Color(hex: Hex.artDecoCrimson)
     static let artDecoIvory = Color(hex: Hex.artDecoIvory)
 
+    // Cores do tema Retro Surf 70s (Modo Pôr do Sol Califórnia — 42mm) no Watch
+    static let retroSurfBackground = Color(hex: Hex.retroSurfBackground)
+    static let retroSurfSurface = Color(hex: Hex.retroSurfSurface)
+    static let retroSurfOrange = Color(hex: Hex.retroSurfOrange)
+    static let retroSurfMustard = Color(hex: Hex.retroSurfMustard)
+    static let retroSurfTurquoise = Color(hex: Hex.retroSurfTurquoise)
+    static let retroSurfCoral = Color(hex: Hex.retroSurfCoral)
+    static let retroSurfCream = Color(hex: Hex.retroSurfCream)
+
     /// Fonte pixelada `Silkscreen-Regular` para números principais no modo 8-Bit do Watch (sem UIKit).
     static func pixelNumberFont(size: CGFloat, relativeTo textStyle: Font.TextStyle = .title2) -> Font {
         .custom("Silkscreen-Regular", size: size, relativeTo: textStyle)
@@ -154,6 +172,12 @@ enum WatchTheme {
             case 70...: return artDecoEmerald
             case 40..<70: return artDecoAmber
             default: return artDecoCrimson
+            }
+        case .retroSurf:
+            switch level {
+            case 70...: return retroSurfTurquoise
+            case 40..<70: return retroSurfMustard
+            default: return retroSurfCoral
             }
         }
     }
@@ -408,6 +432,7 @@ enum WatchVisualTheme: String, Sendable {
     case pitWall
     case solarpunk
     case artDeco
+    case retroSurf
 }
 
 private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
@@ -510,6 +535,20 @@ struct WatchAmbientBackground: View {
                         .init(color: WatchTheme.artDecoGold.opacity(0.14), location: 0.0),
                         .init(color: WatchTheme.artDecoEmerald.opacity(0.05), location: 0.36),
                         .init(color: WatchTheme.artDecoBackground, location: 0.72)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .ignoresSafeArea()
+        } else if visualTheme == .retroSurf {
+            ZStack {
+                WatchTheme.retroSurfBackground
+                LinearGradient(
+                    stops: [
+                        .init(color: WatchTheme.retroSurfOrange.opacity(0.22), location: 0.0),
+                        .init(color: WatchTheme.retroSurfMustard.opacity(0.07), location: 0.34),
+                        .init(color: WatchTheme.retroSurfBackground, location: 0.72)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -619,6 +658,21 @@ struct WatchGlassSurface: ViewModifier {
                 }
                 .overlay {
                     inner.strokeBorder(WatchTheme.artDecoGold.opacity(0.28), lineWidth: 0.6)
+                }
+        } else if visualTheme == .retroSurf {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            let border = isSelected ? (tint ?? WatchTheme.retroSurfOrange) : WatchTheme.retroSurfMustard.opacity(0.55)
+            content
+                .background {
+                    ZStack {
+                        shape.fill(WatchTheme.retroSurfSurface)
+                        if let tint {
+                            shape.fill(tint.opacity(isSelected ? 0.18 : 0.07))
+                        }
+                    }
+                }
+                .overlay {
+                    shape.strokeBorder(border, lineWidth: 1.2)
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

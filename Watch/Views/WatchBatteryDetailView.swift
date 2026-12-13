@@ -13,6 +13,7 @@ struct WatchBatteryDetailView: View {
     private var isPitWall: Bool { visualTheme == .pitWall }
     private var isSolarpunk: Bool { visualTheme == .solarpunk }
     private var isArtDeco: Bool { visualTheme == .artDeco }
+    private var isRetroSurf: Bool { visualTheme == .retroSurf }
 
     var body: some View {
         ScrollView {
@@ -26,7 +27,7 @@ struct WatchBatteryDetailView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 18)
         }
-        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : (isArtDeco ? "1920" : "Bateria")))
+        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : (isArtDeco ? "1920" : (isRetroSurf ? "Surf" : "Bateria"))))
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
             WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
@@ -131,7 +132,7 @@ struct WatchBatteryDetailView: View {
                 }
             }
 
-            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco) ? 1 : -2) {
+            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco || isRetroSurf) ? 1 : -2) {
                 if isPitWall {
                     Text("ERS")
                         .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
@@ -147,6 +148,11 @@ struct WatchBatteryDetailView: View {
                         .font(.system(size: 7.8, weight: .semibold, design: .serif))
                         .tracking(1.4)
                         .foregroundStyle(WatchTheme.artDecoGold)
+                } else if isRetroSurf {
+                    Text("SURF REPORT")
+                        .font(.system(size: 8.0, weight: .heavy, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(WatchTheme.retroSurfMustard)
                 }
 
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
@@ -161,7 +167,7 @@ struct WatchBatteryDetailView: View {
                     )
                     .monospacedDigit()
                     .contentTransition(.numericText())
-                    .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : WatchTheme.textPrimary))
+                    .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : (isRetroSurf ? WatchTheme.retroSurfCream : WatchTheme.textPrimary)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
 
@@ -227,6 +233,9 @@ struct WatchBatteryDetailView: View {
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4)
                     .fill(WatchTheme.artDecoSurface)
+            } else if isRetroSurf {
+                Capsule(style: .continuous)
+                    .fill(WatchTheme.retroSurfSurface)
             } else {
                 Capsule(style: .continuous)
                     .fill(WatchTheme.glassFill)
@@ -245,6 +254,9 @@ struct WatchBatteryDetailView: View {
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4)
                     .strokeBorder(WatchTheme.artDecoGold.opacity(0.78), lineWidth: 1.0)
+            } else if isRetroSurf {
+                Capsule(style: .continuous)
+                    .strokeBorder(WatchTheme.retroSurfMustard.opacity(0.65), lineWidth: 1.2)
             } else {
                 Capsule(style: .continuous)
                     .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
@@ -275,6 +287,8 @@ struct WatchBatteryDetailView: View {
                 Capsule(style: .continuous).fill(WatchTheme.solarpunkSurface)
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4).fill(WatchTheme.artDecoSurface)
+            } else if isRetroSurf {
+                Capsule(style: .continuous).fill(WatchTheme.retroSurfSurface)
             } else {
                 Capsule(style: .continuous).fill(WatchTheme.glassFill)
             }
@@ -288,6 +302,8 @@ struct WatchBatteryDetailView: View {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
             } else if isArtDeco {
                 WatchArtDecoSteppedRectangle(step: 4).strokeBorder(WatchTheme.artDecoGold.opacity(0.72), lineWidth: 1.0)
+            } else if isRetroSurf {
+                Capsule(style: .continuous).strokeBorder(WatchTheme.retroSurfMustard.opacity(0.62), lineWidth: 1.2)
             } else {
                 Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
             }

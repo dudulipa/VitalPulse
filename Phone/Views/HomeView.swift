@@ -325,6 +325,16 @@ struct HomeView: View {
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
                         }
+                    } else if theme.isRetroSurf {
+                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            RetroSurfBadge(text: "SURF REPORT • INSIGHT")
+                            Text(insight.title)
+                                .vitalFont(.cardTitle)
+                                .foregroundStyle(theme.textPrimary)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -578,7 +588,7 @@ struct HomeView: View {
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 8 : 0) {
+            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 8 : 0) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
                         if theme.isEightBit {
@@ -660,7 +670,7 @@ struct HomeView: View {
                         ThemedIcon(
                             sfSymbol: item.icon,
                             pixelAsset: item.pixelAsset,
-                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco) ? 21 : 16,
+                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isRetroSurf) ? 21 : 16,
                             sfSize: 11,
                             weight: .bold
                         )

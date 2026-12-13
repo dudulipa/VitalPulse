@@ -35,7 +35,7 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertEqual(initial.selectedTheme, .megaDark)
 
         // 2. Persistência de cada um dos 7 temas entre instâncias de AppState
-        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco])
+        XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .retroSurf])
         for mode in AppThemeMode.allCases {
             initial.selectedTheme = mode
             XCTAssertEqual(defaults.string(forKey: AppState.themeModeDefaultsKey), mode.rawValue)
@@ -176,7 +176,7 @@ final class ThemeModeTests: XCTestCase {
     // MARK: - Desfoque dos cenários de fundo (Stress & Activity)
 
     func testStageBackgroundBlurIsZeroPointFourAcrossAllThemes() {
-        XCTAssertEqual(AppThemeMode.allCases.count, 7)
+        XCTAssertEqual(AppThemeMode.allCases.count, 8)
         for mode in AppThemeMode.allCases {
             let resolver = ThemeAssetResolver(mode: mode)
             XCTAssertEqual(resolver.stressBackgroundBlurRadius, 0.4, accuracy: 0.001, "\(mode)")
