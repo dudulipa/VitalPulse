@@ -260,8 +260,8 @@ enum WatchTheme {
     static func batteryStatusLabel(for level: Int) -> String {
         switch level {
         case 70...: return "Pronto"
-        case 40..<70: return "Moderada"
-        default: return "Recuperar"
+        case 40..<70: return "Estável"
+        default: return "Recarregar"
         }
     }
 
@@ -679,7 +679,18 @@ struct WatchGlassSurface: ViewModifier {
                     ZStack {
                         shape.strokeBorder(border, lineWidth: 1.2)
                         shape.inset(by: 2.4).strokeBorder(WatchTheme.californiaSurfTurquoise.opacity(0.30), lineWidth: 0.7)
+                        // Faixa tripla 70s (laranja, mostarda, turquesa) sobre a borda superior, como no iPhone.
+                        VStack(spacing: 1) {
+                            Capsule().fill(WatchTheme.californiaSurfOrange).frame(height: 1.6)
+                            Capsule().fill(WatchTheme.californiaSurfMustard).frame(height: 1.6)
+                            Capsule().fill(WatchTheme.californiaSurfTurquoise).frame(height: 1.6)
+                        }
+                        .frame(width: 22)
+                        .padding(.leading, max(cornerRadius, 10) + 2)
+                        .offset(y: -2.4)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     }
+                    .allowsHitTesting(false)
                 }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)

@@ -268,7 +268,7 @@ jobs:
           if-no-files-found: error
 
   simulator-screenshots:
-    name: Simulator Screenshots (iPhone Liquid Glass + Watch 42mm UI v2)
+    name: Simulator Screenshots (iPhone Liquid Glass + Watch 42mm UI v3)
     needs: unit-tests
     runs-on: macos-26
     timeout-minutes: 75
@@ -462,11 +462,20 @@ jobs:
             capture_phone "screenshots/iphone_activity_californiasurf.png" "activity" "californiaSurf"
             capture_phone "screenshots/iphone_battery_detail_californiasurf.png" "home" "californiaSurf" -openBatteryDetail
 
-            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v2 + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920 + Califórnia Surf 70) ==="
+            echo "=== Apple Watch 42mm ($WATCH_NAME — UI v3 4 páginas + 8-Bit + Pit Wall F1 + Solarpunk + Art Déco 1920 + Califórnia Surf 70) ==="
             xcrun simctl ui "$WATCH_UDID" appearance dark || true
             xcrun simctl ui "$WATCH_UDID" content_size large || true
-            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_01_dashboard.png" "dashboard"
-            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_02_monitor.png" "monitor"
+            echo "=== Watch UI v3: 4 páginas full-screen na Digital Crown (-watchInitialPage 0..3) ==="
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_surf.png" "dashboard" -watchInitialPage 0 -appTheme californiaSurf
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p2_stress_surf.png" "dashboard" -watchInitialPage 1 -appTheme californiaSurf
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals_surf.png" "dashboard" -watchInitialPage 2 -appTheme californiaSurf
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_trend_surf.png" "dashboard" -watchInitialPage 3 -appTheme californiaSurf
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_artdeco.png" "dashboard" -watchInitialPage 0 -appTheme artDeco
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p2_stress_artdeco.png" "dashboard" -watchInitialPage 1 -appTheme artDeco
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_pitwall.png" "dashboard" -watchInitialPage 0 -appTheme pitWall
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p2_stress_8bit.png" "dashboard" -watchInitialPage 1 -appTheme eightBit
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals_megadark.png" "dashboard" -watchInitialPage 2 -appTheme megaDark
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_trend_solarpunk.png" "dashboard" -watchInitialPage 3 -appTheme solarpunk
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_03_history_sleep.png" "history_sleep"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_04_stress_detail.png" "stress_detail"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_05_checkin.png" "checkin"

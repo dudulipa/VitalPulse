@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "wt_icon_cs_wrist_temp.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

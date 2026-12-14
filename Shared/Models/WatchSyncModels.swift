@@ -308,6 +308,10 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     // UI v2 — resumos históricos compactos (14 dias + tendências) para drill-down no Watch
     var metricHistories: [WatchMetricHistory]?
 
+    // UI v3 (4 páginas) — Esforço do dia (0–100) e SpO2 (%) do Monitor de Saúde
+    var dailyStrainPercent: Int?
+    var oxygenSaturationPercent: Double?
+
     init(
         dayKey: String,
         generatedAt: Date,
@@ -344,7 +348,9 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         selectedTagIDs: [String] = [],
         hooperCheckIn: HooperCheckIn? = nil,
         journalUpdatedAt: Date? = nil,
-        metricHistories: [WatchMetricHistory]? = nil
+        metricHistories: [WatchMetricHistory]? = nil,
+        dailyStrainPercent: Int? = nil,
+        oxygenSaturationPercent: Double? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.dayKey = dayKey
@@ -383,6 +389,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.hooperCheckIn = (hooperCheckIn?.isEmpty ?? true) ? nil : hooperCheckIn
         self.journalUpdatedAt = journalUpdatedAt
         self.metricHistories = metricHistories.map { Array($0.prefix(7)) }
+        self.dailyStrainPercent = dailyStrainPercent.map { min(max($0, 0), 100) }
+        self.oxygenSaturationPercent = Self.rounded(oxygenSaturationPercent)
     }
 
     // MARK: Codable tolerante (decodeIfPresent em todos os campos)
@@ -397,6 +405,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         case currentStress, averageStress, highestStress, epocActive, compactStressBlocks
         case selectedTagIDs, hooperCheckIn, journalUpdatedAt
         case metricHistories
+        case dailyStrainPercent, oxygenSaturationPercent
     }
 
     init(from decoder: Decoder) throws {
@@ -438,7 +447,9 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
             selectedTagIDs: try c.decodeIfPresent([String].self, forKey: .selectedTagIDs) ?? [],
             hooperCheckIn: try c.decodeIfPresent(HooperCheckIn.self, forKey: .hooperCheckIn),
             journalUpdatedAt: try c.decodeIfPresent(Date.self, forKey: .journalUpdatedAt),
-            metricHistories: try c.decodeIfPresent([WatchMetricHistory].self, forKey: .metricHistories)
+            metricHistories: try c.decodeIfPresent([WatchMetricHistory].self, forKey: .metricHistories),
+            dailyStrainPercent: try c.decodeIfPresent(Int.self, forKey: .dailyStrainPercent),
+            oxygenSaturationPercent: try c.decodeIfPresent(Double.self, forKey: .oxygenSaturationPercent)
         )
         // Preserva a versão recebida (permite ao Watch detectar payloads mais novos).
         self.schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
@@ -669,7 +680,9 @@ extension WatchSyncSnapshot {
             selectedTagIDs: journalEntry?.selectedTagIDs ?? [],
             hooperCheckIn: journalEntry?.hooperCheckIn,
             journalUpdatedAt: journalEntry?.updatedAt,
-            metricHistories: histories
+            metricHistories: histories,
+            dailyStrainPercent: hasBiometricData ? summary.dailyStrainPercent : nil,
+            oxygenSaturationPercent: raw?.oxygenSaturationPercent
         )
     }
 
@@ -1380,7 +1393,9 @@ extension WatchSyncSnapshot {
             selectedTagIDs: ["hydration_ok", "stretching_mobility"],
             hooperCheckIn: HooperCheckIn(fatigue: 3, stress: 2, soreness: 3, sleepQuality: 2),
             journalUpdatedAt: generatedAt,
-            metricHistories: histories
+            metricHistories: histories,
+            dailyStrainPercent: 46,
+            oxygenSaturationPercent: 97
         )
     }
 

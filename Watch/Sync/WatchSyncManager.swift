@@ -104,6 +104,8 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     let isMockMode: Bool
     let initialScreen: WatchScreen
+    /// `-watchInitialPage <0...3>`: página inicial da Digital Crown (Hero, Stress, Vitals, 24h).
+    let initialPage: Int
     let mockEdgeState: WatchMockEdgeState
     /// `-watchDynamicType <tamanho>` (apenas `-useMockData`): Dynamic Type determinístico no CI.
     let mockDynamicTypeSize: DynamicTypeSize?
@@ -175,6 +177,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         let mockMode = arguments.contains("-useMockData")
         self.isMockMode = mockMode
         self.initialScreen = WatchScreen.parse(from: arguments) ?? .dashboard
+        self.initialPage = Self.parseInitialPage(from: arguments)
         self.mockEdgeState = mockMode ? WatchMockEdgeState.parse(from: arguments) : .standard
         self.mockDynamicTypeSize = mockMode ? Self.parseDynamicTypeSize(from: arguments) : nil
         let resolvedCacheURL = cacheURL ?? Self.defaultCacheURL
@@ -217,6 +220,13 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         guard valueIndex < arguments.endIndex else { return nil }
         let raw = arguments[valueIndex].trimmingCharacters(in: .whitespacesAndNewlines)
         return raw.isEmpty ? nil : raw
+    }
+
+    nonisolated static func parseInitialPage(from arguments: [String]) -> Int {
+        guard let flagIndex = arguments.firstIndex(of: "-watchInitialPage") else { return 0 }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex, let page = Int(arguments[valueIndex]) else { return 0 }
+        return min(max(page, 0), 3)
     }
 
     nonisolated static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {

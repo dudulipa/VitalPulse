@@ -81,115 +81,12 @@ struct WatchBatteryDetailView: View {
 
     private func heroGauge(_ s: WatchSyncSnapshot, accent: Color) -> some View {
         let diameter = min(ringDiameter, 114)
-        let lineWidth = min(max(ringLineWidth, 11), diameter * 0.125)
-        let progress = s.hasBiometricData ? max(0.03, min(1.0, Double(s.batteryLevel) / 100.0)) : 0
-        let statusLabel = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
-
-        return ZStack {
-            if isEightBit {
-                WatchPixelHPBatteryArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: lineWidth,
-                    segmentCount: 16
-                )
-            } else if isPitWall {
-                WatchPitWallTachometerArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else if isSolarpunk {
-                WatchSolarpunkBotanicalArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 11.0)
-                )
-            } else if isArtDeco {
-                WatchArtDecoSunburstArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else if isCaliforniaSurf {
-                WatchCaliforniaSurfWaveArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(
-                        WatchTheme.trackFill,
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(135))
-
-                if progress > 0 {
-                    Circle()
-                        .trim(from: 0, to: 0.75 * progress)
-                        .stroke(
-                            WatchTheme.batteryArcGradient(for: s.batteryLevel),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-                        )
-                        .rotationEffect(.degrees(135))
-                        .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
-                }
-            }
-
-            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco || isCaliforniaSurf) ? 1 : -2) {
-                if isPitWall {
-                    Text("ERS")
-                        .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
-                        .tracking(1.0)
-                        .foregroundStyle(WatchTheme.pitWallCyan)
-                } else if isSolarpunk {
-                    Text("BIO-LAB")
-                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
-                        .tracking(0.9)
-                        .foregroundStyle(WatchTheme.solarpunkBrass)
-                } else if isArtDeco {
-                    Text("ART DÉCO")
-                        .font(.system(size: 7.8, weight: .semibold, design: .serif))
-                        .tracking(1.4)
-                        .foregroundStyle(WatchTheme.artDecoGold)
-                } else if isCaliforniaSurf {
-                    Text("SURF REPORT")
-                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
-                        .tracking(0.9)
-                        .foregroundStyle(WatchTheme.californiaSurfMustard)
-                }
-
-                Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                    .font(
-                        isEightBit
-                            ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
-                            : (isPitWall
-                                ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
-                                : (isArtDeco
-                                    ? .system(size: min(heroNumberSize * 0.88, 35), weight: .semibold, design: .serif)
-                                    : .system(size: min(heroNumberSize * ((isSolarpunk || isCaliforniaSurf) ? 0.88 : 1.0), (isSolarpunk || isCaliforniaSurf) ? 35 : 40), weight: .bold, design: .rounded)))
-                    )
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : (isCaliforniaSurf ? WatchTheme.californiaSurfCream : WatchTheme.textPrimary)))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-
-                Text(isPitWall ? statusLabel.uppercased() : statusLabel)
-                    .font(isPitWall ? WatchTheme.pitWallMonoFont(size: 9.5, weight: .bold) : .caption2.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-            }
-            .padding(.horizontal, lineWidth + 6)
-            .offset(y: -2)
-        }
-        .frame(width: diameter, height: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Bateria Corporal")
-        .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100, \(statusLabel)" : "Sem dados")
+        return WatchBatteryHeroGauge(
+            snapshot: s,
+            diameter: diameter,
+            lineWidth: min(max(ringLineWidth, 11), diameter * 0.125),
+            heroNumberSize: heroNumberSize
+        )
     }
 
     // MARK: - +Carga / -Dreno
@@ -393,5 +290,137 @@ struct WatchBatteryDetailView: View {
         }
         .padding(.vertical, WatchTheme.Spacing.s)
         .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Mostrador hero da Bateria Corporal (compartilhado: Página 1 + detalhe)
+
+/// Arco aberto de 270° no estilo do tema ativo: blocos HP (8-Bit), tacômetro (F1), ramos (Solarpunk),
+/// sunburst dourado (Art Déco), onda com sol (Califórnia Surf 70) ou anel limpo (temas base).
+struct WatchBatteryHeroGauge: View {
+    @Environment(\.watchVisualTheme) private var visualTheme
+
+    let snapshot: WatchSyncSnapshot
+    var diameter: CGFloat = 114
+    var lineWidth: CGFloat = 12.5
+    var heroNumberSize: CGFloat = 40
+
+    private var isEightBit: Bool { visualTheme == .eightBit }
+    private var isPitWall: Bool { visualTheme == .pitWall }
+    private var isSolarpunk: Bool { visualTheme == .solarpunk }
+    private var isArtDeco: Bool { visualTheme == .artDeco }
+    private var isCaliforniaSurf: Bool { visualTheme == .californiaSurf }
+
+    var body: some View {
+        let s = snapshot
+        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: visualTheme) : WatchTheme.textSecondary
+        let progress = s.hasBiometricData ? max(0.03, min(1.0, Double(s.batteryLevel) / 100.0)) : 0
+        let statusLabel = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
+
+        ZStack {
+            if isEightBit {
+                WatchPixelHPBatteryArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: lineWidth,
+                    segmentCount: 16
+                )
+            } else if isPitWall {
+                WatchPitWallTachometerArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 10.5)
+                )
+            } else if isSolarpunk {
+                WatchSolarpunkBotanicalArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 11.0)
+                )
+            } else if isArtDeco {
+                WatchArtDecoSunburstArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 10.5)
+                )
+            } else if isCaliforniaSurf {
+                WatchCaliforniaSurfWaveArcView(
+                    progress: progress,
+                    activeColor: accent,
+                    thickness: min(lineWidth, 10.5)
+                )
+            } else {
+                Circle()
+                    .trim(from: 0, to: 0.75)
+                    .stroke(
+                        WatchTheme.trackFill,
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(135))
+
+                if progress > 0 {
+                    Circle()
+                        .trim(from: 0, to: 0.75 * progress)
+                        .stroke(
+                            WatchTheme.batteryArcGradient(for: s.batteryLevel),
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(135))
+                        .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
+                }
+            }
+
+            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco || isCaliforniaSurf) ? 1 : -2) {
+                if isPitWall {
+                    Text("ERS")
+                        .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(WatchTheme.pitWallCyan)
+                } else if isSolarpunk {
+                    Text("BIO-LAB")
+                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(WatchTheme.solarpunkBrass)
+                } else if isArtDeco {
+                    Text("ART DÉCO")
+                        .font(.system(size: 7.8, weight: .semibold, design: .serif))
+                        .tracking(1.4)
+                        .foregroundStyle(WatchTheme.artDecoGold)
+                } else if isCaliforniaSurf {
+                    Text("SURF REPORT")
+                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
+                        .tracking(0.9)
+                        .foregroundStyle(WatchTheme.californiaSurfMustard)
+                }
+
+                Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
+                    .font(
+                        isEightBit
+                            ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
+                            : (isPitWall
+                                ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
+                                : (isArtDeco
+                                    ? .system(size: min(heroNumberSize * 0.88, 35), weight: .semibold, design: .serif)
+                                    : .system(size: min(heroNumberSize * ((isSolarpunk || isCaliforniaSurf) ? 0.88 : 1.0), (isSolarpunk || isCaliforniaSurf) ? 35 : 40), weight: .bold, design: .rounded)))
+                    )
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : (isCaliforniaSurf ? WatchTheme.californiaSurfCream : WatchTheme.textPrimary)))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+
+                Text(isPitWall ? statusLabel.uppercased() : statusLabel)
+                    .font(isPitWall ? WatchTheme.pitWallMonoFont(size: 9.5, weight: .bold) : .caption2.weight(.semibold))
+                    .foregroundStyle(accent)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .padding(.horizontal, lineWidth + 6)
+            .offset(y: -2)
+        }
+        .frame(width: diameter, height: diameter)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bateria Corporal")
+        .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100, \(statusLabel)" : "Sem dados")
     }
 }

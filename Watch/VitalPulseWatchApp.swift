@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// App nativo do Apple Watch (UI v2 — Tela Única Contínua + Drill-Down de Histórico + Stress 24h).
+/// App nativo do Apple Watch (UI v3 — 4 páginas full-screen na Digital Crown + Drill-Down de Histórico + Stress 24h).
 /// Dados vêm exclusivamente do iPhone via WatchConnectivity; check-in volta por `sendMessage` / `transferUserInfo`.
 /// Argumentos de lançamento (CI): `-useMockData`,
-/// `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`,
+/// `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0...3>`,
 /// `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <hooper|save>` e
 /// `-watchDynamicType <xxxLarge|accessibility1|...>`.
 @main
@@ -13,7 +13,7 @@ struct VitalPulseWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchRootDashboardView(initialScreen: syncManager.initialScreen)
+            WatchRootDashboardView(initialScreen: syncManager.initialScreen, initialPage: syncManager.initialPage)
                 .environmentObject(syncManager)
                 .environment(\.watchEightBitTheme, syncManager.isEightBitTheme)
                 .environment(\.watchVisualTheme, syncManager.activeVisualTheme)
