@@ -383,14 +383,16 @@ struct WatchBatteryHeroGauge: View {
                         .foregroundStyle(WatchTheme.solarpunkBrass)
                 } else if isArtDeco {
                     Text("ART DÉCO")
-                        .font(.system(size: 7.8, weight: .semibold, design: .serif))
-                        .tracking(1.4)
+                        .font(.system(size: 6.6, weight: .semibold, design: .serif))
+                        .tracking(0.8)
                         .foregroundStyle(WatchTheme.artDecoGold)
+                        .offset(y: 2)
                 } else if isCaliforniaSurf {
                     Text("SURF REPORT")
-                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
-                        .tracking(0.9)
+                        .font(.system(size: 6.8, weight: .bold, design: .rounded))
+                        .tracking(0.4)
                         .foregroundStyle(WatchTheme.californiaSurfMustard)
+                        .offset(y: 2)
                 }
 
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")

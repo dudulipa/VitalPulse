@@ -51,13 +51,22 @@ final class WatchRedesignTests: XCTestCase {
 
         XCTAssertEqual(rows.map(\.key), [.respiration, .nocturnalHR, .hrv, .wristTemp, .sleep, .spo2])
         XCTAssertTrue(["VFC (RMSSD)", "VFC (SDNN)"].contains(rows[2].title))
-        XCTAssertEqual(rows[5].value, "97")
-        XCTAssertEqual(rows[5].unit, "%")
+        XCTAssertEqual(rows[5].value, "97%", "SpO2 sem espaço antes do %")
+        XCTAssertNil(rows[5].unit)
         XCTAssertNotNil(rows[4].value.range(of: "^[0-9]+h [0-9]{2}m$", options: .regularExpression))
         XCTAssertTrue(rows.allSatisfy { ($0.position ?? -1) >= 0.06 && ($0.position ?? 2) <= 0.94 })
         // Mock: temperatura do pulso 36.1 °C acima da faixa pessoal 35.6–36.0 °C.
         XCTAssertEqual(rows[3].inRange, false)
         XCTAssertEqual(WatchVitalRow.normalCount(in: rows), 5)
+    }
+
+    func testTrendButtonsUseDistinctThemeTokens() {
+        let themes: [WatchVisualTheme] = [.classic, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
+        for theme in themes {
+            XCTAssertNotEqual(theme.refreshButtonColor, theme.checkInButtonColor, "\(theme)")
+        }
+        let pairs = Set(themes.map { "\($0.refreshButtonColor)|\($0.checkInButtonColor)" })
+        XCTAssertEqual(pairs.count, themes.count, "cada tema tem seu par de botões")
     }
 
     func testRangePlacementCentersIdealZone() {

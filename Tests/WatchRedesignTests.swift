@@ -26,6 +26,14 @@ final class WatchRedesignTests: XCTestCase {
         XCTAssertEqual(roundTrip.oxygenSaturationPercent, 97)
     }
 
+    func testSleepDurationKeepsHoursMinutesFormat() {
+        XCTAssertEqual(DurationFormatter.formatHoursMinutes(totalMinutes: 452), "7h 32m")
+        XCTAssertEqual(DurationFormatter.formatHoursMinutes(totalMinutes: 615), "10h 15m")
+        XCTAssertEqual(DurationFormatter.formatHoursMinutes(totalMinutes: 5), "0h 05m")
+        let sleep = WatchSyncSnapshot.mockSample(for: Date()).formattedSleepDuration
+        XCTAssertNotNil(sleep.range(of: "^[0-9]+h [0-9]{2}m$", options: .regularExpression), sleep)
+    }
+
     func testLegacyPayloadWithoutNewFieldsStillDecodes() throws {
         let legacy = #"{"dayKey":"2026-06-15","batteryLevel":72,"hrvLabel":"VFC (RMSSD)","currentStress":35}"#
         let decoded = try WatchSyncSnapshot.decode(from: Data(legacy.utf8))

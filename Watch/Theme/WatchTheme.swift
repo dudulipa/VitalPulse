@@ -595,6 +595,8 @@ struct WatchGlassSurface: ViewModifier {
     var tint: Color? = nil
     var cornerRadius: CGFloat = WatchTheme.Radius.card
     var isSelected: Bool = false
+    /// Faixa tripla 70s do Surf: só nos cards principais grandes (pílulas e botões ficam limpos).
+    var retroStripe: Bool = false
 
     func body(content: Content) -> some View {
         if isEightBit || visualTheme == .eightBit {
@@ -680,6 +682,7 @@ struct WatchGlassSurface: ViewModifier {
                         shape.strokeBorder(border, lineWidth: 1.2)
                         shape.inset(by: 2.4).strokeBorder(WatchTheme.californiaSurfTurquoise.opacity(0.30), lineWidth: 0.7)
                         // Faixa tripla 70s (laranja, mostarda, turquesa) sobre a borda superior, como no iPhone.
+                        if retroStripe {
                         VStack(spacing: 1) {
                             Capsule().fill(WatchTheme.californiaSurfOrange).frame(height: 1.6)
                             Capsule().fill(WatchTheme.californiaSurfMustard).frame(height: 1.6)
@@ -689,6 +692,7 @@ struct WatchGlassSurface: ViewModifier {
                         .padding(.leading, max(cornerRadius, 10) + 2)
                         .offset(y: -2.4)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        }
                     }
                     .allowsHitTesting(false)
                 }
@@ -1316,9 +1320,10 @@ extension View {
     func watchGlassCard(
         tint: Color? = nil,
         cornerRadius: CGFloat = WatchTheme.Radius.card,
-        isSelected: Bool = false
+        isSelected: Bool = false,
+        retroStripe: Bool = false
     ) -> some View {
-        modifier(WatchGlassSurface(tint: tint, cornerRadius: cornerRadius, isSelected: isSelected))
+        modifier(WatchGlassSurface(tint: tint, cornerRadius: cornerRadius, isSelected: isSelected, retroStripe: retroStripe))
     }
 }
 

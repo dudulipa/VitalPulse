@@ -471,10 +471,9 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals_surf.png" "dashboard" -watchInitialPage 2 -appTheme californiaSurf
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_trend_surf.png" "dashboard" -watchInitialPage 3 -appTheme californiaSurf
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_artdeco.png" "dashboard" -watchInitialPage 0 -appTheme artDeco
-            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p2_stress_artdeco.png" "dashboard" -watchInitialPage 1 -appTheme artDeco
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_pitwall.png" "dashboard" -watchInitialPage 0 -appTheme pitWall
-            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p2_stress_8bit.png" "dashboard" -watchInitialPage 1 -appTheme eightBit
-            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals_megadark.png" "dashboard" -watchInitialPage 2 -appTheme megaDark
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p1_hero_8bit.png" "dashboard" -watchInitialPage 0 -appTheme eightBit
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals_dark.png" "dashboard" -watchInitialPage 2 -appTheme darkGray
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_trend_solarpunk.png" "dashboard" -watchInitialPage 3 -appTheme solarpunk
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_03_history_sleep.png" "history_sleep"
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_04_stress_detail.png" "stress_detail"
