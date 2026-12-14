@@ -156,16 +156,16 @@ struct WatchMetricPill: View {
     let tint: Color
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             ZStack {
-                WatchMiniRing(progress: progress, tint: tint, thickness: 2.6)
-                WatchBiomarkerIcon(key: key, size: 13, tint: tint)
+                WatchMiniRing(progress: progress, tint: tint, thickness: 2.4)
+                WatchBiomarkerIcon(key: key, size: 11, tint: tint)
             }
-            .frame(width: 26, height: 26)
+            .frame(width: 22, height: 22)
 
             VStack(alignment: .leading, spacing: 0) {
                 Text(value)
-                    .font(theme.numberFont(14))
+                    .font(theme.numberFont(13))
                     .monospacedDigit()
                     .foregroundStyle(theme.primaryText)
                     .lineLimit(1)
@@ -178,7 +178,7 @@ struct WatchMetricPill: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 5)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .watchGlassCard(tint: tint, cornerRadius: 13)
@@ -679,8 +679,7 @@ struct WatchTrendActionsPage: View {
             HStack(spacing: 4) {
                 chip(symbol: "arrow.up.right", text: "+\(s.batteryCharged)", tint: theme.inRangeColor)
                 chip(symbol: "arrow.down.right", text: "-\(s.batteryDrained)", tint: theme.lowColor)
-                chip(symbol: "checkmark.seal.fill", text: confidenceText(s), tint: WatchTheme.textSecondary)
-                    .layoutPriority(-1)
+                chip(symbol: s.isCalibrating ? "hourglass" : "checkmark.seal.fill", text: confidenceText(s), tint: WatchTheme.textSecondary)
             }
 
             HStack(spacing: 6) {
@@ -721,8 +720,11 @@ struct WatchTrendActionsPage: View {
     }
 
     private func confidenceText(_ s: WatchSyncSnapshot) -> String {
-        if s.isCalibrating, let progress = s.calibrationProgressText { return progress }
-        let short = s.confidenceBadge.replacingOccurrences(of: "Confiança ", with: "")
+        // Chip de ~55pt: só o essencial ("Alta", "3/7d"); o ícone indica calibração.
+        var short = (s.isCalibrating ? s.calibrationProgressText : nil) ?? s.confidenceBadge
+        for prefix in ["Confiança ", "Calibrando ", "Provisório "] {
+            short = short.replacingOccurrences(of: prefix, with: "")
+        }
         return short.isEmpty ? "--" : short
     }
 
