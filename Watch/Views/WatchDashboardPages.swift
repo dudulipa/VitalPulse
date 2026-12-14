@@ -163,7 +163,7 @@ struct WatchEnergyHeroPage: View {
             }
         }
         .padding(.horizontal, 4)
-        .padding(.top, 6)
+        .padding(.top, 10)
         .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("watch.page.hero")
@@ -449,7 +449,9 @@ struct WatchVitalsPage: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
         .watchGlassCard(cornerRadius: 14, retroStripe: true)
-        .padding(.horizontal, 8)
+        // Trailing maior: os pontinhos da paginação vertical ficam em x≈179pt no 42mm.
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
         .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .accessibilityIdentifier("watch.page.vitals")
@@ -710,7 +712,8 @@ struct WatchTrendActionsPage: View {
                 .accessibilityIdentifier("watch.button.checkin")
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
         .padding(.top, 6)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
