@@ -320,7 +320,6 @@ struct WatchStressDetailView: View {
         let total = max(1, measured.count)
         let restCount = measured.filter { $0 <= 25 }.count
         let highCount = measured.filter { $0 >= 76 }.count
-        let modCount = max(0, measured.count - restCount - highCount)
 
         let restPct = measured.isEmpty ? 0 : Int((Double(restCount) / Double(total) * 100.0).rounded())
         let highPct = measured.isEmpty ? 0 : Int((Double(highCount) / Double(total) * 100.0).rounded())
