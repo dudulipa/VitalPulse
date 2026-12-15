@@ -317,112 +317,161 @@ struct WatchBatteryHeroGauge: View {
         let progress = s.hasBiometricData ? max(0.03, min(1.0, Double(s.batteryLevel) / 100.0)) : 0
         let statusLabel = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
 
-        ZStack {
-            if isEightBit {
-                WatchPixelHPBatteryArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: lineWidth,
-                    segmentCount: 16
-                )
-            } else if isPitWall {
-                WatchPitWallTachometerArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else if isSolarpunk {
-                WatchSolarpunkBotanicalArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 11.0)
-                )
-            } else if isArtDeco {
-                WatchArtDecoSunburstArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else if isCaliforniaSurf {
-                WatchCaliforniaSurfWaveArcView(
-                    progress: progress,
-                    activeColor: accent,
-                    thickness: min(lineWidth, 10.5)
-                )
-            } else {
-                Circle()
-                    .trim(from: 0, to: 0.75)
-                    .stroke(
-                        WatchTheme.trackFill,
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+        VStack(spacing: statusSpacing) {
+            ZStack {
+                if isEightBit {
+                    WatchPixelHPBatteryArcView(
+                        progress: progress,
+                        activeColor: accent,
+                        thickness: lineWidth,
+                        segmentCount: 16
                     )
-                    .rotationEffect(.degrees(135))
-
-                if progress > 0 {
+                } else if isPitWall {
+                    WatchPitWallTachometerArcView(
+                        progress: progress,
+                        activeColor: accent,
+                        thickness: min(lineWidth, 10.5)
+                    )
+                } else if isSolarpunk {
+                    WatchSolarpunkBotanicalArcView(
+                        progress: progress,
+                        activeColor: accent,
+                        thickness: min(lineWidth, 11.0)
+                    )
+                } else if isArtDeco {
+                    WatchArtDecoSunburstArcView(
+                        progress: progress,
+                        activeColor: accent,
+                        thickness: min(lineWidth, 10.5)
+                    )
+                } else if isCaliforniaSurf {
+                    WatchCaliforniaSurfWaveArcView(
+                        progress: progress,
+                        activeColor: accent,
+                        thickness: min(lineWidth, 10.5)
+                    )
+                } else {
                     Circle()
-                        .trim(from: 0, to: 0.75 * progress)
+                        .trim(from: 0, to: 0.75)
                         .stroke(
-                            WatchTheme.batteryArcGradient(for: s.batteryLevel),
+                            WatchTheme.trackFill,
                             style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                         )
                         .rotationEffect(.degrees(135))
-                        .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
-                }
-            }
 
-            VStack(spacing: (isEightBit || isPitWall || isSolarpunk || isArtDeco || isCaliforniaSurf) ? 1 : -2) {
-                if isPitWall {
-                    Text("ERS")
-                        .font(WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold))
-                        .tracking(1.0)
-                        .foregroundStyle(WatchTheme.pitWallCyan)
-                } else if isSolarpunk {
-                    Text("BIO-LAB")
-                        .font(.system(size: 8.0, weight: .bold, design: .rounded))
-                        .tracking(0.9)
-                        .foregroundStyle(WatchTheme.solarpunkBrass)
-                } else if isArtDeco {
-                    Text("ART DÉCO")
-                        .font(.system(size: 6.6, weight: .semibold, design: .serif))
-                        .tracking(0.8)
-                        .foregroundStyle(WatchTheme.artDecoGold)
-                        .offset(y: 2)
-                } else if isCaliforniaSurf {
-                    Text("SURF REPORT")
-                        .font(.system(size: 6.8, weight: .bold, design: .rounded))
-                        .tracking(0.4)
-                        .foregroundStyle(WatchTheme.californiaSurfMustard)
-                        .offset(y: 2)
+                    if progress > 0 {
+                        Circle()
+                            .trim(from: 0, to: 0.75 * progress)
+                            .stroke(
+                                WatchTheme.batteryArcGradient(for: s.batteryLevel),
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(135))
+                            .shadow(color: accent.opacity(0.36), radius: 8, x: 0, y: 2)
+                    }
+                }
+
+                if let label = microLabel {
+                    Text(label.text)
+                        .font(label.font)
+                        .tracking(0.6)
+                        .foregroundStyle(label.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: labelWidth)
+                        .offset(y: labelCenterY)
                 }
 
                 Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                    .font(
-                        isEightBit
-                            ? WatchTheme.pixelNumberFont(size: min(heroNumberSize * 0.70, 28), relativeTo: .title2)
-                            : (isPitWall
-                                ? WatchTheme.pitWallMonoFont(size: min(heroNumberSize * 0.86, 34), weight: .bold)
-                                : (isArtDeco
-                                    ? .system(size: min(heroNumberSize * 0.88, 35), weight: .semibold, design: .serif)
-                                    : .system(size: min(heroNumberSize * ((isSolarpunk || isCaliforniaSurf) ? 0.88 : 1.0), (isSolarpunk || isCaliforniaSurf) ? 35 : 40), weight: .bold, design: .rounded)))
-                    )
+                    .font(numberFont)
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .foregroundStyle(isArtDeco ? WatchTheme.artDecoIvory : (isSolarpunk ? WatchTheme.solarpunkCream : (isCaliforniaSurf ? WatchTheme.californiaSurfCream : WatchTheme.textPrimary)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-
-                Text(isPitWall ? statusLabel.uppercased() : statusLabel)
-                    .font(isPitWall ? WatchTheme.pitWallMonoFont(size: 9.5, weight: .bold) : .caption2.weight(.semibold))
-                    .foregroundStyle(accent)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .frame(width: numberWidth)
+                    .offset(y: numberCenterY)
             }
-            .padding(.horizontal, lineWidth + 6)
-            .offset(y: -2)
+            .frame(width: diameter, height: diameter)
+
+            // Estado fora da ferradura: centralizado logo abaixo da abertura, >= 5pt das duas pontas do arco.
+            Text(isPitWall ? statusLabel.uppercased() : statusLabel)
+                .font(visualTheme.labelFont(12).weight(.semibold))
+                .foregroundStyle(accent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(width: diameter - 8)
         }
-        .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Bateria Corporal")
         .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100, \(statusLabel)" : "Sem dados")
     }
+
+    // MARK: Tipografia do miolo
+
+    /// Micro-rótulo curto do tema dentro do anel (o topo da tela já mostra "Surf · Hoje", "Déco · Hoje"...).
+    private var microLabel: (text: String, font: Font, color: Color)? {
+        switch visualTheme {
+        case .pitWall: return ("ERS", WatchTheme.pitWallMonoFont(size: 8.5, weight: .bold), WatchTheme.pitWallCyan)
+        case .solarpunk: return ("BIO-LAB", .system(size: 8, weight: .bold, design: .rounded), WatchTheme.solarpunkBrass)
+        case .artDeco: return ("ART DÉCO", .system(size: 8, weight: .semibold, design: .serif), WatchTheme.artDecoGold)
+        case .californiaSurf: return ("SURF", .system(size: 8, weight: .bold, design: .rounded), WatchTheme.californiaSurfMustard)
+        case .classic, .eightBit: return nil
+        }
+    }
+
+    private var numberSize: CGFloat {
+        if isEightBit { return min(heroNumberSize * 0.70, 28) }
+        if isPitWall { return min(heroNumberSize * 0.86, 34) }
+        if isArtDeco || isSolarpunk || isCaliforniaSurf { return min(heroNumberSize * 0.88, 35) }
+        return min(heroNumberSize, 40)
+    }
+
+    private var numberFont: Font {
+        if isEightBit { return WatchTheme.pixelNumberFont(size: numberSize, relativeTo: .title2) }
+        if isPitWall { return WatchTheme.pitWallMonoFont(size: numberSize, weight: .bold) }
+        if isArtDeco { return .system(size: numberSize, weight: .semibold, design: .serif) }
+        return .system(size: numberSize, weight: .bold, design: .rounded)
+    }
+
+    // MARK: Geometria (folgas medidas a partir dos traços desenhados por cada arco)
+
+    private var radius: CGFloat { diameter / 2 }
+
+    /// Raio do traço mais interno do arco (filete, glow ou bloco) — limite do miolo.
+    private var innerRadius: CGFloat {
+        switch visualTheme {
+        case .classic: return radius - lineWidth / 2
+        case .eightBit: return radius - 1 - lineWidth
+        case .pitWall: return radius - 14.6
+        case .solarpunk, .artDeco, .californiaSurf: return radius - 18.4
+        }
+    }
+
+    /// Ponto mais baixo das pontas da ferradura (tampa, glow e sol/losango/gotícula a 100%), a partir do centro.
+    private var arcEndBottom: CGFloat {
+        radius * 0.7072 + (visualTheme == .classic ? lineWidth / 2 : 0.7)
+    }
+
+    /// Capitulares do estado ~6pt abaixo das pontas (3pt = respiro acima das capitulares numa fonte de 12pt).
+    private var statusSpacing: CGFloat { radius + arcEndBottom + 6 - 3 - diameter }
+
+    private static let labelCapHeight: CGFloat = 5.8
+    private static let labelGap: CGFloat = 3.5
+
+    private var digitHalfHeight: CGFloat { numberSize * 0.36 }
+
+    /// Grupo micro-rótulo + número centrado no anel: respiro igual acima e abaixo.
+    private var numberCenterY: CGFloat { microLabel == nil ? 0 : (Self.labelCapHeight + Self.labelGap) / 2 }
+    private var labelCenterY: CGFloat { numberCenterY - digitHalfHeight - Self.labelGap - Self.labelCapHeight / 2 }
+
+    /// Corda livre do miolo na altura `y`, recuada `inset` do traço interno.
+    private func chord(atY y: CGFloat, inset: CGFloat) -> CGFloat {
+        let r = innerRadius - inset
+        return 2 * sqrt(max(0, r * r - y * y))
+    }
+
+    /// Medida no topo das capitulares (+ acento do "É"), ~4pt para dentro do raio interno.
+    private var labelWidth: CGFloat { chord(atY: labelCenterY - 4.5, inset: 4) }
+    private var numberWidth: CGFloat { chord(atY: numberCenterY + digitHalfHeight, inset: 3) }
 }

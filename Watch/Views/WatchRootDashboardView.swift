@@ -9,9 +9,9 @@ enum WatchDestination: Hashable {
     case quickCheckIn
 }
 
-/// Tela inicial do VitalPulseWatch: 4 páginas full-screen na Digital Crown (`.verticalPage`).
-/// 1. Hero de Energia (Bateria + Esforço + Sono) · 2. Palco do Mascote de Stress ·
-/// 3. Monitor de Saúde (Vitals com mini-barras) · 4. Tendência 24h + Atualizar / Check-in.
+/// Tela inicial do VitalPulseWatch: 5 páginas full-screen na Digital Crown (`.verticalPage`).
+/// 1. Hero de Energia (Bateria + Esforço + Sono) · 2. Palco do Mascote de Stress (com cenário do tema) ·
+/// 3–4. Monitor de Saúde (3 + 3 cards com mini-barras) · 5. Tendência 24h + Atualizar / Check-in.
 /// Sem botões flutuantes no topo: só a hora do sistema e o título curto da página.
 struct WatchRootDashboardView: View {
     @EnvironmentObject private var sync: WatchSyncManager
@@ -22,7 +22,7 @@ struct WatchRootDashboardView: View {
 
     init(initialScreen: WatchScreen, initialPage: Int = 0) {
         let route: [WatchDestination]
-        var startPage = min(max(initialPage, 0), 3)
+        var startPage = min(max(initialPage, 0), Self.pageCount - 1)
         switch initialScreen {
         case .dashboard: route = []
         case .monitor:
@@ -48,17 +48,22 @@ struct WatchRootDashboardView: View {
                         WatchStressStagePage(snapshot: snapshot)
                             .tag(1)
                             .containerBackground(for: .tabView) {
-                                pageBackground(snapshot, accent: WatchTheme.stressAmbientColor(for: snapshot.currentStress))
+                                ZStack {
+                                    pageBackground(snapshot, accent: WatchTheme.stressAmbientColor(for: snapshot.currentStress))
+                                    WatchStressSceneBackdrop(zone: WatchStressStagePage.zone(snapshot))
+                                }
                             }
-                        WatchVitalsPage(snapshot: snapshot)
-                            .tag(2)
-                            .containerBackground(for: .tabView) { pageBackground(snapshot, accent: WatchTheme.vitalsIndigo) }
+                        ForEach(0..<2, id: \.self) { part in
+                            WatchVitalsPage(snapshot: snapshot, part: part)
+                                .tag(2 + part)
+                                .containerBackground(for: .tabView) { pageBackground(snapshot, accent: WatchTheme.vitalsIndigo) }
+                        }
                         WatchTrendActionsPage(snapshot: snapshot)
-                            .tag(3)
+                            .tag(4)
                             .containerBackground(for: .tabView) { pageBackground(snapshot, accent: batteryAccent(snapshot)) }
                     }
                     .tabViewStyle(.verticalPage)
-                    .navigationTitle(title(for: page, snapshot: snapshot))
+                    .navigationTitle(Self.title(for: page, snapshot: snapshot, theme: theme))
                 } else {
                     ScrollView {
                         WatchWaitingForPhoneView()
@@ -92,12 +97,17 @@ struct WatchRootDashboardView: View {
         WatchAmbientBackground(accent: accent, topOpacity: 0.20)
     }
 
+    /// Hero · Stress · Saúde 1/2 · Saúde 2/2 · 24h.
+    static let pageCount = 5
+
     /// Micro-rótulo do topo (ao lado da hora do sistema): tema/dia na Página 1, nome curto nas demais.
-    private func title(for page: Int, snapshot: WatchSyncSnapshot) -> String {
+    /// "Saúde 1/2 · 5/6" cabe sem reticências no 42mm; "… 5/6 Normal" passaria da largura do título.
+    static func title(for page: Int, snapshot: WatchSyncSnapshot, theme: WatchVisualTheme) -> String {
         switch page {
         case 1: return "Stress"
-        case 2: return "\(WatchVitalRow.normalCount(in: WatchVitalRow.rows(for: snapshot)))/6 Normal"
-        case 3: return "24h"
+        case 2: return "Saúde 1/2 · \(WatchVitalRow.normalCount(in: WatchVitalRow.rows(for: snapshot)))/6"
+        case 3: return "Saúde 2/2"
+        case 4: return "24h"
         default:
             let day = Self.dayLabel(for: snapshot)
             return theme.shortName.isEmpty ? day : "\(theme.shortName) · \(day)"

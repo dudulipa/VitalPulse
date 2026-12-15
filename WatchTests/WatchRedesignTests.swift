@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import VitalPulseWatch
 
-/// Watch 42mm UI v3: resolver de assets temáticos, sprites no bundle do relógio e Monitor de Saúde.
+/// Watch 42mm UI v3 (5 páginas): resolver de assets temáticos, sprites/cenários no bundle do relógio e Monitor de Saúde.
 final class WatchRedesignTests: XCTestCase {
     private let allThemes = ["light", "darkGray", "megaDark", "eightBit", "pitWall", "solarpunk", "artDeco", "californiaSurf"]
     private let illustrated: Set<String> = ["pitWall", "solarpunk", "artDeco", "californiaSurf"]
@@ -79,7 +79,8 @@ final class WatchRedesignTests: XCTestCase {
 
     func testInitialPageLaunchArgument() {
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "2"]), 2)
-        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "9"]), 3)
+        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "4"]), 4)
+        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "9"]), 4)
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "x"]), 0)
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: []), 0)
     }
@@ -88,5 +89,58 @@ final class WatchRedesignTests: XCTestCase {
         let mock = WatchSyncSnapshot.mockSample(for: Date()).applyingTheme("californiaSurf")
         XCTAssertLessThan(try mock.encodedJSON().count, WatchSyncSnapshot.maxPayloadBytes)
         XCTAssertNil(try WatchSyncSnapshot.decode(from: Data("{}".utf8)).oxygenSaturationPercent)
+    }
+
+    // MARK: - Cenários de Stress (Página 2), 5 páginas e Monitor de Saúde em 3 + 3 cards
+
+    func testStressBackgroundsResolveForEveryThemeAndZone() {
+        var scenes = Set<String>()
+        for theme in allThemes {
+            let resolver = WatchThemeAssetResolver(themeAccentModeRaw: theme)
+            for zone in StressZone.allCases {
+                guard let name = resolver.stressBackgroundAsset(for: zone) else {
+                    return XCTFail("\(theme)/\(zone) sem cenário")
+                }
+                scenes.insert(name)
+                XCTAssertNotNil(UIImage(named: name, in: appBundle, with: nil), "\(theme)/\(zone): \(name) fora do bundle do Watch")
+            }
+        }
+        // Temas base + 8-Bit usam os cenários padrão; os 4 Signature têm lotes próprios.
+        XCTAssertEqual(scenes.count, 20)
+        let signature = ["pitWall": "pw", "solarpunk": "sp", "artDeco": "ad", "californiaSurf": "cs"]
+        for (theme, prefix) in signature {
+            XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: theme).stressBackgroundAsset(for: .overload), "wt_stress_bg_\(prefix)_overload")
+        }
+        XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: "eightBit").stressBackgroundAsset(for: .payAttention), "wt_stress_bg_px_pay_attention")
+    }
+
+    @MainActor
+    func testDashboardHasFivePagesWithSplitHealthMonitor() {
+        let mock = WatchSyncSnapshot.mockSample(for: Date())
+        XCTAssertEqual(WatchRootDashboardView.pageCount, 5)
+        let titles = (0..<WatchRootDashboardView.pageCount).map {
+            WatchRootDashboardView.title(for: $0, snapshot: mock, theme: .californiaSurf)
+        }
+        XCTAssertTrue(titles[0].hasPrefix("Surf · "), titles[0])
+        XCTAssertEqual(Array(titles.dropFirst()), ["Stress", "Saúde 1/2 · 5/6", "Saúde 2/2", "24h"])
+
+        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 0).map(\.key), [.respiration, .nocturnalHR, .hrv])
+        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 1).map(\.key), [.wristTemp, .sleep, .spo2])
+        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 1).last?.value, "97%")
+    }
+
+    @MainActor
+    func testMockBatteryAndStressOverridesForScreenshots() {
+        let manager = WatchSyncManager(
+            arguments: ["-useMockData", "-appTheme", "californiaSurf", "-watchMockBattery", "11", "-watchMockStress", "84"],
+            cacheURL: FileManager.default.temporaryDirectory.appendingPathComponent("mock-extremes-\(UUID().uuidString).json"),
+            activateSession: false
+        )
+        XCTAssertEqual(manager.snapshot?.batteryLevel, 11)
+        XCTAssertEqual(manager.snapshot?.currentStress, 84)
+        XCTAssertGreaterThanOrEqual(manager.snapshot?.highestStress ?? 0, 84, "Pico nunca abaixo do atual")
+        XCTAssertEqual(WatchTheme.batteryStatusLabel(for: 11), "Recarregar")
+        XCTAssertEqual(StressAnalyticsEngine.moodLevel(for: 84), .overload)
+        XCTAssertNil(WatchSyncManager.parseMockInt("-watchMockBattery", from: ["-watchMockBattery"]))
     }
 }

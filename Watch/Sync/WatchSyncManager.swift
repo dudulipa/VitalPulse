@@ -104,7 +104,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     let isMockMode: Bool
     let initialScreen: WatchScreen
-    /// `-watchInitialPage <0...3>`: página inicial da Digital Crown (Hero, Stress, Vitals, 24h).
+    /// `-watchInitialPage <0...4>`: página inicial da Digital Crown (Hero, Stress, Saúde 1/2, Saúde 2/2, 24h).
     let initialPage: Int
     let mockEdgeState: WatchMockEdgeState
     /// `-watchDynamicType <tamanho>` (apenas `-useMockData`): Dynamic Type determinístico no CI.
@@ -195,6 +195,15 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
                 edgeState: mockEdgeState,
                 themeAccentModeRaw: mockThemeRaw
             )
+            // `-watchMockBattery 11` / `-watchMockStress 84`: extremos determinísticos para os prints do CI.
+            if let level = Self.parseMockInt("-watchMockBattery", from: arguments) {
+                snapshot?.batteryLevel = min(max(level, 0), 100)
+            }
+            if let stress = Self.parseMockInt("-watchMockStress", from: arguments) {
+                let value = min(max(stress, 0), 100)
+                snapshot?.currentStress = value
+                snapshot?.highestStress = max(snapshot?.highestStress ?? value, value)
+            }
             lastSyncedAt = snapshot == nil
                 ? nil
                 : now.addingTimeInterval(-Double(mockEdgeState.mockMinutesSinceSync) * 60)
@@ -226,7 +235,14 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         guard let flagIndex = arguments.firstIndex(of: "-watchInitialPage") else { return 0 }
         let valueIndex = arguments.index(after: flagIndex)
         guard valueIndex < arguments.endIndex, let page = Int(arguments[valueIndex]) else { return 0 }
-        return min(max(page, 0), 3)
+        return min(max(page, 0), 4)
+    }
+
+    nonisolated static func parseMockInt(_ flag: String, from arguments: [String]) -> Int? {
+        guard let flagIndex = arguments.firstIndex(of: flag) else { return nil }
+        let valueIndex = arguments.index(after: flagIndex)
+        guard valueIndex < arguments.endIndex else { return nil }
+        return Int(arguments[valueIndex])
     }
 
     nonisolated static func parseDynamicTypeSize(from arguments: [String]) -> DynamicTypeSize? {

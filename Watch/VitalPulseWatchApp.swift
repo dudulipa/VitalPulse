@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// App nativo do Apple Watch (UI v3 — 4 páginas full-screen na Digital Crown + Drill-Down de Histórico + Stress 24h).
+/// App nativo do Apple Watch (UI v3 — 5 páginas full-screen na Digital Crown + Drill-Down de Histórico + Stress 24h).
 /// Dados vêm exclusivamente do iPhone via WatchConnectivity; check-in volta por `sendMessage` / `transferUserInfo`.
 /// Argumentos de lançamento (CI): `-useMockData`,
-/// `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0...3>`,
+/// `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0...4>`,
+/// `-watchMockBattery <0...100>`, `-watchMockStress <0...100>`,
 /// `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <hooper|save>` e
 /// `-watchDynamicType <xxxLarge|accessibility1|...>`.
 @main

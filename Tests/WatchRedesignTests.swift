@@ -3,7 +3,7 @@ import UIKit
 import XCTest
 @testable import VitalPulse
 
-/// Watch 42mm UI v3 (4 páginas na Digital Crown): contrato do snapshot e catálogo de sprites do relógio.
+/// Watch 42mm UI v3 (5 páginas na Digital Crown): contrato do snapshot e catálogo de sprites/cenários do relógio.
 /// O resolver de assets vive no alvo do Watch e é testado em `WatchTests/WatchRedesignTests.swift`.
 final class WatchRedesignTests: XCTestCase {
 
@@ -91,5 +91,28 @@ final class WatchRedesignTests: XCTestCase {
         let entries = try FileManager.default.contentsOfDirectory(atPath: catalogURL.path)
             .filter { $0.hasSuffix(".imageset") }
         XCTAssertEqual(entries.count, Self.themePrefixes.count * (Self.zones.count + Self.biomarkers.count))
+    }
+
+    // MARK: - Cenários de Stress otimizados em Watch/Assets.xcassets/WatchThemeBackgrounds
+
+    func testStressBackgroundsExistAt360x260ForEveryThemeBatch() throws {
+        let root = catalogURL.deletingLastPathComponent().appendingPathComponent("WatchThemeBackgrounds", isDirectory: true)
+        for prefix in Self.themePrefixes {
+            for zone in Self.zones {
+                let name = "wt_stress_bg_\(prefix)_\(zone)"
+                let set = root.appendingPathComponent("\(name).imageset", isDirectory: true)
+                XCTAssertTrue(FileManager.default.fileExists(atPath: set.appendingPathComponent("Contents.json").path), name)
+                let file = set.appendingPathComponent("\(name).jpg")
+                guard let image = UIImage(contentsOfFile: file.path) else {
+                    XCTFail("\(name).jpg ausente ou ilegível"); continue
+                }
+                XCTAssertEqual(image.size.width * image.scale, 360, name)
+                XCTAssertEqual(image.size.height * image.scale, 260, name)
+                let bytes = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? .max
+                XCTAssertLessThan(bytes, 60_000, "\(name): bundle do Watch enxuto")
+            }
+        }
+        let entries = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".imageset") }
+        XCTAssertEqual(entries.count, Self.themePrefixes.count * Self.zones.count)
     }
 }

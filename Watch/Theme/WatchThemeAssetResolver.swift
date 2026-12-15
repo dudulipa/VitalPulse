@@ -70,14 +70,22 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
     }
 
     func stressCharacterAsset(for zone: StressZone) -> String {
-        let suffix: String
+        "wt_stress_\(prefix)_\(Self.zoneSuffix(zone))"
+    }
+
+    /// Cenário 360x260 de `Watch/Assets.xcassets/WatchThemeBackgrounds/` (mesmo lote do iPhone, crop central).
+    /// Temas base e 8-Bit usam os cenários padrão `stress_bg_*`, como no iPhone.
+    func stressBackgroundAsset(for zone: StressZone) -> String? {
+        "wt_stress_bg_\(prefix)_\(Self.zoneSuffix(zone))"
+    }
+
+    private static func zoneSuffix(_ zone: StressZone) -> String {
         switch zone {
-        case .great: suffix = "great"
-        case .normal: suffix = "normal"
-        case .payAttention: suffix = "pay_attention"
-        case .overload: suffix = "overload"
+        case .great: return "great"
+        case .normal: return "normal"
+        case .payAttention: return "pay_attention"
+        case .overload: return "overload"
         }
-        return "wt_stress_\(prefix)_\(suffix)"
     }
 
     /// `nil` nos temas base: a view usa `BiomarkerKey.fallbackSymbol` (OLED limpo).
