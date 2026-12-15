@@ -11,6 +11,7 @@ import SwiftUI
 struct VitalPulseWatchApp: App {
     // Referência forte permanente ao WCSessionDelegate desde a subida do app.
     @StateObject private var syncManager = WatchSyncManager.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +20,12 @@ struct VitalPulseWatchApp: App {
                 .environment(\.watchEightBitTheme, syncManager.isEightBitTheme)
                 .environment(\.watchVisualTheme, syncManager.activeVisualTheme)
                 .modifier(MockDynamicTypeOverride(size: syncManager.mockDynamicTypeSize))
+                .onChange(of: scenePhase) { _, phase in
+                    // Pulso levantado num dia novo / dado antigo: pede o snapshot atual ao iPhone.
+                    if phase == .active {
+                        syncManager.refreshIfStale()
+                    }
+                }
         }
     }
 }

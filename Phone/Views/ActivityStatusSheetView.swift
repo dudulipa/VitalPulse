@@ -177,8 +177,12 @@ struct ActivityStatusSheetView: View {
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(theme.surface)
-            .clipShape(Capsule())
+            .background {
+                // Sombra só no fundo: aplicada ao container ela também borrava texto e ícones.
+                Capsule()
+                    .fill(theme.surface)
+                    .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            }
             .overlay(
                 Capsule()
                     .strokeBorder(
@@ -186,7 +190,6 @@ struct ActivityStatusSheetView: View {
                         lineWidth: isSelected ? 1.5 : Theme.Sizes.borderWidth
                     )
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -254,13 +257,15 @@ struct ActivityStatusSheetView: View {
             .padding(.horizontal, Theme.Spacing.md)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .background(theme.surface)
-            .clipShape(Capsule())
+            .background {
+                Capsule()
+                    .fill(theme.surface)
+                    .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            }
             .overlay(
                 Capsule()
                     .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
             )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
         }
         .accessibilityLabel("Manter status: \(selectedDuration.displayLabel)")
     }

@@ -15,6 +15,24 @@ enum DurationFormatter {
     }
 }
 
+/// Números pt-BR ("1,5", "12.345") com formatadores criados uma vez só: antes cada chamada
+/// (por ponto de gráfico e a cada `body`) instanciava um `NumberFormatter`.
+enum DecimalFormat {
+    private static let formatters: [NumberFormatter] = (0...3).map { digits in
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "pt_BR")
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = digits
+        f.maximumFractionDigits = digits
+        return f
+    }
+
+    static func string(_ value: Double, digits: Int) -> String {
+        guard formatters.indices.contains(digits) else { return String(format: "%.\(digits)f", value) }
+        return formatters[digits].string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+    }
+}
+
 enum HistoryEngine {
     static func buildSeries(
         metric: HistoryMetricKind,
@@ -441,7 +459,7 @@ enum HistoryEngine {
         case .wristTemperature:
             return "\(formatDecimal(value, digits: 2)) °C"
         case .oxygenSaturation:
-            return "\(formatDecimal(value, digits: 1)) %"
+            return "\(Int(value.rounded()))%"
         case .steps:
             return formatInteger(Int(value.rounded()))
         case .activeEnergy, .workoutActiveCalories:
@@ -459,19 +477,10 @@ enum HistoryEngine {
     }
 
     private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = digits
-        f.maximumFractionDigits = digits
-        return f.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+        DecimalFormat.string(value, digits: digits)
     }
 
     private static func formatInteger(_ value: Int) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f.string(from: NSNumber(value: value)) ?? "\(value)"
+        DecimalFormat.string(Double(value), digits: 0)
     }
 }

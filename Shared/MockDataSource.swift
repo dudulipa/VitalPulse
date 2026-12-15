@@ -638,13 +638,9 @@ struct MockDataSource: HealthDataSource {
             return []
         }
         let catalog = Self.buildSyntheticCatalog(referenceDate: referenceDate)
-        guard let days = period.dayWindow else {
+        guard let cutoff = period.windowStart(endingOn: referenceDate) else {
             return catalog
         }
-        let calendar = Calendar.current
-        let dayStart = calendar.startOfDay(for: referenceDate)
-        let cutoff = calendar.date(byAdding: .day, value: -days, to: dayStart)
-            ?? dayStart.addingTimeInterval(-Double(days) * 86_400)
         return catalog.filter { $0.startDate >= cutoff }
     }
 

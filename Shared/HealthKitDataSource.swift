@@ -72,6 +72,28 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         }
     }
 
+    /// Observa FC e VFC enquanto o app está em primeiro plano: `onUpdate` dispara quando o Watch grava
+    /// amostras novas. Sem entrega em segundo plano (nem entitlement): o chamador para as queries ao sair
+    /// do primeiro plano. Devolve o "parar", ou nil sem Saúde no aparelho.
+    func observeHeartSamples(onUpdate: @escaping @Sendable () -> Void) -> (() -> Void)? {
+        guard let store else { return nil }
+        let queries = [HKQuantityType(.heartRate), HKQuantityType(.heartRateVariabilitySDNN)].map { type in
+            HKObserverQuery(sampleType: type, predicate: nil) { _, completionHandler, error in
+                // Erro (ex.: autorização negada para o tipo) só significa "sem aviso"; o refresh por TTL continua.
+                if error == nil { onUpdate() }
+                completionHandler()
+            }
+        }
+        for query in queries {
+            store.execute(query)
+        }
+        return {
+            for query in queries {
+                store.stop(query)
+            }
+        }
+    }
+
     func fetchTodaySteps() async -> StepsReadResult {
         let endDate = Date()
         let startDate = Calendar.current.startOfDay(for: endDate)
@@ -243,14 +265,6 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             selectedDayEnd: nextDayStart,
             upperBoundDate: dayEnd
         )
-        async let fiveMinHRTask = fetchFiveMinuteStats(
-            store: store,
-            quantityType: HKQuantityType(.heartRate),
-            unit: Self.bpmUnit,
-            options: .discreteAverage,
-            dayStart: dayStart,
-            dayEnd: dayEnd
-        )
         async let fiveMinStepsTask = fetchFiveMinuteStats(
             store: store,
             quantityType: HKQuantityType(.stepCount),
@@ -280,16 +294,19 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let waistResult = await waistTask
         let exerciseMinutesResult = await exerciseMinutesTask
         let workoutsResult = await workoutsTask
-        let fiveMinHRMap = await fiveMinHRTask
         let fiveMinStepsMap = await fiveMinStepsTask
         let biometricProfile = await biometricProfileTask
+
+        // FC 0/>230 bpm e VFC <= 0 são artefatos: saem aqui, antes de sono, resumos e blocos de 5 min.
+        let windowHRSamples = heartRateWindowResult.samples.filter(\.isPlausibleHeartRate)
+        let windowHRVSamples = hrvResult.samples.filter(\.isPlausibleHRV)
 
         let sleepInputs = Self.mapSleepInputs(sleepRawResult.samples)
         let sleepClassification = SleepEpisodeClassifier.classify(
             samples: sleepInputs,
             dayStart: dayStart,
             dayEnd: fullSleepQueryEnd,
-            heartRateSamples: heartRateWindowResult.samples,
+            heartRateSamples: windowHRSamples,
             isMock: false,
             calendar: calendar
         )
@@ -300,10 +317,20 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         }
 
         // Filtrar amostras de FC do dia selecionado em ordem cronológica ascendente
-        let dayHRSamplesDesc = heartRateWindowResult.samples.filter {
+        let dayHRSamplesDesc = windowHRSamples.filter {
             $0.date >= dayStart && $0.date <= dayEnd
         }
         let dayHRSamplesAsc = dayHRSamplesDesc.sorted { $0.date < $1.date }
+
+        // Média por bloco de 5 min das amostras já saneadas (a estatística do HealthKit misturava artefatos).
+        var fiveMinHRAccumulator: [Int: (sum: Double, count: Int)] = [:]
+        for sample in dayHRSamplesAsc {
+            let idx = Int(floor(sample.date.timeIntervalSince(dayStart) / 300.0))
+            guard idx >= 0 && idx < 288 else { continue }
+            fiveMinHRAccumulator[idx, default: (0.0, 0)].sum += sample.value
+            fiveMinHRAccumulator[idx, default: (0.0, 0)].count += 1
+        }
+        let fiveMinHRMap = fiveMinHRAccumulator.mapValues { $0.sum / Double($0.count) }
         let hrSummary: HeartRateDaySummary
         if dayHRSamplesAsc.isEmpty {
             hrSummary = .empty
@@ -318,7 +345,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             )
         }
 
-        let dayHRVSamples = hrvResult.samples.filter {
+        let dayHRVSamples = windowHRVSamples.filter {
             $0.date >= dayStart && $0.date <= dayEnd
         }
 
@@ -326,7 +353,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let sleepHRAvg: Double?
         if let bedStart = primarySleepSummary.bedtimeStart,
            let wakeEnd = primarySleepSummary.wakeTimeEnd {
-            let sleepHRSamples = heartRateWindowResult.samples.filter {
+            let sleepHRSamples = windowHRSamples.filter {
                 $0.date >= bedStart && $0.date <= wakeEnd
             }
             if !sleepHRSamples.isEmpty {
@@ -340,18 +367,18 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
 
         // Recuperação noturna (Fase 1 + Fase 3 RMSSD apenas para a janela de sono principal do dia selecionado)
         let nightSDNN = NightRecoveryMetrics.computeNightSDNN(
-            hrvSamples: hrvResult.samples,
+            hrvSamples: windowHRVSamples,
             sleepStart: primarySleepSummary.bedtimeStart,
             sleepEnd: primarySleepSummary.wakeTimeEnd
         )
         let nightLowest30mHR = NightRecoveryMetrics.computeLowest30MinHR(
-            samples: heartRateWindowResult.samples,
+            samples: windowHRSamples,
             sleepStart: primarySleepSummary.bedtimeStart,
             sleepEnd: primarySleepSummary.wakeTimeEnd,
             fallbackRestingHR: restingHRResult.value
         )
         let minSleepHRPt = NightRecoveryMetrics.computeMinSleepHRPoint(
-            samples: heartRateWindowResult.samples,
+            samples: windowHRSamples,
             sleepStart: primarySleepSummary.bedtimeStart,
             sleepEnd: primarySleepSummary.wakeTimeEnd
         )
@@ -542,10 +569,10 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             startDate: sleepBatchStart,
             endDate: targetDayStart
         )
-        async let sleepRawTask = fetchRawSleepCategorySamples(
+        async let sleepRawTask = fetchSleepSamplesWithError(
             store: store,
-            startDate: sleepBatchStart,
-            endDate: targetDayStart.addingTimeInterval(24 * 3600)
+            windowStart: sleepBatchStart,
+            windowEnd: targetDayStart.addingTimeInterval(24 * 3600)
         )
         async let workoutsRawTask = fetchLightweightWorkouts(
             store: store,
@@ -577,16 +604,25 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let stepsByDay = await stepsMapTask
         let activeEnergyByDay = await activeEnergyMapTask
         _ = await basalEnergyMapTask
-        let rhrSamples = await rhrSamplesTask.samples
-        let hrvSamples = await hrvSamplesTask.samples
+        let rhrResult = await rhrSamplesTask
+        let hrvResult = await hrvSamplesTask
         let hr30mBins = await hr30mStatsTask
         let respSamples = await respSamplesTask.samples
         let tempSamples = await tempSamplesTask.samples
-        let allSleepSamples = await sleepRawTask
+        let sleepResult = await sleepRawTask
         let lightweightWorkouts = await workoutsRawTask
         let spo2Samples = await spo2SamplesTask.samples
         let vo2Samples = await vo2SamplesTask.samples
         let exerciseMinutesByDay = await exerciseMapTask
+
+        // Autorização pendente / iPhone bloqueado ("sem dados" já vem sem erro): devolver 60 dias
+        // zerados envenenaria o cache em disco para sempre. Sem amostras, a próxima carga busca de novo.
+        if rhrResult.error != nil || hrvResult.error != nil || sleepResult.error != nil {
+            return []
+        }
+        let rhrSamples = rhrResult.samples
+        let hrvSamples = hrvResult.samples.filter(\.isPlausibleHRV)
+        let allSleepSamples = sleepResult.samples
 
         let rhrByDay = Dictionary(grouping: rhrSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let hrvByDay = Dictionary(grouping: hrvSamples) { DayKey.string(for: $0.date, calendar: calendar) }
@@ -1058,28 +1094,6 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     }
                 }
                 continuation.resume(returning: map)
-            }
-            store.execute(query)
-        }
-    }
-
-    private func fetchRawSleepCategorySamples(
-        store: HKHealthStore,
-        startDate: Date,
-        endDate: Date
-    ) async -> [HKCategorySample] {
-        let sleepType = HKCategoryType(.sleepAnalysis)
-        let predicate = HKQuery.predicateForSamples(withStart: startDate, end: endDate, options: [])
-        let sortDescriptor = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)
-
-        return await withCheckedContinuation { continuation in
-            let query = HKSampleQuery(
-                sampleType: sleepType,
-                predicate: predicate,
-                limit: HKObjectQueryNoLimit,
-                sortDescriptors: [sortDescriptor]
-            ) { _, samples, _ in
-                continuation.resume(returning: (samples as? [HKCategorySample]) ?? [])
             }
             store.execute(query)
         }
@@ -1624,9 +1638,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             : (calendar.date(byAdding: .day, value: 1, to: dayStart) ?? referenceDate)
 
         let predicate: NSPredicate?
-        if let days = period.dayWindow {
-            let startDate = calendar.date(byAdding: .day, value: -days, to: dayStart)
-                ?? dayStart.addingTimeInterval(-Double(days) * 86_400)
+        if let startDate = period.windowStart(endingOn: referenceDate, calendar: calendar) {
             predicate = HKQuery.predicateForSamples(
                 withStart: startDate,
                 end: endDate,

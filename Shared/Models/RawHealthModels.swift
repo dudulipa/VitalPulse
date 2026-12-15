@@ -29,6 +29,18 @@ struct TimedMetricSample: Sendable, Codable, Identifiable, Equatable {
         self.date = date
         self.sourceName = sourceName
     }
+
+    /// FC 0 ou acima de 230 bpm é artefato de sensor (pulseira solta, ruído óptico).
+    static let maxPlausibleHeartRateBpm = 230.0
+
+    var isPlausibleHeartRate: Bool {
+        value.isFinite && value > 0 && value <= Self.maxPlausibleHeartRateBpm
+    }
+
+    /// VFC (SDNN/RMSSD) só existe positiva; 0 ou negativa é leitura inválida.
+    var isPlausibleHRV: Bool {
+        value.isFinite && value > 0
+    }
 }
 
 struct HeartRateDaySummary: Sendable, Codable, Equatable {
@@ -411,6 +423,71 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             || (steps ?? 0) > 0
             || dailyTrainingLoad > 0
     }
+
+    /// Amostra de baseline de um dia já calculado pelo motor completo (bateria real, não a estimativa
+    /// grosseira de `fetchBaselineHistory`).
+    static func make(
+        from raw: RawDayMetrics,
+        summary: ComputedDaySummary?,
+        calendar: Calendar = .current
+    ) -> DailyBaselineSample {
+        let dayStart = calendar.startOfDay(for: raw.date)
+        let workoutMins = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+        let strengthMins = Int(
+            (raw.workouts
+                .filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }
+                .reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded()
+        )
+        let napMins = raw.naps.reduce(0) { $0 + $1.durationMinutes }
+        let workoutKcalValues = raw.workouts.compactMap(\.activeEnergyKcal)
+        let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
+            ? (raw.workouts.isEmpty ? 0.0 : nil)
+            : workoutKcalValues.reduce(0.0, +)
+
+        return DailyBaselineSample(
+            dayKey: DayKey.string(for: dayStart, calendar: calendar),
+            date: dayStart,
+            totalSleepMinutes: raw.sleepSummary.totalAsleepMinutes,
+            remMinutes: raw.sleepSummary.remMinutes,
+            deepMinutes: raw.sleepSummary.deepMinutes,
+            restingHeartRateBpm: raw.restingHeartRateBpm,
+            sleepHeartRateAvgBpm: raw.sleepHeartRateAvgBpm,
+            hrvSdnAvgMs: raw.hrvAverageMs,
+            respiratoryRateAvg: raw.respiratoryRateSummary.avg,
+            wristTemperatureCelsius: raw.wristTemperatureCelsius,
+            activeEnergyKcal: raw.activeEnergyKcal,
+            dailyTrainingLoad: summary?.fatigue.dailyLoad ?? 0.0,
+            steps: raw.steps,
+            workoutMinutes: workoutMins,
+            workoutCount: raw.workouts.count,
+            workoutActiveCaloriesKcal: workoutActiveKcal,
+            bodyBatteryLeft: summary?.bodyBattery.left,
+            bodyBatteryCharged: summary?.bodyBattery.charged,
+            bodyBatteryDrained: summary?.bodyBattery.drained,
+            fatigueATL: summary?.fatigue.atl7d,
+            stressAverage: summary?.stress.average.map(Double.init),
+            stressLowest: summary?.stress.lowest.map(Double.init),
+            stressHighest: summary?.stress.highest.map(Double.init),
+            nightLnSDNN: raw.nightRecovery?.nightLnSDNN,
+            nightLnRMSSD: raw.nightRecovery?.nightLnRMSSD,
+            nightLowest30mHRBpm: raw.nightRecovery?.nightLowest30mHRBpm,
+            sleepEfficiency: raw.nightRecovery?.sleepEfficiency,
+            batteryEndOfDay: summary?.bodyBattery.left,
+            bedtimeOffsetMinutes: raw.sleepSummary.bedtimeStart.map {
+                NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight($0, calendar: calendar)
+            },
+            wakeHourLocal: raw.sleepSummary.wakeTimeEnd.map {
+                NightRecoveryMetrics.localHourDecimal($0, calendar: calendar)
+            },
+            oxygenSaturationPercent: raw.oxygenSaturationPercent,
+            vo2MaxMlKgMin: raw.vo2MaxMlKgMin,
+            leanBodyMassKg: raw.leanBodyMassKg,
+            appleExerciseMinutes: raw.appleExerciseMinutes,
+            strengthWorkoutMinutes: strengthMins > 0 ? strengthMins : nil,
+            napMinutes: napMins > 0 ? napMins : nil,
+            sleepScore: summary?.sleepScore.score
+        )
+    }
 }
 
 struct RawDayMetrics: Sendable, Codable, Equatable {
@@ -479,9 +556,10 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
         self.basalEnergyKcal = basalEnergyKcal
         self.restingHeartRateBpm = restingHeartRateBpm
         self.heartRateSummary = heartRateSummary
-        self.heartRateSamples = heartRateSamples
+        // Fronteira única de saneamento: nenhum motor recebe FC 0/>230 bpm nem VFC <= 0.
+        self.heartRateSamples = heartRateSamples.filter(\.isPlausibleHeartRate)
         self.sleepHeartRateAvgBpm = sleepHeartRateAvgBpm
-        self.hrvSamples = hrvSamples
+        self.hrvSamples = hrvSamples.filter(\.isPlausibleHRV)
         self.sleepSummary = sleepSummary
         self.respiratoryRateSummary = respiratoryRateSummary
         self.wristTemperatureCelsius = wristTemperatureCelsius
@@ -511,6 +589,17 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
 
     var hrvLatestMs: Double? {
         hrvSamples.max(by: { $0.date < $1.date })?.value
+    }
+
+    /// Métricas que alimentam Bateria/Stress. A fonte já descarta "sem dados", então qualquer erro
+    /// nestas chaves é falha de acesso (autorização pendente, iPhone bloqueado, Saúde indisponível).
+    static let coreMetricErrorKeys: Set<String> = [
+        "HealthKit", "Frequência Cardíaca", "Sono", "VFC (SDNN)", "FC em Repouso", "Passos", "Calorias Ativas", "Treinos"
+    ]
+
+    /// Leitura degradada: pode ser exibida, mas nunca persistida em disco nem usada como carry-over.
+    var hasCoreDataAccessErrors: Bool {
+        metricErrors.keys.contains { Self.coreMetricErrorKeys.contains($0) }
     }
 
     static func unavailable(for date: Date, errorMessage: String) -> RawDayMetrics {

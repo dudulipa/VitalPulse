@@ -254,6 +254,12 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     static let rmssdLabel = "VFC (RMSSD)"
     static let sdnnLabel = "VFC (SDNN)"
 
+    /// Ordem monotônica (dia, geração): um snapshot de ontem, ou mais antigo do mesmo dia, nunca substitui
+    /// o atual. Atualizações de tema/diário mantêm o `generatedAt` (empate) e passam.
+    func isOlder(than other: WatchSyncSnapshot) -> Bool {
+        dayKey < other.dayKey || (dayKey == other.dayKey && generatedAt < other.generatedAt)
+    }
+
     var schemaVersion: Int = WatchSyncSnapshot.currentSchemaVersion
 
     // Metadados

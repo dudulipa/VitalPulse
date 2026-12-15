@@ -16,6 +16,15 @@ enum ActivityPeriodFilter: String, CaseIterable, Identifiable, Sendable {
         case .all: return nil
         }
     }
+
+    /// Início da janela: N dias corridos com hoje incluído, a mesma do resumo semanal do Coach
+    /// (antes era hoje + N dias anteriores, um dia a mais do que o rótulo "7 dias").
+    func windowStart(endingOn referenceDate: Date, calendar: Calendar = .current) -> Date? {
+        guard let dayWindow else { return nil }
+        let dayStart = calendar.startOfDay(for: referenceDate)
+        return calendar.date(byAdding: .day, value: -(dayWindow - 1), to: dayStart)
+            ?? dayStart.addingTimeInterval(-Double(dayWindow - 1) * 86_400)
+    }
 }
 
 struct GeoCoordinate: Sendable, Codable, Equatable {

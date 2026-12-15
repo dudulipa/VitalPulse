@@ -33,7 +33,8 @@ struct WeeklyActivityDigest: Equatable, Sendable {
         calendar: Calendar = .current
     ) -> WeeklyActivityDigest {
         let todayStart = calendar.startOfDay(for: referenceDate)
-        let windowStart = calendar.date(byAdding: .day, value: -(windowDays - 1), to: todayStart) ?? todayStart
+        // Mesma janela dos cards "7 dias" da Atividade: os números do Coach e da tela batem.
+        let windowStart = ActivityPeriodFilter.days7.windowStart(endingOn: referenceDate, calendar: calendar) ?? todayStart
         let windowEnd = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? referenceDate
 
         var seen = Set<UUID>()

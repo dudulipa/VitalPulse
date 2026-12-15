@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 import WatchConnectivity
 import WatchKit
@@ -118,6 +119,12 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     /// Tempo máximo do `sendMessage` antes do fallback para a fila `transferUserInfo`.
     static let sendMessageTimeoutSeconds: UInt64 = 8
+    /// "Atualizar" nunca gira para sempre: sem resposta do iPhone neste prazo, encerra com aviso.
+    static let refreshTimeoutSeconds: UInt64 = 12
+    /// Snapshot gerado há mais que isto (ou de outro dia) é atualizado sozinho ao abrir o app.
+    /// Maior que o reenvio periódico do iPhone (`PhoneWatchSyncManager.republishInterval`).
+    static let staleSnapshotAge: TimeInterval = 15 * 60
+    private var refreshTimeoutTask: Task<Void, Never>?
 
     static var defaultCacheURL: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -264,12 +271,16 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     // MARK: - Cache local
 
     private func loadCachedSnapshot() {
-        guard let data = try? Data(contentsOf: cacheURL),
-              let envelope = try? WatchSyncSnapshot.makeDecoder().decode(WatchSnapshotCacheEnvelope.self, from: data) else {
-            return
+        // Sem arquivo = primeira abertura; arquivo ilegível vai para o log e o relógio aguarda o iPhone.
+        guard FileManager.default.fileExists(atPath: cacheURL.path) else { return }
+        do {
+            let data = try Data(contentsOf: cacheURL)
+            let envelope = try WatchSyncSnapshot.makeDecoder().decode(WatchSnapshotCacheEnvelope.self, from: data)
+            snapshot = envelope.snapshot
+            lastSyncedAt = envelope.receivedAt
+        } catch {
+            WatchLog.sync.error("Cache do relógio ilegível: \(error.localizedDescription, privacy: .private)")
         }
-        snapshot = envelope.snapshot
-        lastSyncedAt = envelope.receivedAt
     }
 
     private func loadPendingCheckIn() {
@@ -303,21 +314,23 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     private func write(_ data: Data, to url: URL) {
         Task.detached(priority: .utility) {
-            try? FileManager.default.createDirectory(
-                at: url.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try? data.write(to: url, options: .atomic)
+            do {
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try data.write(to: url, options: .atomic)
+            } catch {
+                WatchLog.sync.error("Falha ao gravar o cache do relógio: \(error.localizedDescription, privacy: .private)")
+            }
         }
     }
 
     /// Aplica um snapshot vindo do iPhone (ignorado em `-useMockData`).
     func apply(_ incoming: WatchSyncSnapshot, receivedAt: Date = Date()) {
         guard !isMockMode else { return }
-        if let current = snapshot,
-           current.dayKey == incoming.dayKey,
-           current.generatedAt > incoming.generatedAt {
-            // Snapshot mais antigo do mesmo dia chegando fora de ordem: mantém o atual.
+        if let current = snapshot, incoming.isOlder(than: current) {
+            // Fora de ordem (contexto antigo, resposta atrasada, inclusive de ontem): mantém o atual.
             lastSyncedAt = receivedAt
             return
         }
@@ -341,8 +354,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func applyIncoming(_ data: Data?) {
-        guard let data, let decoded = try? WatchSyncSnapshot.decode(from: data) else { return }
+        guard let data, let decoded = decodeSnapshot(data) else { return }
         apply(decoded)
+    }
+
+    /// Payload ilegível (ex.: versões diferentes no iPhone e no relógio) vai para o log em vez de sumir.
+    private func decodeSnapshot(_ data: Data) -> WatchSyncSnapshot? {
+        do {
+            return try WatchSyncSnapshot.decode(from: data)
+        } catch {
+            WatchLog.sync.error("Snapshot do iPhone ilegível (\(data.count) bytes): \(error.localizedDescription, privacy: .private)")
+            return nil
+        }
     }
 
     // MARK: - WCSession
@@ -358,10 +381,26 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
+    /// Abertura/reconexão: snapshot de outro dia ou antigo pede atualização ao iPhone, sem háptico nem
+    /// aviso de erro (o selo "Offline" e o rodapé já mostram a idade do dado).
+    func refreshIfStale(now: Date = Date()) {
+        guard !isMockMode, syncState != .syncing else { return }
+        // Idade pelo `generatedAt` do iPhone: reaplicar o mesmo contexto na ativação não o torna "novo".
+        let isStale = snapshot.map {
+            $0.dayKey != DayKey.string(for: now) || now.timeIntervalSince($0.generatedAt) > Self.staleSnapshotAge
+        } ?? true
+        guard isStale, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return }
+        requestSyncFromPhone(silent: true)
+    }
+
     /// "Sincronizar Agora": pede ao iPhone o snapshot mais recente (com háptico de clique e de sucesso).
-    func requestSyncFromPhone() {
+    func requestSyncFromPhone(silent: Bool = false) {
         guard syncState != .syncing else { return }
-        WKInterfaceDevice.current().play(.click)
+        if !silent {
+            WKInterfaceDevice.current().play(.click)
+        }
 
         if isMockMode {
             syncState = .syncing
@@ -387,18 +426,34 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
 
         syncState = .syncing
+        refreshTimeoutTask?.cancel()
+        refreshTimeoutTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: Self.refreshTimeoutSeconds * 1_000_000_000)
+            } catch {
+                return // resposta chegou antes: `finish` cancelou o prazo
+            }
+            guard let self, self.syncState == .syncing else { return }
+            self.finish(
+                with: silent ? .idle : .failed("O iPhone não respondeu. Mostrando o último dado salvo."),
+                haptic: silent ? nil : .failure
+            )
+        }
         session.sendMessage(
             WatchSyncTransport.refreshRequestMessage,
             replyHandler: { reply in
                 let data = reply[WatchSyncTransport.snapshotKey] as? Data
                 Task { @MainActor in
-                    WatchSyncManager.shared.handleRefreshReply(data)
+                    WatchSyncManager.shared.handleRefreshReply(data, silent: silent)
                 }
             },
             errorHandler: { error in
                 let message = error.localizedDescription
                 Task { @MainActor in
-                    WatchSyncManager.shared.finish(with: .failed("Falha ao sincronizar: \(message)"), haptic: .failure)
+                    WatchSyncManager.shared.finish(
+                        with: silent ? .idle : .failed("Falha ao sincronizar: \(message)"),
+                        haptic: silent ? nil : .failure
+                    )
                 }
             }
         )
@@ -416,18 +471,24 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         finish(with: .success, haptic: .success)
     }
 
-    private func handleRefreshReply(_ data: Data?) {
-        guard let data, let decoded = try? WatchSyncSnapshot.decode(from: data) else {
-            finish(with: .failed("O iPhone ainda está calculando o dia. Tente em instantes."), haptic: .retry)
+    private func handleRefreshReply(_ data: Data?, silent: Bool) {
+        guard let data, let decoded = decodeSnapshot(data) else {
+            finish(
+                with: silent ? .idle : .failed("O iPhone ainda está calculando o dia. Tente em instantes."),
+                haptic: silent ? nil : .retry
+            )
             return
         }
         apply(decoded)
-        finish(with: .success, haptic: .success)
+        finish(with: .success, haptic: silent ? nil : .success)
     }
 
-    private func finish(with state: WatchSyncState, haptic: WKHapticType) {
+    private func finish(with state: WatchSyncState, haptic: WKHapticType?) {
+        refreshTimeoutTask?.cancel()
         syncState = state
-        WKInterfaceDevice.current().play(haptic)
+        if let haptic {
+            WKInterfaceDevice.current().play(haptic)
+        }
         resetStateTask?.cancel()
         resetStateTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
@@ -618,13 +679,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             manager.updateReachability(reachable)
             manager.applyIncoming(data)
             manager.flushTransferOnActivation()
+            manager.refreshIfStale()
         }
     }
 
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         let reachable = session.isReachable
         Task { @MainActor in
-            WatchSyncManager.shared.updateReachability(reachable)
+            let manager = WatchSyncManager.shared
+            manager.updateReachability(reachable)
+            if reachable {
+                manager.refreshIfStale()
+            }
         }
     }
 

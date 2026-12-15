@@ -1,4 +1,5 @@
 import Foundation
+import os
 import UIKit
 import WatchConnectivity
 
@@ -12,6 +13,8 @@ import WatchConnectivity
 @MainActor
 final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
     static let shared = PhoneWatchSyncManager()
+    /// Snapshot idêntico ao anterior só é reenviado após este intervalo (menor que o "dado antigo" do Watch).
+    static let republishInterval: TimeInterval = 10 * 60
 
     private(set) var lastSnapshot: WatchSyncSnapshot?
     private(set) var lastPublishedAt: Date?
@@ -84,12 +87,25 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
 
     /// Publica o snapshot do dia atual. Coalescido pelo próprio `updateApplicationContext`.
     func publish(_ snapshot: WatchSyncSnapshot) {
-        guard let data = try? snapshot.encodedJSON() else {
+        // Recálculo sem mudança real (TTL / observers do Saúde): não gasta rádio nem bateria do Watch.
+        // Reenvia mesmo sem mudança a cada `republishInterval` para o Watch saber que o dado segue atual.
+        if let last = lastSnapshot,
+           snapshot.generatedAt.timeIntervalSince(last.generatedAt) < Self.republishInterval {
+            var candidate = snapshot
+            candidate.generatedAt = last.generatedAt
+            if candidate == last { return }
+        }
+        let data: Data
+        do {
+            data = try snapshot.encodedJSON()
+        } catch {
             lastErrorDescription = "Falha ao codificar WatchSyncSnapshot"
+            AppLog.watchSync.error("Falha ao codificar WatchSyncSnapshot: \(error.localizedDescription, privacy: .private)")
             return
         }
         guard data.count < WatchSyncSnapshot.maxPayloadBytes else {
             lastErrorDescription = "WatchSyncSnapshot excedeu 32 KB (\(data.count) bytes)"
+            AppLog.watchSync.fault("WatchSyncSnapshot excedeu 32 KB: \(data.count) bytes")
             return
         }
 
@@ -177,9 +193,12 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
     private func persist(_ data: Data) {
         let url = cacheURL
         Task.detached(priority: .utility) {
-            let fm = FileManager.default
-            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: url, options: .atomic)
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                AppLog.watchSync.error("Falha ao salvar o último snapshot do Watch: \(error.localizedDescription, privacy: .private)")
+            }
         }
     }
 

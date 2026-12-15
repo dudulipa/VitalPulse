@@ -2,6 +2,10 @@ import Foundation
 
 final class DailySummaryCache: @unchecked Sendable {
     static let currentSchemaVersion: Int = 5
+    /// O Watch pode sincronizar o fim do dia com atraso (madrugada/manhã seguinte): um resumo salvo
+    /// antes de `lateSyncGrace` após o fim do dia é provisório e expira após `provisionalMaxAge`.
+    static let lateSyncGrace: TimeInterval = 12 * 3600
+    static let provisionalMaxAge: TimeInterval = 30 * 60
 
     private struct CacheEnvelope<T: Codable>: Codable {
         let cacheSchemaVersion: Int
@@ -100,6 +104,11 @@ final class DailySummaryCache: @unchecked Sendable {
               envelope.payload.isMock == isMock else {
             return nil
         }
+        if let dayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)),
+           envelope.savedAt < dayEnd.addingTimeInterval(Self.lateSyncGrace),
+           referenceNow.timeIntervalSince(envelope.savedAt) > Self.provisionalMaxAge {
+            return nil
+        }
         return envelope.payload
     }
 
@@ -119,32 +128,6 @@ final class DailySummaryCache: @unchecked Sendable {
             result[key] = envelope.payload
         }
         return result
-    }
-
-    func loadPreviousDayEndingBattery(
-        before date: Date,
-        isMock: Bool,
-        referenceNow: Date = Date(),
-        calendar: Calendar = .current
-    ) -> Int? {
-        let dayStart = calendar.startOfDay(for: date)
-        guard let previousDay = calendar.date(byAdding: .day, value: -1, to: dayStart) else {
-            return nil
-        }
-        if let summaryLeft = loadComputedSummary(
-            for: previousDay,
-            isMock: isMock,
-            referenceNow: referenceNow,
-            calendar: calendar
-        )?.bodyBattery.left {
-            return summaryLeft
-        }
-
-        let prevKey = DayKey.string(for: previousDay, calendar: calendar)
-        if let sample = loadBaselineSamples(for: [prevKey], isMock: isMock)[prevKey] {
-            return sample.batteryEndOfDay ?? sample.bodyBatteryLeft
-        }
-        return nil
     }
 
     // MARK: - Daily Baseline Samples

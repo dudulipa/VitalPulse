@@ -1376,7 +1376,7 @@ struct HealthMonitorGridView: View {
             title: "SpO2",
             icon: "lungs.fill",
             pixelAsset: .iconSpO2,
-            valueText: spo2Val.map { Self.formatDecimal($0, digits: 1) } ?? "--",
+            valueText: spo2Val.map { "\(Int($0.rounded()))" } ?? "--",
             unitText: spo2Val != nil ? "%" : "",
             statusLabel: spo2Badge.label,
             statusSymbol: spo2Badge.symbol,
@@ -1384,8 +1384,8 @@ struct HealthMonitorGridView: View {
             normalizedPosition: spo2Pos,
             historyMetric: .oxygenSaturation,
             inputs: [
-                MetricInputItem(label: "SpO2 médio", value: spo2Val.map { "\(Self.formatDecimal($0, digits: 1)) %" } ?? "Sem dados"),
-                MetricInputItem(label: "Faixa 60d", value: spo2Baseline.map { formatRange($0, digits: 1) } ?? "95–100 %")
+                MetricInputItem(label: "SpO2 médio", value: spo2Val.map { "\(Int($0.rounded()))%" } ?? "Sem dados"),
+                MetricInputItem(label: "Faixa 60d", value: spo2Baseline.map { formatRange($0, digits: 0) } ?? "95–100%")
             ]
         )
 
@@ -1488,16 +1488,12 @@ struct HealthMonitorGridView: View {
 
     private func formatRange(_ baseline: MetricBaseline, digits: Int) -> String {
         guard let low = baseline.lowerBound, let high = baseline.upperBound else { return "--" }
-        return "\(Self.formatDecimal(low, digits: digits))–\(Self.formatDecimal(high, digits: digits)) \(baseline.unit)"
+        let separator = baseline.unit == "%" ? "" : " "  // SpO2 "95–100%", sem espaço
+        return "\(Self.formatDecimal(low, digits: digits))–\(Self.formatDecimal(high, digits: digits))\(separator)\(baseline.unit)"
     }
 
     private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = digits
-        f.maximumFractionDigits = digits
-        return f.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+        DecimalFormat.string(value, digits: digits)
     }
 }
 

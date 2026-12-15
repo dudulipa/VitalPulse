@@ -164,18 +164,19 @@ struct WatchQuickCheckInPageView: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: WatchTheme.Metric.minTapTarget)
-            .background(
+            .background {
+                // Brilho só no fundo: no container ele vazava para o texto (fundo translúcido) e custava render extra.
                 Capsule(style: .continuous)
                     .fill(isOn ? tint.opacity(0.26) : WatchTheme.glassFill)
-            )
-            .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(
-                        isOn ? tint.opacity(0.88) : WatchTheme.glassStroke,
-                        lineWidth: isOn ? 1.2 : WatchTheme.glassStrokeWidth
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(
+                                isOn ? tint.opacity(0.88) : WatchTheme.glassStroke,
+                                lineWidth: isOn ? 1.2 : WatchTheme.glassStrokeWidth
+                            )
                     )
-            )
-            .shadow(color: isOn ? tint.opacity(0.28) : .clear, radius: 5, y: 1)
+                    .shadow(color: isOn ? tint.opacity(0.28) : .clear, radius: 5, y: 1)
+            }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -353,7 +354,7 @@ struct WatchQuickCheckInPageView: View {
                 }
                 .foregroundStyle(WatchTheme.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: WatchTheme.Metric.minTapTarget)
-                .background(
+                .background {
                     Capsule(style: .continuous)
                         .fill(
                             LinearGradient(
@@ -362,12 +363,12 @@ struct WatchQuickCheckInPageView: View {
                                 endPoint: .bottomTrailing
                             )
                         )
-                )
+                        .shadow(color: WatchTheme.checkIn.opacity(0.35), radius: 6, y: 2)
+                }
                 .overlay(
                     Capsule(style: .continuous)
                         .strokeBorder(Color.white.opacity(0.26), lineWidth: WatchTheme.glassStrokeWidth)
                 )
-                .shadow(color: WatchTheme.checkIn.opacity(0.35), radius: 6, y: 2)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("watch.button.saveCheckIn")

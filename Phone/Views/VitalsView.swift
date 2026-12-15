@@ -573,11 +573,6 @@ struct VitalsView: View {
     }
 
     private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = digits
-        formatter.maximumFractionDigits = digits
-        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+        DecimalFormat.string(value, digits: digits)
     }
 }

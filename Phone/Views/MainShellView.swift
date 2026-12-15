@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -47,13 +48,31 @@ struct MainShellView: View {
             .onChange(of: appState.reloadKey) { _, _ in
                 appState.triggerDayLoad()
             }
-            .onChange(of: scenePhase) { oldPhase, newPhase in
-                if oldPhase == .background && newPhase == .active {
-                    appState.triggerDayLoad(force: appState.isToday)
+            // No iOS a volta do background passa por .inactive (background → inactive → active): a regra
+            // antiga `old == .background && new == .active` nunca casava e Hoje não atualizava sozinho.
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    appState.sceneDidBecomeActive()
+                } else {
+                    appState.sceneDidLeaveActive()
                 }
             }
+            .onChange(of: appState.selectedTab) { _, _ in
+                appState.tabDidChange()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                appState.handleDayChange()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+                appState.handleDayChange()
+            }
             .task {
-                appState.triggerDayLoad()
+                // `onChange(of: scenePhase)` não dispara para o valor inicial do boot.
+                if scenePhase == .active {
+                    appState.sceneDidBecomeActive()
+                } else {
+                    appState.triggerDayLoad()
+                }
             }
     }
 

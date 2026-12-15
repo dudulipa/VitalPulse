@@ -943,8 +943,17 @@ struct ProfileSheetView: View {
         defer { isTestingConnection = false }
 
         if !apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            try? assistant.saveCloudAPIKey(apiKeyDraft)
-            apiKeyDraft = ""
+            do {
+                try assistant.saveCloudAPIKey(apiKeyDraft)
+                apiKeyDraft = ""
+            } catch {
+                // Antes o erro sumia, o rascunho era apagado e o teste rodava com a chave antiga.
+                keyFeedbackIsError = true
+                keyFeedbackMessage = error.localizedDescription
+                connectionTestSucceeded = false
+                connectionTestMessage = nil
+                return
+            }
         }
 
         let result = await assistant.testCloudConnection()

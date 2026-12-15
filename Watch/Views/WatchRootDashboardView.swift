@@ -469,13 +469,6 @@ enum WatchLaunchOptions {
 }
 
 enum WatchFormat {
-    static func clock(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
-    }
-
     static func integer(_ value: Double?, unit: String) -> String {
         guard let value else { return "--" }
         return "\(Int(value.rounded())) \(unit)"
