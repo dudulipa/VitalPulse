@@ -376,8 +376,11 @@ struct WatchStressSceneBackdrop: View {
                         // Vinheta escura no topo (hora + "Stress") e leve véu geral para o mascote saltar.
                         LinearGradient(
                             stops: [
-                                .init(color: .black.opacity(0.72), location: 0),
-                                .init(color: .black.opacity(0.22), location: 0.34),
+                                // Faixa do título ("Stress" em cinza secundário) fica em ~25–35% da altura: precisa de véu forte.
+                                .init(color: .black.opacity(0.82), location: 0),
+                                .init(color: .black.opacity(0.66), location: 0.32),
+                                .init(color: .black.opacity(0.30), location: 0.46),
+                                .init(color: .black.opacity(0.18), location: 0.62),
                                 .init(color: .black.opacity(0.18), location: 1)
                             ],
                             startPoint: .top,
