@@ -256,8 +256,10 @@ enum SleepEpisodeClassifier {
         // Identifica janela do Sono Principal (noturno/matutino)
         let primaryCutoff = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: dayStart)
             ?? dayStart.addingTimeInterval(14 * 3600)
-        let lateEveningCutoff = calendar.date(bySettingHour: 21, minute: 30, second: 0, of: dayStart)
-            ?? dayStart.addingTimeInterval(21.5 * 3600)
+        // 19:00 (antes 21:30): quem deita cedo (ex.: 20:45 e dorme até depois de 23:30) já começou o sono da
+        // noite seguinte; com 21:30 esse começo virava um "cochilo" do dia.
+        let lateEveningCutoff = calendar.date(bySettingHour: 19, minute: 0, second: 0, of: dayStart)
+            ?? dayStart.addingTimeInterval(19 * 3600)
         let nearMidnightCutoff = calendar.date(bySettingHour: 23, minute: 30, second: 0, of: dayStart)
             ?? dayStart.addingTimeInterval(23.5 * 3600)
 
@@ -319,7 +321,7 @@ enum SleepEpisodeClassifier {
             guard mins >= napMinimumDurationMinutes else { continue }
             guard cluster.endDate > dayStart else { continue }
 
-            // Evita classificar o início do sono noturno da noite seguinte (>= 21:30 cruzando quase meia-noite) como cochilo
+            // Evita classificar o início do sono noturno da noite seguinte (>= 19:00 cruzando quase meia-noite) como cochilo
             let isNextNightBedtime = cluster.startDate >= lateEveningCutoff && cluster.endDate >= nearMidnightCutoff
             if isNextNightBedtime { continue }
 

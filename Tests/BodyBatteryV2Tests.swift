@@ -701,7 +701,17 @@ final class BodyBatteryV2Tests: XCTestCase {
     }
 
     func testBiometricProfileMaxHRPriorityAndCacheSchemaVersionBumped() {
-        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 186, userEditedMaxHeartRateBpm: 178, ageYears: 40), 186)
+        // O valor que o usuário editou sempre vence o pico dos treinos.
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 186, userEditedMaxHeartRateBpm: 178, ageYears: 40), 178)
+        // Pico acima da estimativa (185) sobe a máxima; pico abaixo não baixa.
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 192, userEditedMaxHeartRateBpm: nil, ageYears: 40), 192)
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 165, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
+        // Pico absurdo (> estimativa + 25) é erro do sensor e é ignorado.
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 228, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
+        // 16 anos: 211 - 0,64 × 16 = 200,8 -> 201; treino de 172 não derruba a máxima.
+        let teen = BiometricProfile(biologicalSex: .male, ageYears: 16, observedWorkoutMaxHR30dBpm: 172)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(), 201)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: 205), 205)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: 178, ageYears: 40), 178)
         // Nes/HUNT: 211 - 0.64 * 40 = 185.4 -> 185 bpm (nunca 220 - idade)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)

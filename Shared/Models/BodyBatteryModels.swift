@@ -64,42 +64,59 @@ struct BiometricProfile: Sendable, Codable, Equatable {
         clampMaxHR(Int((211.0 - 0.64 * Double(ageYears)).rounded()))
     }
 
-    /// Prioridade: maior FC vista em treinos nos últimos 30 dias -> UserGoals.maxHeartRateBpm (se editado)
-    /// -> equação de Nes/HUNT (`211 - 0.64 × Idade`) -> fallback 190.
+    /// Quanto o pico de um treino pode passar da estimativa por idade e ainda ser levado a sério.
+    /// Acima disso é quase sempre leitura falsa do sensor (o desvio da fórmula de Nes/HUNT é ~10 bpm).
+    static let maxPlausibleObservedExcessBpm: Int = 25
+
+    /// Prioridade: valor que o usuário editou -> estimativa (Nes/HUNT `211 - 0.64 × Idade`, ou 190 sem idade).
+    /// O pico visto em treinos nos últimos 30 dias só SOBE a estimativa (quem bateu 205 tem máxima >= 205),
+    /// nunca baixa: um treino de musculação ou karatê raramente chega à máxima real, e usar o pico do mês
+    /// como máxima deixava todo esforço "pesado demais" (Stress, gasto da Bateria e carga de treino).
+    /// Picos muito acima da estimativa (> estimativa + 25 bpm) são tratados como erro do sensor.
     static func resolveMaxHeartRate(
         observedWorkoutMaxHR30d: Double?,
         userEditedMaxHeartRateBpm: Int?,
         ageYears: Int?
     ) -> Int {
-        if let observed = observedWorkoutMaxHR30d,
-           observed.isFinite,
-           observed >= Double(minMaxHeartRateBpm) {
-            return clampMaxHR(Int(observed.rounded()))
-        }
         if let edited = userEditedMaxHeartRateBpm {
             return clampMaxHR(edited)
         }
+        let estimate: Int
         if let age = ageYears, age > 0, age < 120 {
-            return nesHuntMaxHeartRate(ageYears: age)
+            estimate = nesHuntMaxHeartRate(ageYears: age)
+        } else {
+            estimate = defaultMaxHeartRateBpm
         }
-        return defaultMaxHeartRateBpm
+        return raisedByObservedPeak(estimate: estimate, observed: observedWorkoutMaxHR30d)
+    }
+
+    static func raisedByObservedPeak(estimate: Int, observed: Double?) -> Int {
+        guard let observed, observed.isFinite else { return clampMaxHR(estimate) }
+        let peak = Int(observed.rounded())
+        guard peak > estimate, peak <= estimate + maxPlausibleObservedExcessBpm else {
+            return clampMaxHR(estimate)
+        }
+        return clampMaxHR(peak)
     }
 
     func effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: Int? = nil) -> Int {
-        if let observed = observedWorkoutMaxHR30dBpm {
-            return Self.clampMaxHR(observed)
-        }
         if let goalsHR = userGoalsMaxHeartRateBpm,
            goalsHR != UserGoals.defaultMaxHeartRateBpm {
             return Self.clampMaxHR(goalsHR)
         }
+        // `maxHeartRateBpm` já vem resolvido pela fonte de dados (mesma regra de `resolveMaxHeartRate`).
+        let estimate: Int
         if maxHeartRateBpm != Self.defaultMaxHeartRateBpm {
-            return Self.clampMaxHR(maxHeartRateBpm)
+            estimate = maxHeartRateBpm
+        } else if let age = ageYears, age > 0, age < 120 {
+            estimate = Self.nesHuntMaxHeartRate(ageYears: age)
+        } else {
+            estimate = Self.defaultMaxHeartRateBpm
         }
-        if let age = ageYears, age > 0, age < 120 {
-            return Self.nesHuntMaxHeartRate(ageYears: age)
-        }
-        return Self.clampMaxHR(maxHeartRateBpm)
+        return Self.raisedByObservedPeak(
+            estimate: estimate,
+            observed: observedWorkoutMaxHR30dBpm.map(Double.init)
+        )
     }
 
     private static func clampMaxHR(_ value: Int) -> Int {

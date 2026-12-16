@@ -200,6 +200,12 @@ struct BodyBatteryEngine: Sendable {
             ?? baselines.restingHeartRateBpm.mean
             ?? 60.0
 
+        let awakeRestBase = StressEngine.awakeRestingBaseline(
+            sleepRestBase: rhrBase,
+            baselines: baselines,
+            rawMetrics: rawMetrics
+        )
+
         let probableSaturation = BaselineEngine.detectParasympatheticSaturation(
             rhrBaselineBpm: rhrBase,
             zHRV: zHRV,
@@ -348,7 +354,7 @@ struct BodyBatteryEngine: Sendable {
                 if let hr = block.avgHeartRateBpm, hr.isFinite, hr > 0, !block.isWorkout {
                     return StressEngine.computeBlockStress(
                         avgHeartRateBpm: hr,
-                        rhrBase: rhrBase,
+                        rhrBase: isPrimarySleepBlock || isNapBlock ? rhrBase : awakeRestBase,
                         hrMax: Double(hrMax),
                         steps: block.steps,
                         epocBufferBpm: 0.0,
@@ -607,7 +613,14 @@ struct BodyBatteryEngine: Sendable {
         let sleep = rawMetrics.sleepSummary
         let nightHRContinuity: Double? = {
             guard let bed = sleep.bedtimeStart, let wake = sleep.wakeTimeEnd else { return nil }
-            let nightCov = hourlyHeartRateCoverage(heartRateSamples: rawMetrics.heartRateSamples, blocks: orderedBlocks, from: bed, to: wake)
+            // As amostras de FC do dia começam à meia-noite: as horas antes disso pareciam "sem FC"
+            // e derrubavam a confiança de quem dorme antes da meia-noite. Mede só a parte da noite que temos.
+            let nightCov = hourlyHeartRateCoverage(
+                heartRateSamples: rawMetrics.heartRateSamples,
+                blocks: orderedBlocks,
+                from: max(bed, dayStart),
+                to: wake
+            )
             return nightCov.expected > 0 ? Double(nightCov.covered) / Double(nightCov.expected) : nil
         }()
         let hrvWindowStart = elapsedEnd.addingTimeInterval(-86_400)

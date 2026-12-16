@@ -57,6 +57,25 @@ struct StressEngine: Sendable {
         return (combined, hrMet, aHR)
     }
 
+    /// Diferença típica entre o menor batimento do sono e o repouso acordado quando o Saúde não tem FC de repouso.
+    static let fallbackAwakeOverSleepRestBpm: Double = 6.0
+    /// Teto da diferença sono → repouso acordado (evita que um repouso alto por doença zere o Stress).
+    static let maxAwakeOverSleepRestBpm: Double = 15.0
+
+    /// Ponto zero do Stress acordado. O menor batimento de 30 min do sono é o "piso" da noite; acordado e
+    /// parado o coração fica alguns batimentos acima disso. Usar o piso da noite como zero fazia ficar sentado
+    /// na aula marcar 50–60 ("Atenção"). Usa a FC de repouso do Saúde (média de 60 dias), que é medida acordado.
+    static func awakeRestingBaseline(
+        sleepRestBase: Double,
+        baselines: BaselineReport,
+        rawMetrics: RawDayMetrics
+    ) -> Double {
+        let appleResting = baselines.restingHeartRateBpm.mean ?? rawMetrics.restingHeartRateBpm
+        let candidate = appleResting.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+            ?? (sleepRestBase + fallbackAwakeOverSleepRestBpm)
+        return min(sleepRestBase + maxAwakeOverSleepRestBpm, max(sleepRestBase, candidate))
+    }
+
     static func compute(
         rawMetrics: RawDayMetrics,
         baselines: BaselineReport,
@@ -90,6 +109,11 @@ struct StressEngine: Sendable {
             )
         )
         let hrReserve = max(40.0, hrMax - rhrBase)
+        let awakeRestBase = awakeRestingBaseline(
+            sleepRestBase: rhrBase,
+            baselines: baselines,
+            rawMetrics: rawMetrics
+        )
 
         // Baseline estritamente de SDNN para modular as amostras `hrvSamples` (HKQuantityType .heartRateVariabilitySDNN)
         let hrvSdnnBaseline: Double = {
@@ -202,7 +226,7 @@ struct StressEngine: Sendable {
 
             let computed = computeBlockStress(
                 avgHeartRateBpm: avgHR,
-                rhrBase: rhrBase,
+                rhrBase: block.isSleep ? rhrBase : awakeRestBase,
                 hrMax: hrMax,
                 steps: block.steps,
                 epocBufferBpm: activeEpocBpm,

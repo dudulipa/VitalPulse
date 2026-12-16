@@ -330,8 +330,8 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     func apply(_ incoming: WatchSyncSnapshot, receivedAt: Date = Date()) {
         guard !isMockMode else { return }
         if let current = snapshot, incoming.isOlder(than: current) {
-            // Fora de ordem (contexto antigo, resposta atrasada, inclusive de ontem): mantém o atual.
-            lastSyncedAt = receivedAt
+            // Fora de ordem (contexto antigo, resposta atrasada, inclusive de ontem): mantém o atual e
+            // não mexe no "Atualizado há…", que continua contando a idade do dado que está na tela.
             return
         }
 
@@ -349,8 +349,16 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
 
         snapshot = resolved
-        lastSyncedAt = receivedAt
-        persist(WatchSnapshotCacheEnvelope(snapshot: resolved, receivedAt: receivedAt))
+        // "Atualizado há…" conta desde que o iPhone CALCULOU os números, não desde que chegaram ao pulso:
+        // um contexto antigo reenviado (ou entregue com atraso) não pode aparecer como "Atualizado agora".
+        let dataTime = Self.dataTimestamp(generatedAt: incoming.generatedAt, receivedAt: receivedAt)
+        lastSyncedAt = dataTime
+        persist(WatchSnapshotCacheEnvelope(snapshot: resolved, receivedAt: dataTime))
+    }
+
+    /// Hora do cálculo no iPhone, limitada à hora de chegada (relógios do iPhone e do Watch podem divergir).
+    static func dataTimestamp(generatedAt: Date, receivedAt: Date) -> Date {
+        min(generatedAt, receivedAt)
     }
 
     private func applyIncoming(_ data: Data?) {
