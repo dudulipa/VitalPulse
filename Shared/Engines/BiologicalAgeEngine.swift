@@ -1039,7 +1039,9 @@ enum BiologicalAgeEngine {
         }
 
         // 7. VO2max (HealthKit direto OU fallback NTNU/HUNT)
-        let vo2Vals = samples.compactMap(\.vo2MaxMlKgMin).filter { $0.isFinite && $0 >= 15.0 }
+        // O app grava a leitura MAIS RECENTE de VO2max em cada dia que você abre (e no dia de hoje):
+        // a mesma medição repetida não pode pesar 10x mais que as outras. Cada leitura conta uma vez.
+        let vo2Vals = distinctReadings(samples.compactMap(\.vo2MaxMlKgMin).filter { $0.isFinite && $0 >= 15.0 })
         let directVO2 = mean(vo2Vals) ?? rawMetrics?.vo2MaxMlKgMin
         // Converte minutos semanais de exercício para escala do índice PA do estudo HUNT (0–45)
         let inferredPAIndex = clamp(((avgWeeklyExercise ?? 120.0) / 150.0) * 15.0, min: 0.0, max: 35.0)
@@ -1055,7 +1057,8 @@ enum BiologicalAgeEngine {
         if hasFitnessSignal {
             let deltaMETs = (fitnessAge.estimatedVO2Peak - fitnessAge.ageNormVO2Peak) / 3.5
             // Cada +1 MET reduz mortalidade por todas as causas em ~12–13% (Kodama 2009 / Mandsager 2018)
-            let hr = clamp(pow(0.88, deltaMETs), min: 0.72, max: 1.38)
+            // A referência HUNT é de adultos (20+). Abaixo de 18 o VO2max só pode ajudar, nunca envelhecer.
+            let hr = clamp(pow(0.88, deltaMETs), min: 0.72, max: isUnderAdultReferenceAge(ageYears) ? 1.0 : 1.38)
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let sourceTag = fitnessAge.usedDirectVO2Max ? "HealthKit" : "Estimativa NTNU/HUNT"
             let explanation = rawDelta < -0.04
@@ -1077,7 +1080,7 @@ enum BiologicalAgeEngine {
         }
 
         // 8. Massa Magra (opcional, apenas quando presente no HealthKit)
-        let leanMassVals = samples.compactMap(\.leanBodyMassKg).filter { $0.isFinite && $0 >= 25.0 }
+        let leanMassVals = distinctReadings(samples.compactMap(\.leanBodyMassKg).filter { $0.isFinite && $0 >= 25.0 })
         let avgLeanMass = mean(leanMassVals) ?? rawMetrics?.leanBodyMassKg
         if let leanKg = avgLeanMass {
             let refLean: Double = switch biologicalSex {
@@ -1086,7 +1089,8 @@ enum BiologicalAgeEngine {
             case .unspecified: 49.0
             }
             let diffRatio = (leanKg - refLean) / refLean
-            let hr = clamp(1.0 - diffRatio * 0.14, min: 0.94, max: 1.08)
+            // Referência de massa magra é de adulto: um adolescente em crescimento não é punido por estar abaixo dela.
+            let hr = clamp(1.0 - diffRatio * 0.14, min: 0.94, max: isUnderAdultReferenceAge(ageYears) ? 1.0 : 1.08)
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             specs.append(
                 RawDriverSpec(
@@ -1256,6 +1260,15 @@ enum BiologicalAgeEngine {
         }
 
         return cards
+    }
+
+    /// VO2max e massa magra são comparados com referências de adultos; antes dos 18 elas não valem para punir.
+    static func isUnderAdultReferenceAge(_ ageYears: Double) -> Bool { ageYears < 18.0 }
+
+    /// Leituras esparsas (VO2max, massa magra) chegam repetidas em vários dias; mantém cada valor uma vez.
+    private static func distinctReadings(_ values: [Double]) -> [Double] {
+        var seen = Set<Double>()
+        return values.filter { seen.insert(($0 * 100).rounded() / 100).inserted }
     }
 
     private static func coversWindow(_ count: Int, of total: Int) -> Bool {
