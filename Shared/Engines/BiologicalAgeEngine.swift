@@ -991,7 +991,9 @@ enum BiologicalAgeEngine {
         }
 
         // 7. VO2max (HealthKit direto OU fallback NTNU/HUNT)
-        let vo2Vals = samples.compactMap(\.vo2MaxMlKgMin).filter { $0.isFinite && $0 >= 15.0 }
+        // O app grava a leitura MAIS RECENTE de VO2max em cada dia que você abre (e no dia de hoje):
+        // a mesma medição repetida não pode pesar 10x mais que as outras. Cada leitura conta uma vez.
+        let vo2Vals = distinctReadings(samples.compactMap(\.vo2MaxMlKgMin).filter { $0.isFinite && $0 >= 15.0 })
         let directVO2 = mean(vo2Vals) ?? rawMetrics?.vo2MaxMlKgMin
         // Converte minutos semanais de exercício para escala do índice PA do estudo HUNT (0–45)
         let inferredPAIndex = clamp(((avgWeeklyExercise ?? 120.0) / 150.0) * 15.0, min: 0.0, max: 35.0)
@@ -1029,7 +1031,7 @@ enum BiologicalAgeEngine {
         }
 
         // 8. Massa Magra (opcional, apenas quando presente no HealthKit)
-        let leanMassVals = samples.compactMap(\.leanBodyMassKg).filter { $0.isFinite && $0 >= 25.0 }
+        let leanMassVals = distinctReadings(samples.compactMap(\.leanBodyMassKg).filter { $0.isFinite && $0 >= 25.0 })
         let avgLeanMass = mean(leanMassVals) ?? rawMetrics?.leanBodyMassKg
         if let leanKg = avgLeanMass {
             let refLean: Double = switch biologicalSex {
@@ -1200,6 +1202,12 @@ enum BiologicalAgeEngine {
         }
 
         return cards
+    }
+
+    /// Leituras esparsas (VO2max, massa magra) chegam repetidas em vários dias; mantém cada valor uma vez.
+    private static func distinctReadings(_ values: [Double]) -> [Double] {
+        var seen = Set<Double>()
+        return values.filter { seen.insert(($0 * 100).rounded() / 100).inserted }
     }
 
     private static func coversWindow(_ count: Int, of total: Int) -> Bool {

@@ -141,7 +141,8 @@ final class BiometricEnginesAuditTests: XCTestCase {
     private func history(
         days: Int,
         sleepScore: (Int) -> Int? = { _ in nil },
-        lnRMSSD: (Int) -> Double? = { _ in nil }
+        lnRMSSD: (Int) -> Double? = { _ in nil },
+        vo2: (Int) -> Double? = { _ in nil }
     ) -> [DailyBaselineSample] {
         (1...max(1, days)).prefix(days).map { offset in
             let date = calendar.date(byAdding: .day, value: -offset, to: day)!
@@ -167,6 +168,7 @@ final class BiometricEnginesAuditTests: XCTestCase {
                 bedtimeOffsetMinutes: -45 + wave * 10,
                 wakeHourLocal: 6.75,
                 oxygenSaturationPercent: 97.5 + wave * 0.2,
+                vo2MaxMlKgMin: vo2(offset),
                 sleepScore: sleepScore(offset)
             )
         }
@@ -567,6 +569,22 @@ final class BiometricEnginesAuditTests: XCTestCase {
     }
 
     /// Pontos antigos do gráfico usam a idade, o sexo e a cintura do Saúde quando o perfil local não tem.
+    func testBiologyRepeatedLatestVO2CountsOnce() {
+        let profile = BiologyLocalProfile(firstName: "", ageYearsOverride: 16, biologicalSexOverride: .male, waistCircumferenceCm: 72)
+        func delta(_ samples: [DailyBaselineSample]) -> Double {
+            BiologicalAgeEngine.compute(
+                rawMetrics: nil, summary: nil, history: samples,
+                localProfile: profile, phenoAgeInput: nil, calendar: calendar
+            ).deltaYears
+        }
+        // Medições reais: 52 e 50 (há 90 e 60 dias) e 44 (há 5 dias).
+        let measured: [Int: Double] = [90: 52, 60: 50, 5: 44]
+        let once = delta(history(days: 120, vo2: { measured[$0] }))
+        // O app grava a leitura mais recente (44) em cada dia em que foi aberto: não pode pesar mais.
+        let stamped = delta(history(days: 120, vo2: { $0 <= 5 ? 44 : measured[$0] }))
+        XCTAssertEqual(stamped, once, accuracy: 1e-9, "A mesma medição de VO2max repetida em vários dias conta uma vez só")
+    }
+
     func testBiologyTrendProfileFillsMissingFromHealth() {
         let raw = rawDay(now: at(12), hr: [], sleep: nil)
         let filled = BiologyLocalProfile.default.fillingMissing(from: raw)
