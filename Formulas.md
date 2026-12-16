@@ -90,17 +90,23 @@ Em indivíduos com FCR basal muito baixa (**`<= 52 bpm`**), se na noite atual oc
 Opera nativamente sobre os blocos de **5 minutos** (`FiveMinuteActivityBlock` com `avgHeartRateBpm`, `steps`, `isSleep`, `isWorkout`) e agrega de forma compatível para os 48 blocos de 30 min exibidos na aba `Stress`:
 
 1. **FC Metabólica Esperada pelos Passos:**
-   $$\text{HR}_{\text{met}} = \text{RHR}_{\text{base}} + \min(45{,}0,\; \text{steps} \times 0{,}065)$$
-2. **Buffer de Decaimento EPOC Pós-Treino (30 minutos):**
-   Nos $t \in [0, 30]\text{ min}$ após o encerramento de um treino, aplica-se um buffer exponencial decrescente a partir de $\sim 18\text{ bpm}$ (modulado pela intensidade do treino):
-   $$\text{epocBuffer}(t) = 18{,}0 \cdot f_{\text{int}} \cdot e^{-t / 15{,}0}$$
+   $$\text{HR}_{\text{met}} = \text{RHR}_{\text{base}} + \min(45{,}0,\; \text{steps}_{\text{ef}} \times 0{,}065)$$
+   Os passos dos 10 min anteriores também contam, porque a FC demora a cair depois de andar ou subir escada:
+   $$\text{steps}_{\text{ef}}[i] = \max\big(\text{steps}[i],\; 0{,}5 \cdot \text{steps}[i-1],\; 0{,}25 \cdot \text{steps}[i-2]\big)$$
+   (só blocos vizinhos de verdade e que não são de treino).
+2. **Buffer de Decaimento EPOC Pós-Treino (2 horas):**
+   Nos $t \in [0, 120]\text{ min}$ após o encerramento de um treino, aplica-se um buffer exponencial decrescente a partir de $\sim 18\text{ bpm}$ (modulado pela intensidade do treino):
+   $$\text{epocBuffer}(t) = 18{,}0 \cdot f_{\text{int}} \cdot e^{-t / 40{,}0}$$
+   (≈ 6 bpm aos 45 min, ≈ 1 bpm aos 2 h). Com a janela antiga de 30 min ($\tau = 15$), o pós-treino marcava ~60 ("Atenção") por cerca de uma hora.
    Isso evita que a recuperação cardiovascular pós-corrida ou musculação seja classificada falsamente como estresse mental.
 3. **Frequência Cardíaca Adicional (`aHR` — resíduo simpático não metabólico):**
    $$\text{aHR} = \max\big(0,\;\; \text{FC}_{\text{média}} - (\text{HR}_{\text{met}} + \text{epocBuffer})\big)$$
 4. **Índice de Stress $S(t) \in [0, 100]$:**
    - Normalizado frente à reserva cardíaca individual ($\text{FC}_{\max} - \text{RHR}_{\text{base}}$):
      $$S_{\text{base}} = \text{clamp}\left(8{,}0 + 92{,}0 \cdot \frac{\text{aHR}}{\max(40{,}0,\; 0{,}32 \cdot (\text{FC}_{\max} - \text{RHR}_{\text{base}}))},\;\; 5,\;\; 100\right)$$
-   - Modulado por qualquer leitura de `VFC (SDNN)` disponível dentro de **$\pm 90\text{ min}$** (VFC acima do baseline reduz $S(t)$ em até `-20`; abaixo eleva em até `+20`).
+   - Modulado pela leitura de `VFC (SDNN)` mais próxima dentro de **$\pm 90\text{ min}$**: VFC acima do baseline reduz $S(t)$ em até `-10`, abaixo eleva em até `+10`, e o efeito cai em linha reta até zero aos 90 min da leitura:
+     $$\Delta_{\text{VFC}} = \text{clamp}\big(-25 \cdot \tfrac{\text{SDNN} - \overline{\text{SDNN}}}{\max(15,\, \overline{\text{SDNN}})},\; -10,\; 10\big) \cdot \big(1 - \tfrac{|\Delta t|}{90\text{ min}}\big)$$
+   - **Faixas (uma escala só em todo o app e no Watch):** `0–25` Great / baixo, `26–50` Normal, `51–75` Atenção, `76–100` Sobrecarga. Carinhas, matriz e pílulas do Watch usam as mesmas fronteiras (`0–25`, `26–50`, `51–100`).
    - Blocos `.workout` permanecem separados como esforço físico intencional.
    - **Lacunas sem FC:** interpola apenas lacunas curtas de até **`15 min` (`<= 3` blocos de 5 min)**; lacunas maiores permanecem `.noData` (**`"Sem dados"`**) sem criar pontes artificiais.
    - Também calcula o stress nos blocos de sono (`isSleep == true`) para acionar o freio de dominância simpática na Bateria Corporal.

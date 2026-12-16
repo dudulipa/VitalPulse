@@ -50,7 +50,7 @@ struct WatchStressDetailView: View {
         let avg = empty ? nil : s.averageStress
         let peak = empty ? nil : s.highestStress
 
-        heroSection(current: current, average: avg, peak: peak)
+        heroSection(current: current, currentTime: empty ? nil : s.currentStressTime, average: avg, peak: peak)
 
         chartCard(blocks: s.compactStressBlocks, empty: empty)
 
@@ -77,7 +77,14 @@ struct WatchStressDetailView: View {
 
     // MARK: - Hero: Gauge Semicircular + Méd/Pico (sem duplicar rótulo da zona)
 
-    private func heroSection(current: Int?, average: Int?, peak: Int?) -> some View {
+    /// "Hoje" (os números são do dia desde a meia-noite, não das últimas 24h) e o horário da leitura atual,
+    /// para saber se o número é recente ou de horas atrás (o Watch mostra o que o iPhone calculou no último sync).
+    static func heroTimeLabel(currentTime: Date?) -> String {
+        guard let currentTime else { return "Hoje" }
+        return "Hoje · \(currentTime.formatted(date: .omitted, time: .shortened))"
+    }
+
+    private func heroSection(current: Int?, currentTime: Date?, average: Int?, peak: Int?) -> some View {
         HStack(alignment: .center, spacing: 8) {
             WatchSegmentedStressGauge(value: current, size: 76)
 
@@ -86,10 +93,11 @@ struct WatchStressDetailView: View {
                     Image(systemName: "clock")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(WatchTheme.textTertiary)
-                    Text("Últimas 24h")
+                    Text(Self.heroTimeLabel(currentTime: currentTime))
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(WatchTheme.textTertiary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
@@ -316,10 +324,11 @@ struct WatchStressDetailView: View {
     // MARK: - Resumo de Zonas (3 pílulas horizontais compactas)
 
     private func zoneSummaryRow(blocks: [CompactStressPoint]) -> some View {
+        // Mesma régua das carinhas e da rosca do iPhone (`StressAnalyticsEngine.matrixLevel`).
         let measured = blocks.compactMap { $0.isWorkout ? nil : $0.value }
         let total = max(1, measured.count)
-        let restCount = measured.filter { $0 <= 25 }.count
-        let highCount = measured.filter { $0 >= 76 }.count
+        let restCount = measured.filter { StressAnalyticsEngine.matrixLevel(for: $0) == .low }.count
+        let highCount = measured.filter { StressAnalyticsEngine.matrixLevel(for: $0) == .high }.count
 
         let restPct = measured.isEmpty ? 0 : Int((Double(restCount) / Double(total) * 100.0).rounded())
         let highPct = measured.isEmpty ? 0 : Int((Double(highCount) / Double(total) * 100.0).rounded())
@@ -327,8 +336,8 @@ struct WatchStressDetailView: View {
 
         return HStack(spacing: 5) {
             zonePill(title: "Baixo", percent: restPct, tint: WatchTheme.StressBand.rest.color)
-            zonePill(title: "Moderado", percent: modPct, tint: WatchTheme.StressBand.medium.color)
-            zonePill(title: "Alto", percent: highPct, tint: WatchTheme.StressBand.high.color)
+            zonePill(title: "Normal", percent: modPct, tint: WatchTheme.StressBand.low.color)
+            zonePill(title: "Alto", percent: highPct, tint: WatchTheme.StressBand.medium.color)
         }
     }
 

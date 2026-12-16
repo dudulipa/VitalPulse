@@ -43,10 +43,13 @@ enum StressAnalyticsEngine {
         return (classification.score, last.startDate, classification.mood)
     }
 
+    /// Carinhas, matriz, rosca e pílulas do Watch usam as MESMAS fronteiras do mascote (25 e 50):
+    /// LOW = Great (0–25), NORMAL = Normal (26–50), HIGH = Atenção ou Sobrecarga (51–100).
+    /// Antes eram 0–33/34–66/67–100, e um Pico 60 aparecia "Normal" ao lado de um Atual 60 "Atenção".
     static func matrixLevel(for score: Int) -> StressMatrixLevel {
         let clamped = min(100, max(0, score))
-        if clamped <= 33 { return .low }
-        if clamped <= 66 { return .normal }
+        if clamped <= 25 { return .low }
+        if clamped <= 50 { return .normal }
         return .high
     }
 

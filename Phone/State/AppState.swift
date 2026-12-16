@@ -410,7 +410,7 @@ final class AppState {
     }
 
     var reloadKey: String {
-        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(userGoals.maxHeartRateBpm)-\(allowAwakeMicroRecharge)-\(manualReloadNonce)"
+        "\(Int(selectedDate.timeIntervalSince1970))-\(isMockMode)-\(userGoals.sleepTargetMinutes)-\(userGoals.customMaxHeartRateBpm ?? 0)-\(allowAwakeMicroRecharge)-\(manualReloadNonce)"
     }
 
     var activityReloadKey: String {
@@ -482,13 +482,13 @@ final class AppState {
 
     func updateGoals(_ newGoals: UserGoals) {
         let previousSleepTarget = userGoals.sleepTargetMinutes
-        let previousMaxHR = userGoals.maxHeartRateBpm
+        let previousMaxHR = userGoals.customMaxHeartRateBpm
         activeJournalStore.updateGoals(newGoals)
         userGoals = activeJournalStore.goals
         journalLastModifiedAt = activeJournalStore.lastModifiedAt
         journalRevision += 1
 
-        if userGoals.sleepTargetMinutes != previousSleepTarget || userGoals.maxHeartRateBpm != previousMaxHR {
+        if userGoals.sleepTargetMinutes != previousSleepTarget || userGoals.customMaxHeartRateBpm != previousMaxHR {
             summaryCache.clearAll()
             computedSummary = nil
             loadedDayKey = nil
@@ -616,7 +616,7 @@ final class AppState {
               loadedDayMockMode == isMockMode,
               loadedDaySleepTarget == userGoals.sleepTargetMinutes,
               loadedDayMicroRecharge == allowAwakeMicroRecharge,
-              loadedDayMaxHR == userGoals.maxHeartRateBpm,
+              loadedDayMaxHR == userGoals.customMaxHeartRateBpm,
               rawMetrics != nil,
               let summary = computedSummary else {
             return false
@@ -706,7 +706,8 @@ final class AppState {
         let targetMock = isMockMode
         let targetSleep = userGoals.sleepTargetMinutes
         let targetMicroRecharge = allowAwakeMicroRecharge
-        let targetMaxHR = userGoals.maxHeartRateBpm
+        // FC máx escolhida no Perfil (ou nil = estimar pela idade e pelos treinos)
+        let targetMaxHR = userGoals.customMaxHeartRateBpm
         let useDiskCache = shouldUseDiskCache
         let source = activeSource
         let cache = summaryCache

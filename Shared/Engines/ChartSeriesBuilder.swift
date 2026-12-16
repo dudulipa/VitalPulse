@@ -416,12 +416,11 @@ enum ChartSeriesBuilder {
                         highestVal = v
                         highestTime = block.startDate
                     }
-                    if v <= 33 {
-                        calmBlocks += 1
-                    } else if v <= 66 {
-                        moderateBlocks += 1
-                    } else {
-                        highBlocks += 1
+                    // Mesmas faixas das carinhas e do Watch (0–25 / 26–50 / 51–100)
+                    switch StressAnalyticsEngine.matrixLevel(for: Int(v.rounded())) {
+                    case .low: calmBlocks += 1
+                    case .normal: moderateBlocks += 1
+                    case .high: highBlocks += 1
                     }
                 }
             case .workout:

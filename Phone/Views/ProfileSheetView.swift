@@ -476,6 +476,7 @@ struct ProfileSheetView: View {
             set: { newVal in
                 var updated = appState.userGoals
                 updated.maxHeartRateBpm = newVal
+                updated.maxHeartRateIsCustom = true
                 appState.updateGoals(updated)
             }
         )

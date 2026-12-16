@@ -22,13 +22,25 @@ final class StressRedesignTests: XCTestCase {
         XCTAssertEqual(StressAnalyticsEngine.classify(score: 100)?.mood, .overload)
         XCTAssertEqual(StressAnalyticsEngine.classify(score: 140)?.mood, .overload)
 
-        // Faixas das 3 carinhas (0–33 LOW, 34–66 NORMAL, 67–100 HIGH)
+        // Faixas das 3 carinhas = mesmas fronteiras do mascote (0–25 LOW, 26–50 NORMAL, 51–100 HIGH)
         XCTAssertEqual(StressAnalyticsEngine.classify(score: 0)?.matrixLevel, .low)
-        XCTAssertEqual(StressAnalyticsEngine.classify(score: 33)?.matrixLevel, .low)
-        XCTAssertEqual(StressAnalyticsEngine.classify(score: 34)?.matrixLevel, .normal)
-        XCTAssertEqual(StressAnalyticsEngine.classify(score: 66)?.matrixLevel, .normal)
-        XCTAssertEqual(StressAnalyticsEngine.classify(score: 67)?.matrixLevel, .high)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 25)?.matrixLevel, .low)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 26)?.matrixLevel, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 50)?.matrixLevel, .normal)
+        XCTAssertEqual(StressAnalyticsEngine.classify(score: 51)?.matrixLevel, .high)
         XCTAssertEqual(StressAnalyticsEngine.classify(score: 100)?.matrixLevel, .high)
+        // Nenhum escore pode ficar "baixo/normal" na carinha e "Atenção/Sobrecarga" no mascote (ou vice-versa)
+        for score in 0...100 {
+            guard let mood = StressAnalyticsEngine.moodLevel(for: score) else {
+                XCTFail("score \(score) sem humor"); continue
+            }
+            let level = StressAnalyticsEngine.matrixLevel(for: score)
+            switch mood {
+            case .great: XCTAssertEqual(level, .low, "score \(score)")
+            case .normal: XCTAssertEqual(level, .normal, "score \(score)")
+            case .payAttention, .overload: XCTAssertEqual(level, .high, "score \(score)")
+            }
+        }
 
         // Regressão crítica: escore 58 DEVE concordar 100% entre Bonequinho Hero e card "Atual"
         let score58 = StressAnalyticsEngine.classify(score: 58)
