@@ -586,7 +586,7 @@ final class BiometricEnginesAuditTests: XCTestCase {
     }
 
     func testBiologyTeenIsNotPenalizedAgainstAdultVO2AndLeanMassReference() {
-        func result(age: Double, vo2: Double) -> BiologicalAgeResult {
+        func result(age: Int, vo2: Double) -> BiologicalAgeResult {
             let profile = BiologyLocalProfile(firstName: "", ageYearsOverride: age, biologicalSexOverride: .male, waistCircumferenceCm: 72)
             let samples = history(days: 120, vo2: { $0 % 30 == 0 ? vo2 : nil }).map { s in
                 DailyBaselineSample(
