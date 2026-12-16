@@ -51,4 +51,27 @@ final class WatchAuditRegressionTests: XCTestCase {
         manager.apply(newerToday)
         XCTAssertEqual(manager.snapshot, newerToday)
     }
+
+    /// "Atualizado há…" conta desde o cálculo no iPhone: contexto antigo reenviado agora não vira "Atualizado agora".
+    @MainActor
+    func testSyncBannerUsesPhoneComputeTimeNotArrivalTime() throws {
+        let manager = WatchSyncManager(
+            arguments: [],
+            cacheURL: tempDir.appendingPathComponent("banner.json"),
+            activateSession: false
+        )
+        let now = Date()
+        var snapshot = WatchSyncSnapshot.mockSample(for: now)
+        snapshot.generatedAt = now.addingTimeInterval(-40 * 60)
+
+        manager.apply(snapshot, receivedAt: now)
+        XCTAssertEqual(manager.lastSyncedAt, snapshot.generatedAt)
+        XCTAssertEqual(WatchSyncStatusFormatter.bannerText(lastSyncedAt: manager.lastSyncedAt, now: now), "Atualizado há 40m")
+
+        // Reenvio do mesmo dado mais velho minutos depois não "renova" o banner.
+        var older = snapshot
+        older.generatedAt = now.addingTimeInterval(-90 * 60)
+        manager.apply(older, receivedAt: now.addingTimeInterval(120))
+        XCTAssertEqual(manager.lastSyncedAt, snapshot.generatedAt)
+    }
 }

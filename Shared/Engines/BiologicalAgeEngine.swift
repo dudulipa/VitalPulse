@@ -189,6 +189,8 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
     let headline: String
     let narrative: String
     let wellnessDisclaimer: String
+    /// Sem data de nascimento no Saúde e sem idade em Perfil, a conta usa `defaultFallbackAgeYears`.
+    var ageIsAssumed: Bool = false
 
     var isUnder18Display: Bool { biologicalAgeYears < 18.0 }
 
@@ -341,6 +343,49 @@ enum BiologicalAgeEngine {
     static let wellnessDisclaimer =
         "Estimativa educacional de bem-estar baseada em modelos populacionais (Gompertz, NTNU/HUNT e Levine PhenoAge). " +
         "O VitalPulse não é um dispositivo médico (ANVISA RDC 657/2022 / FDA General Wellness) e não realiza diagnóstico ou triagem clínica."
+
+    // MARK: - Metas por idade (adolescentes x adultos)
+
+    /// Metas de sono, exercício e FC de repouso. As metas de adulto (7–9h, 150 min/sem, FC < 60) não
+    /// servem para menores de 18: a AASM recomenda 8–10h de sono para 13–18 anos, a OMS 60 min/dia de
+    /// atividade (420 min/sem) para 5–17 anos, e a FC de repouso normal de adolescentes é mais alta.
+    struct AgeTargets: Sendable, Equatable {
+        let sleepMinHours: Double
+        let sleepMaxHours: Double
+        let sleepIdealHours: Double
+        let weeklyExerciseAnchorMinutes: Double
+        let restingHRTargetMaleBpm: Double
+        let restingHRTargetFemaleBpm: Double
+
+        var sleepRangeText: String {
+            "\(Int(sleepMinHours))h 00m–\(Int(sleepMaxHours))h 00m"
+        }
+        var weeklyExerciseText: String {
+            DurationFormatter.formatHoursMinutes(totalMinutes: Int(weeklyExerciseAnchorMinutes))
+        }
+    }
+
+    static let adultTargets = AgeTargets(
+        sleepMinHours: 7.0,
+        sleepMaxHours: 9.0,
+        sleepIdealHours: 7.8,
+        weeklyExerciseAnchorMinutes: 150.0,
+        restingHRTargetMaleBpm: 60.0,
+        restingHRTargetFemaleBpm: 64.0
+    )
+
+    static let teenTargets = AgeTargets(
+        sleepMinHours: 8.0,
+        sleepMaxHours: 10.0,
+        sleepIdealHours: 9.0,
+        weeklyExerciseAnchorMinutes: 420.0,
+        restingHRTargetMaleBpm: 66.0,
+        restingHRTargetFemaleBpm: 70.0
+    )
+
+    static func targets(forAgeYears age: Double) -> AgeTargets {
+        age < 18.0 ? teenTargets : adultTargets
+    }
 
     // MARK: - 1. Nes/HUNT Max HR (211 - 0.64 * Idade)
 
@@ -715,7 +760,8 @@ enum BiologicalAgeEngine {
             phenoAgeCalibration: phenoEval,
             headline: headline,
             narrative: narrative,
-            wellnessDisclaimer: wellnessDisclaimer
+            wellnessDisclaimer: wellnessDisclaimer,
+            ageIsAssumed: localProfile.ageYearsOverride == nil && rawMetrics?.biometricProfile.ageYears == nil
         )
     }
 
@@ -769,18 +815,19 @@ enum BiologicalAgeEngine {
         let avgSleepScore: Double? = coversWindow(sleepScores.count, of: sleepNights.count)
             ? mean(sleepScores)
             : nil
+        let goals = targets(forAgeYears: ageYears)
         if let mins = avgSleepMins {
             let hours = mins / 60.0
             let scoreNorm = avgSleepScore ?? clamp((hours / 7.5) * 82.0, min: 45.0, max: 96.0)
             // HR = 1.0 em 7.5h e Sleep Score 80; sono curto (< 7h) ou score baixo eleva HR
             let hrDuration: Double
-            if hours < 7.0 {
-                hrDuration = 1.0 + pow(7.0 - hours, 1.25) * 0.075
-            } else if hours <= 9.0 {
-                let closeness = 1.0 - abs(hours - 7.8) / 1.5
+            if hours < goals.sleepMinHours {
+                hrDuration = 1.0 + pow(goals.sleepMinHours - hours, 1.25) * 0.075
+            } else if hours <= goals.sleepMaxHours {
+                let closeness = 1.0 - abs(hours - goals.sleepIdealHours) / 1.5
                 hrDuration = 1.0 - max(0.0, closeness) * 0.045
             } else {
-                hrDuration = 1.0 + (hours - 9.0) * 0.04
+                hrDuration = 1.0 + (hours - goals.sleepMaxHours) * 0.04
             }
             let hrQuality = 1.0 + ((78.0 - scoreNorm) / 100.0) * 0.14
             let combinedHR = clamp(hrDuration * hrQuality, min: 0.90, max: 1.24)
@@ -788,8 +835,8 @@ enum BiologicalAgeEngine {
             let durText = DurationFormatter.formatHoursMinutes(totalMinutes: Int(mins.rounded()))
             let scoreSuffix = avgSleepScore.map { " • Score médio \(Int($0.rounded()))%" } ?? ""
             let explanation = rawDelta > 0.04
-                ? "Sua média de sono (\(durText)\(scoreSuffix)) está abaixo da meta de 7h 00m–9h 00m com regularidade. Priorizar um horário fixo para deitar ajuda a reduzir esse impacto."
-                : "Sua média de sono (\(durText)\(scoreSuffix)) está dentro da faixa saudável de 7h 00m–9h 00m, favorecendo a recuperação celular e autonômica."
+                ? "Sua média de sono (\(durText)\(scoreSuffix)) está fora da meta de \(goals.sleepRangeText) para a sua idade. Priorizar um horário fixo para deitar ajuda a reduzir esse impacto."
+                : "Sua média de sono (\(durText)\(scoreSuffix)) está dentro da faixa saudável de \(goals.sleepRangeText) para a sua idade, favorecendo a recuperação celular e autonômica."
             specs.append(
                 RawDriverSpec(
                     id: "driver_sleep",
@@ -799,7 +846,7 @@ enum BiologicalAgeEngine {
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: false,
                     observedAverageText: durText,
-                    targetText: "7h 00m–9h 00m",
+                    targetText: goals.sleepRangeText,
                     explanation: explanation
                 )
             )
@@ -819,17 +866,18 @@ enum BiologicalAgeEngine {
         if let weeklyEx = avgWeeklyExercise {
             // Âncora HR = 1.0 em 150 min/sem (WHO / zonas alvo); benefícios crescentes até ~420 min/sem
             let hr: Double
-            if weeklyEx >= 150.0 {
-                let extra = min(300.0, weeklyEx - 150.0)
+            let anchor = goals.weeklyExerciseAnchorMinutes
+            if weeklyEx >= anchor {
+                let extra = min(300.0, weeklyEx - anchor)
                 hr = 1.0 - (extra / 300.0) * 0.19
             } else {
-                let deficit = (150.0 - weeklyEx) / 150.0
+                let deficit = (anchor - weeklyEx) / anchor
                 hr = 1.0 + deficit * 0.20
             }
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let formattedWeekly = DurationFormatter.formatHoursMinutes(totalMinutes: Int(weeklyEx.rounded()))
             let explanation = rawDelta < -0.04
-                ? "Média de \(formattedWeekly)/sem de exercício ativo — acima da referência de 2h 30m/sem, protegendo sua capacidade cardiorrespiratória."
+                ? "Média de \(formattedWeekly)/sem de exercício ativo — acima da referência de \(goals.weeklyExerciseText)/sem para a sua idade, protegendo sua capacidade cardiorrespiratória."
                 : "Média de \(formattedWeekly)/sem de exercício. Aumentar gradualmente blocos aeróbios Z1–Z3 (70–100 min/sem) e Z4–Z5 (7–10+ min/sem) traz forte benefício."
             specs.append(
                 RawDriverSpec(
@@ -840,7 +888,7 @@ enum BiologicalAgeEngine {
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: true,
                     observedAverageText: "\(formattedWeekly)/sem",
-                    targetText: "≥ 2h 30m/sem",
+                    targetText: "≥ \(goals.weeklyExerciseText)/sem",
                     explanation: explanation
                 )
             )
@@ -958,9 +1006,9 @@ enum BiologicalAgeEngine {
         let rhrVals = samples.compactMap { $0.restingHeartRateBpm ?? $0.nightLowest30mHRBpm }.filter { $0.isFinite && $0 >= 30 }
         let avgRHR = mean(rhrVals) ?? rawMetrics?.restingHeartRateBpm
         let rhrTarget: Double = switch biologicalSex {
-        case .male: 60.0
-        case .female: 64.0
-        case .unspecified: 62.0
+        case .male: goals.restingHRTargetMaleBpm
+        case .female: goals.restingHRTargetFemaleBpm
+        case .unspecified: (goals.restingHRTargetMaleBpm + goals.restingHRTargetFemaleBpm) / 2.0
         }
         if let rhr = avgRHR {
             let diffFromTarget = rhr - rhrTarget // negativo = mais baixa (melhor)
@@ -1103,6 +1151,7 @@ enum BiologicalAgeEngine {
         phenoEval: PhenoAgeEvaluation?,
         resolvedAge: Double
     ) -> [BiologyOverviewCard] {
+        let goals = targets(forAgeYears: resolvedAge)
         var cards: [BiologyOverviewCard] = []
 
         // 1. Aptidão Cardiorrespiratória (VO2max + Fitness Age)
@@ -1113,7 +1162,10 @@ enum BiologicalAgeEngine {
                 id: "overview_vo2",
                 title: "VO2max & Aptidão",
                 valueText: String(format: "%.1f", eval.fitnessAge.estimatedVO2Peak),
-                subtitle: String(format: "Idade de condicionamento: %.1f anos", eval.fitnessAge.fitnessAgeYears),
+                subtitle: resolvedAge < 18.0 && eval.fitnessAge.fitnessAgeYears <= 18.0
+                    // A conta de idade de condicionamento (HUNT) só vai de 18 anos para cima.
+                    ? "Idade de condicionamento: 18 anos ou menos"
+                    : String(format: "Idade de condicionamento: %.1f anos", eval.fitnessAge.fitnessAgeYears),
                 rating: vo2Rating,
                 symbolName: "lungs.fill"
             )
@@ -1154,7 +1206,10 @@ enum BiologicalAgeEngine {
         // 4. Consistência do Sono
         if let sleepMins = eval.avgSleepMinutes {
             let dur = DurationFormatter.formatHoursMinutes(totalMinutes: Int(sleepMins.rounded()))
-            let rating: BiologyMetricRating = (sleepMins >= 435 && sleepMins <= 540) ? .excellent : (sleepMins >= 400 ? .good : .attention)
+            let idealLow = (goals.sleepMinHours + 0.25) * 60.0
+            let idealHigh = goals.sleepMaxHours * 60.0
+            let goodLow = (goals.sleepMinHours - 0.33) * 60.0
+            let rating: BiologyMetricRating = (sleepMins >= idealLow && sleepMins <= idealHigh) ? .excellent : (sleepMins >= goodLow ? .good : .attention)
             cards.append(
                 BiologyOverviewCard(
                     id: "overview_sleep",
@@ -1170,7 +1225,8 @@ enum BiologicalAgeEngine {
         // 5. Volume de Exercício Semanal
         if let exWeekly = eval.avgWeeklyExerciseMinutes {
             let dur = DurationFormatter.formatHoursMinutes(totalMinutes: Int(exWeekly.rounded()))
-            let rating: BiologyMetricRating = exWeekly >= 210 ? .excellent : (exWeekly >= 150 ? .good : .attention)
+            let anchor = goals.weeklyExerciseAnchorMinutes
+            let rating: BiologyMetricRating = exWeekly >= anchor * 1.4 ? .excellent : (exWeekly >= anchor ? .good : .attention)
             cards.append(
                 BiologyOverviewCard(
                     id: "overview_exercise",

@@ -838,12 +838,7 @@ final class AppState {
 
                 for candidate in recentCandidates {
                     guard !Task.isCancelled else { return }
-                    let prevDay = cal.date(byAdding: .day, value: -1, to: candidate.date)
-                        ?? candidate.date.addingTimeInterval(-86_400)
-                    let sleepWinStart = cal.date(bySettingHour: 21, minute: 0, second: 0, of: prevDay)
-                        ?? candidate.date.addingTimeInterval(-3 * 3600)
-                    let sleepWinEnd = cal.date(bySettingHour: 11, minute: 0, second: 0, of: candidate.date)
-                        ?? candidate.date.addingTimeInterval(11 * 3600)
+                    let (sleepWinStart, sleepWinEnd) = Self.nightRMSSDWindow(for: candidate, calendar: cal)
 
                     let rmssd = await source.fetchNightRMSSD(sleepStart: sleepWinStart, sleepEnd: sleepWinEnd)
                     if let lnRMSSD = rmssd.lnRMSSD {
@@ -980,6 +975,21 @@ final class AppState {
         await maybeOpenPendingLaunchHistory()
     }
 
+    /// Janela da noite para o RMSSD: o sono real gravado (30 min de folga em cada ponta) quando existe;
+    /// só sem horário de dormir/acordar usa a janela fixa 21:00–11:00, que corta quem dorme tarde ou acorda depois das 11h.
+    nonisolated static func nightRMSSDWindow(for sample: DailyBaselineSample, calendar cal: Calendar) -> (Date, Date) {
+        let dayStart = cal.startOfDay(for: sample.date)
+        if let bedOffset = sample.bedtimeOffsetMinutes, let wakeHour = sample.wakeHourLocal {
+            let start = dayStart.addingTimeInterval((bedOffset - 30) * 60)
+            let end = dayStart.addingTimeInterval((wakeHour * 60 + 30) * 60)
+            if end > start { return (start, end) }
+        }
+        let prevDay = cal.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart.addingTimeInterval(-86_400)
+        let start = cal.date(bySettingHour: 21, minute: 0, second: 0, of: prevDay) ?? dayStart.addingTimeInterval(-3 * 3600)
+        let end = cal.date(bySettingHour: 11, minute: 0, second: 0, of: dayStart) ?? dayStart.addingTimeInterval(11 * 3600)
+        return (start, end)
+    }
+
     // MARK: - Apple Watch Sync (Fase B1)
 
     /// Conecta o `PhoneWatchSyncManager` (singleton retido) a este estado. Chamado uma vez no `VitalPulseApp`.
@@ -1078,7 +1088,13 @@ final class AppState {
     /// Pedido "Sincronizar Agora" vindo do Watch: recalcula o dia atual se estiver defasado e republica.
     private func handleWatchRefreshRequest() {
         handleDayChange()
-        guard isToday else { return }
+        if !isToday {
+            // iPhone ficou parado num dia passado: o Watch só recebe o dia de hoje, então ficava sem atualizar
+            // até a pessoa voltar para Hoje. Com o app fora da tela, volta para Hoje e recalcula; com o app
+            // aberto num dia passado, não mexe no que a pessoa está vendo.
+            guard !isSceneActive else { return }
+            selectedDate = calendar.startOfDay(for: Date())
+        }
         if hasFreshLoadedDay(maxAge: Self.todayTTL) {
             publishWatchSnapshotIfEligible()
         } else {

@@ -708,7 +708,7 @@ final class BiometricEnginesV3Tests: XCTestCase {
 
         let entry = store2.entry(for: dayKey)
         XCTAssertEqual(entry.hooperCheckIn?.totalScore, 12)
-        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 5)
+        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 6)
 
         let history = makeHistory(days: 35, sdnnMs: 60, rmssdMs: 65, rhrNight: 55)
         let blocks = makeDayBlocks { idx, _, _ in

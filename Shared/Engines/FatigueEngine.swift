@@ -247,10 +247,15 @@ struct FatigueEngine: Sendable {
         calendar: Calendar = .current
     ) -> FatigueResult {
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
+        // Últimos 28 dias do calendário (não as últimas 28 entradas, que pulavam semanas quando faltavam dias).
+        let windowStart = calendar.date(byAdding: .day, value: -28, to: targetDayStart)
+            ?? targetDayStart.addingTimeInterval(-28 * 86_400)
         let priorHistory = history
-            .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
+            .filter {
+                let day = calendar.startOfDay(for: $0.date)
+                return day < targetDayStart && day >= windowStart
+            }
             .sorted { $0.date < $1.date }
-            .suffix(28)
 
         let baselineActiveKcalValues = priorHistory.compactMap(\.activeEnergyKcal).filter { $0 > 0 }
         let baselineActiveKcal: Double? = baselineActiveKcalValues.isEmpty
@@ -278,7 +283,22 @@ struct FatigueEngine: Sendable {
         )
         let todayLoad = loadBreakdown.dailyLoad
 
-        let series = priorHistory.map(\.dailyTrainingLoad) + [todayLoad]
+        // Um valor por dia do calendário: dia sem registro entre o primeiro dia do histórico e hoje conta como
+        // carga 0 (descanso), em vez de colar dias separados por semanas na média móvel.
+        var loadByDay: [Date: Double] = [:]
+        for sample in priorHistory {
+            loadByDay[calendar.startOfDay(for: sample.date)] = sample.dailyTrainingLoad
+        }
+        var series: [Double] = []
+        if let firstDay = loadByDay.keys.min() {
+            var day = firstDay
+            while day < targetDayStart {
+                series.append(loadByDay[day] ?? 0)
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
+            }
+        }
+        series.append(todayLoad)
         let (atl, ctl) = computeEMA(loads: series)
         let acwr: Double? = ctl >= 5.0 ? (atl / ctl) : nil
 

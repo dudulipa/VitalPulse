@@ -627,6 +627,15 @@ struct BiologyView: View {
                 }
                 .padding(.horizontal, Theme.Spacing.xs)
 
+                if result.ageIsAssumed {
+                    Text("Sua data de nascimento não está no app Saúde, então a conta usa \(Int(result.chronologicalAgeYears)) anos. Coloque sua idade em Perfil.")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.Spacing.xs)
+                }
+
                 hairlineSeparator
             }
 

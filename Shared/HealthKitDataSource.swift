@@ -600,6 +600,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             startDate: historyStart,
             endDate: targetDayStart
         )
+        // Mesma FC máxima e sexo do cálculo completo, para a carga de treino estimada ficar na mesma escala.
+        async let historyProfileTask = fetchBiometricProfile(
+            store: store,
+            endingAt: targetDayStart
+        )
 
         let stepsByDay = await stepsMapTask
         let activeEnergyByDay = await activeEnergyMapTask
@@ -614,6 +619,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let spo2Samples = await spo2SamplesTask.samples
         let vo2Samples = await vo2SamplesTask.samples
         let exerciseMinutesByDay = await exerciseMapTask
+        let historyProfile = await historyProfileTask
 
         // Autorização pendente / iPhone bloqueado ("sem dados" já vem sem erro): devolver 60 dias
         // zerados envenenaria o cache em disco para sempre. Sem amostras, a próxima carga busca de novo.
@@ -627,8 +633,11 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let rhrByDay = Dictionary(grouping: rhrSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let hrvByDay = Dictionary(grouping: hrvSamples) { DayKey.string(for: $0.date, calendar: calendar) }
         let hr30mByDay = Dictionary(grouping: hr30mBins) { DayKey.string(for: $0.startDate, calendar: calendar) }
-        let respByDay = Dictionary(grouping: respSamples) { DayKey.string(for: $0.date, calendar: calendar) }
-        let tempByDay = Dictionary(grouping: tempSamples) { DayKey.string(for: $0.date, calendar: calendar) }
+        // Respiração e temperatura do pulso são medidas durante o sono: como em `fetchRawMetrics`, a noite
+        // pertence ao dia em que a pessoa acorda (janela 18h da véspera → fim do dia / 14h), e não à data da
+        // amostra (antes, quem dormia às 23h tinha os valores daquela noite registrados no dia anterior).
+        let respSorted = respSamples.sorted { $0.date < $1.date }
+        let tempSorted = tempSamples.sorted { $0.date < $1.date }
         let workoutsByDay = Dictionary(grouping: lightweightWorkouts) { DayKey.string(for: $0.startDate, calendar: calendar) }
         let spo2ByDay = Dictionary(grouping: spo2Samples) { DayKey.string(for: $0.date, calendar: calendar) }
         let vo2ByDay = Dictionary(grouping: vo2Samples) { DayKey.string(for: $0.date, calendar: calendar) }
@@ -643,7 +652,6 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
 
         let atlAlpha = 2.0 / 8.0
         var rollingATL: Double?
-        var rollingBattery = 50
 
         for offset in stride(from: days, through: 1, by: -1) {
             guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: targetDayStart) else {
@@ -711,11 +719,17 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 : nil
 
             let respAvg: Double? = {
-                let arr = (respByDay[key] ?? []).map(\.value).filter { VitalPlausibility.respiratoryRateRange.contains($0) }
+                let arr = respSorted
+                    .filter { $0.date >= wStart && $0.date < dayEndLimit }
+                    .map(\.value)
+                    .filter { VitalPlausibility.respiratoryRateRange.contains($0) }
                 guard !arr.isEmpty else { return nil }
                 return arr.reduce(0.0, +) / Double(arr.count)
             }()
-            let wristTemp = tempByDay[key]?.first { VitalPlausibility.wristTemperatureCelsiusRange.contains($0.value) }?.value
+            let nightTempEnd = dayStart.addingTimeInterval(14 * 3600)
+            let wristTemp = tempSorted
+                .last { $0.date >= wStart && $0.date < nightTempEnd && VitalPlausibility.wristTemperatureCelsiusRange.contains($0.value) }?
+                .value
             let activeKcal = activeEnergyByDay[key]
             let stepsCount = stepsByDay[key].map { Int($0.rounded()) }
             let dayWorkouts = workoutsByDay[key] ?? []
@@ -737,7 +751,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 workouts: dayWorkouts,
                 activeEnergyKcal: activeKcal,
                 restingHeartRateBpm: rhr,
-                baselineActiveEnergyKcal: avgActiveEnergy
+                baselineActiveEnergyKcal: avgActiveEnergy,
+                maxHeartRateBpm: historyProfile.effectiveMaxHeartRate(),
+                biologicalSex: historyProfile.biologicalSex
             )
 
             if let prevATL = rollingATL {
@@ -746,24 +762,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 rollingATL = load
             }
 
-            let estCharged: Int?
-            let estDrained: Int?
-            let estLeft: Int?
-            if sleepSummary.totalAsleepMinutes > 0 || load > 0 || (activeKcal ?? 0) > 0 {
-                let sleepRatio = min(1.0, Double(sleepSummary.totalAsleepMinutes) / 480.0)
-                let charged = Int((sleepRatio * 55.0).rounded())
-                let drained = min(65, Int((load * 0.35 + ((activeKcal ?? 0) / 45.0)).rounded()))
-                let nextLeft = min(100, max(5, rollingBattery + charged - drained))
-                rollingBattery = nextLeft
-                estCharged = charged
-                estDrained = drained
-                estLeft = nextLeft
-            } else {
-                estCharged = nil
-                estDrained = nil
-                estLeft = nil
-            }
-
+            // Dias que nunca foram abertos não têm Bateria calculada: antes, uma conta simplificada (partindo de
+            // 50 e somando sono menos carga) aparecia nos gráficos ao lado dos dias calculados de verdade, com
+            // saltos entre eles. Agora esses dias ficam sem Bateria até serem calculados pelo motor completo.
             output.append(
                 DailyBaselineSample(
                     dayKey: key,
@@ -782,9 +783,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     workoutMinutes: workoutMins,
                     workoutCount: dayWorkouts.count,
                     workoutActiveCaloriesKcal: workoutActiveKcal,
-                    bodyBatteryLeft: estLeft,
-                    bodyBatteryCharged: estCharged,
-                    bodyBatteryDrained: estDrained,
+                    bodyBatteryLeft: nil,
+                    bodyBatteryCharged: nil,
+                    bodyBatteryDrained: nil,
                     fatigueATL: rollingATL,
                     stressAverage: nil,
                     stressLowest: nil,
@@ -793,7 +794,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                     nightLnRMSSD: nil,
                     nightLowest30mHRBpm: nightLowest30mHR,
                     sleepEfficiency: sleepEff,
-                    batteryEndOfDay: estLeft,
+                    batteryEndOfDay: nil,
                     bedtimeOffsetMinutes: sleepSummary.bedtimeStart.map {
                         NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight($0, calendar: calendar)
                     },

@@ -263,9 +263,17 @@ struct BaselineEngine: Sendable {
             .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
             .sorted { $0.date < $1.date }
 
-        let prior60 = Array(sortedPrior.suffix(60))
-        let prior14 = Array(sortedPrior.suffix(14))
-        let prior7 = Array(prior60.suffix(7))
+        // Janelas por dias do calendário, não por número de entradas: com dias faltando no histórico,
+        // "os últimos 7" podiam ir semanas para trás.
+        func withinLast(_ days: Int) -> [DailyBaselineSample] {
+            guard let windowStart = calendar.date(byAdding: .day, value: -days, to: targetDayStart) else {
+                return Array(sortedPrior.suffix(days))
+            }
+            return sortedPrior.filter { calendar.startOfDay(for: $0.date) >= windowStart }
+        }
+        let prior60 = withinLast(60)
+        let prior14 = withinLast(14)
+        let prior7 = withinLast(7)
 
         let validDays = prior60.filter(\.hasAnyBiometricData).count
         let calibrationStatus: CalibrationStatus
