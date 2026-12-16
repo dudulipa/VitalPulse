@@ -585,6 +585,40 @@ final class BiometricEnginesAuditTests: XCTestCase {
         XCTAssertEqual(stamped, once, accuracy: 1e-9, "A mesma medição de VO2max repetida em vários dias conta uma vez só")
     }
 
+    func testBiologyTeenIsNotPenalizedAgainstAdultVO2AndLeanMassReference() {
+        func result(age: Double, vo2: Double) -> BiologicalAgeResult {
+            let profile = BiologyLocalProfile(firstName: "", ageYearsOverride: age, biologicalSexOverride: .male, waistCircumferenceCm: 72)
+            let samples = history(days: 120, vo2: { $0 % 30 == 0 ? vo2 : nil }).map { s in
+                DailyBaselineSample(
+                    dayKey: s.dayKey, date: s.date, totalSleepMinutes: s.totalSleepMinutes,
+                    remMinutes: s.remMinutes, deepMinutes: s.deepMinutes,
+                    restingHeartRateBpm: s.restingHeartRateBpm, sleepHeartRateAvgBpm: s.sleepHeartRateAvgBpm,
+                    hrvSdnAvgMs: s.hrvSdnAvgMs, respiratoryRateAvg: s.respiratoryRateAvg,
+                    wristTemperatureCelsius: s.wristTemperatureCelsius, activeEnergyKcal: s.activeEnergyKcal,
+                    dailyTrainingLoad: s.dailyTrainingLoad,
+                    vo2MaxMlKgMin: s.vo2MaxMlKgMin, leanBodyMassKg: 48
+                )
+            }
+            return BiologicalAgeEngine.compute(
+                rawMetrics: nil, summary: nil, history: samples,
+                localProfile: profile, phenoAgeInput: nil, calendar: calendar
+            )
+        }
+        func driver(_ r: BiologicalAgeResult, _ id: String) -> Double? {
+            r.drivers.first { $0.id == id }?.impactYears
+        }
+        // VO2max 44 e 48 kg de massa magra: abaixo da referência de adulto.
+        let teen = result(age: 16, vo2: 44)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(driver(teen, "driver_vo2max")), 0, "Aos 16, a referência de adulto não envelhece")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(driver(teen, "driver_lean_mass")), 0)
+        // Adulto com os mesmos números continua sendo cobrado.
+        let adult = result(age: 30, vo2: 44)
+        XCTAssertGreaterThan(try XCTUnwrap(driver(adult, "driver_vo2max")), 0)
+        XCTAssertGreaterThan(try XCTUnwrap(driver(adult, "driver_lean_mass")), 0)
+        // Fôlego acima da referência ainda ajuda o adolescente.
+        XCTAssertLessThan(try XCTUnwrap(driver(result(age: 16, vo2: 62), "driver_vo2max")), 0)
+    }
+
     func testBiologyTrendProfileFillsMissingFromHealth() {
         let raw = rawDay(now: at(12), hr: [], sleep: nil)
         let filled = BiologyLocalProfile.default.fillingMissing(from: raw)
