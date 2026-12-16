@@ -1566,6 +1566,8 @@ struct BiologyView: View {
             ("-1m", 0.84)
         ]
 
+        // Mesma idade, sexo e cintura do ponto "Hoje", para os pontos antigos serem comparáveis.
+        let trendProfile = appState.localProfile.fillingMissing(from: appState.rawMetrics)
         var points: [LongitudinalBioPoint] = []
         for cp in checkpoints {
             let count = max(7, Int((Double(samples.count) * cp.fraction).rounded()))
@@ -1574,7 +1576,7 @@ struct BiologyView: View {
                 rawMetrics: nil,
                 summary: nil,
                 history: slice,
-                localProfile: appState.localProfile,
+                localProfile: trendProfile,
                 phenoAgeInput: appState.phenoAgeLabInput
             )
             points.append(
