@@ -137,7 +137,12 @@ final class BiometricEnginesAuditTests: XCTestCase {
     }
 
     /// Histórico estável de `days` noites (SDNN ~48 ms, FC noturna ~52 bpm), excluindo o dia avaliado.
-    private func history(days: Int) -> [DailyBaselineSample] {
+    /// `sleepScore` e `lnRMSSD` recebem o número de dias atrás (1 = ontem) e devolvem o valor daquela noite.
+    private func history(
+        days: Int,
+        sleepScore: (Int) -> Int? = { _ in nil },
+        lnRMSSD: (Int) -> Double? = { _ in nil }
+    ) -> [DailyBaselineSample] {
         (1...max(1, days)).prefix(days).map { offset in
             let date = calendar.date(byAdding: .day, value: -offset, to: day)!
             let wave = Double(offset % 3 - 1)
@@ -155,12 +160,14 @@ final class BiometricEnginesAuditTests: XCTestCase {
                 dailyTrainingLoad: 35,
                 bodyBatteryLeft: 40,
                 nightLnSDNN: log(48 + wave * 4),
+                nightLnRMSSD: lnRMSSD(offset),
                 nightLowest30mHRBpm: 50 + wave,
                 sleepEfficiency: 0.93,
                 batteryEndOfDay: 40,
                 bedtimeOffsetMinutes: -45 + wave * 10,
                 wakeHourLocal: 6.75,
-                oxygenSaturationPercent: 97.5 + wave * 0.2
+                oxygenSaturationPercent: 97.5 + wave * 0.2,
+                sleepScore: sleepScore(offset)
             )
         }
     }
@@ -505,6 +512,70 @@ final class BiometricEnginesAuditTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(adult.deltaYears), 10)
         XCTAssertNotEqual(adult.formattedBiologicalAge, "Abaixo de 18")
         XCTAssertTrue(adult.overviewCapsuleSummary.range(of: #"^\d+ "#, options: .regularExpression) != nil, adult.overviewCapsuleSummary)
+    }
+
+    /// A nota de sono de hoje (ou de poucas noites recentes) não vale pela janela de 6 meses:
+    /// a idade biológica fica igual à calculada pelas horas dormidas, como nos pontos antigos do gráfico.
+    func testBiologySleepScoreOfFewNightsDoesNotStandInForWindow() throws {
+        let profile = BiologyLocalProfile(firstName: "", ageYearsOverride: 16, biologicalSexOverride: .male, waistCircumferenceCm: 72)
+        func delta(_ samples: [DailyBaselineSample], raw: RawDayMetrics? = nil, summary: ComputedDaySummary? = nil) -> Double {
+            BiologicalAgeEngine.compute(
+                rawMetrics: raw, summary: summary, history: samples,
+                localProfile: profile, phenoAgeInput: nil, calendar: calendar
+            ).deltaYears
+        }
+        let base = delta(history(days: 120))
+
+        // 3 noites recentes com nota 20 de 120: ignoradas.
+        let fewBadNights = delta(history(days: 120, sleepScore: { $0 <= 3 ? 20 : nil }))
+        XCTAssertEqual(fewBadNights, base, accuracy: 1e-9, "3 noites não podem mudar a média de 120")
+
+        // Hoje com a nota da noite (summary): só a noite de hoje não move o resultado.
+        let now = at(9)
+        let hr = heartRate(from: -1, to: 9, every: 6) { $0 < 7 ? 51 : 70 }
+        let raw = rawDay(now: now, hr: hr, hrv: sdnn([0.5, 3]), sleep: -1...7)
+        let summary = pipeline(raw, history: history(days: 30), carry: 40, now: now)
+        XCTAssertNotNil(summary.sleepScore.score)
+        XCTAssertEqual(
+            delta(history(days: 120), raw: raw, summary: summary),
+            delta(history(days: 120), raw: raw, summary: nil),
+            accuracy: 1e-9,
+            "A nota de sono de hoje não pode valer pelos 180 dias"
+        )
+
+        // Nota real em todas as noites continua contando (sono ruim de verdade pesa).
+        let allBadNights = delta(history(days: 120, sleepScore: { _ in 20 }))
+        XCTAssertGreaterThan(allBadNights, base + 0.3)
+    }
+
+    /// RMSSD de poucas noites recentes não troca a VFC de SDNN para RMSSD; cobrindo a janela, troca.
+    func testBiologyRMSSDOfFewNightsDoesNotSwitchHRVMetric() throws {
+        let profile = BiologyLocalProfile(firstName: "", ageYearsOverride: 16, biologicalSexOverride: .male, waistCircumferenceCm: 72)
+        func result(_ samples: [DailyBaselineSample]) -> BiologicalAgeResult {
+            BiologicalAgeEngine.compute(
+                rawMetrics: nil, summary: nil, history: samples,
+                localProfile: profile, phenoAgeInput: nil, calendar: calendar
+            )
+        }
+        let base = result(history(days: 120))
+        let few = result(history(days: 120, lnRMSSD: { $0 <= 5 ? log(20) : nil }))
+        XCTAssertEqual(few.deltaYears, base.deltaYears, accuracy: 1e-9)
+        XCTAssertEqual(few.drivers.first { $0.category == .hrv }?.title, "VFC (SDNN)")
+
+        let all = result(history(days: 120, lnRMSSD: { _ in log(40) }))
+        XCTAssertEqual(all.drivers.first { $0.category == .hrv }?.title, "VFC (RMSSD)")
+    }
+
+    /// Pontos antigos do gráfico usam a idade, o sexo e a cintura do Saúde quando o perfil local não tem.
+    func testBiologyTrendProfileFillsMissingFromHealth() {
+        let raw = rawDay(now: at(12), hr: [], sleep: nil)
+        let filled = BiologyLocalProfile.default.fillingMissing(from: raw)
+        XCTAssertEqual(filled.ageYearsOverride, 32)
+        XCTAssertEqual(filled.biologicalSexOverride, .male)
+
+        let own = BiologyLocalProfile(firstName: "Ana", ageYearsOverride: 40, biologicalSexOverride: .female, waistCircumferenceCm: 70)
+        XCTAssertEqual(own.fillingMissing(from: raw), own, "O perfil local continua valendo")
+        XCTAssertEqual(BiologyLocalProfile.default.fillingMissing(from: nil), .default)
     }
 
     // MARK: - 7. Zonas de FC

@@ -305,6 +305,19 @@ struct BiologyLocalProfile: Sendable, Codable, Equatable {
             defaults.set(encoded, forKey: Self.defaultsKey)
         }
     }
+
+    /// Completa idade, sexo e cintura que faltam com os do Saúde (os do perfil local continuam valendo).
+    /// Usado nos pontos antigos do gráfico de tendência, que rodam sem `RawDayMetrics`: sem isso eles
+    /// seriam calculados com 32 anos e sexo "não informado", e o ponto "Hoje" com o perfil real.
+    func fillingMissing(from raw: RawDayMetrics?) -> BiologyLocalProfile {
+        var resolved = self
+        resolved.ageYearsOverride = ageYearsOverride ?? raw?.biometricProfile.ageYears
+        if biologicalSexOverride == nil, let sex = raw?.biometricProfile.biologicalSex, sex != .unspecified {
+            resolved.biologicalSexOverride = sex
+        }
+        resolved.waistCircumferenceCm = waistCircumferenceCm ?? raw?.waistCircumferenceCm
+        return resolved
+    }
 }
 
 // MARK: - Scientific Biological Age Engine (Gompertz + NTNU/HUNT + Levine PhenoAge 2018)
@@ -320,6 +333,10 @@ enum BiologicalAgeEngine {
     static let minPaceOfAging: Double = 0.7
     static let maxPaceOfAging: Double = 1.3
     static let defaultFallbackAgeYears: Double = 32.0
+    /// Sinais que só existem em parte dos dias (Sleep Score calculado pelo app, RMSSD batimento-a-batimento)
+    /// só entram na média da janela quando cobrem pelo menos 80% das noites. Com menos que isso, poucas noites
+    /// recentes (ou uma noite só) valeriam pela janela inteira de 90–180 dias.
+    static let minSparseSignalCoverage: Double = 0.8
 
     static let wellnessDisclaimer =
         "Estimativa educacional de bem-estar baseada em modelos populacionais (Gompertz, NTNU/HUNT e Levine PhenoAge). " +
@@ -573,7 +590,6 @@ enum BiologicalAgeEngine {
         let longEval = evaluateWindow(
             samples: longTermSamples,
             rawMetrics: rawMetrics,
-            summary: summary,
             ageYears: resolvedAge,
             biologicalSex: resolvedSex,
             waistCircumferenceCm: localProfile.waistCircumferenceCm ?? rawMetrics?.waistCircumferenceCm
@@ -581,7 +597,6 @@ enum BiologicalAgeEngine {
         let recentEval = evaluateWindow(
             samples: recent30Samples,
             rawMetrics: rawMetrics,
-            summary: summary,
             ageYears: resolvedAge,
             biologicalSex: resolvedSex,
             waistCircumferenceCm: localProfile.waistCircumferenceCm ?? rawMetrics?.waistCircumferenceCm
@@ -738,7 +753,6 @@ enum BiologicalAgeEngine {
     private static func evaluateWindow(
         samples: [DailyBaselineSample],
         rawMetrics: RawDayMetrics?,
-        summary: ComputedDaySummary?,
         ageYears: Double,
         biologicalSex: BiologicalSexOption,
         waistCircumferenceCm: Double?
@@ -748,8 +762,13 @@ enum BiologicalAgeEngine {
         // 1. Qualidade & Duração do Sono (meta saudável: 7–9h e Sleep Score >= 78)
         let sleepMinsValues = samples.map(\.totalSleepMinutes).filter { $0 > 0 }.map(Double.init)
         let avgSleepMins = mean(sleepMinsValues)
-        let sleepScores = samples.compactMap(\.sleepScore).map(Double.init)
-        let avgSleepScore: Double? = mean(sleepScores) ?? summary?.sleepScore.score.map(Double.init)
+        // Nota de sono real só quando cobre a janela; senão é estimada pelas horas, igual em todos os pontos.
+        // Nunca usa a nota de uma noite (a de hoje) no lugar da média de 6 meses.
+        let sleepNights = samples.filter { $0.totalSleepMinutes > 0 }
+        let sleepScores = sleepNights.compactMap(\.sleepScore).map(Double.init)
+        let avgSleepScore: Double? = coversWindow(sleepScores.count, of: sleepNights.count)
+            ? mean(sleepScores)
+            : nil
         if let mins = avgSleepMins {
             let hours = mins / 60.0
             let scoreNorm = avgSleepScore ?? clamp((hours / 7.5) * 82.0, min: 45.0, max: 96.0)
@@ -903,7 +922,9 @@ enum BiologicalAgeEngine {
             return s.hrvSdnAvgMs
         }.filter { $0.isFinite && $0 > 0 }
 
-        let useRMSSD = rmssdVals.count >= 4 || (sdnnVals.isEmpty && !rmssdVals.isEmpty)
+        // RMSSD só substitui o SDNN quando cobre a janela: poucas noites recentes com RMSSD não trocam a métrica.
+        let useRMSSD = !rmssdVals.isEmpty
+            && (sdnnVals.isEmpty || (rmssdVals.count >= 4 && coversWindow(rmssdVals.count, of: sdnnVals.count)))
         let hrvLabel = useRMSSD ? "VFC (RMSSD)" : "VFC (SDNN)"
         let avgHRV: Double? = useRMSSD ? mean(rmssdVals) : mean(sdnnVals)
         if let hrvMs = avgHRV {
@@ -1179,6 +1200,10 @@ enum BiologicalAgeEngine {
         }
 
         return cards
+    }
+
+    private static func coversWindow(_ count: Int, of total: Int) -> Bool {
+        total > 0 && Double(count) >= minSparseSignalCoverage * Double(total)
     }
 
     private static func mean(_ values: [Double]) -> Double? {
