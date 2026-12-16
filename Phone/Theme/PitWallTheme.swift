@@ -551,7 +551,7 @@ struct PitWallAeroBalanceBarView: View {
     static func aeroStatusLabel(for pace: Double) -> String {
         if pace <= 0.85 { return "AERO OPTIMAL" }
         if pace <= 1.05 { return "AERO BALANCED" }
-        if pace <= 1.35 { return "HIGH DRAG" }
+        if pace <= 1.2 { return "HIGH DRAG" }
         return "OVERLOAD DRAG"
     }
 

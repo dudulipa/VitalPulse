@@ -313,11 +313,12 @@ enum WatchTheme {
             }
         }
 
+        /// Mesma escala do iPhone e do snapshot: 0–25 Baixo, 26–50 Normal, 51–75 Atenção, 76–100 Alto.
         var label: String {
             switch self {
-            case .rest: return "Repouso"
-            case .low: return "Baixo"
-            case .medium: return "Moderado"
+            case .rest: return "Baixo"
+            case .low: return "Normal"
+            case .medium: return "Atenção"
             case .high: return "Alto"
             }
         }

@@ -58,7 +58,8 @@ struct BiometricPipeline: Sendable {
             previousDayEndingLevel: previousDayEndingBattery,
             allowAwakeMicroRecharge: allowAwakeMicroRecharge,
             userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm,
-            calendar: calendar
+            calendar: calendar,
+            now: now
         )
 
         let physiologicalRadar = PhysiologicalRadarEngine.evaluate(

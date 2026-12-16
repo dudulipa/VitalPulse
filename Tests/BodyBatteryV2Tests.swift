@@ -494,9 +494,9 @@ final class BodyBatteryV2Tests: XCTestCase {
         XCTAssertEqual(batteryFloor.left, batteryFloor.timeline.last?.level)
     }
 
-    // MARK: - Cenário 7: Calibração (< 14 noites) e falta de HRV noturna -> zHRV = 0 sem crash/NaN
+    // MARK: - Cenário 7: Calibração (< 7 noites) e falta de HRV noturna -> zHRV = 0 sem crash/NaN
 
-    func testScenario7CalibrationUnder14NightsAndMissingNightHRVProducesZeroZHRVWithoutNaN() {
+    func testScenario7CalibrationUnder7NightsAndMissingNightHRVProducesZeroZHRVWithoutNaN() {
         let shortHistory = makeHistory(days: 6, sdnnMs: 60.0, rhrNight: 55.0)
         let nightWithHRV = NightRecoveryMetrics(
             nightLnSDNN: log(85.0),
@@ -518,7 +518,7 @@ final class BodyBatteryV2Tests: XCTestCase {
         )
         XCTAssertTrue(calibratingBattery.isCalibrating)
         XCTAssertEqual(calibratingBattery.calibrationValidNights, 6)
-        XCTAssertEqual(calibratingBattery.calibrationTargetNights, 14)
+        XCTAssertEqual(calibratingBattery.calibrationTargetNights, 7)
         XCTAssertTrue(calibratingBattery.zHRV?.isFinite ?? false)
         XCTAssertTrue(calibratingBattery.zRHR?.isFinite ?? false)
         XCTAssertTrue(calibratingBattery.recoveryFactorQ?.isFinite ?? false)

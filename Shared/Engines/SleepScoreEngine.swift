@@ -66,13 +66,16 @@ struct SleepScoreEngine: Sendable {
             efficiencyRaw = clamp(((efficiency - 0.65) / 0.27) * 100.0, min: 0.0, max: 100.0)
         }
 
-        // 3. Arquitetura de estágios (15% — faixa-alvo 30%–45% compensando subestimação de Deep no pulso)
+        // 3. Arquitetura de estágios (15% — faixa-alvo 30%–45% compensando subestimação de Deep no pulso).
+        // Proporção sobre os minutos ESTAGIADOS: trechos "não especificados" (iPhone/relógio sem estágios)
+        // não diluem REM + Profundo; com menos da metade da noite estagiada o pilar é redistribuído.
         let restorativeMinutes = sleep.remMinutes + sleep.deepMinutes
-        let hasStageBreakdown = restorativeMinutes > 0 || sleep.coreMinutes > 0
+        let stagedMinutes = restorativeMinutes + sleep.coreMinutes
+        let hasStageBreakdown = stagedMinutes > 0 && stagedMinutes * 2 >= sleep.totalAsleepMinutes
         let architectureRaw: Double?
         let restorativePct: Double?
         if hasStageBreakdown {
-            let prop = Double(restorativeMinutes) / Double(sleep.totalAsleepMinutes)
+            let prop = Double(restorativeMinutes) / Double(stagedMinutes)
             restorativePct = prop * 100.0
             if prop >= 0.30 && prop <= 0.45 {
                 architectureRaw = 100.0

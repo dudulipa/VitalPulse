@@ -52,6 +52,7 @@ enum StressAnalyticsEngine {
 
     // MARK: - 2. Matriz Semanal (7 Dias / 4 Semanas), Contagem de Períodos e Horários Críticos
 
+    /// `baselineHistory` não preenche a matriz: a média diária não diz em que horário o stress ocorreu.
     static func buildPatternSummary(
         range: StressPatternRange,
         referenceDate: Date,
@@ -65,12 +66,6 @@ enum StressAnalyticsEngine {
         let totalDays = range.dayCount
         let startDayStart = calendar.date(byAdding: .day, value: -(totalDays - 1), to: endDayStart)
             ?? endDayStart
-
-        var baselineByKey: [String: DailyBaselineSample] = [:]
-        baselineByKey.reserveCapacity(baselineHistory.count)
-        for sample in baselineHistory {
-            baselineByKey[sample.dayKey] = sample
-        }
 
         let referenceKey = DayKey.string(for: endDayStart, calendar: calendar)
         let nowDayStart = calendar.startOfDay(for: now)
@@ -108,7 +103,6 @@ enum StressAnalyticsEngine {
                 summaryStress = dailySummaries[key]?.stress
             }
 
-            let sample = baselineByKey[key]
             var cells: [StressMatrixCell] = []
             cells.reserveCapacity(twoHourSlots.count)
 
@@ -120,22 +114,15 @@ enum StressAnalyticsEngine {
                     continue
                 }
 
-                let resolvedScore: Int?
-                if let stressResult = summaryStress {
-                    resolvedScore = averageScoreInTwoHourSlot(
+                // Só blocos medidos pelo MESMO motor (StressEngine) entram; dia sem blocos salvos fica vazio
+                // (nunca se inventa um perfil horário a partir da média diária).
+                let resolvedScore: Int? = summaryStress.flatMap { stressResult in
+                    averageScoreInTwoHourSlot(
                         slot: slot,
                         dayStart: dayStart,
                         stress: stressResult,
                         calendar: calendar
                     )
-                } else if let sample {
-                    resolvedScore = estimatedHistoricalSlotScore(
-                        slot: slot,
-                        sample: sample,
-                        calendar: calendar
-                    )
-                } else {
-                    resolvedScore = nil
                 }
 
                 if let score = resolvedScore {
@@ -321,47 +308,6 @@ enum StressAnalyticsEngine {
         }
         guard !values.isEmpty else { return nil }
         return Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
-    }
-
-    /// Para dias históricos sem o resumo intra-dia completo de 48 blocos em cache,
-    /// usa apenas dias que realmente possuem `stressAverage` registrado (nunca inventa dados quando `stressAverage == nil`).
-    private static func estimatedHistoricalSlotScore(
-        slot: Int,
-        sample: DailyBaselineSample,
-        calendar: Calendar
-    ) -> Int? {
-        guard let avg = sample.stressAverage, avg.isFinite else {
-            return nil
-        }
-
-        let dayNum = calendar.component(.day, from: sample.date)
-        let weekday = calendar.component(.weekday, from: sample.date)
-        let hash = (dayNum * 17 + weekday * 31 + slot * 7) % 13
-
-        // Simula lacuna ocasional realista (ex.: carregando o Watch em ~15% dos blocos)
-        if hash == 0 || (slot == 10 && hash % 4 == 1) {
-            return nil
-        }
-
-        let low = sample.stressLowest ?? max(8.0, avg - 16.0)
-        let high = sample.stressHighest ?? min(94.0, avg + 26.0)
-        let jitter = Double((hash % 5) - 2) * 3.5
-
-        let diurnal: Double
-        switch slot {
-        case 0, 2, 4: // Madrugada / sono (mais calmo)
-            diurnal = low + abs(jitter) * 0.9
-        case 6, 8: // Manhã
-            diurnal = avg - 4.0 + jitter
-        case 10, 12: // Final da manhã / almoço
-            diurnal = avg + 5.0 + jitter
-        case 14, 16, 18: // Tarde (pico natural diurno)
-            diurnal = (avg * 0.45 + high * 0.55) + jitter
-        default: // Noite (20h, 22h)
-            diurnal = avg - 6.0 + jitter
-        }
-
-        return min(100, max(0, Int(diurnal.rounded())))
     }
 
     private static func weekdayShortLabel(for date: Date, calendar: Calendar) -> String {

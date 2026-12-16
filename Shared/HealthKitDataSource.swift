@@ -297,7 +297,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
         let fiveMinStepsMap = await fiveMinStepsTask
         let biometricProfile = await biometricProfileTask
 
-        // FC 0/>230 bpm e VFC <= 0 são artefatos: saem aqui, antes de sono, resumos e blocos de 5 min.
+        // FC fora de 25–240 bpm e VFC fora de (0, 300] ms são artefatos: saem aqui, antes de sono, resumos e blocos de 5 min.
         let windowHRSamples = heartRateWindowResult.samples.filter(\.isPlausibleHeartRate)
         let windowHRVSamples = hrvResult.samples.filter(\.isPlausibleHRV)
 
@@ -311,9 +311,9 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             calendar: calendar
         )
         let primarySleepSummary = sleepClassification.primarySummary
-        let spo2Percent: Double? = spo2Result.value.map { raw in
-            let pct = raw <= 1.0 ? raw * 100.0 : raw
-            return min(100.0, max(50.0, pct))
+        let spo2Percent: Double? = spo2Result.value.flatMap(VitalPlausibility.spo2Percent(fromHealthKit:))
+        let wristTemperatureCelsius: Double? = wristTempResult.value.flatMap {
+            VitalPlausibility.wristTemperatureCelsiusRange.contains($0) ? $0 : nil
         }
 
         // Filtrar amostras de FC do dia selecionado em ordem cronológica ascendente
@@ -481,7 +481,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             hrvSamples: dayHRVSamples,
             sleepSummary: primarySleepSummary,
             respiratoryRateSummary: respiratoryResult.summary,
-            wristTemperatureCelsius: wristTempResult.value,
+            wristTemperatureCelsius: wristTemperatureCelsius,
             wristTemperatureDate: wristTempResult.date,
             heartRateRecoveryBpm: hrRecoveryResult.value,
             heartRateRecoveryDate: hrRecoveryResult.date,
@@ -711,19 +711,20 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
                 : nil
 
             let respAvg: Double? = {
-                guard let arr = respByDay[key], !arr.isEmpty else { return nil }
-                return arr.reduce(0.0) { $0 + $1.value } / Double(arr.count)
+                let arr = (respByDay[key] ?? []).map(\.value).filter { VitalPlausibility.respiratoryRateRange.contains($0) }
+                guard !arr.isEmpty else { return nil }
+                return arr.reduce(0.0, +) / Double(arr.count)
             }()
-            let wristTemp = tempByDay[key]?.first?.value
+            let wristTemp = tempByDay[key]?.first { VitalPlausibility.wristTemperatureCelsiusRange.contains($0.value) }?.value
             let activeKcal = activeEnergyByDay[key]
             let stepsCount = stepsByDay[key].map { Int($0.rounded()) }
             let dayWorkouts = workoutsByDay[key] ?? []
             let workoutMins = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
             let strengthMins = Int((dayWorkouts.filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
             let spo2Avg: Double? = {
-                guard let arr = spo2ByDay[key], !arr.isEmpty else { return nil }
-                let avg = arr.reduce(0.0) { $0 + ($1.value <= 1.0 ? $1.value * 100.0 : $1.value) } / Double(arr.count)
-                return min(100.0, max(50.0, avg))
+                let arr = (spo2ByDay[key] ?? []).compactMap { VitalPlausibility.spo2Percent(fromHealthKit: $0.value) }
+                guard !arr.isEmpty else { return nil }
+                return arr.reduce(0.0, +) / Double(arr.count)
             }()
             let vo2Val = vo2ByDay[key]?.first?.value
             let exerciseMins = exerciseMinutesByDay[key]
@@ -1299,7 +1300,7 @@ final class HealthKitDataSource: HealthDataSource, @unchecked Sendable {
             return (.empty, error)
         }
 
-        let values = result.samples.map(\.value)
+        let values = result.samples.map(\.value).filter { VitalPlausibility.respiratoryRateRange.contains($0) }
         guard !values.isEmpty else {
             return (.empty, nil)
         }

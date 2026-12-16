@@ -30,16 +30,33 @@ struct TimedMetricSample: Sendable, Codable, Identifiable, Equatable {
         self.sourceName = sourceName
     }
 
-    /// FC 0 ou acima de 230 bpm é artefato de sensor (pulseira solta, ruído óptico).
-    static let maxPlausibleHeartRateBpm = 230.0
+    /// FC < 25 ou > 240 bpm é artefato de sensor (pulseira solta, ruído óptico).
+    static let minPlausibleHeartRateBpm = 25.0
+    static let maxPlausibleHeartRateBpm = 240.0
+    /// SDNN/RMSSD > 300 ms no pulso é artefato (batimentos ectópicos/perda de sinal), não fisiologia.
+    static let maxPlausibleHRVMs = 300.0
 
     var isPlausibleHeartRate: Bool {
-        value.isFinite && value > 0 && value <= Self.maxPlausibleHeartRateBpm
+        value.isFinite && value >= Self.minPlausibleHeartRateBpm && value <= Self.maxPlausibleHeartRateBpm
     }
 
-    /// VFC (SDNN/RMSSD) só existe positiva; 0 ou negativa é leitura inválida.
+    /// VFC (SDNN/RMSSD) só existe positiva e abaixo de 300 ms; fora disso é leitura inválida.
     var isPlausibleHRV: Bool {
-        value.isFinite && value > 0
+        value.isFinite && value > 0 && value <= Self.maxPlausibleHRVMs
+    }
+}
+
+/// Limites de artefato dos sinais vitais: fora deles a leitura é descartada (nunca "grampeada" para dentro).
+enum VitalPlausibility {
+    static let spo2PercentRange: ClosedRange<Double> = 50...100
+    static let respiratoryRateRange: ClosedRange<Double> = 4...60
+    static let wristTemperatureCelsiusRange: ClosedRange<Double> = 30...43
+
+    /// HealthKit entrega SpO2 como fração (0,97): converte UMA vez para % e rejeita fora de 50–100%.
+    static func spo2Percent(fromHealthKit raw: Double) -> Double? {
+        guard raw.isFinite else { return nil }
+        let pct = raw <= 1.0 ? raw * 100.0 : raw
+        return spo2PercentRange.contains(pct) ? pct : nil
     }
 }
 
@@ -556,7 +573,7 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
         self.basalEnergyKcal = basalEnergyKcal
         self.restingHeartRateBpm = restingHeartRateBpm
         self.heartRateSummary = heartRateSummary
-        // Fronteira única de saneamento: nenhum motor recebe FC 0/>230 bpm nem VFC <= 0.
+        // Fronteira única de saneamento: nenhum motor recebe FC fora de 25–240 bpm nem VFC fora de (0, 300] ms.
         self.heartRateSamples = heartRateSamples.filter(\.isPlausibleHeartRate)
         self.sleepHeartRateAvgBpm = sleepHeartRateAvgBpm
         self.hrvSamples = hrvSamples.filter(\.isPlausibleHRV)

@@ -8,13 +8,23 @@ struct BodyBatteryEngine: Sendable {
     static let minLevel: Double = 5.0
     static let maxLevel: Double = 100.0
     static let defaultStartLevel: Int = 50
-    static let calibrationRequiredNights: Int = 14
+    /// 7 noites de VFC no sono bastam para o baseline individual (Bayes com prior Lifelines).
+    static let calibrationRequiredNights: Int = 7
     static let dtHours: Double = 1.0 / 12.0 // 5 minutos = 1/12 hora
+
+    // Confiança do sinal: cobertura horária de FC no tempo DECORRIDO do dia (Apple Watch real:
+    // FC de fundo a cada ~3–10 min, 4–15 VFC/dia e pausa de 45–90 min para carregar).
+    static let highConfidenceHourlyCoverage: Double = 0.75
+    static let lowConfidenceHourlyCoverage: Double = 0.40
 
     // Constantes calibradas do modelo Stock-and-Flow
     static let kBasal: Double = 1.6      // pts/h (custo basal acordado)
     static let kStress: Double = 7.5     // pts/h (penalização convexa de stress)
-    static let kExercise: Double = 0.28  // pts/TRIMP (escalado inversamente por CTL 28d)
+    static let kExercise: Double = 0.28  // pts/u.a. (fallback por passos e componente neuromuscular)
+    /// Custo cardiovascular do exercício na Bateria = 0,42 pt/min × %FCR (linear, escalado por CTL 28d).
+    /// O TRIMP de Banister (exponencial) segue medindo CARGA (ATL/CTL/Esforço), mas como gasto de energia
+    /// cobrava −49 em 60 min de Z4–Z5; linear em %FCR dá ~−24 nesse treino e ~−5 em 30 min de caminhada Z1.
+    static let kExerciseHRRPerMinute: Double = 0.42
     static let kSleep: Double = 12.5     // pts/h (taxa base de recarga no sono)
     static let kRest: Double = 3.5       // pts/h (micro-recarga opcional em repouso profundo acordado)
 
@@ -109,7 +119,8 @@ struct BodyBatteryEngine: Sendable {
         previousDayEndingLevel: Int?,
         allowAwakeMicroRecharge: Bool = false,
         userGoalsMaxHeartRateBpm: Int? = nil,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        now: Date = Date()
     ) -> BodyBatteryResult {
         let bateriaAoDormir = clamp(Double(previousDayEndingLevel ?? defaultStartLevel), min: minLevel, max: maxLevel)
         let night = resolveNightRecovery(from: rawMetrics)
@@ -250,6 +261,9 @@ struct BodyBatteryEngine: Sendable {
         let hasNightSensorSummary = rawMetrics.sleepHeartRateAvgBpm != nil || night.nightLowest30mHRBpm != nil
         let nightWatchOffMajorGap = (nightMissingHRFraction > 0.25 && !hasNightSensorSummary)
         let nightCoverageScale: Double = nightWatchOffMajorGap ? 0.65 : 1.0
+        // Sono curto rende menos por hora (pressão de sono residual e sem os ciclos finais, quando a VFC noturna
+        // atinge o pico): fator = sono principal / meta, piso 0,5 — 4h30m de 8h recarregam ~+25, não +47.
+        let sleepSufficiency = clamp(night.hoursSlept * 60.0 / Double(max(60, sleepScore.targetSleepMinutes)), min: 0.5, max: 1.0)
 
         // Identificar runs de lacunas diurnas sem FC para regra 6 (< 2h vs >= 2h)
         let awakeNoDataRunLengths = computeAwakeNoDataRunLengths(
@@ -290,7 +304,7 @@ struct BodyBatteryEngine: Sendable {
                 let dB: Double
                 if preMidnightStress < sleepSympatheticStressThreshold {
                     let satC = saturationCharge(forLevel: runningLevel)
-                    dB = kSleep * 1.25 * mANS * satC * (1.0 - preMidnightStress / 70.0) * dtHours * nightCoverageScale
+                    dB = kSleep * 1.25 * mANS * satC * (1.0 - preMidnightStress / 70.0) * dtHours * nightCoverageScale * sleepSufficiency
                 } else {
                     let satD = saturationDrain(forLevel: runningLevel)
                     dB = -2.0 * ((preMidnightStress - sleepSympatheticStressThreshold) / 65.0) * satD * dtHours
@@ -316,8 +330,6 @@ struct BodyBatteryEngine: Sendable {
         var consecutiveRestBlocks = 0
         var totalDailyTRIMP = 0.0
         var stressBlocksCount = 0
-        var awakeTotalBlocks = 0
-        var awakeMissingHRBlocks = 0
         var sleepRechargeHourRates: [Double] = []
 
         var timeline: [BatteryPoint] = []
@@ -402,7 +414,7 @@ struct BodyBatteryEngine: Sendable {
                         mStage = (order < max(1, totalMainSleepInDayCount / 2)) ? 1.25 : 0.95
                     }
 
-                    let hourlyRate = kSleep * mStage * mANS * satC * (1.0 - sVal / 70.0) * nightCoverageScale
+                    let hourlyRate = kSleep * mStage * mANS * satC * (1.0 - sVal / 70.0) * nightCoverageScale * sleepSufficiency
                     sleepRechargeHourRates.append(hourlyRate)
                     delta = hourlyRate * dtHours
                     bucket = .sleep
@@ -412,12 +424,11 @@ struct BodyBatteryEngine: Sendable {
                     bucket = .stress
                 }
             } else {
-                awakeTotalBlocks += 1
-
                 if block.isWorkout || block.steps > 300 {
                     // Lei 3: Exercício Físico (TRIMP de Banister + componente neuromuscular para força/HIIT/Core)
                     consecutiveRestBlocks = 0
                     var trimpBlock: Double
+                    var exerciseCost: Double
                     if let hr = block.avgHeartRateBpm, hr.isFinite, hr > 0 {
                         trimpBlock = banisterTRIMP(
                             heartRateBpm: hr,
@@ -426,9 +437,12 @@ struct BodyBatteryEngine: Sendable {
                             biologicalSex: biologicalSex,
                             minutes: 5.0
                         )
+                        let hrr = clamp((hr - rhrBase) / max(Double(hrMax) - rhrBase, 20.0), min: 0.0, max: 1.0)
+                        exerciseCost = kExerciseHRRPerMinute * hrr * 5.0
                     } else {
                         // Fallback seguro via passos sem leitura de FC
                         trimpBlock = min(6.5, 1.2 + Double(block.steps) * 0.005)
+                        exerciseCost = kExercise * trimpBlock
                     }
 
                     // Soma componente neuromuscular quando o bloco pertence a treino de força/funcional/HIIT/Core
@@ -438,17 +452,18 @@ struct BodyBatteryEngine: Sendable {
                         let neuroRate = FatigueEngine.neuromuscularRatePerMinute(for: workout.activityTypeCode)
                         if neuroRate > 0 {
                             let rpeScale = workout.sessionRPE.map { clamp(Double($0) / 6.0, min: 0.5, max: 1.65) } ?? 1.0
-                            trimpBlock += neuroRate * 5.0 * rpeScale
+                            let neuroLoad = neuroRate * 5.0 * rpeScale
+                            trimpBlock += neuroLoad
+                            exerciseCost += kExercise * neuroLoad
                         }
                     }
 
                     totalDailyTRIMP += trimpBlock
-                    delta = -(kBasal * dtHours + kExercise * fitScale * trimpBlock) * satD
+                    delta = -(kBasal * dtHours + fitScale * exerciseCost) * satD
                     bucket = .workout
                 } else if blockStressValue == nil {
                     // Lei 6: Relógio fora do pulso acordado (.noData)
                     consecutiveRestBlocks = 0
-                    awakeMissingHRBlocks += 1
                     isGapBlock = true
                     let runLen = awakeNoDataRunLengths[arrayPos]
                     if runLen < daytimeShortGapMaxBlocks {
@@ -580,19 +595,36 @@ struct BodyBatteryEngine: Sendable {
 
         // MARK: - 5. Confiança do Sinal, Top 3 Fatores e Destaque de Divergência
 
-        let awakeMissingFraction = awakeTotalBlocks > 0
-            ? (Double(awakeMissingHRBlocks) / Double(awakeTotalBlocks))
-            : 0.0
-
+        // Janela honesta: [00:00, min(24:00, agora)] — nunca o dia inteiro quando ainda é manhã.
+        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+        let elapsedEnd = min(dayEnd, max(dayStart, now))
+        let hrCoverage = hourlyHeartRateCoverage(
+            heartRateSamples: rawMetrics.heartRateSamples,
+            blocks: orderedBlocks,
+            from: dayStart,
+            to: elapsedEnd
+        )
+        let sleep = rawMetrics.sleepSummary
+        let nightHRContinuity: Double? = {
+            guard let bed = sleep.bedtimeStart, let wake = sleep.wakeTimeEnd else { return nil }
+            let nightCov = hourlyHeartRateCoverage(heartRateSamples: rawMetrics.heartRateSamples, blocks: orderedBlocks, from: bed, to: wake)
+            return nightCov.expected > 0 ? Double(nightCov.covered) / Double(nightCov.expected) : nil
+        }()
+        let hrvWindowStart = elapsedEnd.addingTimeInterval(-86_400)
+        let hrvReadings24h = rawMetrics.hrvSamples.filter { $0.date > hrvWindowStart && $0.date <= elapsedEnd }.count
+            + (hrvSourceUsed == "VFC (RMSSD)" ? 1 : 0)
+        // Sono principal só é "esperado" depois do despertar habitual + 1h30 (o Watch grava o sono ao acordar).
+        let sleepExpected = elapsedEnd >= dayStart.addingTimeInterval((habitualWakeHour + 1.5) * 3600.0)
         let (confidenceLevel, confidenceReason) = computeConfidence(
-            nightWatchOffMajorGap: nightWatchOffMajorGap,
-            awakeMissingFraction: awakeMissingFraction,
-            rmssdHighAnomalyFlagged: night.rmssdHighAnomalyFlagged,
-            rmssdArtifactRatio: night.rmssdArtifactRatio,
-            isAutonomicInstabilityFlagged: rec.isAutonomicInstabilityFlagged,
-            isCalibrating: isCalibrating,
-            calibrationValidNights: calibrationValidNights,
-            orderedBlocksCount: orderedBlocks.count
+            hrCoverage: hrCoverage,
+            hasMainSleep: hoursSlept > 0 || totalMainSleepInDayCount > 0,
+            sleepExpected: sleepExpected,
+            hasCarryOver: previousDayEndingLevel != nil,
+            baselineNights: calibrationValidNights,
+            hrvReadings24h: hrvReadings24h,
+            nightHRContinuity: nightHRContinuity,
+            hrvSourceUsed: hrvSourceUsed,
+            rmssdArtifactRatio: night.rmssdArtifactRatio
         )
 
         let totalNapMinutes = enrichedNaps.reduce(0) { $0 + $1.durationMinutes }
@@ -653,6 +685,7 @@ struct BodyBatteryEngine: Sendable {
 
         var inputs: [MetricInputItem] = [
             MetricInputItem(label: "Confiança do sinal", value: confidenceLevel.badgeText),
+            MetricInputItem(label: "Motivo da confiança", value: confidenceReason),
             MetricInputItem(label: "Bateria ao dormir", value: "\(Int(bateriaAoDormir.rounded()))% (\(startSource))"),
             MetricInputItem(label: "Multiplicador M_ANS", value: String(format: "%.2fx (0,25–1,35)", mANS)),
             MetricInputItem(label: "zHRV (7d/60d + Bayes)", value: hrvValueText),
@@ -867,44 +900,86 @@ struct BodyBatteryEngine: Sendable {
         return lengths
     }
 
-    private static func computeConfidence(
-        nightWatchOffMajorGap: Bool,
-        awakeMissingFraction: Double,
-        rmssdHighAnomalyFlagged: Bool,
-        rmssdArtifactRatio: Double?,
-        isAutonomicInstabilityFlagged: Bool,
-        isCalibrating: Bool,
-        calibrationValidNights: Int,
-        orderedBlocksCount: Int
-    ) -> (SignalConfidenceLevel, String?) {
-        if orderedBlocksCount == 0 {
-            return (.low, "Sem blocos de leitura suficientes neste dia.")
+    /// Cobertura horária de FC em `[start, end)`: hora coberta = ≥ 1 leitura plausível (amostra bruta
+    /// ou bloco de 5 min com FC). A hora — e não o bloco de 5 min — é a granularidade honesta para a
+    /// FC de fundo do Apple Watch. A hora corrente (incompleta) só entra no denominador se já tiver leitura.
+    static func hourlyHeartRateCoverage(
+        heartRateSamples: [TimedMetricSample],
+        blocks: [FiveMinuteActivityBlock],
+        from start: Date,
+        to end: Date
+    ) -> (covered: Int, expected: Int) {
+        guard end > start else { return (0, 0) }
+        var coveredHours = Set<Int>()
+        func mark(_ date: Date) {
+            guard date >= start, date < end else { return }
+            coveredHours.insert(Int(date.timeIntervalSince(start) / 3600.0))
         }
-        if nightWatchOffMajorGap {
-            return (.low, "Lacuna noturna > 25% sem leitura de FC no pulso — recarga atenuada.")
+        for sample in heartRateSamples where sample.isPlausibleHeartRate { mark(sample.date) }
+        for block in blocks where block.avgHeartRateBpm != nil { mark(block.startDate) }
+        let completeHours = Int(end.timeIntervalSince(start) / 3600.0)
+        let currentHourCovered = coveredHours.contains(completeHours) ? 1 : 0
+        let covered = coveredHours.filter { $0 < completeHours }.count + currentHourCovered
+        return (covered, completeHours + currentHourCovered)
+    }
+
+    /// Confiança calibrada à cadência real do Apple Watch, sempre com o motivo verdadeiro (nunca forçada para Alta).
+    /// - Alta: sono principal (ou fora da janela de sono) + FC em ≥ 75% das horas decorridas (tolera 1 hora de
+    ///   carregamento a partir de 6 h) + baseline ≥ 7 noites + ≥ 2 VFC em 24 h (ou 1 VFC com FC noturna contínua).
+    /// - Média: cobertura 40–75%, sem VFC, sem sono, sem saldo de ontem ou baseline < 7 noites.
+    /// - Baixa: cobertura < 40%, nenhum dado do relógio, ou sem sono E sem saldo de ontem.
+    static func computeConfidence(
+        hrCoverage: (covered: Int, expected: Int),
+        hasMainSleep: Bool,
+        sleepExpected: Bool,
+        hasCarryOver: Bool,
+        baselineNights: Int,
+        hrvReadings24h: Int,
+        nightHRContinuity: Double?,
+        hrvSourceUsed: String?,
+        rmssdArtifactRatio: Double?
+    ) -> (SignalConfidenceLevel, String) {
+        let (covered, expected) = hrCoverage
+        let chargingTolerance = (expected >= 6 && covered < expected) ? 1 : 0
+        let coverage: Double? = expected > 0
+            ? min(1.0, Double(covered + chargingTolerance) / Double(expected))
+            : nil
+
+        if covered == 0 && !hasMainSleep && (expected >= 1 || sleepExpected) {
+            return (.low, "Nenhuma leitura de FC ou sono hoje — relógio sem uso ou acesso ao Saúde negado.")
         }
-        if rmssdHighAnomalyFlagged {
-            return (.low, "Alta fração de intervalos R-R irregulares (> 25%) na noite; leitura de RMSSD suspensa.")
+        if let coverage, expected >= 3, coverage < lowConfidenceHourlyCoverage {
+            return (.low, "FC registrada em só \(covered) de \(expected) h decorridas — relógio fora do pulso na maior parte do dia.")
         }
-        if awakeMissingFraction > 0.40 {
-            return (.low, "Relógio fora do pulso em mais de 40% do período acordado.")
+        if !hasMainSleep && sleepExpected && !hasCarryOver {
+            return (.low, "Sem leitura de sono detectada e sem saldo de ontem — nível estimado.")
         }
-        if isCalibrating {
-            return (
-                .calibrating(days: calibrationValidNights, target: calibrationRequiredNights),
-                "Calibrando baseline individual (\(calibrationValidNights)/\(calibrationRequiredNights) noites) com priors Lifelines."
-            )
+
+        var reasons: [String] = []
+        if let coverage, expected >= 2, coverage < highConfidenceHourlyCoverage {
+            reasons.append("Cobertura de FC parcial hoje (\(covered) de \(expected) h)")
         }
-        if awakeMissingFraction > 0.15 {
-            return (.medium, "Cobertura parcial de frequência cardíaca ao longo do dia.")
+        if !hasMainSleep && sleepExpected {
+            reasons.append("Sem leitura de sono detectada")
         }
-        if (rmssdArtifactRatio ?? 0.0) > 0.12 {
-            return (.medium, "Taxa moderada de correção de artefatos nas amostras de batimento noturnas.")
+        if !hasCarryOver {
+            reasons.append("Sem saldo de ontem — início estimado")
         }
-        if isAutonomicInstabilityFlagged {
-            return (.medium, "Variação semanal elevada da VFC (CV > 8%).")
+        if baselineNights < calibrationRequiredNights {
+            reasons.append("Baseline em calibração (\(baselineNights)/\(calibrationRequiredNights) dias)")
         }
-        return (.high, "Cobertura consistente de sono, FC e VFC com baseline calibrado.")
+        let hrvSufficient = hrvReadings24h >= 2 || (hrvReadings24h == 1 && (nightHRContinuity ?? 0.0) >= highConfidenceHourlyCoverage)
+        if !hrvSufficient {
+            reasons.append(hrvReadings24h == 0 ? "Sem leitura de VFC nas últimas 24 h" : "Só 1 leitura de VFC nas últimas 24 h")
+        }
+        if hrvSourceUsed == "VFC (RMSSD)", let artifacts = rmssdArtifactRatio, artifacts > 0.12 {
+            reasons.append("Artefatos R-R em \(Int((artifacts * 100.0).rounded()))% da noite")
+        }
+        if !reasons.isEmpty {
+            return (.medium, reasons.prefix(2).joined(separator: " • "))
+        }
+        let hoursText = expected > 0 ? "FC em \(covered) de \(expected) h" : "FC contínua"
+        return (.high, "Sono, \(hoursText) e \(hrvSourceUsed ?? "VFC") com baseline de \(baselineNights) noites.")
     }
 
     private static func buildTopContributors(

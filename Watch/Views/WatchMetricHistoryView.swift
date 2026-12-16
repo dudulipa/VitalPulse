@@ -68,7 +68,7 @@ struct WatchMetricHistoryView: View {
         switch metricID {
         case WatchMetricHistory.sleepID: return "Sono"
         case WatchMetricHistory.hrvID: return sync.snapshot?.hrvLabel ?? WatchSyncSnapshot.sdnnLabel
-        case WatchMetricHistory.restingHRID: return "FC Noturna"
+        case WatchMetricHistory.restingHRID: return "FC Repouso"
         case WatchMetricHistory.respiratoryRateID: return "Resp."
         case WatchMetricHistory.wristTempID: return "Temp."
         case WatchMetricHistory.batteryID: return "Bateria"
@@ -230,10 +230,10 @@ struct WatchMetricHistoryView: View {
                 recentPoints: []
             )
         case WatchMetricHistory.restingHRID:
-            let hr = s.nocturnalLowestHRBpm ?? s.restingHRBpm
+            let hr = s.restingHRBpm ?? s.nocturnalLowestHRBpm
             return WatchMetricHistory(
                 metricID: metricID,
-                title: "FC Noturna",
+                title: "FC Repouso",
                 unit: "bpm",
                 currentDisplayValue: hr.map { String(format: "%.1f bpm", $0) } ?? "--",
                 statusText: hr != nil ? "Na faixa" : "Sem leitura",

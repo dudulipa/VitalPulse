@@ -47,13 +47,32 @@ final class StressAnalyticsAndReadinessTests: XCTestCase {
             calendar: calendar
         )
 
+        // Resumos reais (mesmo StressEngine) de 10 dias: a matriz só usa blocos medidos, nunca a média diária.
+        var summaries: [String: ComputedDaySummary] = [summary.dayKey: summary]
+        for offset in 1...9 {
+            let date = calendar.date(byAdding: .day, value: -offset, to: referenceDate)!
+            let dayRaw = await source.fetchRawMetrics(for: date)
+            let daySummary = BiometricPipeline.compute(
+                rawMetrics: dayRaw,
+                history: history,
+                previousDayEndingBattery: 60,
+                isMock: true,
+                targetSleepMinutes: 480,
+                cachedHistoryDaysCount: 0,
+                fetchedHistoryDaysCount: history.count,
+                now: referenceDate,
+                calendar: calendar
+            )
+            summaries[daySummary.dayKey] = daySummary
+        }
+
         // 7 Dias
         let pattern7d = StressAnalyticsEngine.buildPatternSummary(
             range: .days7,
             referenceDate: referenceDate,
             todayStress: summary.stress,
             baselineHistory: history,
-            dailySummaries: [summary.dayKey: summary],
+            dailySummaries: summaries,
             now: referenceDate,
             calendar: calendar
         )
@@ -80,7 +99,7 @@ final class StressAnalyticsAndReadinessTests: XCTestCase {
             referenceDate: referenceDate,
             todayStress: summary.stress,
             baselineHistory: history,
-            dailySummaries: [summary.dayKey: summary],
+            dailySummaries: summaries,
             now: referenceDate,
             calendar: calendar
         )
@@ -89,6 +108,20 @@ final class StressAnalyticsAndReadinessTests: XCTestCase {
             XCTAssertEqual(row.cells.count, 12)
         }
         XCTAssertGreaterThan(pattern4w.totalMeasuredPeriods, pattern7d.totalMeasuredPeriods)
+
+        // Dia sem blocos salvos fica vazio: nada de perfil horário inventado a partir da média diária.
+        let onlyToday = StressAnalyticsEngine.buildPatternSummary(
+            range: .days7,
+            referenceDate: referenceDate,
+            todayStress: summary.stress,
+            baselineHistory: history,
+            dailySummaries: [summary.dayKey: summary],
+            now: referenceDate,
+            calendar: calendar
+        )
+        for row in onlyToday.rows.dropLast() {
+            XCTAssertTrue(row.cells.allSatisfy { $0.state == .empty }, "Sem blocos medidos → célula vazia, nunca estimada")
+        }
     }
 
     // MARK: - 3. Horários mais estressantes e borda vazia (zero NaN)

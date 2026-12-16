@@ -27,17 +27,24 @@ struct BaselineEngine: Sendable {
         let id: String
         let name: String
         let unit: String
+        /// Meia-largura mínima da faixa (erro do sensor + variação biológica dia a dia).
         let minSpread: Double
         let fallbackLower: Double
         let fallbackUpper: Double
         let polarity: Polarity
+        /// Faixa de referência absoluta (ignora o histórico) quando a variação pessoal é menor que o erro do sensor.
+        var referenceBand: ClosedRange<Double>? = nil
     }
+
+    /// Faixa pessoal = mediana ± 1,5 desvio robusto (1,4826·MAD) ≈ 87% dos dias normais dentro.
+    /// A antiga média ± 1 DP marcava ~1 em cada 3 dias normais como "Acima/Abaixo".
+    static let personalBandRobustSDs: Double = 1.5
 
     private static let sleepConfig = MetricConfig(
         id: "sleep",
         name: "Sono Total",
         unit: "min",
-        minSpread: 30.0,
+        minSpread: 45.0,
         fallbackLower: 420.0,
         fallbackUpper: 540.0,
         polarity: .higherIsBetter
@@ -87,7 +94,7 @@ struct BaselineEngine: Sendable {
         id: "wrist_temp",
         name: "Temp. do Pulso",
         unit: "°C",
-        minSpread: 0.20,
+        minSpread: 0.30,
         fallbackLower: 36.00,
         fallbackUpper: 36.90,
         polarity: .neutralRange
@@ -107,10 +114,12 @@ struct BaselineEngine: Sendable {
         id: "spo2",
         name: "SpO2",
         unit: "%",
-        minSpread: 1.0,
+        minSpread: 2.0,
         fallbackLower: 95.0,
         fallbackUpper: 100.0,
-        polarity: .higherIsBetter
+        polarity: .higherIsBetter,
+        // Oxímetro de pulso tem erro de ±2–3%: uma faixa pessoal de ±0,2% marcaria 97% como "Abaixo".
+        referenceBand: 95.0...100.0
     )
 
     // MARK: - Tabela de Priors Demográficos Lifelines (Tegegne et al., 2020)
@@ -424,6 +433,35 @@ struct BaselineEngine: Sendable {
         )
     }
 
+    /// VFC do Monitor de Saúde (iPhone e Watch, mesma função): valor, faixa e rótulo da MESMA métrica.
+    /// RMSSD batimento-a-batimento só com ≥ 7 noites de RMSSD no baseline; senão SDNN diário do Apple Watch
+    /// contra o baseline de SDNN diário. Nunca um valor RMSSD avaliado sobre faixa de SDNN.
+    static func monitorHRV(rawMetrics: RawDayMetrics?, baselines: BaselineReport) -> (label: String, baseline: MetricBaseline) {
+        let rec = baselines.recoveryBaselines
+        if let rmssd = rawMetrics?.nightRecovery?.nightRMSSDMs, rmssd.isFinite,
+           rec.rmssdValidDays >= 7,
+           let mu = rec.rmssdPosteriorMeanLn, let sigma = rec.rmssdPosteriorStdLn {
+            let lower = exp(mu - personalBandRobustSDs * sigma)
+            let upper = exp(mu + personalBandRobustSDs * sigma)
+            let baseline = MetricBaseline(
+                id: "hrv_rmssd",
+                metricName: "VFC (RMSSD)",
+                unit: "ms",
+                mean: exp(mu),
+                median: exp(mu),
+                standardDeviation: nil,
+                lowerBound: lower,
+                upperBound: upper,
+                sampleDays: rec.rmssdValidDays,
+                usedPopulationFallback: false,
+                todayValue: rmssd,
+                status: classify(value: rmssd, lower: lower, upper: upper, center: exp(mu), polarity: .higherIsBetter)
+            )
+            return ("VFC (RMSSD)", baseline)
+        }
+        return ("VFC (SDNN)", baselines.hrvSdnnMs)
+    }
+
     private static func meanValue(_ values: [Double]) -> Double? {
         guard !values.isEmpty else { return nil }
         return values.reduce(0.0, +) / Double(values.count)
@@ -474,10 +512,16 @@ struct BaselineEngine: Sendable {
         let lower: Double
         let upper: Double
         let usedFallback: Bool
-        if count >= 7, let mean = meanVal, let sd = sdVal {
-            let spread = max(sd, config.minSpread)
-            lower = mean - spread
-            upper = mean + spread
+        if let band = config.referenceBand {
+            lower = band.lowerBound
+            upper = band.upperBound
+            usedFallback = false
+        } else if count >= 7, let median = medianVal, let sd = sdVal {
+            let mad = NightRecoveryMetrics.median(values.map { abs($0 - median) }) ?? 0.0
+            let robustSD = mad > 0 ? 1.4826 * mad : sd
+            let spread = max(personalBandRobustSDs * robustSD, config.minSpread)
+            lower = median - spread
+            upper = median + spread
             usedFallback = false
         } else {
             lower = config.fallbackLower

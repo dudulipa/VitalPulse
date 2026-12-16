@@ -1824,7 +1824,7 @@ private struct PaceOfAgingSpeedometerCard: View {
             return theme.biologyYoungStart
         } else if paceOfAging <= 1.05 {
             return theme.biologyAlignedStart
-        } else if paceOfAging <= 1.35 {
+        } else if paceOfAging <= 1.2 {
             return theme.biologyOlderStart
         } else {
             return theme.biologyOlderEnd

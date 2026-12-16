@@ -228,7 +228,9 @@ struct FatigueEngine: Sendable {
 
         let nonWorkoutLoad: Double
         if workouts.isEmpty {
-            nonWorkoutLoad = min(25.0, (totalActiveKcal / baselineKcal) * 20.0)
+            // Piso absoluto (~1 u.a. TRIMP a cada 15 kcal de NEAT de baixa FC): sem ele, quem tem média alta
+            // de kcal (dias de treino inflam a média) via um dia comum de 6–7 mil passos cair abaixo de 10%.
+            nonWorkoutLoad = min(25.0, max(totalActiveKcal / 15.0, (totalActiveKcal / baselineKcal) * 20.0))
         } else {
             let residualKcal = max(0.0, totalActiveKcal - workoutKcalTotal)
             nonWorkoutLoad = min(15.0, residualKcal / 30.0)

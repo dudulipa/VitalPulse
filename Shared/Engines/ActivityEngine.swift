@@ -29,8 +29,9 @@ enum ActivityEngine {
             secondsByZone[zone] = 0.0
         }
 
+        // Só FC plausível (25–240 bpm) dentro do treino; Δt entre amostras limitado a 60 s (sem inventar tempo em lacunas).
         let validSamples = samples
-            .filter { $0.value.isFinite && $0.value > 0 }
+            .filter { $0.isPlausibleHeartRate && $0.date >= workoutStart && $0.date <= workoutEnd }
             .sorted { $0.date < $1.date }
 
         if !validSamples.isEmpty {

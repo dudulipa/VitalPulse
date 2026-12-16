@@ -326,7 +326,7 @@ struct WatchStressDetailView: View {
         let modPct = measured.isEmpty ? 0 : max(0, 100 - restPct - highPct)
 
         return HStack(spacing: 5) {
-            zonePill(title: "Repouso", percent: restPct, tint: WatchTheme.StressBand.rest.color)
+            zonePill(title: "Baixo", percent: restPct, tint: WatchTheme.StressBand.rest.color)
             zonePill(title: "Moderado", percent: modPct, tint: WatchTheme.StressBand.medium.color)
             zonePill(title: "Alto", percent: highPct, tint: WatchTheme.StressBand.high.color)
         }

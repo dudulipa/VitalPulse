@@ -557,6 +557,14 @@ struct MetricHistoryModalView: View {
                     .clipShape(Capsule())
             }
 
+            // Motivo real da confiança (cobertura de FC, sono, VFC, baseline) — nunca escondido.
+            if battery.confidenceLevel != .high, let reason = battery.confidenceReason {
+                Text(reason)
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             if !battery.topContributors.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(battery.topContributors.enumerated()), id: \.element.id) { index, item in

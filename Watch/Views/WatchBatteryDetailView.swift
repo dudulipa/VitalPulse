@@ -56,6 +56,14 @@ struct WatchBatteryDetailView: View {
                 calibrationDetailCard(s)
             } else {
                 confidenceRow(s)
+                // Motivo real quando a confiança não é Alta (cobertura de FC, sono, VFC ou saldo de ontem).
+                if let reason = s.confidenceReason, s.confidenceBadge != SignalConfidenceLevel.high.badgeText {
+                    Text(reason)
+                        .font(.caption2)
+                        .foregroundStyle(WatchTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 2)
+                }
             }
 
             if !s.topContributors.isEmpty {

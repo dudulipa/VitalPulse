@@ -275,6 +275,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     var batteryCharged: Int
     var batteryDrained: Int
     var confidenceBadge: String
+    /// Motivo real da confiança (ex.: "Cobertura de FC parcial hoje (5 de 9 h)"); opcional e retrocompatível.
+    var confidenceReason: String?
     var isCalibrating: Bool
     var calibrationProgressText: String?
     var topContributors: [BatteryContributor]
@@ -328,6 +330,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         batteryCharged: Int,
         batteryDrained: Int,
         confidenceBadge: String,
+        confidenceReason: String? = nil,
         isCalibrating: Bool,
         calibrationProgressText: String? = nil,
         topContributors: [BatteryContributor] = [],
@@ -368,6 +371,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.batteryCharged = max(0, batteryCharged)
         self.batteryDrained = max(0, batteryDrained)
         self.confidenceBadge = confidenceBadge
+        self.confidenceReason = confidenceReason
         self.isCalibrating = isCalibrating
         self.calibrationProgressText = calibrationProgressText
         self.topContributors = Array(topContributors.prefix(Self.maxContributors))
@@ -403,7 +407,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, dayKey, generatedAt, isMock, themeAccentModeRaw, hasBiometricData
-        case batteryLevel, batteryCharged, batteryDrained, confidenceBadge, isCalibrating
+        case batteryLevel, batteryCharged, batteryDrained, confidenceBadge, confidenceReason, isCalibrating
         case calibrationProgressText, topContributors, compactBatterySeries
         case sleepScore, formattedSleepDuration, hrvLabel, hrvValueMs, hrvStatusLabel
         case restingHRBpm, nocturnalLowestHRBpm, respiratoryRateBrpm, wristTempDeltaCelsius, wristTempCelsius
@@ -426,6 +430,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
             batteryCharged: try c.decodeIfPresent(Int.self, forKey: .batteryCharged) ?? 0,
             batteryDrained: try c.decodeIfPresent(Int.self, forKey: .batteryDrained) ?? 0,
             confidenceBadge: try c.decodeIfPresent(String.self, forKey: .confidenceBadge) ?? "",
+            confidenceReason: try c.decodeIfPresent(String.self, forKey: .confidenceReason),
             isCalibrating: try c.decodeIfPresent(Bool.self, forKey: .isCalibrating) ?? false,
             calibrationProgressText: try c.decodeIfPresent(String.self, forKey: .calibrationProgressText),
             topContributors: try c.decodeIfPresent([BatteryContributor].self, forKey: .topContributors) ?? [],
@@ -590,22 +595,29 @@ extension WatchSyncSnapshot {
         let raw = rawMetrics.flatMap { DayKey.string(for: $0.date, calendar: calendar) == summary.dayKey ? $0 : nil }
         let night = raw?.nightRecovery
 
-        // VFC: fonte ativa do dia (RMSSD batimento-a-batimento ou SDNN da Apple), nunca misturadas.
-        let inferredSource = battery.hrvSourceUsed ?? (night?.nightRMSSDMs != nil ? rmssdLabel : sdnnLabel)
-        let hrvLabel = normalizedHRVLabel(inferredSource)
-        let hrvValue: Double? = hrvLabel == rmssdLabel
+        // Radar: VFC noturna da fonte usada pela Bateria (RMSSD batimento-a-batimento ou SDNN), nunca misturadas.
+        let nightHRVLabel = normalizedHRVLabel(battery.hrvSourceUsed ?? (night?.nightRMSSDMs != nil ? rmssdLabel : sdnnLabel))
+        let nightHRVValue: Double? = nightHRVLabel == rmssdLabel
             ? night?.nightRMSSDMs
             : (night?.nightSDNNMedianMs ?? raw?.hrvAverageMs)
+
+        // Monitor de Saúde: MESMA função do iPhone (valor, faixa e rótulo da mesma métrica) → paridade X/6.
+        let monitorHRV = BaselineEngine.monitorHRV(rawMetrics: raw, baselines: summary.baselines)
+        let hrvLabel = normalizedHRVLabel(monitorHRV.label)
+        let hrvValue = monitorHRV.baseline.todayValue
         let hrvStatus: String
-        if hrvValue == nil {
-            hrvStatus = "Sem leitura"
-        } else if let z = battery.zHRV, z.isFinite {
-            hrvStatus = z >= 0.5 ? "Acima da faixa" : (z <= -0.75 ? "Abaixo da faixa" : "Na faixa")
-        } else {
-            hrvStatus = "Calibrando"
+        switch monitorHRV.baseline.status {
+        case .insufficientData: hrvStatus = "Sem leitura"
+        case .low: hrvStatus = "Abaixo da faixa"
+        case .high: hrvStatus = "Acima da faixa"
+        case .normal, .optimal:
+            hrvStatus = (monitorHRV.baseline.usedPopulationFallback && summary.baselines.calibrationStatus.isCalibrating)
+                ? "Calibrando" : "Na faixa"
         }
 
         let nocturnalHR = night?.nightLowest30mHRBpm ?? raw?.sleepHeartRateAvgBpm
+        // FC do Monitor = mesma do iPhone (FC de repouso da Apple; sem ela, FC média no sono).
+        let monitorRestingHR = raw?.restingHeartRateBpm ?? raw?.sleepHeartRateAvgBpm
         let respiratory = raw?.respiratoryRateSummary.avg
         let wristTempAbs = raw?.wristTemperatureCelsius
         let wristDelta: Double? = {
@@ -620,8 +632,8 @@ extension WatchSyncSnapshot {
             markers.formUnion(statusMarkers)
         }
         let radarCells = makeRadarCells(
-            hrvLabel: hrvLabel,
-            hrvValueMs: hrvValue,
+            hrvLabel: nightHRVLabel,
+            hrvValueMs: nightHRVValue,
             nocturnalHRBpm: nocturnalHR,
             respiratoryRate: respiratory,
             wristTempDelta: wristDelta,
@@ -638,7 +650,7 @@ extension WatchSyncSnapshot {
             hrvLabel: hrvLabel,
             hrvValue: hrvValue,
             hrvStatus: hrvStatus,
-            nocturnalHR: nocturnalHR,
+            restingHR: monitorRestingHR,
             respiratory: respiratory,
             wristTempAbs: wristTempAbs,
             wristDelta: wristDelta,
@@ -658,6 +670,7 @@ extension WatchSyncSnapshot {
             batteryCharged: battery.charged,
             batteryDrained: battery.drained,
             confidenceBadge: battery.confidenceLevel.badgeText,
+            confidenceReason: battery.confidenceReason,
             isCalibrating: battery.isCalibrating,
             calibrationProgressText: battery.isCalibrating
                 ? "Calibrando \(battery.calibrationValidNights)/\(battery.calibrationTargetNights)d"
@@ -669,7 +682,7 @@ extension WatchSyncSnapshot {
             hrvLabel: hrvLabel,
             hrvValueMs: hrvValue,
             hrvStatusLabel: hrvStatus,
-            restingHRBpm: raw?.restingHeartRateBpm,
+            restingHRBpm: monitorRestingHR,
             nocturnalLowestHRBpm: nocturnalHR,
             respiratoryRateBrpm: respiratory,
             wristTempDeltaCelsius: wristDelta,
@@ -700,7 +713,7 @@ extension WatchSyncSnapshot {
         hrvLabel: String,
         hrvValue: Double?,
         hrvStatus: String,
-        nocturnalHR: Double?,
+        restingHR: Double?,
         respiratory: Double?,
         wristTempAbs: Double?,
         wristDelta: Double?,
@@ -776,36 +789,19 @@ extension WatchSyncSnapshot {
             )
         )
 
-        // 2. VFC (explicitamente RMSSD ou SDNN)
+        // 2. VFC (explicitamente RMSSD ou SDNN; mesma métrica e faixa do card do iPhone)
+        let hrvBand = BaselineEngine.monitorHRV(rawMetrics: raw, baselines: baselines).baseline
         let hrvExtractor: (DailyBaselineSample) -> Double? = { sample in
             if isRMSSD {
                 return sample.nightLnRMSSD.map { exp($0) }
             }
-            if let ln = sample.nightLnSDNN { return exp(ln) }
             return sample.hrvSdnAvgMs
         }
         let hrvRecent = recent13Keys.map { pastByKey[$0].flatMap(hrvExtractor) } + [hrvValue]
         let hrvPast60 = past60Keys.map { pastByKey[$0].flatMap(hrvExtractor) }
-        let hrvMin: Double? = {
-            if isRMSSD {
-                if let lo = rec.rmssdSWCLowerMs { return lo }
-                if let mean = rec.rmssdPosteriorMeanLn, let sd = rec.rmssdPosteriorStdLn { return exp(mean - sd) }
-                return nil
-            }
-            if let lo = rec.sdnnSWCLowerMs { return lo }
-            if let mean = rec.sdnnPosteriorMeanLn, let sd = rec.sdnnPosteriorStdLn { return exp(mean - sd) }
-            return baselines.hrvSdnnMs.lowerBound
-        }()
-        let hrvMax: Double? = {
-            if isRMSSD {
-                if let hi = rec.rmssdSWCUpperMs { return hi }
-                if let mean = rec.rmssdPosteriorMeanLn, let sd = rec.rmssdPosteriorStdLn { return exp(mean + sd) }
-                return nil
-            }
-            if let hi = rec.sdnnSWCUpperMs { return hi }
-            if let mean = rec.sdnnPosteriorMeanLn, let sd = rec.sdnnPosteriorStdLn { return exp(mean + sd) }
-            return baselines.hrvSdnnMs.upperBound
-        }()
+        // Faixa = mesma do iPhone (o SWC ±0,5σ é limiar de mudança, não faixa normal: marcava ~60% dos dias).
+        let hrvMin = hrvBand.lowerBound
+        let hrvMax = hrvBand.upperBound
         let hrvRangeText = rangeText(min: hrvMin, max: hrvMax, format: "%.0f", unit: " ms")
         let hrvTone: String = {
             guard hrvValue != nil else { return WatchMetricHistory.toneNeutral }
@@ -835,30 +831,27 @@ extension WatchSyncSnapshot {
             )
         )
 
-        // 3. FC Noturna
+        // 3. FC Repouso (mesma métrica e faixa do card "FC Repouso" do iPhone)
         let hrExtractor: (DailyBaselineSample) -> Double? = {
-            $0.nightLowest30mHRBpm ?? $0.sleepHeartRateAvgBpm ?? $0.restingHeartRateBpm
+            $0.restingHeartRateBpm ?? $0.sleepHeartRateAvgBpm
         }
-        let hrRecent = recent13Keys.map { pastByKey[$0].flatMap(hrExtractor) } + [nocturnalHR]
+        let hrRecent = recent13Keys.map { pastByKey[$0].flatMap(hrExtractor) } + [restingHR]
         let hrPast60 = past60Keys.map { pastByKey[$0].flatMap(hrExtractor) }
-        let hrMin = rec.rhr60Mean.flatMap { m in rec.rhr60StdDev.map { m - $0 } }
-            ?? baselines.sleepHeartRateBpm.lowerBound
-            ?? baselines.restingHeartRateBpm.lowerBound
-        let hrMax = rec.rhr60Mean.flatMap { m in rec.rhr60StdDev.map { m + $0 } }
-            ?? baselines.sleepHeartRateBpm.upperBound
-            ?? baselines.restingHeartRateBpm.upperBound
+        let hrBaseline = raw?.restingHeartRateBpm != nil ? baselines.restingHeartRateBpm : baselines.sleepHeartRateBpm
+        let hrMin = hrBaseline.lowerBound
+        let hrMax = hrBaseline.upperBound
         let (hrStatus, hrTone) = statusDisplay(
-            value: nocturnalHR,
+            value: restingHR,
             lower: hrMin,
             upper: hrMax,
             higherIsBetter: false,
-            fallbackStatus: baselines.sleepHeartRateBpm.status
+            fallbackStatus: hrBaseline.status
         )
         let hrHistory = WatchMetricHistory(
             metricID: WatchMetricHistory.restingHRID,
-            title: "FC Noturna",
+            title: "FC Repouso",
             unit: "bpm",
-            currentDisplayValue: nocturnalHR.map { String(format: "%.1f bpm", $0) } ?? "--",
+            currentDisplayValue: restingHR.map { String(format: "%.1f bpm", $0) } ?? "--",
             statusText: hrStatus,
             statusToneRaw: hrTone,
             recentPoints: hrRecent,
@@ -866,7 +859,7 @@ extension WatchSyncSnapshot {
             baselineMax: hrMax,
             rangeDisplayText: rangeText(min: hrMin, max: hrMax, format: "%.0f", unit: " bpm"),
             trends: computeTrends(
-                todayValue: nocturnalHR,
+                todayValue: restingHR,
                 past60Values: hrPast60,
                 flatThreshold: 0.8,
                 higherIsBetter: false,
@@ -877,10 +870,8 @@ extension WatchSyncSnapshot {
         // 4. Frequência Respiratória
         let respRecent = recent13Keys.map { pastByKey[$0]?.respiratoryRateAvg } + [respiratory]
         let respPast60 = past60Keys.map { pastByKey[$0]?.respiratoryRateAvg }
-        let respMin = rec.respiratoryRate60Mean.flatMap { m in rec.respiratoryRate60StdDev.map { m - $0 } }
-            ?? baselines.respiratoryRate.lowerBound
-        let respMax = rec.respiratoryRate60Mean.flatMap { m in rec.respiratoryRate60StdDev.map { m + $0 } }
-            ?? baselines.respiratoryRate.upperBound
+        let respMin = baselines.respiratoryRate.lowerBound
+        let respMax = baselines.respiratoryRate.upperBound
         let (respStatus, respTone) = statusDisplay(
             value: respiratory,
             lower: respMin,
@@ -911,10 +902,8 @@ extension WatchSyncSnapshot {
         // 5. Temperatura do Pulso
         let tempRecent = recent13Keys.map { pastByKey[$0]?.wristTemperatureCelsius } + [wristTempAbs]
         let tempPast60 = past60Keys.map { pastByKey[$0]?.wristTemperatureCelsius }
-        let tempMin = rec.wristTemperature60Mean.flatMap { m in rec.wristTemperature60StdDev.map { m - $0 } }
-            ?? baselines.wristTemperatureCelsius.lowerBound
-        let tempMax = rec.wristTemperature60Mean.flatMap { m in rec.wristTemperature60StdDev.map { m + $0 } }
-            ?? baselines.wristTemperatureCelsius.upperBound
+        let tempMin = baselines.wristTemperatureCelsius.lowerBound
+        let tempMax = baselines.wristTemperatureCelsius.upperBound
         let tempDisplay: String = {
             if let absTemp = wristTempAbs { return String(format: "%.1f °C", absTemp) }
             if let delta = wristDelta { return String(format: "%+.1f °C", delta) }
@@ -1002,9 +991,9 @@ extension WatchSyncSnapshot {
         let stressStatus: String = {
             guard let val = summary.stress.current ?? summary.stress.average else { return "Sem leitura" }
             switch val {
-            case ..<26: return "Repouso"
-            case 26..<51: return "Baixo"
-            case 51..<76: return "Moderado"
+            case ..<26: return "Baixo"
+            case 26..<51: return "Normal"
+            case 51..<76: return "Atenção"
             default: return "Alto"
             }
         }()
@@ -1447,7 +1436,7 @@ extension WatchSyncSnapshot {
             ),
             WatchMetricHistory(
                 metricID: WatchMetricHistory.restingHRID,
-                title: "FC Noturna",
+                title: "FC Repouso",
                 unit: "bpm",
                 currentDisplayValue: "49.0 bpm",
                 statusText: "Na faixa",

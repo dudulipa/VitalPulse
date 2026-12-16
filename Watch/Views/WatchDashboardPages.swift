@@ -487,7 +487,8 @@ struct WatchVitalRow: Identifiable, Equatable {
             )
         }
 
-        let hr = s.nocturnalLowestHRBpm ?? s.restingHRBpm
+        // Mesma FC do card "FC Repouso" do iPhone (repouso da Apple; sem ela, FC média no sono).
+        let hr = s.restingHRBpm ?? s.nocturnalLowestHRBpm
         let tempDisplay: String? = s.wristTempCelsius.map { String(format: "%.1f", $0) }
             ?? s.wristTempDeltaCelsius.map { String(format: "%+.1f", $0) }
         let hasSleep = s.sleepScore != nil || (s.formattedSleepDuration != "0h 00m" && !s.formattedSleepDuration.isEmpty)
@@ -496,7 +497,7 @@ struct WatchVitalRow: Identifiable, Equatable {
             make(.respiration, "Respiração", historyID: WatchMetricHistory.respiratoryRateID,
                  value: s.respiratoryRateBrpm, display: s.respiratoryRateBrpm.map { String(format: "%.1f", $0) },
                  unit: "rpm", fallback: 12...20),
-            make(.nocturnalHR, "FC Noturna", historyID: WatchMetricHistory.restingHRID,
+            make(.nocturnalHR, "FC Repouso", historyID: WatchMetricHistory.restingHRID,
                  value: hr, display: hr.map { String(format: "%.1f", $0) }, unit: "bpm", fallback: 40...60),
             make(.hrv, s.hrvLabel, historyID: WatchMetricHistory.hrvID,
                  value: s.hrvValueMs, display: s.hrvValueMs.map { String(format: "%.1f", $0) }, unit: "ms", fallback: 30...80),
@@ -517,7 +518,7 @@ struct WatchVitalRow: Identifiable, Equatable {
 struct WatchVitalsPage: View {
     @Environment(\.watchVisualTheme) private var theme
     let snapshot: WatchSyncSnapshot
-    /// 0 = Respiração · FC Noturna · VFC; 1 = Temp. Pulso · Sono · SpO2.
+    /// 0 = Respiração · FC Repouso · VFC; 1 = Temp. Pulso · Sono · SpO2.
     let part: Int
 
     var body: some View {

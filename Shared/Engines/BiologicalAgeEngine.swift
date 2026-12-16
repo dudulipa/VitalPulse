@@ -174,7 +174,7 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
     let deltaYears: Double
     /// Meia-largura dinâmica da faixa de incerteza (± anos).
     let uncertaintyYears: Double
-    /// Ritmo de envelhecimento (janela recente 30d vs. baseline de longo prazo), escala `-1.0x` a `3.0x`.
+    /// Ritmo de envelhecimento (janela recente 30d vs. baseline de longo prazo), escala `0.7x` a `1.3x`.
     let paceOfAging: Double
     let paceLabel: String
     let effectiveMaxHeartRateNesHunt: Int
@@ -316,8 +316,9 @@ enum BiologicalAgeEngine {
     /// Taxa anual de duplicação de risco de mortalidade de Gompertz (~9% ao ano → `ln(1.09)`).
     static let gompertzRate: Double = log(1.09)
     static let maxAbsDeltaYears: Double = 10.0
-    static let minPaceOfAging: Double = -1.0
-    static let maxPaceOfAging: Double = 3.0
+    /// Ritmo de envelhecimento fisiológico plausível (DunedinPACE ≈ 0,6–1,4 ano/ano): nunca negativo nem 3x.
+    static let minPaceOfAging: Double = 0.7
+    static let maxPaceOfAging: Double = 1.3
     static let defaultFallbackAgeYears: Double = 32.0
 
     static let wellnessDisclaimer =
@@ -642,7 +643,7 @@ enum BiologicalAgeEngine {
             paceLabel = "Ritmo desacelerado"
         } else if pace <= 1.05 {
             paceLabel = "Ritmo equilibrado"
-        } else if pace <= 1.35 {
+        } else if pace <= 1.2 {
             paceLabel = "Ritmo moderadamente acelerado"
         } else {
             paceLabel = "Ritmo acelerado"

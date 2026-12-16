@@ -1326,11 +1326,11 @@ struct HealthMonitorGridView: View {
             ]
         )
 
-        // 3. VFC (RMSSD) ou VFC (SDNN) — sempre explicitamente rotulada!
-        let nightRMSSD = raw.nightRecovery?.nightRMSSDMs
-        let hrvTitle = nightRMSSD != nil ? "VFC (RMSSD)" : "VFC (SDNN)"
-        let hrvVal = nightRMSSD ?? raw.hrvAverageMs
-        let hrvBaseline = summary.baselines.hrvSdnnMs
+        // 3. VFC (RMSSD) ou VFC (SDNN): valor, faixa e rótulo da MESMA métrica (mesma função do Watch).
+        let monitorHRV = BaselineEngine.monitorHRV(rawMetrics: raw, baselines: summary.baselines)
+        let hrvTitle = monitorHRV.label
+        let hrvBaseline = monitorHRV.baseline
+        let hrvVal = hrvBaseline.todayValue
         let hrvBadge = resolveBadge(baseline: hrvBaseline, higherIsPositive: true, isCalibrating: isCalibrating)
         let hrvCard = MonitorCardItem(
             id: "hrv",
@@ -1342,7 +1342,7 @@ struct HealthMonitorGridView: View {
             statusLabel: hrvBadge.label,
             statusSymbol: hrvBadge.symbol,
             statusColor: hrvBadge.color,
-            normalizedPosition: normalizedPosition(value: raw.hrvAverageMs ?? hrvVal, baseline: hrvBaseline),
+            normalizedPosition: normalizedPosition(value: hrvVal, baseline: hrvBaseline),
             historyMetric: .hrvSdnn,
             inputs: [
                 MetricInputItem(label: hrvTitle, value: hrvVal.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "Sem dados"),
@@ -1385,7 +1385,7 @@ struct HealthMonitorGridView: View {
             historyMetric: .oxygenSaturation,
             inputs: [
                 MetricInputItem(label: "SpO2 médio", value: spo2Val.map { "\(Int($0.rounded()))%" } ?? "Sem dados"),
-                MetricInputItem(label: "Faixa 60d", value: spo2Baseline.map { formatRange($0, digits: 0) } ?? "95–100%")
+                MetricInputItem(label: "Faixa de referência", value: spo2Baseline.map { formatRange($0, digits: 0) } ?? "95–100%")
             ]
         )
 
