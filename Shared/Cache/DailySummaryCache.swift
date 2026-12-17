@@ -5,7 +5,9 @@ final class DailySummaryCache: @unchecked Sendable {
     /// baselines): os dias passados guardados foram calculados com a conta antiga e precisam ser refeitos.
     /// v6: auditorias de 15–16/12 (confiança da Bateria, calibração, fontes do HealthKit) e a revisão geral
     /// (FC máxima, zero do Stress, histórico, temperatura/respiração no dia certo).
-    static let currentSchemaVersion: Int = 6
+    /// v7: revisão do Stress (escala única, EPOC de 2 h, passos dos 10 min anteriores, VFC até ±10 pontos,
+    /// FC máx 190 escolhida no Perfil passa a valer).
+    static let currentSchemaVersion: Int = 7
     /// O Watch pode sincronizar o fim do dia com atraso (madrugada/manhã seguinte): um resumo salvo
     /// antes de `lateSyncGrace` após o fim do dia é provisório e expira após `provisionalMaxAge`.
     static let lateSyncGrace: TimeInterval = 12 * 3600

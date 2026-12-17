@@ -28,6 +28,18 @@ final class WatchSyncTests: XCTestCase {
         XCTAssertTrue(decoded.isMock)
     }
 
+    /// O Watch mostra a hora do Stress "Atual" (ex.: "Hoje · 14:30"); snapshots antigos sem o campo continuam valendo.
+    func testCurrentStressTimeRoundTripsAndIsOptional() throws {
+        var snapshot = WatchSyncSnapshot.mockSample(for: referenceDate, calendar: calendar)
+        let blockTime = Date(timeIntervalSince1970: floor(referenceDate.timeIntervalSince1970) + 14 * 3600 + 30 * 60)
+        snapshot.currentStressTime = blockTime
+        let decoded = try WatchSyncSnapshot.decode(from: try snapshot.encodedJSON())
+        XCTAssertEqual(decoded.currentStressTime, blockTime)
+
+        let partialJSON = #"{"dayKey":"2026-06-15","currentStress":40}"#
+        XCTAssertNil(try WatchSyncSnapshot.decode(from: Data(partialJSON.utf8)).currentStressTime)
+    }
+
     func testDecodingIsBackwardCompatibleWithMissingFields() throws {
         let partialJSON = #"{"dayKey":"2026-06-15","batteryLevel":250,"futureFieldFromNewerPhone":"ignored"}"#
         let decoded = try WatchSyncSnapshot.decode(from: Data(partialJSON.utf8))

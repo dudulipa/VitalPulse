@@ -99,9 +99,10 @@ struct BiometricProfile: Sendable, Codable, Equatable {
         return clampMaxHR(peak)
     }
 
+    /// `userGoalsMaxHeartRateBpm` é a FC máx que a pessoa escolheu no Perfil (`UserGoals.customMaxHeartRateBpm`),
+    /// ou `nil` quando ela não escolheu. Qualquer valor escolhido vale, inclusive 190.
     func effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: Int? = nil) -> Int {
-        if let goalsHR = userGoalsMaxHeartRateBpm,
-           goalsHR != UserGoals.defaultMaxHeartRateBpm {
+        if let goalsHR = userGoalsMaxHeartRateBpm {
             return Self.clampMaxHR(goalsHR)
         }
         // `maxHeartRateBpm` já vem resolvido pela fonte de dados (mesma regra de `resolveMaxHeartRate`).

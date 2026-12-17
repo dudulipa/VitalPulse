@@ -144,3 +144,25 @@ final class WatchRedesignTests: XCTestCase {
         XCTAssertNil(WatchSyncManager.parseMockInt("-watchMockBattery", from: ["-watchMockBattery"]))
     }
 }
+
+// MARK: - Revisão do Stress (16/12)
+
+extension WatchRedesignTests {
+    /// O Stress do Watch é do dia (desde a meia-noite), então o rótulo diz "Hoje", com a hora da leitura atual.
+    func testStressHeroTimeLabelSaysTodayWithReadingTime() {
+        XCTAssertEqual(WatchStressDetailView.heroTimeLabel(currentTime: nil), "Hoje")
+        let reading = Date(timeIntervalSince1970: 1_781_532_000)
+        let label = WatchStressDetailView.heroTimeLabel(currentTime: reading)
+        XCTAssertTrue(label.hasPrefix("Hoje · "), label)
+        XCTAssertTrue(label.hasSuffix(reading.formatted(date: .omitted, time: .shortened)), label)
+        XCTAssertFalse(label.contains("24h"))
+    }
+
+    /// As pílulas do Watch seguem a mesma régua das carinhas: 25 é Baixo, 26–50 Normal, 51+ Alto.
+    func testWatchZonePillsUseSameBoundariesAsMascot() {
+        XCTAssertEqual(StressAnalyticsEngine.matrixLevel(for: 25), .low)
+        XCTAssertEqual(StressAnalyticsEngine.matrixLevel(for: 50), .normal)
+        XCTAssertEqual(StressAnalyticsEngine.matrixLevel(for: 60), .high)
+        XCTAssertEqual(StressAnalyticsEngine.moodLevel(for: 60), .payAttention)
+    }
+}

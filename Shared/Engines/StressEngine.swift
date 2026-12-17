@@ -2,8 +2,9 @@ import Foundation
 
 /// Motor de Stress Fisiológico em blocos nativos de 5 minutos (Camada 4A) com:
 /// - Desacoplamento de atividade física por Frequência Cardíaca Adicional (`aHR`) via passos (`hrMetExpected`).
-/// - Buffer de decaimento exponencial EPOC nos 30 minutos pós-treino (`~18 bpm -> 0`).
-/// - Modulação por `VFC (SDNN)` dentro de ±90 minutos.
+/// - Passos dos 10 minutos anteriores também descontam (o coração demora a desacelerar depois de andar).
+/// - Buffer de decaimento exponencial EPOC nas 2 horas pós-treino (`~18 bpm -> 0`, meia-vida ~28 min).
+/// - Modulação por `VFC (SDNN)` dentro de ±90 minutos, até ±10 pontos e mais fraca longe da medida.
 /// - Interpolação estrita apenas para lacunas curtas de até 15 minutos (`<= 3` blocos de 5 min);
 ///   lacunas maiores permanecem `.noData` ("Sem dados").
 /// - Agregação retrocompatível para 48 blocos de 30 minutos na aba `Stress` 24h.
@@ -14,9 +15,18 @@ struct StressEngine: Sendable {
     static let fiveMinSeconds: TimeInterval = 5 * 60
     static let hrvMatchWindowSeconds: TimeInterval = 90 * 60
     static let maxInterpolatedFiveMinGapBlocks: Int = 3 // 15 min
-    static let epocWindowMinutes: Double = 30.0
+    /// Depois de musculação, karatê ou corrida a FC fica acima do repouso por 1–2 h (EPOC). Com só 30 min de
+    /// desconto (τ = 15 min) o pós-treino marcava ~60 ("Atenção") por cerca de uma hora.
+    static let epocWindowMinutes: Double = 120.0
     static let epocBasePeakBpm: Double = 18.0
-    static let epocDecayTauMinutes: Double = 15.0
+    static let epocDecayTauMinutes: Double = 40.0
+    /// Fração dos passos do bloco anterior (e do retrasado) que ainda conta: logo depois de subir uma escada
+    /// a FC continua alta com 0 passos no bloco novo, e isso virava pico de 80+ sem motivo emocional.
+    static let previousBlockStepsCarryOver: Double = 0.5
+    static let twoBlocksBackStepsCarryOver: Double = 0.25
+    /// Teto do ajuste por VFC. Uma única medida de SDNN de ~1 min oscila muito; antes valia ±20 pontos
+    /// por até 3 horas (36 blocos).
+    static let maxHRVModulationPoints: Double = 10.0
     static let maxMetabolicHRFromStepsBpm: Double = 45.0
     static let stepsToMetabolicHRSlope: Double = 0.065
 
@@ -26,7 +36,7 @@ struct StressEngine: Sendable {
         return rhrBase + stepBoost
     }
 
-    /// Calcula o buffer de decaimento exponencial EPOC (bpm) nos 30 minutos após o término de um treino.
+    /// Calcula o buffer de decaimento exponencial EPOC (bpm) nas 2 horas após o término de um treino.
     static func epocBufferBpm(
         minutesSinceWorkoutEnd: Double,
         workoutIntensityFactor: Double = 1.0
@@ -55,6 +65,31 @@ struct StressEngine: Sendable {
         let baseStress = clamp(8.0 + (aHR / effectiveScale) * 92.0, min: 5.0, max: 100.0)
         let combined = clamp(baseStress + (hrvModulationDelta ?? 0.0), min: 0.0, max: 100.0)
         return (combined, hrMet, aHR)
+    }
+
+    /// Passos que contam para a FC metabólica do bloco: os do próprio bloco ou parte dos 10 min anteriores
+    /// (o que for maior). Blocos de treino não passam passos adiante (o EPOC já cobre o pós-treino).
+    static func effectiveStepsWithCarryOver(
+        current: Int,
+        previous: Int?,
+        twoBack: Int?
+    ) -> Int {
+        let fromPrevious = Double(max(0, previous ?? 0)) * previousBlockStepsCarryOver
+        let fromTwoBack = Double(max(0, twoBack ?? 0)) * twoBlocksBackStepsCarryOver
+        return max(max(0, current), Int(max(fromPrevious, fromTwoBack).rounded()))
+    }
+
+    /// Ajuste do Stress por uma medida de VFC (SDNN): VFC abaixo do normal soma, acima tira, até ±10 pontos,
+    /// e o efeito diminui em linha reta até sumir a 90 min da medida.
+    static func hrvModulationDelta(
+        sampleSdnnMs: Double,
+        baselineSdnnMs: Double,
+        secondsFromSample: TimeInterval
+    ) -> Double {
+        let relativeDiff = (sampleSdnnMs - baselineSdnnMs) / max(15.0, baselineSdnnMs)
+        let raw = clamp(-relativeDiff * 25.0, min: -maxHRVModulationPoints, max: maxHRVModulationPoints)
+        let weight = clamp(1.0 - abs(secondsFromSample) / hrvMatchWindowSeconds, min: 0.0, max: 1.0)
+        return raw * weight
     }
 
     /// Diferença típica entre o menor batimento do sono e o repouso acordado quando o Saúde não tem FC de repouso.
@@ -146,7 +181,7 @@ struct StressEngine: Sendable {
         fiveMinStress.reserveCapacity(activity5mBlocks.count)
         var epocActiveBlocksCount = 0
 
-        for block in activity5mBlocks {
+        for (position, block) in activity5mBlocks.enumerated() {
             let blockCenter = block.startDate.addingTimeInterval(fiveMinSeconds / 2.0)
 
             let overlapsWorkout = block.isWorkout || rawMetrics.workouts.contains { workout in
@@ -193,7 +228,7 @@ struct StressEngine: Sendable {
                 continue
             }
 
-            // Decaimento EPOC nos 30 minutos após o término de qualquer treino anterior a este bloco
+            // Decaimento EPOC nas 2 horas após o término de qualquer treino anterior a este bloco
             var activeEpocBpm = 0.0
             for event in workoutEnds where event.endDate <= block.startDate {
                 let minsSinceEnd = blockCenter.timeIntervalSince(event.endDate) / 60.0
@@ -213,22 +248,39 @@ struct StressEngine: Sendable {
             let nearestHRV = rawMetrics.hrvSamples
                 .map { sample in (sample, abs(sample.date.timeIntervalSince(blockCenter))) }
                 .filter { $0.1 <= hrvMatchWindowSeconds && $0.0.value.isFinite && $0.0.value > 0 }
-                .min(by: { $0.1 < $1.1 })?.0
+                .min(by: { $0.1 < $1.1 })
 
             let hrvDelta: Double?
-            if let hrvSample = nearestHRV {
-                usedHRVSampleIDs.insert(hrvSample.id)
-                let relativeDiff = (hrvSample.value - hrvSdnnBaseline) / max(15.0, hrvSdnnBaseline)
-                hrvDelta = clamp(-relativeDiff * 25.0, min: -20.0, max: 20.0)
+            if let match = nearestHRV {
+                usedHRVSampleIDs.insert(match.0.id)
+                hrvDelta = hrvModulationDelta(
+                    sampleSdnnMs: match.0.value,
+                    baselineSdnnMs: hrvSdnnBaseline,
+                    secondsFromSample: match.1
+                )
             } else {
                 hrvDelta = nil
             }
+
+            // Passos dos 10 min anteriores (só blocos vizinhos de verdade e fora de treino)
+            func carriedSteps(back: Int) -> Int? {
+                let pos = position - back
+                guard pos >= 0 else { return nil }
+                let prior = activity5mBlocks[pos]
+                guard prior.index == block.index - back, !prior.isWorkout else { return nil }
+                return prior.steps
+            }
+            let effectiveSteps = effectiveStepsWithCarryOver(
+                current: block.steps,
+                previous: carriedSteps(back: 1),
+                twoBack: carriedSteps(back: 2)
+            )
 
             let computed = computeBlockStress(
                 avgHeartRateBpm: avgHR,
                 rhrBase: block.isSleep ? rhrBase : awakeRestBase,
                 hrMax: hrMax,
-                steps: block.steps,
+                steps: effectiveSteps,
                 epocBufferBpm: activeEpocBpm,
                 hrvModulationDelta: hrvDelta
             )
@@ -406,7 +458,7 @@ struct StressEngine: Sendable {
         var inputs: [MetricInputItem] = [
             MetricInputItem(label: "FCR de referência", value: String(format: "%.0f bpm (FC máx %.0f)", rhrBase, hrMax)),
             MetricInputItem(label: "Baseline VFC (SDNN)", value: String(format: "%.1f ms", hrvSdnnBaseline)),
-            MetricInputItem(label: "Desacoplamento aHR", value: "Passos + EPOC pós-treino (30 min)"),
+            MetricInputItem(label: "Desacoplamento aHR", value: "Passos (+10 min) + EPOC pós-treino (2 h)"),
             MetricInputItem(label: "Amostras VFC (SDNN) ±90m", value: "\(usedHRVSampleIDs.count) de \(rawMetrics.hrvSamples.count)"),
             MetricInputItem(
                 label: "Blocos 30 min (5m nativo)",

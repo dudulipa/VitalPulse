@@ -303,6 +303,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
 
     // Stress 24h
     var currentStress: Int?
+    /// Início do bloco de 30 min da leitura atual (opcional, retrocompatível).
+    var currentStressTime: Date?
     var averageStress: Int?
     var highestStress: Int?
     var epocActive: Bool
@@ -350,6 +352,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         radarHeadline: String? = nil,
         radarCells: [WatchRadarCell] = [],
         currentStress: Int? = nil,
+        currentStressTime: Date? = nil,
         averageStress: Int? = nil,
         highestStress: Int? = nil,
         epocActive: Bool = false,
@@ -391,6 +394,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.radarHeadline = radarHeadline
         self.radarCells = Array(radarCells.prefix(4))
         self.currentStress = currentStress.map { min(max($0, 0), 100) }
+        self.currentStressTime = currentStress == nil ? nil : currentStressTime
         self.averageStress = averageStress.map { min(max($0, 0), 100) }
         self.highestStress = highestStress.map { min(max($0, 0), 100) }
         self.epocActive = epocActive
@@ -412,7 +416,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         case sleepScore, formattedSleepDuration, hrvLabel, hrvValueMs, hrvStatusLabel
         case restingHRBpm, nocturnalLowestHRBpm, respiratoryRateBrpm, wristTempDeltaCelsius, wristTempCelsius
         case radarStatusIsElevated, radarConsecutiveNights, radarHeadline, radarCells
-        case currentStress, averageStress, highestStress, epocActive, compactStressBlocks
+        case currentStress, currentStressTime, averageStress, highestStress, epocActive, compactStressBlocks
         case selectedTagIDs, hooperCheckIn, journalUpdatedAt
         case metricHistories
         case dailyStrainPercent, oxygenSaturationPercent
@@ -451,6 +455,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
             radarHeadline: try c.decodeIfPresent(String.self, forKey: .radarHeadline),
             radarCells: try c.decodeIfPresent([WatchRadarCell].self, forKey: .radarCells) ?? [],
             currentStress: try c.decodeIfPresent(Int.self, forKey: .currentStress),
+            currentStressTime: try c.decodeIfPresent(Date.self, forKey: .currentStressTime),
             averageStress: try c.decodeIfPresent(Int.self, forKey: .averageStress),
             highestStress: try c.decodeIfPresent(Int.self, forKey: .highestStress),
             epocActive: try c.decodeIfPresent(Bool.self, forKey: .epocActive) ?? false,
@@ -692,6 +697,7 @@ extension WatchSyncSnapshot {
             radarHeadline: radar.headline,
             radarCells: radarCells,
             currentStress: stress.current,
+            currentStressTime: stress.blocks.last(where: { $0.value != nil })?.startDate,
             averageStress: stress.average,
             highestStress: stress.highest,
             epocActive: epocActive,

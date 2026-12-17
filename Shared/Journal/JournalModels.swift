@@ -23,6 +23,14 @@ struct UserGoals: Sendable, Codable, Equatable {
     var activeEnergyTargetKcal: Int
     var restingHRAlertThresholdBpm: Int?
     var maxHeartRateBpm: Int
+    /// `true` quando a pessoa escolheu a FC máx no Perfil. Antes, escolher exatamente 190 (o valor padrão)
+    /// era ignorado e o app usava a estimativa pela idade (201 aos 16 anos).
+    var maxHeartRateIsCustom: Bool
+
+    /// FC máx escolhida pela pessoa, ou `nil` para o app estimar pela idade e pelos treinos.
+    var customMaxHeartRateBpm: Int? {
+        maxHeartRateIsCustom ? maxHeartRateBpm : nil
+    }
 
     enum CodingKeys: String, CodingKey {
         case sleepTargetMinutes
@@ -30,6 +38,7 @@ struct UserGoals: Sendable, Codable, Equatable {
         case activeEnergyTargetKcal
         case restingHRAlertThresholdBpm
         case maxHeartRateBpm
+        case maxHeartRateIsCustom
     }
 
     init(
@@ -37,13 +46,15 @@ struct UserGoals: Sendable, Codable, Equatable {
         stepsTarget: Int,
         activeEnergyTargetKcal: Int,
         restingHRAlertThresholdBpm: Int?,
-        maxHeartRateBpm: Int = UserGoals.defaultMaxHeartRateBpm
+        maxHeartRateBpm: Int = UserGoals.defaultMaxHeartRateBpm,
+        maxHeartRateIsCustom: Bool? = nil
     ) {
         self.sleepTargetMinutes = sleepTargetMinutes
         self.stepsTarget = stepsTarget
         self.activeEnergyTargetKcal = activeEnergyTargetKcal
         self.restingHRAlertThresholdBpm = restingHRAlertThresholdBpm
         self.maxHeartRateBpm = maxHeartRateBpm
+        self.maxHeartRateIsCustom = maxHeartRateIsCustom ?? (maxHeartRateBpm != UserGoals.defaultMaxHeartRateBpm)
     }
 
     init(from decoder: Decoder) throws {
@@ -54,6 +65,9 @@ struct UserGoals: Sendable, Codable, Equatable {
         self.restingHRAlertThresholdBpm = try container.decodeIfPresent(Int.self, forKey: .restingHRAlertThresholdBpm)
         self.maxHeartRateBpm = try container.decodeIfPresent(Int.self, forKey: .maxHeartRateBpm)
             ?? Self.defaultMaxHeartRateBpm
+        // Metas salvas antes deste campo: só um valor diferente do padrão podia ter sido escolhido.
+        self.maxHeartRateIsCustom = try container.decodeIfPresent(Bool.self, forKey: .maxHeartRateIsCustom)
+            ?? (self.maxHeartRateBpm != Self.defaultMaxHeartRateBpm)
     }
 
     static let `default` = UserGoals(
@@ -61,7 +75,8 @@ struct UserGoals: Sendable, Codable, Equatable {
         stepsTarget: 8000,
         activeEnergyTargetKcal: 500,
         restingHRAlertThresholdBpm: nil,
-        maxHeartRateBpm: UserGoals.defaultMaxHeartRateBpm
+        maxHeartRateBpm: UserGoals.defaultMaxHeartRateBpm,
+        maxHeartRateIsCustom: false
     )
 
     var formattedSleepTarget: String {
@@ -81,7 +96,8 @@ struct UserGoals: Sendable, Codable, Equatable {
             stepsTarget: clampedSteps,
             activeEnergyTargetKcal: clampedKcal,
             restingHRAlertThresholdBpm: clampedAlert,
-            maxHeartRateBpm: clampedMaxHR
+            maxHeartRateBpm: clampedMaxHR,
+            maxHeartRateIsCustom: maxHeartRateIsCustom
         )
     }
 }

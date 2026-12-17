@@ -127,9 +127,9 @@ enum StressMatrixLevel: String, CaseIterable, Identifiable, Sendable, Codable {
 
     var rangeLabel: String {
         switch self {
-        case .low: return "0–33"
-        case .normal: return "34–66"
-        case .high: return "67–100"
+        case .low: return "0–25"
+        case .normal: return "26–50"
+        case .high: return "51–100"
         }
     }
 }

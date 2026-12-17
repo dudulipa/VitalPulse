@@ -708,7 +708,7 @@ final class BiometricEnginesV3Tests: XCTestCase {
 
         let entry = store2.entry(for: dayKey)
         XCTAssertEqual(entry.hooperCheckIn?.totalScore, 12)
-        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 6)
+        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 7)
 
         let history = makeHistory(days: 35, sdnnMs: 60, rmssdMs: 65, rhrNight: 55)
         let blocks = makeDayBlocks { idx, _, _ in
@@ -750,5 +750,142 @@ final class BiometricEnginesV3Tests: XCTestCase {
         XCTAssertTrue(context.contains("RADAR FISIOLÓGICO"))
         XCTAssertTrue(context.contains("principais fatores:"))
         XCTAssertTrue(context.contains("confiança do sinal:"))
+    }
+}
+
+// MARK: - Revisão do Stress (16/12)
+
+extension BiometricEnginesV3Tests {
+
+    private func makeStressReviewRaw(
+        blocks: [FiveMinuteActivityBlock],
+        workouts: [RawWorkoutSummary] = [],
+        restingHR: Double = 57.0
+    ) -> RawDayMetrics {
+        RawDayMetrics(
+            date: fixedDay, steps: 8000, activeEnergyKcal: 500, basalEnergyKcal: 1700,
+            restingHeartRateBpm: restingHR, heartRateSummary: .empty, heartRateSamples: [],
+            sleepHeartRateAvgBpm: 53.0, hrvSamples: [], sleepSummary: .empty,
+            respiratoryRateSummary: .empty, wristTemperatureCelsius: nil, wristTemperatureDate: nil,
+            heartRateRecoveryBpm: nil, heartRateRecoveryDate: nil,
+            workouts: workouts, recentWorkouts: workouts, metricErrors: [:],
+            fetchedAt: fixedDay.addingTimeInterval(24 * 3600), fiveMinuteBlocks: blocks,
+            nightRecovery: nil,
+            biometricProfile: BiometricProfile(biologicalSex: .male, ageYears: 30, maxHeartRateBpm: 190)
+        )
+    }
+
+    private func stressBlock(_ id: Int, in stress: StressDayResult) throws -> FiveMinuteStressBlock {
+        try XCTUnwrap(stress.fiveMinuteBlocks.first(where: { $0.id == id }))
+    }
+
+    /// Depois de um treino a FC fica acima do repouso por mais de 30 min. O desconto (EPOC) agora dura 2 h:
+    /// 45 min depois ainda desconta, e com 2h05 já acabou.
+    func testStressReviewEPOCStillDiscountsFortyFiveMinutesAfterWorkout() throws {
+        let history = makeHistory(days: 30, sdnnMs: 60.0, rhrNight: 55.0)
+        let run = RawWorkoutSummary(
+            id: UUID(), activityTypeCode: 37, activityName: "Corrida",
+            startDate: fixedDay.addingTimeInterval(8 * 3600), endDate: fixedDay.addingTimeInterval(9 * 3600),
+            durationSeconds: 3600, activeEnergyKcal: 650, distanceMeters: 10500,
+            avgHeartRateBpm: 165.0, maxHeartRateBpm: 184.0,
+            hasGPSRoute: false, routePointCount: 0, routePoints: [], sourceName: "Watch"
+        )
+        // 117 = 09:45 (45 min após o treino), 133 = 11:05 (2h05 após), 200 = 16:40 (longe do treino)
+        let blocks = makeDayBlocks { idx, _, _ in
+            if idx >= 96 && idx < 108 { return (165.0, 750, false, true, nil) }
+            if idx == 117 || idx == 133 || idx == 200 { return (85.0, 10, false, false, nil) }
+            return (62.0, 10, false, false, nil)
+        }
+        let raw = makeStressReviewRaw(blocks: blocks, workouts: [run])
+        let baselines = BaselineEngine.compute(rawMetrics: raw, todayDailyLoad: 90, history: history, calendar: calendar)
+        let stress = StressEngine.compute(rawMetrics: raw, baselines: baselines, now: fixedDay.addingTimeInterval(24 * 3600), calendar: calendar)
+
+        let after45 = try stressBlock(117, in: stress)
+        let after125 = try stressBlock(133, in: stress)
+        let farAway = try stressBlock(200, in: stress)
+        XCTAssertGreaterThan(after45.epocBufferBpm, 3.0, "45 min após o treino o EPOC ainda deve descontar")
+        XCTAssertEqual(after125.epocBufferBpm, 0.0, accuracy: 0.0001, "Depois de 2 h o EPOC acaba")
+        XCTAssertLessThan(try XCTUnwrap(after45.value), try XCTUnwrap(farAway.value))
+        XCTAssertEqual(try XCTUnwrap(after125.value), try XCTUnwrap(farAway.value), accuracy: 0.0001)
+    }
+
+    /// Logo depois de andar (ex.: escada), a FC ainda está alta num bloco com 0 passos.
+    func testStressReviewStepsFromPreviousTenMinutesStillCount() throws {
+        XCTAssertEqual(StressEngine.effectiveStepsWithCarryOver(current: 0, previous: 600, twoBack: nil), 300)
+        XCTAssertEqual(StressEngine.effectiveStepsWithCarryOver(current: 0, previous: nil, twoBack: 600), 150)
+        XCTAssertEqual(StressEngine.effectiveStepsWithCarryOver(current: 500, previous: 100, twoBack: 100), 500)
+        XCTAssertEqual(StressEngine.effectiveStepsWithCarryOver(current: 7, previous: nil, twoBack: nil), 7)
+
+        let history = makeHistory(days: 30, sdnnMs: 60.0, rhrNight: 55.0)
+        // 150 = caminhada (600 passos); 151 = parado logo depois com FC ainda em 95
+        // 220 = parado com a mesma FC 95, sem caminhada antes
+        let blocks = makeDayBlocks { idx, _, _ in
+            if idx == 150 { return (100.0, 600, false, false, nil) }
+            if idx == 151 || idx == 220 { return (95.0, 0, false, false, nil) }
+            return (62.0, 0, false, false, nil)
+        }
+        let raw = makeStressReviewRaw(blocks: blocks)
+        let baselines = BaselineEngine.compute(rawMetrics: raw, todayDailyLoad: 40, history: history, calendar: calendar)
+        let stress = StressEngine.compute(rawMetrics: raw, baselines: baselines, now: fixedDay.addingTimeInterval(24 * 3600), calendar: calendar)
+
+        let rightAfterWalk = try XCTUnwrap(try stressBlock(151, in: stress).value)
+        let noWalkBefore = try XCTUnwrap(try stressBlock(220, in: stress).value)
+        XCTAssertLessThan(rightAfterWalk + 20.0, noWalkBefore, "Os passos dos 10 min anteriores devem descontar a FC")
+    }
+
+    /// Uma única medida de VFC agora mexe no máximo 10 pontos, e o efeito some aos 90 min.
+    func testStressReviewHRVModulationIsCappedAndFades() {
+        // VFC muito abaixo do normal (20 vs 60 ms) somaria ~17 pontos: agora para em 10
+        XCTAssertEqual(StressEngine.hrvModulationDelta(sampleSdnnMs: 20, baselineSdnnMs: 60, secondsFromSample: 0), 10.0, accuracy: 0.0001)
+        XCTAssertEqual(StressEngine.hrvModulationDelta(sampleSdnnMs: 140, baselineSdnnMs: 60, secondsFromSample: 0), -10.0, accuracy: 0.0001)
+        // Metade da janela (45 min) = metade do efeito; 90 min = nada
+        XCTAssertEqual(StressEngine.hrvModulationDelta(sampleSdnnMs: 20, baselineSdnnMs: 60, secondsFromSample: 45 * 60), 5.0, accuracy: 0.0001)
+        XCTAssertEqual(StressEngine.hrvModulationDelta(sampleSdnnMs: 20, baselineSdnnMs: 60, secondsFromSample: 90 * 60), 0.0, accuracy: 0.0001)
+        // VFC normal não mexe
+        XCTAssertEqual(StressEngine.hrvModulationDelta(sampleSdnnMs: 60, baselineSdnnMs: 60, secondsFromSample: 0), 0.0, accuracy: 0.0001)
+    }
+
+    /// Sentado na aula, acordado, com a FC ~16 bpm acima do repouso noturno: deve dar Normal, não Atenção.
+    func testStressReviewSeatedAwakeBlockUsesAwakeRestAndStaysNormal() throws {
+        let history = makeHistory(days: 30, sdnnMs: 60.0, rhrNight: 55.0)
+        // 120 = 10:00, sentado (10 passos) com FC 71 = repouso noturno 55 + 16
+        let blocks = makeDayBlocks { idx, _, _ in
+            if idx == 120 { return (71.0, 10, false, false, nil) }
+            return (62.0, 10, false, false, nil)
+        }
+        let raw = makeStressReviewRaw(blocks: blocks)
+        let baselines = BaselineEngine.compute(rawMetrics: raw, todayDailyLoad: 40, history: history, calendar: calendar)
+        let stress = StressEngine.compute(rawMetrics: raw, baselines: baselines, now: fixedDay.addingTimeInterval(24 * 3600), calendar: calendar)
+
+        let seated = try XCTUnwrap(try stressBlock(120, in: stress).value)
+        XCTAssertLessThanOrEqual(seated, 50.0)
+        XCTAssertNotEqual(StressAnalyticsEngine.matrixLevel(for: Int(seated.rounded())), .high)
+        XCTAssertNotEqual(StressAnalyticsEngine.moodLevel(for: Int(seated.rounded())), .payAttention)
+    }
+
+    /// Escolher 190 no Perfil agora vale (antes era confundido com "não escolhido" e virava 201 aos 16 anos).
+    func testStressReviewCustomMaxHeartRateOf190IsHonored() throws {
+        let teen = BiometricProfile(biologicalSex: .male, ageYears: 16, observedWorkoutMaxHR30dBpm: 172)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: 190), 190)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: nil), 201)
+
+        XCTAssertFalse(UserGoals.default.maxHeartRateIsCustom)
+        XCTAssertNil(UserGoals.default.customMaxHeartRateBpm)
+
+        var picked = UserGoals.default
+        picked.maxHeartRateBpm = 190
+        picked.maxHeartRateIsCustom = true
+        XCTAssertEqual(picked.customMaxHeartRateBpm, 190)
+        XCTAssertEqual(picked.clamped().customMaxHeartRateBpm, 190)
+
+        let roundTrip = try JSONDecoder().decode(UserGoals.self, from: JSONEncoder().encode(picked))
+        XCTAssertEqual(roundTrip, picked)
+        XCTAssertEqual(roundTrip.customMaxHeartRateBpm, 190)
+
+        // Metas salvas antes do campo novo: 190 = não escolhido; outro valor = escolhido
+        let old190 = #"{"sleepTargetMinutes":480,"stepsTarget":8000,"activeEnergyTargetKcal":500,"maxHeartRateBpm":190}"#
+        let old185 = #"{"sleepTargetMinutes":480,"stepsTarget":8000,"activeEnergyTargetKcal":500,"maxHeartRateBpm":185}"#
+        XCTAssertNil(try JSONDecoder().decode(UserGoals.self, from: Data(old190.utf8)).customMaxHeartRateBpm)
+        XCTAssertEqual(try JSONDecoder().decode(UserGoals.self, from: Data(old185.utf8)).customMaxHeartRateBpm, 185)
     }
 }
