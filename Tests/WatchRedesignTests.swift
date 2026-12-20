@@ -50,7 +50,9 @@ final class WatchRedesignTests: XCTestCase {
 
     // MARK: - Sprites otimizados em Watch/Assets.xcassets/WatchThemeSprites
 
-    private static let themePrefixes = ["px", "pw", "sp", "ad", "cs"]
+    /// `df` = bonecos/cenários modernos dos temas padrão (sem ícones: usam SF Symbols no relógio).
+    private static let themePrefixes = ["df", "px", "pw", "sp", "ad", "cs"]
+    private static let iconPrefixes = ["px", "pw", "sp", "ad", "cs"]
     private static let zones = ["great", "normal", "pay_attention", "overload"]
     private static let biomarkers = ["respiration", "nocturnal_hr", "hrv", "wrist_temp", "sleep", "spo2", "battery", "effort"]
 
@@ -80,7 +82,7 @@ final class WatchRedesignTests: XCTestCase {
     }
 
     func testAllBiomarkerIconsExistAt64px() {
-        for prefix in Self.themePrefixes {
+        for prefix in Self.iconPrefixes {
             for key in Self.biomarkers {
                 assertSprite("wt_icon_\(prefix)_\(key)", side: 64)
             }
@@ -90,7 +92,7 @@ final class WatchRedesignTests: XCTestCase {
     func testCatalogHoldsOnlyExpectedSprites() throws {
         let entries = try FileManager.default.contentsOfDirectory(atPath: catalogURL.path)
             .filter { $0.hasSuffix(".imageset") }
-        XCTAssertEqual(entries.count, Self.themePrefixes.count * (Self.zones.count + Self.biomarkers.count))
+        XCTAssertEqual(entries.count, Self.themePrefixes.count * Self.zones.count + Self.iconPrefixes.count * Self.biomarkers.count)
     }
 
     // MARK: - Cenários de Stress otimizados em Watch/Assets.xcassets/WatchThemeBackgrounds

@@ -30,8 +30,10 @@ enum PixelFont {
     }
 }
 
-/// Rótulo dedicado em estilo 8-bits para estados de estresse (`GREAT`, `NORMAL`, `PAY ATTENTION`, `OVERLOAD`, `LOW`, `HIGH`).
+/// Rótulo dos estados de estresse (`GREAT`, `NORMAL`, `PAY ATTENTION`, `OVERLOAD`, `LOW`, `HIGH`):
+/// `Silkscreen` 8-bits no tema `8-Bit`; `SF Pro Rounded` limpa nos temas padrão (Claro / Escuro / Mega Escuro).
 struct PixelLabel: View {
+    @Environment(\.vitalTheme) private var theme
     let text: String
     var size: CGFloat = 18
     var color: Color
@@ -44,10 +46,13 @@ struct PixelLabel: View {
     var relativeTo: Font.TextStyle = .headline
 
     var body: some View {
+        let modern = theme.assetResolver.usesDefaultModernAssets
         Text(text)
-            .font(PixelFont.font(size: size, bold: bold, relativeTo: relativeTo))
+            .font(modern
+                ? Font.system(size: size * 1.12, weight: bold ? .heavy : .bold, design: .rounded)
+                : PixelFont.font(size: size, bold: bold, relativeTo: relativeTo))
             .textCase(.uppercase)
-            .tracking(tracking)
+            .tracking(modern ? min(tracking, 0.6) : tracking)
             .foregroundStyle(color)
             .multilineTextAlignment(alignment)
             .lineLimit(lineLimit)

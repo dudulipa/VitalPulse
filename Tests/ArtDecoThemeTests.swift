@@ -65,13 +65,13 @@ final class ArtDecoThemeTests: XCTestCase {
         let eightBit = ThemeAssetResolver(mode: .eightBit)
         let megaDark = ThemeAssetResolver(mode: .megaDark)
 
-        // Renderização suave (.interpolation(.high)) para .artDeco, .solarpunk e .pitWall; pixel para .eightBit/base
+        // Renderização suave (.interpolation(.high)) para .artDeco, .solarpunk e .pitWall; pixel só para .eightBit
         XCTAssertFalse(artDeco.usesPixelInterpolation)
         XCTAssertTrue(artDeco.usesThemedRasterIcons)
         XCTAssertFalse(solarpunk.usesPixelInterpolation)
         XCTAssertFalse(pitWall.usesPixelInterpolation)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
-        XCTAssertTrue(megaDark.usesPixelInterpolation)
+        XCTAssertFalse(megaDark.usesPixelInterpolation)
 
         // Stress characters, medalhões, cenários e rótulos serifados Art Déco
         XCTAssertEqual(artDeco.stressCharacterAsset(for: .great), "ad_stress_char_great")

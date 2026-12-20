@@ -6,15 +6,14 @@ import XCTest
 /// Watch 42mm UI v3 (5 páginas): resolver de assets temáticos, sprites/cenários no bundle do relógio e Monitor de Saúde.
 final class WatchRedesignTests: XCTestCase {
     private let allThemes = ["light", "darkGray", "megaDark", "eightBit", "pitWall", "solarpunk", "artDeco", "californiaSurf"]
-    private let illustrated: Set<String> = ["pitWall", "solarpunk", "artDeco", "californiaSurf"]
     private var appBundle: Bundle { Bundle(for: WatchSyncManager.self) }
 
     func testResolverReturnsBundledMascotForEveryThemeAndZone() {
-        XCTAssertEqual(WatchThemeAssetResolver.allSpriteNames.count, 60)
+        XCTAssertEqual(WatchThemeAssetResolver.allSpriteNames.count, 64)
         var mascots = Set<String>()
         for theme in allThemes {
             let resolver = WatchThemeAssetResolver(themeAccentModeRaw: theme)
-            XCTAssertEqual(resolver.usesPixelInterpolation, !illustrated.contains(theme), theme)
+            XCTAssertEqual(resolver.usesPixelInterpolation, theme == "eightBit", theme)
             for zone in StressZone.allCases {
                 let name = resolver.stressCharacterAsset(for: zone)
                 mascots.insert(name)
@@ -22,10 +21,11 @@ final class WatchRedesignTests: XCTestCase {
                 XCTAssertNotNil(UIImage(named: name, in: appBundle, with: nil), "\(theme)/\(zone): \(name) fora do bundle do Watch")
             }
         }
-        // Temas base + 8-Bit compartilham os mascotes pixelados; os 4 ilustrados têm lotes próprios.
-        XCTAssertEqual(mascots.count, 20)
+        // Temas base têm os bonecos modernos `df`; 8-Bit e os 4 ilustrados têm lotes próprios.
+        XCTAssertEqual(mascots.count, 24)
         XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: "californiaSurf").stressCharacterAsset(for: .great), "wt_stress_cs_great")
-        XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: "megaDark").stressCharacterAsset(for: .overload), "wt_stress_px_overload")
+        XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: "megaDark").stressCharacterAsset(for: .overload), "wt_stress_df_overload")
+        XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: "eightBit").stressCharacterAsset(for: .overload), "wt_stress_px_overload")
     }
 
     func testResolverIconsAndSymbolFallback() {
@@ -105,8 +105,11 @@ final class WatchRedesignTests: XCTestCase {
                 XCTAssertNotNil(UIImage(named: name, in: appBundle, with: nil), "\(theme)/\(zone): \(name) fora do bundle do Watch")
             }
         }
-        // Temas base + 8-Bit usam os cenários padrão; os 4 Signature têm lotes próprios.
-        XCTAssertEqual(scenes.count, 20)
+        // Temas base usam os cenários modernos `df`; 8-Bit e os 4 Signature têm lotes próprios.
+        XCTAssertEqual(scenes.count, 24)
+        for theme in ["light", "darkGray", "megaDark"] {
+            XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: theme).stressBackgroundAsset(for: .great), "wt_stress_bg_df_great")
+        }
         let signature = ["pitWall": "pw", "solarpunk": "sp", "artDeco": "ad", "californiaSurf": "cs"]
         for (theme, prefix) in signature {
             XCTAssertEqual(WatchThemeAssetResolver(themeAccentModeRaw: theme).stressBackgroundAsset(for: .overload), "wt_stress_bg_\(prefix)_overload")

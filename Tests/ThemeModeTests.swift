@@ -175,12 +175,14 @@ final class ThemeModeTests: XCTestCase {
 
     // MARK: - Desfoque dos cenários de fundo (Stress & Activity)
 
-    func testStageBackgroundBlurIsZeroPointFourAcrossAllThemes() {
+    func testStageBackgroundBlurIsCalibratedPerTheme() {
         XCTAssertEqual(AppThemeMode.allCases.count, 8)
+        let soft: Set<AppThemeMode> = [.light, .darkGray, .megaDark, .eightBit]
         for mode in AppThemeMode.allCases {
             let resolver = ThemeAssetResolver(mode: mode)
-            XCTAssertEqual(resolver.stressBackgroundBlurRadius, 0.4, accuracy: 0.001, "\(mode)")
-            XCTAssertEqual(resolver.activityBackgroundBlurRadius, 0.4, accuracy: 0.001, "\(mode)")
+            let expected: CGFloat = soft.contains(mode) ? 1.1 : 0.4
+            XCTAssertEqual(resolver.stressBackgroundBlurRadius, expected, accuracy: 0.001, "\(mode)")
+            XCTAssertEqual(resolver.activityBackgroundBlurRadius, expected, accuracy: 0.001, "\(mode)")
         }
     }
 }

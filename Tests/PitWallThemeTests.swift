@@ -42,7 +42,7 @@ final class PitWallThemeTests: XCTestCase {
         // Regra crítica de interpolação: .none apenas quando usesPixelInterpolation == true
         XCTAssertFalse(pitWall.usesPixelInterpolation)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
-        XCTAssertTrue(megaDark.usesPixelInterpolation)
+        XCTAssertFalse(megaDark.usesPixelInterpolation)
 
         // Stress characters, faces, backgrounds e legendas técnicas Pit Wall F1
         XCTAssertEqual(pitWall.stressCharacterAsset(for: .great), "pw_stress_char_great")
@@ -68,7 +68,8 @@ final class PitWallThemeTests: XCTestCase {
         XCTAssertEqual(pitWall.activityCoachAsset, "pw_activity_coach")
         XCTAssertEqual(pitWall.activityBackgroundAsset, "pw_activity_bg")
         XCTAssertEqual(eightBit.activityCoachAsset, "activity_coach_avatar")
-        XCTAssertEqual(megaDark.activityBackgroundAsset, "activity_gym_bg")
+        XCTAssertEqual(eightBit.activityBackgroundAsset, "activity_gym_bg")
+        XCTAssertEqual(megaDark.activityBackgroundAsset, "default_activity_bg")
 
         // Scrim calibrado por cenário
         for zone in StressZone.allCases {

@@ -91,6 +91,31 @@ enum VitalIconKey: String, CaseIterable, Sendable {
     }
 }
 
+/// Catálogo tipado dos 13 assets ilustrados modernos dos temas padrão (`light`, `darkGray`, `megaDark`)
+/// em `Phone/Assets.xcassets/DefaultModernTheme/`. O tema `.eightBit` segue com a pixel art original.
+enum DefaultModernAsset: String, CaseIterable, Sendable {
+    // 4 Bonecos de Stress (512×512, alinhados pela base)
+    case stressCharGreat = "default_stress_char_great"
+    case stressCharNormal = "default_stress_char_normal"
+    case stressCharPayAttention = "default_stress_char_pay_attention"
+    case stressCharOverload = "default_stress_char_overload"
+
+    // 3 Cabecinhas da matriz de 2h (128×128)
+    case stressFaceLow = "default_stress_face_low"
+    case stressFaceNormal = "default_stress_face_normal"
+    case stressFaceHigh = "default_stress_face_high"
+
+    // 4 Cenários de Stress (16:9)
+    case stressBgGreat = "default_stress_bg_great"
+    case stressBgNormal = "default_stress_bg_normal"
+    case stressBgPayAttention = "default_stress_bg_pay_attention"
+    case stressBgOverload = "default_stress_bg_overload"
+
+    // Palco Activity (Coach + academia contemporânea)
+    case activityCoach = "default_activity_coach"
+    case activityBg = "default_activity_bg"
+}
+
 /// Catálogo tipado dos 25 assets do tema `.pitWall` em `Phone/Assets.xcassets/PitWallTheme/`.
 enum PitWallAsset: String, CaseIterable, Sendable {
     // 4 Pilotos F1 de Stress (512×512)
@@ -291,15 +316,17 @@ struct ThemeAssetResolver: Equatable, Sendable {
 
     // MARK: - Interpolação de Sprites
 
-    /// `true` para `.eightBit` e sprites pixelados legados nos 3 temas base (`light`, `darkGray`, `megaDark`);
-    /// `false` para temas ilustrados em alta definição (`.pitWall` e futuros temas ilustrados),
-    /// que usam `.interpolation(.high)` + `.antialiased(true)`.
+    /// `true` só para `.eightBit` (pixel art); os temas padrão e os ilustrados usam
+    /// `.interpolation(.high)` + `.antialiased(true)`.
     var usesPixelInterpolation: Bool {
+        mode == .eightBit
+    }
+
+    /// Temas padrão (`Claro`, `Escuro`, `Mega Escuro`) com os assets modernos de `DefaultModernTheme`.
+    var usesDefaultModernAssets: Bool {
         switch mode {
-        case .light, .darkGray, .megaDark, .eightBit:
-            return true
-        case .pitWall, .solarpunk, .artDeco, .californiaSurf:
-            return false
+        case .light, .darkGray, .megaDark: return true
+        default: return false
         }
     }
 
@@ -345,7 +372,14 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return CaliforniaSurfAsset.stressCharPayAttention.rawValue
             case .overload: return CaliforniaSurfAsset.stressCharOverload.rawValue
             }
-        case .light, .darkGray, .megaDark, .eightBit:
+        case .light, .darkGray, .megaDark:
+            switch zone {
+            case .great: return DefaultModernAsset.stressCharGreat.rawValue
+            case .normal: return DefaultModernAsset.stressCharNormal.rawValue
+            case .payAttention: return DefaultModernAsset.stressCharPayAttention.rawValue
+            case .overload: return DefaultModernAsset.stressCharOverload.rawValue
+            }
+        case .eightBit:
             return zone.spriteAssetName
         }
     }
@@ -376,7 +410,13 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .normal: return CaliforniaSurfAsset.stressFaceNormal.rawValue
             case .high: return CaliforniaSurfAsset.stressFaceHigh.rawValue
             }
-        case .light, .darkGray, .megaDark, .eightBit:
+        case .light, .darkGray, .megaDark:
+            switch bucket {
+            case .low: return DefaultModernAsset.stressFaceLow.rawValue
+            case .normal: return DefaultModernAsset.stressFaceNormal.rawValue
+            case .high: return DefaultModernAsset.stressFaceHigh.rawValue
+            }
+        case .eightBit:
             return bucket.faceAssetName
         }
     }
@@ -411,7 +451,14 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .payAttention: return CaliforniaSurfAsset.stressBgPayAttention.rawValue
             case .overload: return CaliforniaSurfAsset.stressBgOverload.rawValue
             }
-        case .light, .darkGray, .megaDark, .eightBit:
+        case .light, .darkGray, .megaDark:
+            switch zone {
+            case .great: return DefaultModernAsset.stressBgGreat.rawValue
+            case .normal: return DefaultModernAsset.stressBgNormal.rawValue
+            case .payAttention: return DefaultModernAsset.stressBgPayAttention.rawValue
+            case .overload: return DefaultModernAsset.stressBgOverload.rawValue
+            }
+        case .eightBit:
             return zone.backgroundAssetName
         }
     }
@@ -518,11 +565,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             }
         case .light:
             if isLight {
+                // Cenários modernos: piscina/lounge claros pedem véu leve; crepúsculo/tempestade, véu forte.
                 switch zone {
-                case .great: return 0.44
-                case .normal: return 0.36
-                case .payAttention: return 0.34
-                case .overload: return 0.30
+                case .great: return 0.42
+                case .normal: return 0.38
+                case .payAttention: return 0.54
+                case .overload: return 0.56
                 }
             }
             return 0.44
@@ -552,10 +600,16 @@ struct ThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    /// Raio de blur dos cenários de fundo (Stress e Activity), igual em todos os temas.
-    static let stageBackgroundBlurRadius: CGFloat = 0.4
+    /// Raio de blur dos cenários de fundo (Stress e Activity): 1.1 nos temas padrão e no 8-Bit,
+    /// 0.4 nos temas ilustrados (Pit Wall, Solarpunk, Art Déco, Califórnia Surf).
+    var stageBackgroundBlurRadius: CGFloat {
+        switch mode {
+        case .light, .darkGray, .megaDark, .eightBit: return 1.1
+        case .pitWall, .solarpunk, .artDeco, .californiaSurf: return 0.4
+        }
+    }
 
-    var stressBackgroundBlurRadius: CGFloat { Self.stageBackgroundBlurRadius }
+    var stressBackgroundBlurRadius: CGFloat { stageBackgroundBlurRadius }
 
     // MARK: - Activity Coach (Personagem & Cenário)
 
@@ -565,7 +619,8 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .solarpunk: return SolarpunkAsset.activityCoach.rawValue
         case .artDeco: return ArtDecoAsset.activityCoach.rawValue
         case .californiaSurf: return CaliforniaSurfAsset.activityCoach.rawValue
-        case .light, .darkGray, .megaDark, .eightBit: return "activity_coach_avatar"
+        case .light, .darkGray, .megaDark: return DefaultModernAsset.activityCoach.rawValue
+        case .eightBit: return "activity_coach_avatar"
         }
     }
 
@@ -575,11 +630,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .solarpunk: return SolarpunkAsset.activityBg.rawValue
         case .artDeco: return ArtDecoAsset.activityBg.rawValue
         case .californiaSurf: return CaliforniaSurfAsset.activityBg.rawValue
-        case .light, .darkGray, .megaDark, .eightBit: return "activity_gym_bg"
+        case .light, .darkGray, .megaDark: return DefaultModernAsset.activityBg.rawValue
+        case .eightBit: return "activity_gym_bg"
         }
     }
 
-    var activityBackgroundBlurRadius: CGFloat { Self.stageBackgroundBlurRadius }
+    var activityBackgroundBlurRadius: CGFloat { stageBackgroundBlurRadius }
 
     // MARK: - Ícones UI
 
@@ -671,7 +727,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
 }
 
 /// Renderiza um sprite ou ícone de tema respeitando a regra de interpolação:
-/// - `.interpolation(.none)` exclusivamente quando `usesPixelInterpolation == true` (8-Bit e legados pixelados)
+/// - `.interpolation(.none)` exclusivamente quando `usesPixelInterpolation == true` (8-Bit)
 /// - `.interpolation(.high)` + `.antialiased(true)` para temas ilustrados em alta definição (`pitWall`, etc.)
 struct ThemedSpriteImage: View {
     let name: String

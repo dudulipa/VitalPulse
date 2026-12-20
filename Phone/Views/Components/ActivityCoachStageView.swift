@@ -9,8 +9,8 @@ private extension HorizontalAlignment {
     static let coachTail = HorizontalAlignment(CoachTail.self)
 }
 
-/// Palco da aba Activity: academia desfocada e fundida ao fundo da tela, balão 8-bits com o resumo
-/// semanal da IA e o Coach em pixel art nítido em primeiro plano.
+/// Palco da aba Activity: academia desfocada e fundida ao fundo da tela, balão com o resumo semanal da IA
+/// (moderno nos temas padrão, pixelado no 8-Bit, temático nos ilustrados) e o Coach em primeiro plano.
 struct ActivityCoachStageView: View {
     let text: String
     let isPlaceholder: Bool
@@ -55,12 +55,18 @@ struct ActivityCoachStageView: View {
                     if theme.isCaliforniaSurf {
                         return 18 + CaliforniaSurfShackBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                     }
-                    return 18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                    if theme.isEightBit {
+                        return 18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                    }
+                    return 18 + ModernCoachBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
                 }
 
             coach
                 .padding(.top, 2)
-                .alignmentGuide(.coachTail) { d in d.width * coachHeadFraction }
+                .alignmentGuide(.coachTail) { d in
+                    // Coach moderno dos temas padrão fica centralizado no canvas 512×640: cabeça em ~54%.
+                    d.width * (theme.assetResolver.usesDefaultModernAssets ? 0.54 : coachHeadFraction)
+                }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, theme.isEightBit ? 14 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 18 : 30))
@@ -262,6 +268,46 @@ struct ActivityCoachStageView: View {
                             .animation(.easeInOut(duration: 0.3), value: text)
                     }
                 }
+            } else if !theme.isEightBit {
+                ModernCoachBubbleView(tailFraction: tailFraction) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .center, spacing: 6) {
+                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 14)
+
+                            Text(isGenerating ? "Analisando..." : "Coach IA • Resumo da semana")
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .foregroundStyle(theme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .opacity(isGenerating && pulse ? 0.45 : 1)
+
+                            Spacer(minLength: 4)
+
+                            Button(action: onRefresh) {
+                                Image(systemName: "arrow.clockwise")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(theme.accent)
+                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
+                                    .frame(width: 28, height: 22)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(isGenerating)
+                            .accessibilityLabel("Atualizar resumo da semana")
+                        }
+
+                        Text(text)
+                            .font(.system(.subheadline, design: .default).weight(.medium))
+                            .foregroundStyle(theme.textPrimary.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
+                            .lineSpacing(2.5)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentTransition(.opacity)
+                            .animation(.easeInOut(duration: 0.3), value: text)
+                    }
+                }
             } else {
                 PixelSpeechBubbleView(tailFraction: tailFraction) {
                     VStack(alignment: .leading, spacing: 6) {
@@ -417,5 +463,42 @@ struct ActivityCoachStageView: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Balão moderno do Coach nos temas padrão (Claro / Escuro / Mega Escuro): vidro translúcido estilo iOS 26,
+/// cantos de 20pt e ponta suave apontando para o Coach. O balão pixelado fica exclusivo do tema `8-Bit`.
+struct ModernCoachBubbleView<Content: View>: View {
+    @Environment(\.vitalTheme) private var theme
+    var tailFraction: Double = 0.30
+    @ViewBuilder var content: () -> Content
+
+    private static var cornerRadius: CGFloat { 20 }
+    private static var tailWidth: CGFloat { 20 }
+
+    static func tailTipOffset(width: CGFloat, tailFraction: Double = 0.30) -> CGFloat {
+        let center = min(max(width * CGFloat(tailFraction), cornerRadius + tailWidth), width - cornerRadius - tailWidth)
+        return center - tailWidth * 0.14
+    }
+
+    var body: some View {
+        // Mesma geometria de balão arredondado com ponta orgânica do Solarpunk, sem a moldura temática.
+        let shape = SolarpunkGreenhouseBubbleShape(cornerRadius: Self.cornerRadius, tailFraction: tailFraction, tailWidth: Self.tailWidth)
+        let isLight = theme.mode == .light
+
+        content()
+            .padding(.horizontal, 16)
+            .padding(.top, 13)
+            .padding(.bottom, 25)
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    // Véu de contraste sobre o vidro: texto legível sobre a academia em qualquer tema.
+                    shape.fill(isLight ? Color.white.opacity(0.78) : theme.surfaceElevated.opacity(0.80))
+                    shape.stroke(isLight ? Color.black.opacity(0.07) : Color.white.opacity(0.14), lineWidth: 0.75)
+                }
+                .shadow(color: .black.opacity(isLight ? 0.14 : 0.42), radius: 14, x: 0, y: 6)
+                .allowsHitTesting(false)
+            }
     }
 }

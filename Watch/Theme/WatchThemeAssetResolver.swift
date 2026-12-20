@@ -53,10 +53,11 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
         else { visualTheme = .classic }
     }
 
-    /// Prefixo do lote de sprites. Temas base e 8-Bit compartilham os mascotes pixelados do iPhone.
+    /// Prefixo do lote de sprites: `df` = bonecos/cenários modernos dos temas base; `px` = pixel art do 8-Bit.
     private var prefix: String {
         switch visualTheme {
-        case .classic, .eightBit: return "px"
+        case .classic: return "df"
+        case .eightBit: return "px"
         case .pitWall: return "pw"
         case .solarpunk: return "sp"
         case .artDeco: return "ad"
@@ -64,9 +65,9 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    /// `.interpolation(.none)` só para sprites pixelados (8-Bit e mascotes legados dos temas base).
+    /// `.interpolation(.none)` só para a pixel art do 8-Bit.
     var usesPixelInterpolation: Bool {
-        visualTheme == .classic || visualTheme == .eightBit
+        visualTheme == .eightBit
     }
 
     func stressCharacterAsset(for zone: StressZone) -> String {
@@ -74,7 +75,7 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
     }
 
     /// Cenário 360x260 de `Watch/Assets.xcassets/WatchThemeBackgrounds/` (mesmo lote do iPhone, crop central).
-    /// Temas base e 8-Bit usam os cenários padrão `stress_bg_*`, como no iPhone.
+    /// Temas base usam os cenários modernos `default_stress_bg_*`; o 8-Bit usa os `stress_bg_*` originais, como no iPhone.
     func stressBackgroundAsset(for zone: StressZone) -> String? {
         "wt_stress_bg_\(prefix)_\(Self.zoneSuffix(zone))"
     }

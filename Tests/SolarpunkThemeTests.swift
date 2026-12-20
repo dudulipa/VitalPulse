@@ -43,12 +43,12 @@ final class SolarpunkThemeTests: XCTestCase {
         let pitWall = ThemeAssetResolver(mode: .pitWall)
         let megaDark = ThemeAssetResolver(mode: .megaDark)
 
-        // Renderização suave (.interpolation(.high)) para .solarpunk e .pitWall; pixel para .eightBit/base
+        // Renderização suave (.interpolation(.high)) para .solarpunk e .pitWall; pixel só para .eightBit
         XCTAssertFalse(solarpunk.usesPixelInterpolation)
         XCTAssertTrue(solarpunk.usesThemedRasterIcons)
         XCTAssertFalse(pitWall.usesPixelInterpolation)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
-        XCTAssertTrue(megaDark.usesPixelInterpolation)
+        XCTAssertFalse(megaDark.usesPixelInterpolation)
 
         // Stress characters, faces, backgrounds e rótulos orgânicos Solarpunk
         XCTAssertEqual(solarpunk.stressCharacterAsset(for: .great), "sp_stress_char_great")
