@@ -51,7 +51,7 @@ enum AgentProviderError: Error, LocalizedError, Sendable, Equatable {
         case .missingAPIKey:
             "Nenhuma API Key configurada no Keychain. Adicione sua chave em Perfil > Assistente IA."
         case .invalidBaseURL(let url):
-            "URL base inválida: \(url)"
+            "URL base inválida (use um endereço https://): \(url)"
         case .networkUnavailable(let detail):
             "Sem conexão com a internet: \(detail)"
         case .timeout:

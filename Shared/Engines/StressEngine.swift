@@ -7,12 +7,11 @@ import Foundation
 /// - Modulação por `VFC (SDNN)` dentro de ±90 minutos, até ±10 pontos e mais fraca longe da medida.
 /// - Interpolação estrita apenas para lacunas curtas de até 15 minutos (`<= 3` blocos de 5 min);
 ///   lacunas maiores permanecem `.noData` ("Sem dados").
-/// - Agregação retrocompatível para 48 blocos de 30 minutos na aba `Stress` 24h.
+/// - Agregação em blocos de 30 minutos (48 num dia de 24 h) na aba `Stress` 24h.
 struct StressEngine: Sendable {
-    static let blocksPerDay: Int = 48
     static let blockSeconds: TimeInterval = 30 * 60
-    static let fiveMinBlocksPerDay: Int = 288
     static let fiveMinSeconds: TimeInterval = 5 * 60
+    static let fiveMinBlocksPerHalfHour: Int = 6
     static let hrvMatchWindowSeconds: TimeInterval = 90 * 60
     static let maxInterpolatedFiveMinGapBlocks: Int = 3 // 15 min
     /// Depois de musculação, karatê ou corrida a FC fica acima do repouso por 1–2 h (EPOC). Com só 30 min de
@@ -119,18 +118,13 @@ struct StressEngine: Sendable {
         calendar: Calendar = .current
     ) -> StressDayResult {
         let dayStart = calendar.startOfDay(for: rawMetrics.date)
-        let isToday = calendar.isDate(dayStart, inSameDayAs: now)
-
-        let total30mBlocks: Int
-        let total5mBlocks: Int
-        if isToday {
-            let elapsedSeconds = max(0.0, now.timeIntervalSince(dayStart))
-            total30mBlocks = min(blocksPerDay, Int(elapsedSeconds / blockSeconds) + 1)
-            total5mBlocks = min(fiveMinBlocksPerDay, Int(elapsedSeconds / fiveMinSeconds) + 1)
-        } else {
-            total30mBlocks = blocksPerDay
-            total5mBlocks = fiveMinBlocksPerDay
-        }
+        // Duração real do dia: 23 ou 25 h na virada do horário de verão.
+        let daySeconds = calendar.addingDays(1, to: dayStart).timeIntervalSince(dayStart)
+        let elapsedSeconds = calendar.isDate(dayStart, inSameDayAs: now)
+            ? max(0.0, now.timeIntervalSince(dayStart))
+            : daySeconds
+        let total30mBlocks = min(Int(daySeconds / blockSeconds), Int(elapsedSeconds / blockSeconds) + 1)
+        let total5mBlocks = min(Int(daySeconds / fiveMinSeconds), Int(elapsedSeconds / fiveMinSeconds) + 1)
 
         let rec = baselines.recoveryBaselines
         let rhrBase = rec.rhr60Mean
@@ -247,7 +241,7 @@ struct StressEngine: Sendable {
             // Modulação por VFC (SDNN) dentro de ±90 minutos
             let nearestHRV = rawMetrics.hrvSamples
                 .map { sample in (sample, abs(sample.date.timeIntervalSince(blockCenter))) }
-                .filter { $0.1 <= hrvMatchWindowSeconds && $0.0.value.isFinite && $0.0.value > 0 }
+                .filter { $0.1 <= hrvMatchWindowSeconds && $0.0.isPlausibleHRV }
                 .min(by: { $0.1 < $1.1 })
 
             let hrvDelta: Double?
@@ -356,24 +350,21 @@ struct StressEngine: Sendable {
             ? nil
             : (nightStressValues.reduce(0.0, +) / Double(nightStressValues.count))
 
-        // 4. Agregação compatível para os 48 blocos de 30 minutos exibidos na aba Stress 24h
+        // 4. Agregação nos blocos de 30 minutos exibidos na aba Stress 24h
         var blocks30m: [StressBlock] = []
         blocks30m.reserveCapacity(total30mBlocks)
+        let subBlocksByHalfHour = Dictionary(grouping: fiveMinStress, by: { $0.id / fiveMinBlocksPerHalfHour })
 
         for idx30 in 0..<total30mBlocks {
             let bStart = dayStart.addingTimeInterval(Double(idx30) * blockSeconds)
             let bEnd = bStart.addingTimeInterval(blockSeconds)
+            let subBlocks = subBlocksByHalfHour[idx30] ?? []
+            let measuredSubs = subBlocks.filter { $0.state == .measured && $0.value != nil }
 
-            let sliceStart = idx30 * 6
-            let sliceEnd = min((idx30 + 1) * 6, fiveMinStress.count)
-            let subBlocks: [FiveMinuteStressBlock] = sliceStart < sliceEnd
-                ? Array(fiveMinStress[sliceStart..<sliceEnd])
-                : []
-
-            let hasWorkout = subBlocks.contains(where: { $0.state == .workout })
-                || rawMetrics.workouts.contains(where: { $0.startDate < bEnd && $0.endDate > bStart })
-
-            if hasWorkout {
+            // O treino toma a meia hora quando ocupa pelo menos metade dela ou não sobra leitura fora dele. Antes,
+            // uma caminhada de 10 min na virada da meia hora apagava uma hora inteira de Stress já medido.
+            let workoutSubCount = subBlocks.filter { $0.state == .workout }.count
+            if workoutSubCount > 0, workoutSubCount * 2 >= fiveMinBlocksPerHalfHour || measuredSubs.isEmpty {
                 blocks30m.append(
                     StressBlock(
                         id: idx30,
@@ -388,7 +379,6 @@ struct StressEngine: Sendable {
                 continue
             }
 
-            let measuredSubs = subBlocks.filter { $0.state == .measured && $0.value != nil }
             if !measuredSubs.isEmpty {
                 let vals = measuredSubs.compactMap(\.value)
                 let avgVal = vals.reduce(0.0, +) / Double(vals.count)
@@ -565,7 +555,7 @@ struct StressEngine: Sendable {
 
         var hrSumByBlock: [Int: Double] = [:]
         var hrCountByBlock: [Int: Int] = [:]
-        for sample in rawMetrics.heartRateSamples where sample.value.isFinite && sample.value > 0 {
+        for sample in rawMetrics.heartRateSamples where sample.isPlausibleHeartRate {
             let idx = Int(floor(sample.date.timeIntervalSince(dayStart) / fiveMinSeconds))
             guard idx >= 0 && idx < total5mBlocks else { continue }
             hrSumByBlock[idx, default: 0.0] += sample.value

@@ -16,7 +16,6 @@ struct CompactStressPoint: Sendable, Codable, Equatable, Identifiable {
     let isWorkout: Bool
 
     var id: Int { index }
-    var startMinuteOfDay: Int { index * 30 }
 
     init(index: Int, value: Int?, isWorkout: Bool) {
         self.index = min(max(index, 0), WatchSyncSnapshot.maxStressBlocks - 1)
@@ -90,9 +89,10 @@ struct WatchRadarCell: Sendable, Codable, Equatable, Identifiable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         self.init(
-            id: try c.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString,
-            title: try c.decodeIfPresent(String.self, forKey: .title) ?? "",
+            id: try c.decodeIfPresent(String.self, forKey: .id) ?? title,
+            title: title,
             valueText: try c.decodeIfPresent(String.self, forKey: .valueText) ?? "--",
             isDeviating: try c.decodeIfPresent(Bool.self, forKey: .isDeviating) ?? false,
             hasData: try c.decodeIfPresent(Bool.self, forKey: .hasData) ?? false
@@ -242,6 +242,33 @@ struct WatchMetricHistory: Sendable, Codable, Equatable, Identifiable {
     }
 }
 
+/// Visual do relógio conforme o tema do iPhone. Claro, Escuro e Mega Escuro são o mesmo OLED (`classic`).
+enum WatchVisualTheme: String, CaseIterable, Sendable {
+    case classic
+    case eightBit
+    case pitWall
+    case solarpunk
+    case artDeco
+    case californiaSurf
+
+    init(themeAccentModeRaw: String?) {
+        switch themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "eightbit", "8-bit", "8bit":
+            self = .eightBit
+        case "pitwall", "pit_wall", "pit-wall", "pitwallf1", "f1":
+            self = .pitWall
+        case "solarpunk", "solar_punk", "solar-punk", "terrario", "biolab", "bio-lab":
+            self = .solarpunk
+        case "artdeco", "art_deco", "art-deco", "art deco", "art déco", "artdeco1920", "deco", "1920":
+            self = .artDeco
+        case "californiasurf", "california_surf", "california-surf", "california surf", "surf":
+            self = .californiaSurf
+        default:
+            self = .classic
+        }
+    }
+}
+
 struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     static let currentSchemaVersion = 1
     /// Orçamento rígido do `updateApplicationContext` (muito abaixo do teto ~65,5 KB do watchOS).
@@ -249,6 +276,8 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
     static let maxStressBlocks = 48
     static let maxBatteryPoints = 48
     static let maxContributors = 3
+    static let maxTagIDs = 32
+    static let maxTagIDLength = 64
     static let minBattery = 5
     static let maxBattery = 100
     static let rmssdLabel = "VFC (RMSSD)"
@@ -399,7 +428,7 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         self.highestStress = highestStress.map { min(max($0, 0), 100) }
         self.epocActive = epocActive
         self.compactStressBlocks = Array(compactStressBlocks.prefix(Self.maxStressBlocks))
-        self.selectedTagIDs = selectedTagIDs
+        self.selectedTagIDs = Self.limitedTagIDs(selectedTagIDs)
         self.hooperCheckIn = (hooperCheckIn?.isEmpty ?? true) ? nil : hooperCheckIn
         self.journalUpdatedAt = journalUpdatedAt
         self.metricHistories = metricHistories.map { Array($0.prefix(7)) }
@@ -494,15 +523,16 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         try makeDecoder().decode(WatchSyncSnapshot.self, from: data)
     }
 
-    var fitsPayloadBudget: Bool {
-        guard let data = try? encodedJSON() else { return false }
-        return data.count < Self.maxPayloadBytes
-    }
-
     // MARK: Convenções de produto
 
     static func clampBattery(_ value: Int) -> Int {
         min(max(value, minBattery), maxBattery)
+    }
+
+    /// As tags são o único campo que pode vir de fora (backup importado): sem limite, estourariam os 32 KB.
+    static func limitedTagIDs(_ ids: [String]) -> [String] {
+        var seen = Set<String>()
+        return Array(ids.filter { $0.count <= maxTagIDLength && seen.insert($0).inserted }.prefix(maxTagIDs))
     }
 
     /// Rótulo estrito de VFC: sempre `"VFC (RMSSD)"` ou `"VFC (SDNN)"`.
@@ -530,45 +560,12 @@ struct WatchSyncSnapshot: Sendable, Codable, Equatable {
         return (value * factor).rounded() / factor
     }
 
-    var isEightBitTheme: Bool {
-        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return raw == "eightbit" || raw == "8-bit" || raw == "8bit"
-    }
-
-    var isPitWallTheme: Bool {
-        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return raw == "pitwall" || raw == "pit_wall" || raw == "pit-wall" || raw == "pitwallf1" || raw == "f1"
-    }
-
-    var isSolarpunkTheme: Bool {
-        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return raw == "solarpunk" || raw == "solar_punk" || raw == "solar-punk" || raw == "terrario" || raw == "biolab" || raw == "bio-lab"
-    }
-
-    var isArtDecoTheme: Bool {
-        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return raw == "artdeco" || raw == "art_deco" || raw == "art-deco" || raw == "art deco" || raw == "art déco" || raw == "artdeco1920" || raw == "deco" || raw == "1920"
-    }
-
-    var isCaliforniaSurfTheme: Bool {
-        guard let raw = themeAccentModeRaw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else {
-            return false
-        }
-        return raw == "californiasurf" || raw == "california_surf" || raw == "california-surf" || raw == "california surf" || raw == "surf"
-    }
+    var visualTheme: WatchVisualTheme { WatchVisualTheme(themeAccentModeRaw: themeAccentModeRaw) }
 
     /// Atualiza apenas o estado resumido do check-in (Tags + Hooper) sem recalcular métricas.
     func applyingJournal(_ entry: DailyJournalEntry?) -> WatchSyncSnapshot {
         var copy = self
-        copy.selectedTagIDs = entry?.selectedTagIDs ?? []
+        copy.selectedTagIDs = Self.limitedTagIDs(entry?.selectedTagIDs ?? [])
         copy.hooperCheckIn = (entry?.hooperCheckIn?.isEmpty ?? true) ? nil : entry?.hooperCheckIn
         copy.journalUpdatedAt = entry?.updatedAt
         return copy
@@ -952,18 +949,16 @@ extension WatchSyncSnapshot {
             guard let level = pastByKey[key]?.bodyBatteryLeft ?? pastByKey[key]?.batteryEndOfDay else { return nil }
             return Double(level)
         }
+        let batteryBand = BatteryLevelBand(level: summary.bodyBattery.left)
         let batteryTone: String = {
             guard hasBiometricData else { return WatchMetricHistory.toneNeutral }
-            if summary.bodyBattery.left >= 70 { return WatchMetricHistory.toneOptimal }
-            if summary.bodyBattery.left >= 40 { return WatchMetricHistory.toneNormal }
-            return WatchMetricHistory.toneWarning
+            switch batteryBand {
+            case .high: return WatchMetricHistory.toneOptimal
+            case .medium: return WatchMetricHistory.toneNormal
+            case .low: return WatchMetricHistory.toneWarning
+            }
         }()
-        let batteryStatus: String = {
-            guard hasBiometricData else { return "Sem leitura" }
-            if summary.bodyBattery.left >= 70 { return "Pronto" }
-            if summary.bodyBattery.left >= 40 { return "Moderada" }
-            return "Recuperar"
-        }()
+        let batteryStatus = hasBiometricData ? batteryBand.label : "Sem leitura"
         let batteryHistory = WatchMetricHistory(
             metricID: WatchMetricHistory.batteryID,
             title: "Bateria",
@@ -1208,26 +1203,31 @@ struct WatchCheckInPayload: Sendable, Codable, Equatable {
     static let currentSchemaVersion = 1
 
     var schemaVersion: Int = WatchCheckInPayload.currentSchemaVersion
+    /// O mesmo check-in reenviado mantém o id: o relógio não o põe na fila duas vezes e o iPhone reconhece a repetição.
+    var id: UUID
     var dayKey: String
     var selectedTagIDs: [String]
     var hooperCheckIn: HooperCheckIn?
     /// Instante da ação no relógio (regra de conflito: aplica só se `>= updatedAt` do iPhone).
     var clientTimestamp: Date
 
-    init(dayKey: String, selectedTagIDs: [String], hooperCheckIn: HooperCheckIn?, clientTimestamp: Date) {
+    init(id: UUID = UUID(), dayKey: String, selectedTagIDs: [String], hooperCheckIn: HooperCheckIn?, clientTimestamp: Date) {
         self.schemaVersion = Self.currentSchemaVersion
+        self.id = id
         self.dayKey = dayKey
-        var seen = Set<String>()
-        self.selectedTagIDs = selectedTagIDs.filter { seen.insert($0).inserted }
+        self.selectedTagIDs = WatchSyncSnapshot.limitedTagIDs(selectedTagIDs)
         self.hooperCheckIn = (hooperCheckIn?.isEmpty ?? true) ? nil : hooperCheckIn
-        self.clientTimestamp = clientTimestamp
+        // O JSON guarda segundos desde 1970 e arredonda o último bit da data. Já arredondada aqui, a data que volta
+        // no snapshot do iPhone é igual à do relógio, e a comparação que confirma a entrega não falha por um triz.
+        self.clientTimestamp = Date(timeIntervalSince1970: clientTimestamp.timeIntervalSince1970)
     }
 
-    enum CodingKeys: String, CodingKey { case schemaVersion, dayKey, selectedTagIDs, hooperCheckIn, clientTimestamp }
+    enum CodingKeys: String, CodingKey { case schemaVersion, id, dayKey, selectedTagIDs, hooperCheckIn, clientTimestamp }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
+            id: try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID(),
             dayKey: try c.decodeIfPresent(String.self, forKey: .dayKey) ?? "",
             selectedTagIDs: try c.decodeIfPresent([String].self, forKey: .selectedTagIDs) ?? [],
             hooperCheckIn: try c.decodeIfPresent(HooperCheckIn.self, forKey: .hooperCheckIn),
@@ -1444,13 +1444,13 @@ extension WatchSyncSnapshot {
                 metricID: WatchMetricHistory.restingHRID,
                 title: "FC Repouso",
                 unit: "bpm",
-                currentDisplayValue: "49.0 bpm",
+                currentDisplayValue: "54.0 bpm",
                 statusText: "Na faixa",
-                statusToneRaw: WatchMetricHistory.toneOptimal,
-                recentPoints: [52, 51, 50, 53, 51, 49, 50, 51, 49, 50, 51, 50, 49.5, 49.0],
-                baselineMin: 47.0,
-                baselineMax: 53.0,
-                rangeDisplayText: "47–53 bpm",
+                statusToneRaw: WatchMetricHistory.toneNormal,
+                recentPoints: [57, 56, 55, 58, 56, 54, 55, 56, 54, 55, 56, 55, 54.5, 54.0],
+                baselineMin: 52.0,
+                baselineMax: 58.0,
+                rangeDisplayText: "52–58 bpm",
                 trends: [
                     WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "-1.2 bpm", directionRaw: "down", isPositive: true),
                     WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-1.0 bpm", directionRaw: "down", isPositive: true),
@@ -1521,7 +1521,7 @@ extension WatchSyncSnapshot {
                 title: "Stress",
                 unit: "pts",
                 currentDisplayValue: "24",
-                statusText: "Repouso",
+                statusText: "Baixo",
                 statusToneRaw: WatchMetricHistory.toneOptimal,
                 recentPoints: [34, 31, 28, 42, 37, 26, 30, 35, 29, 32, 38, 33, 29, 31],
                 baselineMin: 10,
@@ -1579,6 +1579,8 @@ enum WatchSyncTransport {
     static let statusApplied = "applied"
     static let statusIgnoredOlder = "ignoredOlder"
     static let statusInvalid = "invalid"
+    /// O diário do iPhone não abre agora: o Watch mantém o check-in na fila.
+    static let statusUnavailable = "journalUnavailable"
 
     /// Dicionário plist-compatível (mesmo formato em `sendMessage` e `transferUserInfo`).
     static func checkInMessage(_ payload: WatchCheckInPayload) -> [String: Any]? {

@@ -13,37 +13,27 @@ struct MainShellView: View {
 
     var body: some View {
         rootTabView
-            .environment(\.vitalTheme, appState.themePalette)
-            .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+            .vitalAppearance(appState.selectedTheme)
             .sheet(isPresented: $appState.isActivityStatusSheetPresented) {
                 ActivityStatusSheetView(appState: appState)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                    .vitalAppearance(appState.selectedTheme)
             }
             .sheet(isPresented: $appState.isBodyBatteryDetailPresented) {
                 BodyBatteryDetailView(appState: appState)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                    .vitalAppearance(appState.selectedTheme)
             }
             .sheet(isPresented: $appState.isProfileSheetPresented) {
                 ProfileSheetView(appState: appState, assistant: assistant)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                    .vitalAppearance(appState.selectedTheme)
             }
-            .sheet(isPresented: $appState.isReadinessSheetPresented) {
-                ReadinessSheetView(appState: appState)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
-            }
+
             .sheet(isPresented: $appState.isAssistantSheetPresented) {
                 AssistantChatView(appState: appState, assistant: assistant)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                    .vitalAppearance(appState.selectedTheme)
             }
             .sheet(item: $appState.activeHistoryRequest) { request in
                 MetricHistoryModalView(appState: appState, request: request)
-                    .environment(\.vitalTheme, appState.themePalette)
-                    .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                    .vitalAppearance(appState.selectedTheme)
             }
             .onChange(of: appState.reloadKey) { _, _ in
                 appState.triggerDayLoad()

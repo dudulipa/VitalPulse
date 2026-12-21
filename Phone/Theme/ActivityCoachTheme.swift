@@ -106,19 +106,6 @@ extension ThemePalette {
         }
     }
 
-    var activityHeroCardSurface: Color {
-        switch mode {
-        case .light: return coachHex(0xFFFFFF, alpha: 0.86)
-        case .darkGray: return coachHex(0xFFFFFF, alpha: 0.06)
-        case .megaDark: return coachHex(0xFFFFFF, alpha: 0.05)
-        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf: return surface
-        }
-    }
-
-    var activityHeroCardStroke: Color {
-        mode == .light ? coachHex(0x0F172A, alpha: 0.06) : coachHex(0xFFFFFF, alpha: 0.08)
-    }
-
     var activityTertiaryText: Color {
         textSecondary.opacity(0.78)
     }

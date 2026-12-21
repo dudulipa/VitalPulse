@@ -27,38 +27,27 @@ struct ActivityCoachStageView: View {
     static let coachAssetName = "activity_coach_avatar"
     static let gymAssetName = "activity_gym_bg"
 
-    private let coachHeight: CGFloat = 215
     private let tailFraction: Double = 0.30
+    private let bubbleInset: CGFloat = 18
     /// Centro da cabeça do Coach em fração da largura do sprite.
     private let coachHeadFraction: CGFloat = 0.45
 
-    private var effectiveCoachHeight: CGFloat {
+    private var coachHeight: CGFloat {
         if theme.isEightBit { return 192 }
-        if theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf { return 212 }
-        return coachHeight
+        return theme.mode.isIllustrated ? 212 : 215
+    }
+
+    private var stagePadding: (top: CGFloat, bottom: CGFloat) {
+        if theme.isEightBit { return (14, 10) }
+        return theme.mode.isIllustrated ? (18, 18) : (30, 34)
     }
 
     var body: some View {
         VStack(alignment: .coachTail, spacing: 0) {
             bubble
-                .padding(.horizontal, 18)
+                .padding(.horizontal, bubbleInset)
                 .alignmentGuide(.coachTail) { d in
-                    if theme.isPitWall {
-                        return 18 + PitWallTeamRadioBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
-                    }
-                    if theme.isSolarpunk {
-                        return 18 + SolarpunkGreenhouseBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
-                    }
-                    if theme.isArtDeco {
-                        return 18 + ArtDecoAthleticClubBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
-                    }
-                    if theme.isCaliforniaSurf {
-                        return 18 + CaliforniaSurfShackBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
-                    }
-                    if theme.isEightBit {
-                        return 18 + PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
-                    }
-                    return 18 + ModernCoachBubbleView<EmptyView>.tailTipOffset(width: d.width - 36, tailFraction: tailFraction)
+                    bubbleInset + tailTipOffset(width: d.width - 2 * bubbleInset)
                 }
 
             coach
@@ -69,8 +58,8 @@ struct ActivityCoachStageView: View {
                 }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, theme.isEightBit ? 14 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 18 : 30))
-        .padding(.bottom, theme.isEightBit ? 10 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 18 : 34))
+        .padding(.top, stagePadding.top)
+        .padding(.bottom, stagePadding.bottom)
         .background { backdrop }
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 6)
@@ -86,271 +75,175 @@ struct ActivityCoachStageView: View {
 
     // MARK: - Balão
 
-    private var bubble: some View {
-        Group {
-            if theme.isPitWall {
-                PitWallTeamRadioBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 15)
+    private struct BubbleStyle {
+        let title: String
+        let busyTitle: String
+        var titleFont: Font = .system(size: 10, weight: .bold, design: .rounded)
+        var titleTracking: CGFloat = 0
+        let titleColor: Color
+        let refreshColor: Color
+        /// Filete sob o título, nos balões emoldurados.
+        var rule: Color? = nil
+        var textFont: Font = .system(.subheadline, design: .rounded).weight(.medium)
+        let textColor: Color
+    }
 
-                            Text(isGenerating ? "TEAM RADIO // ANALISANDO..." : "TEAM RADIO // RACE ENGINEER")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                .tracking(1.0)
-                                .foregroundStyle(theme.accent)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(theme.accent)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 26, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Rectangle()
-                            .fill(theme.accent.opacity(0.35))
-                            .frame(height: 0.75)
-
-                        Text(text)
-                            .font(Theme.Typography.subheadline)
-                            .foregroundStyle(theme.textPrimary.opacity(isPlaceholder && pulse ? 0.45 : 0.94))
-                            .lineSpacing(2.5)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            } else if theme.isSolarpunk {
-                SolarpunkGreenhouseBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 16)
-
-                            Text(isGenerating ? "BIO-COACH • ANALISANDO..." : "BIO-COACH • RESUMO DA SEMANA")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .tracking(0.85)
-                                .foregroundStyle(SolarpunkPaletteTokens.antiqueBrassInk)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(SolarpunkPaletteTokens.antiqueBrassInk)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 26, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Rectangle()
-                            .fill(SolarpunkPaletteTokens.brass.opacity(0.40))
-                            .frame(height: 0.75)
-
-                        Text(text)
-                            .font(.system(.subheadline, design: .rounded).weight(.medium))
-                            .foregroundStyle(SolarpunkPaletteTokens.botanicalInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
-                            .lineSpacing(2.2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            } else if theme.isArtDeco {
-                ArtDecoAthleticClubBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 16)
-
-                            Text(isGenerating ? "CLUBE ATLÉTICO • ANALISANDO..." : "CLUBE ATLÉTICO • RESUMO SEMANAL")
-                                .font(.system(size: 9.8, weight: .bold, design: .serif))
-                                .tracking(1.2)
-                                .foregroundStyle(ArtDecoPaletteTokens.antiqueGoldInk)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
-                                .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(ArtDecoPaletteTokens.antiqueGoldInk)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 26, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Rectangle()
-                            .fill(ArtDecoPaletteTokens.champagneGold.opacity(0.55))
-                            .frame(height: 0.85)
-
-                        Text(text)
-                            .font(.system(.subheadline, design: .default).weight(.medium))
-                            .foregroundStyle(ArtDecoPaletteTokens.obsidianInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
-                            .lineSpacing(2.2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            } else if theme.isCaliforniaSurf {
-                CaliforniaSurfShackBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 16)
-
-                            Text(isGenerating ? "SURF COACH • LENDO O MAR..." : "SURF COACH • RESUMO SEMANAL")
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .tracking(0.9)
-                                .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
-                                .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 11.5, weight: .bold))
-                                    .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 26, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Rectangle()
-                            .fill(CaliforniaSurfPaletteTokens.woodInk.opacity(0.25))
-                            .frame(height: 0.85)
-
-                        Text(text)
-                            .font(.system(.subheadline, design: .rounded).weight(.medium))
-                            .foregroundStyle(CaliforniaSurfPaletteTokens.woodInk.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
-                            .lineSpacing(2.2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            } else if !theme.isEightBit {
-                ModernCoachBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 14)
-
-                            Text(isGenerating ? "Analisando..." : "Coach IA • Resumo da semana")
-                                .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(theme.accent)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 28, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Text(text)
-                            .font(.system(.subheadline, design: .default).weight(.medium))
-                            .foregroundStyle(theme.textPrimary.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
-                            .lineSpacing(2.5)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            } else {
-                PixelSpeechBubbleView(tailFraction: tailFraction) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center, spacing: 6) {
-                            PixelLabel(
-                                text: isGenerating ? "Analisando..." : "Coach IA • Resumo da semana",
-                                size: 9,
-                                color: theme.coachBubbleSecondaryText,
-                                tracking: 0.8,
-                                alignment: .leading,
-                                relativeTo: .caption2
-                            )
-                            .opacity(isGenerating && pulse ? 0.45 : 1)
-
-                            Spacer(minLength: 4)
-
-                            Button(action: onRefresh) {
-                                Image(systemName: "arrow.clockwise")
-                                    .font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(theme.coachBubbleNavy)
-                                    .rotationEffect(.degrees(isGenerating && pulse && !reduceMotion ? 180 : 0))
-                                    .frame(width: 28, height: 22)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isGenerating)
-                            .accessibilityLabel("Atualizar resumo da semana")
-                        }
-
-                        Text(text)
-                            .font(.system(.subheadline, design: .rounded).weight(.medium))
-                            .foregroundStyle(theme.coachBubbleText.opacity(isPlaceholder && pulse ? 0.45 : 1))
-                            .lineSpacing(2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentTransition(.opacity)
-                            .animation(.easeInOut(duration: 0.3), value: text)
-                    }
-                }
-            }
+    private var bubbleStyle: BubbleStyle {
+        switch theme.mode {
+        case .light, .darkGray, .megaDark:
+            return BubbleStyle(
+                title: "Coach IA • Resumo da semana",
+                busyTitle: "Analisando...",
+                titleFont: .system(size: 12, weight: .semibold, design: .rounded),
+                titleColor: theme.textSecondary,
+                refreshColor: theme.accent,
+                textFont: .system(.subheadline, design: .default).weight(.medium),
+                textColor: theme.textPrimary
+            )
+        case .eightBit:
+            return BubbleStyle(
+                title: "Coach IA • Resumo da semana",
+                busyTitle: "Analisando...",
+                titleFont: PixelFont.font(size: 9, bold: false, relativeTo: .caption2),
+                titleTracking: 0.8,
+                titleColor: theme.coachBubbleSecondaryText,
+                refreshColor: theme.coachBubbleNavy,
+                textColor: theme.coachBubbleText
+            )
+        case .pitWall:
+            return BubbleStyle(
+                title: "TEAM RADIO // RACE ENGINEER",
+                busyTitle: "TEAM RADIO // ANALISANDO...",
+                titleFont: .system(size: 10, weight: .bold, design: .monospaced),
+                titleTracking: 1.0,
+                titleColor: theme.accent,
+                refreshColor: theme.accent,
+                rule: theme.accent.opacity(0.35),
+                textFont: Theme.Typography.subheadline,
+                textColor: theme.textPrimary
+            )
+        case .solarpunk:
+            return BubbleStyle(
+                title: "BIO-COACH • RESUMO DA SEMANA",
+                busyTitle: "BIO-COACH • ANALISANDO...",
+                titleTracking: 0.85,
+                titleColor: SolarpunkPaletteTokens.antiqueBrassInk,
+                refreshColor: SolarpunkPaletteTokens.antiqueBrassInk,
+                rule: SolarpunkPaletteTokens.brass.opacity(0.40),
+                textColor: SolarpunkPaletteTokens.botanicalInk
+            )
+        case .artDeco:
+            return BubbleStyle(
+                title: "CLUBE ATLÉTICO • RESUMO SEMANAL",
+                busyTitle: "CLUBE ATLÉTICO • ANALISANDO...",
+                titleFont: .system(size: 9.8, weight: .bold, design: .serif),
+                titleTracking: 1.2,
+                titleColor: ArtDecoPaletteTokens.antiqueGoldInk,
+                refreshColor: ArtDecoPaletteTokens.antiqueGoldInk,
+                rule: ArtDecoPaletteTokens.champagneGold.opacity(0.55),
+                textFont: .system(.subheadline, design: .default).weight(.medium),
+                textColor: ArtDecoPaletteTokens.obsidianInk
+            )
+        case .californiaSurf:
+            return BubbleStyle(
+                title: "SURF COACH • RESUMO SEMANAL",
+                busyTitle: "SURF COACH • LENDO O MAR...",
+                titleTracking: 0.9,
+                titleColor: CaliforniaSurfPaletteTokens.woodInk,
+                refreshColor: CaliforniaSurfPaletteTokens.woodInk,
+                rule: CaliforniaSurfPaletteTokens.woodInk.opacity(0.25),
+                textColor: CaliforniaSurfPaletteTokens.woodInk
+            )
         }
+    }
+
+    private func tailTipOffset(width: CGFloat) -> CGFloat {
+        switch theme.mode {
+        case .light, .darkGray, .megaDark:
+            return ModernCoachBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        case .eightBit:
+            return PixelSpeechBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        case .pitWall:
+            return PitWallTeamRadioBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        case .solarpunk:
+            return SolarpunkGreenhouseBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        case .artDeco:
+            return ArtDecoAthleticClubBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        case .californiaSurf:
+            return CaliforniaSurfShackBubbleView<EmptyView>.tailTipOffset(width: width, tailFraction: tailFraction)
+        }
+    }
+
+    @ViewBuilder
+    private var framedBubble: some View {
+        switch theme.mode {
+        case .light, .darkGray, .megaDark:
+            ModernCoachBubbleView(tailFraction: tailFraction) { bubbleContent }
+        case .eightBit:
+            PixelSpeechBubbleView(tailFraction: tailFraction) { bubbleContent }
+        case .pitWall:
+            PitWallTeamRadioBubbleView(tailFraction: tailFraction) { bubbleContent }
+        case .solarpunk:
+            SolarpunkGreenhouseBubbleView(tailFraction: tailFraction) { bubbleContent }
+        case .artDeco:
+            ArtDecoAthleticClubBubbleView(tailFraction: tailFraction) { bubbleContent }
+        case .californiaSurf:
+            CaliforniaSurfShackBubbleView(tailFraction: tailFraction) { bubbleContent }
+        }
+    }
+
+    private var bubbleContent: some View {
+        let style = bubbleStyle
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
+                if !theme.isEightBit {
+                    ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 15)
+                }
+
+                Text(isGenerating ? style.busyTitle : style.title)
+                    .font(style.titleFont)
+                    .tracking(style.titleTracking)
+                    .foregroundStyle(style.titleColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                    .opacity(isGenerating && pulse ? 0.45 : 1)
+
+                Spacer(minLength: 4)
+
+                Button(action: onRefresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(style.refreshColor)
+                        .rotationEffect(.degrees(isGenerating && pulse ? 180 : 0))
+                        .frame(width: 28, height: 22)
+                        // A área de toque chega a 44 pt sem aumentar a altura do balão.
+                        .contentShape(Rectangle().inset(by: -11))
+                }
+                .buttonStyle(.plain)
+                .disabled(isGenerating)
+            }
+
+            if let rule = style.rule {
+                Rectangle()
+                    .fill(rule)
+                    .frame(height: 0.75)
+            }
+
+            Text(text)
+                .font(style.textFont)
+                .foregroundStyle(style.textColor.opacity(isPlaceholder && pulse ? 0.45 : 0.96))
+                .lineSpacing(2.2)
+                .multilineTextAlignment(.leading)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 5)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.3), value: text)
+        }
+    }
+
+    private var bubble: some View {
+        framedBubble
         .contentShape(Rectangle())
         .onTapGesture(perform: onOpenChat)
         .onChange(of: isGenerating || isPlaceholder, initial: true) { _, active in
@@ -367,20 +260,22 @@ struct ActivityCoachStageView: View {
         .accessibilityHint("Toque para continuar a conversa com a IA")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onOpenChat)
-        .accessibilityAction(named: "Atualizar resumo", onRefresh)
+        .accessibilityAction(named: "Atualizar resumo") {
+            if !isGenerating { onRefresh() }
+        }
     }
 
     // MARK: - Coach
 
     private var coach: some View {
-        let h = effectiveCoachHeight
+        let h = coachHeight
         let resolver = theme.assetResolver
         return ThemedSpriteImage(
             name: resolver.activityCoachAsset,
             usesPixelInterpolation: resolver.usesPixelInterpolation
         )
         .frame(height: h)
-        .shadow(color: theme.coachRimGlow, radius: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 7 : 5, x: 0, y: 0)
+        .shadow(color: theme.coachRimGlow, radius: theme.mode.isIllustrated ? 7 : 5, x: 0, y: 0)
         .background(alignment: .center) {
             // Rim glow suave atrás da silhueta (ciano elétrico no Pit Wall F1).
             Ellipse()
@@ -419,7 +314,7 @@ struct ActivityCoachStageView: View {
                     .scaledToFill()
                     .frame(width: size.width + 40, height: size.height + 40)
                     .blur(radius: resolver.activityBackgroundBlurRadius, opaque: true)
-                    .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.88 : 0.8)
+                    .saturation(theme.mode.isIllustrated ? 0.88 : 0.8)
                     .frame(width: size.width, height: size.height)
                     .clipped()
 

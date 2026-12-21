@@ -64,7 +64,7 @@ struct RawMetricsAuditView: View {
 
     private var headerSubtitle: String {
         if let fetchedAt = appState.rawMetrics?.fetchedAt {
-            let timeText = Self.formatTime(fetchedAt)
+            let timeText = DateFormat.time.string(from: fetchedAt)
             return "Conferência Bruta (Fase A2) • \(appState.formattedSelectedDate) • \(timeText)"
         }
         return "Conferência Bruta (Fase A2) • \(appState.formattedSelectedDate)"
@@ -85,7 +85,7 @@ struct RawMetricsAuditView: View {
                     ? theme.mockBadgeBackground
                     : theme.liveBadgeBackground
             )
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     private var quickActionsRow: some View {
@@ -158,21 +158,21 @@ struct RawMetricsAuditView: View {
             LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.sm) {
                 compactMetricTile(
                     title: "Passos",
-                    value: metrics.steps.map { Self.formatInt($0) } ?? "--",
+                    value: metrics.steps.map { DecimalFormat.string($0) } ?? "--",
                     unit: "passos",
                     icon: "figure.walk",
                     accent: theme.accent
                 )
                 compactMetricTile(
                     title: "Ativas",
-                    value: metrics.activeEnergyKcal.map { Self.formatInt(Int($0.rounded())) } ?? "--",
+                    value: metrics.activeEnergyKcal.map { DecimalFormat.string(Int($0.rounded())) } ?? "--",
                     unit: "kcal",
                     icon: "flame.fill",
                     accent: theme.batteryLow
                 )
                 compactMetricTile(
                     title: "Repouso",
-                    value: metrics.basalEnergyKcal.map { Self.formatInt(Int($0.rounded())) } ?? "--",
+                    value: metrics.basalEnergyKcal.map { DecimalFormat.string(Int($0.rounded())) } ?? "--",
                     unit: "kcal",
                     icon: "bolt.fill",
                     accent: theme.batteryMedium
@@ -190,7 +190,7 @@ struct RawMetricsAuditView: View {
             LazyVGrid(columns: twoColumns, spacing: Theme.Spacing.sm) {
                 compactMetricTile(
                     title: "FC em Repouso",
-                    value: metrics.restingHeartRateBpm.map { Self.formatDecimal($0, digits: 0) } ?? "--",
+                    value: metrics.restingHeartRateBpm.map { DecimalFormat.string($0, digits: 0) } ?? "--",
                     unit: "bpm",
                     icon: "heart.fill",
                     accent: theme.batteryLow
@@ -198,7 +198,7 @@ struct RawMetricsAuditView: View {
 
                 compactMetricTile(
                     title: "Recuperação 1 min",
-                    value: metrics.heartRateRecoveryBpm.map { Self.formatDecimal($0, digits: 0) } ?? "--",
+                    value: metrics.heartRateRecoveryBpm.map { DecimalFormat.string($0, digits: 0) } ?? "--",
                     unit: "bpm",
                     icon: "arrow.down.heart.fill",
                     accent: theme.batteryHigh
@@ -220,15 +220,15 @@ struct RawMetricsAuditView: View {
                 LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
                     miniStatPill(
                         label: "Mín",
-                        value: metrics.heartRateSummary.minBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--"
+                        value: metrics.heartRateSummary.minBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--"
                     )
                     miniStatPill(
                         label: "Média",
-                        value: metrics.heartRateSummary.avgBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--"
+                        value: metrics.heartRateSummary.avgBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--"
                     )
                     miniStatPill(
                         label: "Máx",
-                        value: metrics.heartRateSummary.maxBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--"
+                        value: metrics.heartRateSummary.maxBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--"
                     )
                 }
 
@@ -238,7 +238,7 @@ struct RawMetricsAuditView: View {
                         .foregroundStyle(theme.textSecondary)
                     Spacer()
                     Text(
-                        metrics.heartRateSummary.latestBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--"
+                        metrics.heartRateSummary.latestBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--"
                     )
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textPrimary)
@@ -261,11 +261,11 @@ struct RawMetricsAuditView: View {
                 LazyVGrid(columns: twoColumns, spacing: Theme.Spacing.xs) {
                     miniStatPill(
                         label: "Média do dia",
-                        value: metrics.hrvAverageMs.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "--"
+                        value: metrics.hrvAverageMs.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "--"
                     )
                     miniStatPill(
                         label: "Última amostra",
-                        value: metrics.hrvLatestMs.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "--"
+                        value: metrics.hrvLatestMs.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "--"
                     )
                 }
 
@@ -274,7 +274,7 @@ struct RawMetricsAuditView: View {
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                             ForEach(metrics.hrvSamples) { sample in
                                 HStack(spacing: Theme.Spacing.xs) {
-                                    Text(Self.formatTime(sample.date))
+                                    Text(DateFormat.time.string(from: sample.date))
                                         .font(Theme.Typography.mono)
                                         .foregroundStyle(theme.textSecondary)
                                     Text(sample.sourceName)
@@ -282,7 +282,7 @@ struct RawMetricsAuditView: View {
                                         .foregroundStyle(theme.textSecondary)
                                         .lineLimit(1)
                                     Spacer(minLength: Theme.Spacing.xs)
-                                    Text("\(Self.formatDecimal(sample.value, digits: 1)) ms")
+                                    Text("\(DecimalFormat.string(sample.value, digits: 1)) ms")
                                         .font(Theme.Typography.subheadline)
                                         .foregroundStyle(theme.textPrimary)
                                 }
@@ -345,7 +345,7 @@ struct RawMetricsAuditView: View {
                 }
 
                 if let start = sleep.bedtimeStart, let end = sleep.wakeTimeEnd {
-                    Text("Janela detectada: \(Self.formatTime(start)) → \(Self.formatTime(end))")
+                    Text("Janela detectada: \(DateFormat.time.string(from: start)) → \(DateFormat.time.string(from: end))")
                         .font(Theme.Typography.caption)
                         .foregroundStyle(theme.textSecondary)
                 }
@@ -390,7 +390,7 @@ struct RawMetricsAuditView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(theme.accentSoft)
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     // MARK: - 4. Sinais Vitais Noturnos
@@ -413,15 +413,15 @@ struct RawMetricsAuditView: View {
                 LazyVGrid(columns: compactThreeColumns, spacing: Theme.Spacing.xs) {
                     miniStatPill(
                         label: "Média",
-                        value: metrics.respiratoryRateSummary.avg.map { "\(Self.formatDecimal($0, digits: 1)) resp/min" } ?? "--"
+                        value: metrics.respiratoryRateSummary.avg.map { "\(DecimalFormat.string($0, digits: 1)) resp/min" } ?? "--"
                     )
                     miniStatPill(
                         label: "Mín",
-                        value: metrics.respiratoryRateSummary.min.map { "\(Self.formatDecimal($0, digits: 1)) resp/min" } ?? "--"
+                        value: metrics.respiratoryRateSummary.min.map { "\(DecimalFormat.string($0, digits: 1)) resp/min" } ?? "--"
                     )
                     miniStatPill(
                         label: "Máx",
-                        value: metrics.respiratoryRateSummary.max.map { "\(Self.formatDecimal($0, digits: 1)) resp/min" } ?? "--"
+                        value: metrics.respiratoryRateSummary.max.map { "\(DecimalFormat.string($0, digits: 1)) resp/min" } ?? "--"
                     )
                 }
             }
@@ -434,7 +434,7 @@ struct RawMetricsAuditView: View {
                         .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     if let tempDate = metrics.wristTemperatureDate {
-                        Text(Self.formatTime(tempDate))
+                        Text(DateFormat.time.string(from: tempDate))
                             .font(Theme.Typography.captionBold)
                             .foregroundStyle(theme.textSecondary)
                     }
@@ -442,7 +442,7 @@ struct RawMetricsAuditView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xxs) {
                     Text(
-                        metrics.wristTemperatureCelsius.map { Self.formatDecimal($0, digits: 2) } ?? "--"
+                        metrics.wristTemperatureCelsius.map { DecimalFormat.string($0, digits: 2) } ?? "--"
                     )
                     .font(Theme.Typography.metricValue)
                     .foregroundStyle(theme.textPrimary)
@@ -511,14 +511,14 @@ struct RawMetricsAuditView: View {
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
-                    gpsBadge(hasGPS: workout.hasGPSRoute, points: workout.routePointCount)
+                    gpsBadge(hasGPS: workout.hasGPSRoute)
                 }
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(workout.activityName)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    gpsBadge(hasGPS: workout.hasGPSRoute, points: workout.routePointCount)
+                    gpsBadge(hasGPS: workout.hasGPSRoute)
                 }
             }
 
@@ -530,39 +530,37 @@ struct RawMetricsAuditView: View {
                 miniStatPill(label: "Duração", value: workout.formattedDuration)
                 miniStatPill(
                     label: "Energia",
-                    value: workout.activeEnergyKcal.map { "\(Self.formatInt(Int($0.rounded()))) kcal" } ?? "--"
+                    value: workout.activeEnergyKcal.map { "\(DecimalFormat.string(Int($0.rounded()))) kcal" } ?? "--"
                 )
                 miniStatPill(
                     label: "Distância",
-                    value: workout.distanceMeters.map { "\(Self.formatDecimal($0 / 1000.0, digits: 2)) km" } ?? "--"
+                    value: workout.distanceMeters.map { "\(DecimalFormat.string($0 / 1000.0, digits: 2)) km" } ?? "--"
                 )
             }
 
             HStack(spacing: Theme.Spacing.md) {
                 Text(
-                    "FC média: " + (workout.avgHeartRateBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--")
+                    "FC média: " + (workout.avgHeartRateBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--")
                 )
                 Text(
-                    "FC máx: " + (workout.maxHeartRateBpm.map { "\(Self.formatDecimal($0, digits: 0)) bpm" } ?? "--")
+                    "FC máx: " + (workout.maxHeartRateBpm.map { "\(DecimalFormat.string($0, digits: 0)) bpm" } ?? "--")
                 )
             }
             .font(Theme.Typography.caption)
             .foregroundStyle(theme.textSecondary)
         }
-        .padding(Theme.Spacing.sm)
-        .background(theme.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .vitalInsetRow()
     }
 
     private func workoutSubtitle(_ workout: RawWorkoutSummary, showDate: Bool) -> String {
         if showDate {
-            return "\(Self.formatShortDateTime(workout.startDate)) • \(workout.sourceName)"
+            return "\(DateFormat.dayMonthTime.string(from: workout.startDate)) • \(workout.sourceName)"
         }
-        return "\(Self.formatTime(workout.startDate)) – \(Self.formatTime(workout.endDate)) • \(workout.sourceName)"
+        return "\(DateFormat.time.string(from: workout.startDate)) – \(DateFormat.time.string(from: workout.endDate)) • \(workout.sourceName)"
     }
 
-    private func gpsBadge(hasGPS: Bool, points: Int) -> some View {
-        Text(hasGPS ? "GPS: Sim (\(points) pts)" : "Sem GPS")
+    private func gpsBadge(hasGPS: Bool) -> some View {
+        Text(hasGPS ? "Com GPS" : "Sem GPS")
             .font(Theme.Typography.captionBold)
             .foregroundStyle(
                 hasGPS ? theme.liveBadgeForeground : theme.textSecondary
@@ -572,7 +570,7 @@ struct RawMetricsAuditView: View {
             .background(
                 hasGPS ? theme.liveBadgeBackground : theme.surface
             )
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     // MARK: - 6. Diagnóstico de Erros
@@ -682,27 +680,4 @@ struct RawMetricsAuditView: View {
 
     // MARK: - Formatting
 
-    private static let intFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 0
-        return formatter
-    }()
-
-    private static func formatInt(_ value: Int) -> String {
-        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
-
-    private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        DecimalFormat.string(value, digits: digits)
-    }
-
-    private static func formatTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
-    }
-
-    private static func formatShortDateTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened))
-    }
 }

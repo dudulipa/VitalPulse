@@ -5,7 +5,8 @@ enum ActivityEngine {
     static let sportBaselineWindowDays: Int = 90
     static let sportBaselineMinimumWorkouts: Int = 3
     static let maxMapRoutePoints: Int = 1000
-    static let elevationNoiseThresholdMeters: Double = 1.5
+    static let elevationNoiseThresholdMeters: Double = 3.0
+    static let elevationSmoothingSeconds: Double = 10.0
 
     static let recoveryWindowToleranceSeconds: Double = 15.0
     static let recoveryOneMinuteOffsetSeconds: Double = 60.0
@@ -96,15 +97,50 @@ enum ActivityEngine {
         return .z5
     }
 
+    // MARK: - Treinos duplicados
+
+    /// Descarta registros corrompidos e conta uma vez só o treino gravado por dois apps (Exercício no Watch + Strava,
+    /// por exemplo): sobreposição de metade do mais curto é a mesma sessão. Fica o registro do Watch; no empate, o que
+    /// tem FC, distância e mais duração. A ordem de entrada é mantida.
+    static func removingOverlappingDuplicates(_ workouts: [RawWorkoutSummary]) -> [RawWorkoutSummary] {
+        func rank(_ w: RawWorkoutSummary) -> (Int, Int, Int, Double) {
+            (w.isWatchSource ? 1 : 0, w.avgHeartRateBpm == nil ? 0 : 1, (w.distanceMeters ?? 0) > 0 ? 1 : 0, w.durationSeconds)
+        }
+        func isSameSession(_ a: RawWorkoutSummary, _ b: RawWorkoutSummary) -> Bool {
+            let overlap = min(a.endDate, b.endDate).timeIntervalSince(max(a.startDate, b.startDate))
+            let shorter = min(a.endDate.timeIntervalSince(a.startDate), b.endDate.timeIntervalSince(b.startDate))
+            return overlap >= 0.5 * shorter
+        }
+        func isBetter(_ a: RawWorkoutSummary, than b: RawWorkoutSummary) -> Bool {
+            // Um fragmento de 5 min do relógio não substitui a corrida de 1 h gravada pelo iPhone.
+            if min(a.durationSeconds, b.durationSeconds) < 0.5 * max(a.durationSeconds, b.durationSeconds) {
+                return a.durationSeconds > b.durationSeconds
+            }
+            return rank(a) > rank(b)
+        }
+        var kept: [RawWorkoutSummary] = []
+        for workout in workouts where workout.isPlausible {
+            let rivals = kept.filter { isSameSession($0, workout) }
+            guard rivals.allSatisfy({ isBetter(workout, than: $0) }) else { continue }
+            let replacedIDs = Set(rivals.map(\.id))
+            kept.removeAll { replacedIDs.contains($0.id) }
+            kept.append(workout)
+        }
+        let keptIDs = Set(kept.map(\.id))
+        return workouts.filter { keptIDs.contains($0.id) }
+    }
+
     // MARK: - 2. Baseline por Esporte (90 dias, mínimo 3 treinos anteriores)
+
+    static func sportBaselineWindowStart(for workoutStart: Date, calendar: Calendar = .current) -> Date {
+        calendar.addingDays(-sportBaselineWindowDays, to: workoutStart)
+    }
 
     static func computeSportBaseline(
         for target: RawWorkoutSummary,
         history: [RawWorkoutSummary]
     ) -> SportBaselineComparison {
-        let windowStart = target.startDate.addingTimeInterval(
-            -Double(sportBaselineWindowDays) * 86_400.0
-        )
+        let windowStart = sportBaselineWindowStart(for: target.startDate)
 
         var seenIDs: Set<UUID> = [target.id]
         let compatible = history.filter { candidate in
@@ -183,7 +219,7 @@ enum ActivityEngine {
         workoutEnd: Date,
         postWorkoutSamples: [TimedMetricSample]
     ) -> Double? {
-        let valid = postWorkoutSamples.filter { $0.value.isFinite && $0.value > 0 }
+        let valid = postWorkoutSamples.filter(\.isPlausibleHeartRate)
         guard !valid.isEmpty else { return nil }
 
         let endSamples = valid.filter { sample in
@@ -203,7 +239,7 @@ enum ActivityEngine {
         return max(0.0, endAvg - oneMinAvg)
     }
 
-    // MARK: - 4. Downsampling seguro para mapas GPS
+    // MARK: - 4. Redução de séries densas (mapa GPS e curva de FC)
 
     static func downsampleCoordinates(
         _ coordinates: [GeoCoordinate],
@@ -225,21 +261,35 @@ enum ActivityEngine {
         return result
     }
 
+    /// Reduz a curva de FC para o gráfico guardando o menor e o maior valor de cada trecho:
+    /// pular amostras em passo fixo apagaria justamente os picos.
+    static func downsampleHeartRate(
+        _ samples: [TimedMetricSample],
+        maxCount: Int = 240
+    ) -> [TimedMetricSample] {
+        guard maxCount >= 2, samples.count > maxCount else { return samples }
+        let buckets = maxCount / 2
+        return (0..<buckets).flatMap { index -> [TimedMetricSample] in
+            let slice = samples[(index * samples.count / buckets)..<((index + 1) * samples.count / buckets)]
+            guard let low = slice.min(by: { $0.value < $1.value }),
+                  let high = slice.max(by: { $0.value < $1.value }) else { return [] }
+            if low.id == high.id { return [low] }
+            return low.date < high.date ? [low, high] : [high, low]
+        }
+    }
+
     // MARK: - 5. Ganho Positivo de Elevação a partir de Rota GPS
 
-    /// Calcula o ganho positivo acumulado de elevação (em metros) usando histerese simples
-    /// para descartar ruído barométrico/GPS abaixo de `elevationNoiseThresholdMeters`.
+    /// Ganho positivo acumulado de elevação (m): média móvel de ±10 s tira o serrilhado do GPS/barômetro e a histerese
+    /// de 3 m ignora a oscilação que sobra (numa pista plana de 10 km o ruído somava dezenas de metros).
     static func computeElevationGainMeters(from coordinates: [GeoCoordinate]) -> Double? {
-        let validAltitudes = coordinates.compactMap { coord -> Double? in
-            guard let alt = coord.altitudeMeters, alt.isFinite else { return nil }
-            return alt
-        }
-        guard validAltitudes.count >= 2 else { return nil }
+        let altitudes = smoothedAltitudes(coordinates)
+        guard altitudes.count >= 2, let first = altitudes.first else { return nil }
 
         var totalGain = 0.0
-        var anchorAltitude = validAltitudes[0]
+        var anchorAltitude = first
 
-        for altitude in validAltitudes.dropFirst() {
+        for altitude in altitudes.dropFirst() {
             let delta = altitude - anchorAltitude
             if delta >= elevationNoiseThresholdMeters {
                 totalGain += delta
@@ -250,5 +300,33 @@ enum ActivityEngine {
         }
 
         return totalGain.isFinite ? totalGain : nil
+    }
+
+    /// Janela deslizante com dois ponteiros (O(n)). Pontos sem horário ficam como vieram.
+    private static func smoothedAltitudes(_ coordinates: [GeoCoordinate]) -> [Double] {
+        let valid: [(altitude: Double, time: Double?)] = coordinates.compactMap { point in
+            guard let altitude = point.altitudeMeters, altitude.isFinite else { return nil }
+            return (altitude, point.timestamp?.timeIntervalSinceReferenceDate)
+        }
+        let times = valid.compactMap(\.time)
+        guard times.count == valid.count else { return valid.map(\.altitude) }
+
+        var output: [Double] = []
+        output.reserveCapacity(valid.count)
+        var lower = 0
+        var upper = 0
+        var sum = 0.0
+        for index in valid.indices {
+            while upper < valid.count, times[upper] <= times[index] + elevationSmoothingSeconds {
+                sum += valid[upper].altitude
+                upper += 1
+            }
+            while lower < index, times[lower] < times[index] - elevationSmoothingSeconds {
+                sum -= valid[lower].altitude
+                lower += 1
+            }
+            output.append(sum / Double(max(1, upper - lower)))
+        }
+        return output
     }
 }

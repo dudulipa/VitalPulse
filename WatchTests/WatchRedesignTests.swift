@@ -151,14 +151,29 @@ final class WatchRedesignTests: XCTestCase {
 // MARK: - Revisão do Stress (16/12)
 
 extension WatchRedesignTests {
-    /// O Stress do Watch é do dia (desde a meia-noite), então o rótulo diz "Hoje", com a hora da leitura atual.
-    func testStressHeroTimeLabelSaysTodayWithReadingTime() {
-        XCTAssertEqual(WatchStressDetailView.heroTimeLabel(currentTime: nil), "Hoje")
+    /// O Stress do Watch é do dia do snapshot (desde a meia-noite), com a hora da leitura atual.
+    func testStressHeroTimeLabelUsesSnapshotDayAndReadingTime() {
+        XCTAssertEqual(WatchStressDetailView.heroTimeLabel(day: "Hoje", currentTime: nil), "Hoje")
         let reading = Date(timeIntervalSince1970: 1_781_532_000)
-        let label = WatchStressDetailView.heroTimeLabel(currentTime: reading)
-        XCTAssertTrue(label.hasPrefix("Hoje · "), label)
-        XCTAssertTrue(label.hasSuffix(reading.formatted(date: .omitted, time: .shortened)), label)
-        XCTAssertFalse(label.contains("24h"))
+        let label = WatchStressDetailView.heroTimeLabel(day: "20 dez", currentTime: reading)
+        XCTAssertEqual(label, "20 dez · \(DateFormat.time.string(from: reading))")
+        XCTAssertNil(label.range(of: "AM|PM", options: .regularExpression), label)
+    }
+
+    /// Snapshot de ontem (ou sem data legível) nunca aparece como "Hoje".
+    @MainActor
+    func testDayLabelNeverCallsYesterdayToday() throws {
+        func snapshot(dayKey: String) throws -> WatchSyncSnapshot {
+            try WatchSyncSnapshot.decode(from: Data(#"{"dayKey":"\#(dayKey)"}"#.utf8))
+        }
+        let today = Date()
+        let yesterday = Calendar.current.addingDays(-1, to: today)
+        XCTAssertEqual(WatchRootDashboardView.dayLabel(for: try snapshot(dayKey: DayKey.string(for: today))), "Hoje")
+        XCTAssertEqual(
+            WatchRootDashboardView.dayLabel(for: try snapshot(dayKey: DayKey.string(for: yesterday))),
+            DateFormat.dayMonth.string(from: yesterday)
+        )
+        XCTAssertEqual(WatchRootDashboardView.dayLabel(for: try snapshot(dayKey: "2026-02-31")), "Sem data")
     }
 
     /// As pílulas do Watch seguem a mesma régua das carinhas: 25 é Baixo, 26–50 Normal, 51+ Alto.

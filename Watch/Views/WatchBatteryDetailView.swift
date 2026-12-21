@@ -4,16 +4,20 @@ import SwiftUI
 /// Exibe arco aberto 270°, +Carga / -Dreno, Confiança/Calibração, Top 3 Fatores e histórico de 14 dias.
 struct WatchBatteryDetailView: View {
     @EnvironmentObject private var sync: WatchSyncManager
-    @Environment(\.watchEightBitTheme) private var isEightBit
     @Environment(\.watchVisualTheme) private var visualTheme
     @ScaledMetric(relativeTo: .largeTitle) private var heroNumberSize: CGFloat = 40
     @ScaledMetric(relativeTo: .title) private var ringDiameter = WatchTheme.Metric.ringDiameter
     @ScaledMetric(relativeTo: .title) private var ringLineWidth = WatchTheme.Metric.ringLineWidth
 
-    private var isPitWall: Bool { visualTheme == .pitWall }
-    private var isSolarpunk: Bool { visualTheme == .solarpunk }
-    private var isArtDeco: Bool { visualTheme == .artDeco }
-    private var isCaliforniaSurf: Bool { visualTheme == .californiaSurf }
+    private var title: String {
+        switch visualTheme {
+        case .pitWall: return "ERS // BAT"
+        case .solarpunk: return "Bio-Lab"
+        case .artDeco: return "1920"
+        case .californiaSurf: return "Surf"
+        case .classic, .eightBit: return "Bateria"
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -27,7 +31,7 @@ struct WatchBatteryDetailView: View {
             .padding(.horizontal, 4)
             .padding(.bottom, 18)
         }
-        .navigationTitle(isPitWall ? "ERS // BAT" : (isSolarpunk ? "Bio-Lab" : (isArtDeco ? "1920" : (isCaliforniaSurf ? "Surf" : "Bateria"))))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
             WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
@@ -39,7 +43,7 @@ struct WatchBatteryDetailView: View {
         guard let snapshot = sync.snapshot, snapshot.hasBiometricData else {
             return WatchTheme.sleep
         }
-        return WatchTheme.batteryColor(for: snapshot.batteryLevel)
+        return WatchTheme.batteryColor(for: snapshot.batteryLevel, visualTheme: visualTheme)
     }
 
     @ViewBuilder
@@ -76,7 +80,12 @@ struct WatchBatteryDetailView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(WatchTheme.textSecondary)
                         .padding(.horizontal, 2)
-                    WatchHistoryChartCard(history: batteryHistory, accent: accent, chartHeight: 82)
+                    WatchHistoryChartCard(
+                        history: batteryHistory,
+                        accent: accent,
+                        lastDayLabel: WatchRootDashboardView.dayLabel(for: s),
+                        chartHeight: 82
+                    )
                 }
             }
 
@@ -102,12 +111,12 @@ struct WatchBatteryDetailView: View {
     private func deltaRow(_ s: WatchSyncSnapshot) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: WatchTheme.Spacing.s) {
-                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: WatchTheme.charge)
-                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: WatchTheme.drain)
+                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: visualTheme.inRangeColor)
+                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: visualTheme.lowColor)
             }
             VStack(spacing: WatchTheme.Spacing.xs) {
-                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: WatchTheme.charge)
-                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: WatchTheme.drain)
+                deltaCapsule(symbol: "arrow.up.right", value: "+\(s.batteryCharged)", tint: visualTheme.inRangeColor)
+                deltaCapsule(symbol: "arrow.down.right", value: "-\(s.batteryDrained)", tint: visualTheme.lowColor)
             }
         }
     }
@@ -118,13 +127,7 @@ struct WatchBatteryDetailView: View {
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(tint)
             Text(value)
-                .font(
-                    isEightBit
-                        ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
-                        : (isPitWall
-                            ? WatchTheme.pitWallMonoFont(size: 12, weight: .bold)
-                            : .system(.footnote, design: .rounded).weight(.bold))
-                )
+                .font(visualTheme.numberFont(13))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -132,47 +135,7 @@ struct WatchBatteryDetailView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background {
-            if isEightBit {
-                Rectangle().fill(WatchTheme.eightBitSurface)
-            } else if isPitWall {
-                WatchChamferedRectangle(cut: 5)
-                    .fill(WatchTheme.pitWallSurface)
-            } else if isSolarpunk {
-                Capsule(style: .continuous)
-                    .fill(WatchTheme.solarpunkSurface)
-            } else if isArtDeco {
-                WatchArtDecoSteppedRectangle(step: 4)
-                    .fill(WatchTheme.artDecoSurface)
-            } else if isCaliforniaSurf {
-                Capsule(style: .continuous)
-                    .fill(WatchTheme.californiaSurfSurface)
-            } else {
-                Capsule(style: .continuous)
-                    .fill(WatchTheme.glassFill)
-                    .overlay(Capsule(style: .continuous).fill(tint.opacity(0.10)))
-            }
-        }
-        .overlay {
-            if isEightBit {
-                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
-            } else if isPitWall {
-                WatchChamferedRectangle(cut: 5)
-                    .strokeBorder(tint.opacity(0.55), lineWidth: 1.0)
-            } else if isSolarpunk {
-                Capsule(style: .continuous)
-                    .strokeBorder(WatchTheme.solarpunkBrass.opacity(0.65), lineWidth: 1.2)
-            } else if isArtDeco {
-                WatchArtDecoSteppedRectangle(step: 4)
-                    .strokeBorder(WatchTheme.artDecoGold.opacity(0.78), lineWidth: 1.0)
-            } else if isCaliforniaSurf {
-                Capsule(style: .continuous)
-                    .strokeBorder(WatchTheme.californiaSurfOrange.opacity(0.65), lineWidth: 1.2)
-            } else {
-                Capsule(style: .continuous)
-                    .strokeBorder(tint.opacity(0.30), lineWidth: WatchTheme.glassStrokeWidth)
-            }
-        }
+        .watchGlassCard(tint: tint, cornerRadius: WatchTheme.Radius.pill)
     }
 
     // MARK: - Confiança & Calibração
@@ -181,7 +144,7 @@ struct WatchBatteryDetailView: View {
         HStack(spacing: WatchTheme.Spacing.xs) {
             Image(systemName: "checkmark.seal.fill")
                 .font(.caption2)
-                .foregroundStyle(isEightBit ? Color(hex: WatchTheme.Hex.eightBitCyanSleep) : WatchTheme.sleep)
+                .foregroundStyle(visualTheme.sleepColor)
             Text(s.confidenceBadge)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(WatchTheme.textSecondary)
@@ -189,36 +152,7 @@ struct WatchBatteryDetailView: View {
         }
         .padding(.horizontal, WatchTheme.Spacing.m)
         .padding(.vertical, WatchTheme.Spacing.xs)
-        .background {
-            if isEightBit {
-                Rectangle().fill(WatchTheme.eightBitSurface)
-            } else if isPitWall {
-                WatchChamferedRectangle(cut: 5).fill(WatchTheme.pitWallSurface)
-            } else if isSolarpunk {
-                Capsule(style: .continuous).fill(WatchTheme.solarpunkSurface)
-            } else if isArtDeco {
-                WatchArtDecoSteppedRectangle(step: 4).fill(WatchTheme.artDecoSurface)
-            } else if isCaliforniaSurf {
-                Capsule(style: .continuous).fill(WatchTheme.californiaSurfSurface)
-            } else {
-                Capsule(style: .continuous).fill(WatchTheme.glassFill)
-            }
-        }
-        .overlay {
-            if isEightBit {
-                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
-            } else if isPitWall {
-                WatchChamferedRectangle(cut: 5).strokeBorder(WatchTheme.pitWallCyan.opacity(0.40), lineWidth: 0.9)
-            } else if isSolarpunk {
-                Capsule(style: .continuous).strokeBorder(WatchTheme.solarpunkBrass.opacity(0.62), lineWidth: 1.2)
-            } else if isArtDeco {
-                WatchArtDecoSteppedRectangle(step: 4).strokeBorder(WatchTheme.artDecoGold.opacity(0.72), lineWidth: 1.0)
-            } else if isCaliforniaSurf {
-                Capsule(style: .continuous).strokeBorder(WatchTheme.californiaSurfOrange.opacity(0.62), lineWidth: 1.2)
-            } else {
-                Capsule(style: .continuous).strokeBorder(WatchTheme.glassStroke, lineWidth: WatchTheme.glassStrokeWidth)
-            }
-        }
+        .watchGlassCard(cornerRadius: WatchTheme.Radius.pill)
     }
 
     private func calibrationDetailCard(_ s: WatchSyncSnapshot) -> some View {
@@ -255,7 +189,7 @@ struct WatchBatteryDetailView: View {
                     contributorRow(contributor)
                     if index < contributors.count - 1 {
                         Rectangle()
-                            .fill(Color.white.opacity(0.08))
+                            .fill(WatchTheme.hairline)
                             .frame(height: 0.5)
                             .padding(.leading, 30)
                     }
@@ -268,7 +202,7 @@ struct WatchBatteryDetailView: View {
     }
 
     private func contributorRow(_ c: BatteryContributor) -> some View {
-        let tint = c.pointsDelta >= 0 ? WatchTheme.charge : WatchTheme.low
+        let tint = c.pointsDelta >= 0 ? visualTheme.inRangeColor : visualTheme.lowColor
         return HStack(alignment: .center, spacing: WatchTheme.Spacing.m) {
             ZStack {
                 Circle().fill(tint.opacity(0.18))
@@ -285,13 +219,7 @@ struct WatchBatteryDetailView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(c.formattedDelta)
-                .font(
-                    isEightBit
-                        ? WatchTheme.pixelNumberFont(size: 11, relativeTo: .footnote)
-                        : (isPitWall
-                            ? WatchTheme.pitWallMonoFont(size: 12, weight: .bold)
-                            : .system(.footnote, design: .rounded).weight(.bold))
-                )
+                .font(visualTheme.numberFont(13))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .fixedSize()

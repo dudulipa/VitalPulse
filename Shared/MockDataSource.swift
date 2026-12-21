@@ -336,7 +336,7 @@ struct MockDataSource: HealthDataSource {
         let biometricProfile = BiometricProfile(
             biologicalSex: .male,
             ageYears: 32,
-            maxHeartRateBpm: BiometricProfile.nesHuntMaxHeartRate(ageYears: 32),
+            maxHeartRateBpm: BiometricProfile.tanakaMaxHeartRate(ageYears: 32),
             observedWorkoutMaxHR30dBpm: 180
         )
 
@@ -633,15 +633,18 @@ struct MockDataSource: HealthDataSource {
 
     // MARK: - Activity Tab Synthetic Catalog (7 workouts across 90 days — zero personal data)
 
-    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary] {
+    func fetchWorkouts(
+        for period: ActivityPeriodFilter,
+        referenceDate: Date
+    ) async -> (workouts: [RawWorkoutSummary], error: String?) {
         if scenario == .empty {
-            return []
+            return ([], nil)
         }
         let catalog = Self.buildSyntheticCatalog(referenceDate: referenceDate)
         guard let cutoff = period.windowStart(endingOn: referenceDate) else {
-            return catalog
+            return (catalog, nil)
         }
-        return catalog.filter { $0.startDate >= cutoff }
+        return (catalog.filter { $0.startDate >= cutoff }, nil)
     }
 
     func fetchWorkoutDetail(
@@ -685,31 +688,19 @@ struct MockDataSource: HealthDataSource {
             recoverySource = "Apple Saúde (1 min)"
         }
 
-        let enrichedSummary = RawWorkoutSummary(
-            id: workout.id,
-            activityTypeCode: workout.activityTypeCode,
-            activityName: workout.activityName,
-            startDate: workout.startDate,
-            endDate: workout.endDate,
-            durationSeconds: workout.durationSeconds,
-            activeEnergyKcal: workout.activeEnergyKcal,
-            distanceMeters: workout.distanceMeters,
-            avgHeartRateBpm: workout.avgHeartRateBpm,
-            maxHeartRateBpm: workout.maxHeartRateBpm,
-            hasGPSRoute: !routeCoords.isEmpty,
-            routePointCount: routeCoords.count,
-            routePoints: [],
-            sourceName: workout.sourceName
-        )
+        var summary = workout
+        summary.hasGPSRoute = !routeCoords.isEmpty
+        summary.routePointCount = routeCoords.count
 
         return WorkoutDetailData(
-            summary: enrichedSummary,
+            summary: summary,
             heartRateSamples: hrSamples,
             routeCoordinates: routeCoords,
             zones: zones,
             sportBaseline: baseline,
             heartRateRecoveryBpm: recoveryBpm,
             heartRateRecoverySource: recoverySource,
+            elevationGainMeters: ActivityEngine.computeElevationGainMeters(from: routeCoords),
             detailErrors: []
         )
     }

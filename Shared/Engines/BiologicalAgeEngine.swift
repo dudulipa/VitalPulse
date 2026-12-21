@@ -158,6 +158,15 @@ enum BiologyMetricRating: String, Sendable, Codable, Equatable {
     }
 }
 
+/// Ponto mensal do gráfico longitudinal; `monthsAgo == 0` é o dia avaliado.
+struct BiologyTrendPoint: Sendable, Equatable, Identifiable {
+    let monthsAgo: Int
+    let biologicalAgeYears: Double
+
+    var id: Int { monthsAgo }
+    var label: String { monthsAgo == 0 ? "Hoje" : "-\(monthsAgo)m" }
+}
+
 struct BiologyOverviewCard: Sendable, Codable, Identifiable, Equatable {
     let id: String
     let title: String
@@ -177,7 +186,8 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
     /// Ritmo de envelhecimento (janela recente 30d vs. baseline de longo prazo), escala `0.7x` a `1.3x`.
     let paceOfAging: Double
     let paceLabel: String
-    let effectiveMaxHeartRateNesHunt: Int
+    /// Só pela idade (Tanaka); treinos usam a máxima efetiva do perfil, que também considera o pico observado.
+    let estimatedMaxHeartRateBpm: Int
     let fitnessAge: NTNUFitnessAgeResult
     let cardiorespiratoryDiscountFactor: Double
     let evaluatedHistoryDays: Int
@@ -387,12 +397,12 @@ enum BiologicalAgeEngine {
         age < 18.0 ? teenTargets : adultTargets
     }
 
-    // MARK: - 1. Nes/HUNT Max HR (211 - 0.64 * Idade)
+    // MARK: - 1. Janelas
 
-    static func nesHuntMaxHeartRate(ageYears: Double) -> Double {
-        let safeAge = clamp(ageYears, min: 10.0, max: 110.0)
-        return 211.0 - 0.64 * safeAge
-    }
+    static let longWindowDays = 180
+    static let recentWindowDays = 30
+    /// Com menos dias que isso na janela recente não há tendência para comparar com o longo prazo.
+    static let minRecentDaysForPace = 7
 
     // MARK: - 2. Transformação de Gompertz: Δt = ln(HR) / ln(1.09)
 
@@ -457,10 +467,9 @@ enum BiologicalAgeEngine {
         case .female: 78.0
         case .unspecified: 83.0
         }
-        let usedDirect = directVO2Max != nil && (directVO2Max ?? 0).isFinite && (directVO2Max ?? 0) >= 15.0
-        let vo2 = usedDirect
-            ? clamp(directVO2Max!, min: 15.0, max: 85.0)
-            : ntnuHuntVO2Peak(
+        let measuredVO2 = directVO2Max.flatMap { $0.isFinite && $0 >= 15.0 ? min($0, 85.0) : nil }
+        let vo2 = measuredVO2
+            ?? ntnuHuntVO2Peak(
                 ageYears: ageYears,
                 biologicalSex: biologicalSex,
                 waistCircumferenceCm: waistCircumferenceCm ?? defaultWaist,
@@ -482,7 +491,7 @@ enum BiologicalAgeEngine {
             estimatedVO2Peak: vo2,
             fitnessAgeYears: clamp(rawFitnessAge, min: 18.0, max: 95.0),
             ageNormVO2Peak: norm,
-            usedDirectVO2Max: usedDirect
+            usedDirectVO2Max: measuredVO2 != nil
         )
     }
 
@@ -565,6 +574,35 @@ enum BiologicalAgeEngine {
 
     // MARK: - 5. Motor Completo (Janela Dupla 90–180d + 30d Pace + Desconto de Colinearidade)
 
+    static let trendMinimumDays = 14
+
+    /// Idade biológica há 5, 4, … 1 mês, só com o que existia até aquele dia. Meses sem histórico suficiente ficam de fora.
+    static func trend(
+        history: [DailyBaselineSample],
+        current: BiologicalAgeResult,
+        lastDay: Date,
+        localProfile: BiologyLocalProfile,
+        phenoAgeInput: PhenoAgeLabInput? = nil,
+        calendar: Calendar = .current
+    ) -> [BiologyTrendPoint] {
+        let today = calendar.startOfDay(for: lastDay)
+        let past = (1...5).reversed().compactMap { months -> BiologyTrendPoint? in
+            let cutoff = calendar.addingDays(-30 * months, to: today)
+            let known = history.filter { $0.date <= cutoff }
+            guard known.filter(\.hasAnyBiometricData).count >= trendMinimumDays else { return nil }
+            let result = compute(
+                rawMetrics: nil,
+                summary: nil,
+                history: known,
+                localProfile: localProfile,
+                phenoAgeInput: phenoAgeInput,
+                calendar: calendar
+            )
+            return BiologyTrendPoint(monthsAgo: months, biologicalAgeYears: result.biologicalAgeYears)
+        }
+        return past + [BiologyTrendPoint(monthsAgo: 0, biologicalAgeYears: current.biologicalAgeYears)]
+    }
+
     static func compute(
         rawMetrics: RawDayMetrics?,
         summary: ComputedDaySummary?,
@@ -581,55 +619,26 @@ enum BiologicalAgeEngine {
         let resolvedSex: BiologicalSexOption = localProfile.biologicalSexOverride
             ?? rawMetrics?.biometricProfile.biologicalSex
             ?? .unspecified
-        let effectiveMaxHR = Int(nesHuntMaxHeartRate(ageYears: resolvedAge).rounded())
 
-        // Combina histórico ordenado (até 180 dias) + dia atual se ainda não estiver no histórico
+        // Combina histórico ordenado + dia atual se ainda não estiver no histórico
         var allSamples = history.sorted { $0.date < $1.date }
         if let raw = rawMetrics {
-            let todayKey = DayKey.string(for: raw.date, calendar: calendar)
-            if !allSamples.contains(where: { $0.dayKey == todayKey }) {
-                let workoutMins = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
-                let strengthMins = Int(
-                    (raw.workouts
-                        .filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }
-                        .reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded()
-                )
-                allSamples.append(
-                    DailyBaselineSample(
-                        dayKey: todayKey,
-                        date: calendar.startOfDay(for: raw.date),
-                        totalSleepMinutes: raw.sleepSummary.totalAsleepMinutes,
-                        remMinutes: raw.sleepSummary.remMinutes,
-                        deepMinutes: raw.sleepSummary.deepMinutes,
-                        restingHeartRateBpm: raw.restingHeartRateBpm,
-                        sleepHeartRateAvgBpm: raw.sleepHeartRateAvgBpm,
-                        hrvSdnAvgMs: raw.hrvAverageMs,
-                        respiratoryRateAvg: raw.respiratoryRateSummary.avg,
-                        wristTemperatureCelsius: raw.wristTemperatureCelsius,
-                        activeEnergyKcal: raw.activeEnergyKcal,
-                        dailyTrainingLoad: summary?.fatigue.dailyLoad ?? 0.0,
-                        steps: raw.steps,
-                        workoutMinutes: workoutMins,
-                        workoutCount: raw.workouts.count,
-                        nightLnSDNN: raw.nightRecovery?.nightLnSDNN,
-                        nightLnRMSSD: raw.nightRecovery?.nightLnRMSSD,
-                        nightLowest30mHRBpm: raw.nightRecovery?.nightLowest30mHRBpm,
-                        sleepEfficiency: raw.nightRecovery?.sleepEfficiency,
-                        oxygenSaturationPercent: raw.oxygenSaturationPercent,
-                        vo2MaxMlKgMin: raw.vo2MaxMlKgMin,
-                        leanBodyMassKg: raw.leanBodyMassKg,
-                        appleExerciseMinutes: raw.appleExerciseMinutes,
-                        strengthWorkoutMinutes: strengthMins > 0 ? strengthMins : nil,
-                        napMinutes: raw.naps.isEmpty ? nil : raw.naps.reduce(0) { $0 + $1.durationMinutes },
-                        sleepScore: summary?.sleepScore.score
-                    )
-                )
+            let today = DailyBaselineSample.make(from: raw, summary: summary, calendar: calendar)
+            if !allSamples.contains(where: { $0.dayKey == today.dayKey }) {
+                allSamples.append(today)
             }
         }
 
-        let longTermSamples = Array(allSamples.suffix(180))
-        let recent30Samples = Array(longTermSamples.suffix(30))
+        // Dias de calendário até o dia avaliado (não as últimas N entradas, que pulavam semanas sem relógio).
+        let lastDay = rawMetrics?.date ?? allSamples.last?.date ?? .distantPast
+        func samples(inLast days: Int) -> [DailyBaselineSample] {
+            let windowStart = calendar.addingDays(1 - days, to: calendar.startOfDay(for: lastDay))
+            return allSamples.filter { $0.date >= windowStart && $0.date <= lastDay }
+        }
+        let longTermSamples = samples(inLast: longWindowDays)
+        let recent30Samples = samples(inLast: recentWindowDays)
         let validHistoryDays = longTermSamples.filter(\.hasAnyBiometricData).count
+        let validRecentDays = recent30Samples.filter(\.hasAnyBiometricData).count
 
         // Avaliar os sinais fisiológicos na janela longa (90–180d) e na janela recente (30d)
         let longEval = evaluateWindow(
@@ -689,7 +698,7 @@ enum BiologicalAgeEngine {
 
         // Ritmo de Envelhecimento (Pace of Aging): janela recente 30d vs. longo prazo e meta saudável
         let paceRaw: Double
-        if validHistoryDays >= 14 {
+        if validHistoryDays >= 14, validRecentDays >= minRecentDaysForPace {
             let drift = recentEval.totalDeltaYears - longEval.totalDeltaYears
             // Base ancorada no estado recente: hábitos excelentes sustentam ritmo ~0.75x–0.90x;
             // piora recente acelera acima de 1.0x.
@@ -700,13 +709,13 @@ enum BiologicalAgeEngine {
         let pace = clamp((paceRaw * 10.0).rounded() / 10.0, min: minPaceOfAging, max: maxPaceOfAging)
         let paceLabel: String
         if pace <= 0.85 {
-            paceLabel = "Ritmo desacelerado"
+            paceLabel = "Desacelerado"
         } else if pace <= 1.05 {
-            paceLabel = "Ritmo equilibrado"
+            paceLabel = "Equilibrado"
         } else if pace <= 1.2 {
-            paceLabel = "Ritmo moderadamente acelerado"
+            paceLabel = "Levemente acelerado"
         } else {
-            paceLabel = "Ritmo acelerado"
+            paceLabel = "Acelerado"
         }
 
         // Incerteza dinâmica: mais estreita com histórico amplo (>= 60d), sinais completos e PhenoAge
@@ -749,7 +758,7 @@ enum BiologicalAgeEngine {
             uncertaintyYears: uncertainty,
             paceOfAging: pace,
             paceLabel: paceLabel,
-            effectiveMaxHeartRateNesHunt: effectiveMaxHR,
+            estimatedMaxHeartRateBpm: BiometricProfile.tanakaMaxHeartRate(ageYears: Int(resolvedAge)),
             fitnessAge: longEval.fitnessAge,
             cardiorespiratoryDiscountFactor: longEval.cardiorespiratoryDiscountFactor,
             evaluatedHistoryDays: validHistoryDays,
@@ -1219,7 +1228,8 @@ enum BiologicalAgeEngine {
                     id: "overview_sleep",
                     title: "Sono Médio",
                     valueText: dur,
-                    subtitle: eval.avgSleepScore.map { "Sleep Score médio: \(Int($0.rounded()))%" } ?? "Meta saudável 7h 00m–9h 00m",
+                    subtitle: eval.avgSleepScore.map { "Sleep Score médio: \(Int($0.rounded()))%" }
+                        ?? "Meta saudável \(goals.sleepRangeText)",
                     rating: rating,
                     symbolName: "bed.double.fill"
                 )

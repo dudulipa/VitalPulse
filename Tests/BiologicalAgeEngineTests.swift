@@ -10,13 +10,12 @@ final class BiologicalAgeEngineTests: XCTestCase {
         return cal
     }
 
-    // MARK: - 1. Caso de referência NTNU/HUNT + FCmáx de Nes/HUNT
+    // MARK: - 1. Caso de referência NTNU/HUNT + FCmáx de Tanaka
 
-    func testNTNUHuntReferenceVectorAndNesHuntMaxHR() {
-        // FCmáx de Nes/HUNT: 211 - 0.64 * 40 = 185.4 bpm (NUNCA 220 - 40 = 180)
-        let maxHR = BiologicalAgeEngine.nesHuntMaxHeartRate(ageYears: 40)
-        XCTAssertEqual(maxHR, 185.4, accuracy: 0.01)
-        XCTAssertEqual(BiometricProfile.nesHuntMaxHeartRate(ageYears: 40), 185)
+    func testNTNUHuntReferenceVectorAndTanakaMaxHR() {
+        // FCmáx de Tanaka: 208 - 0,7 × idade
+        XCTAssertEqual(BiometricProfile.tanakaMaxHeartRate(ageYears: 40), 180)
+        XCTAssertEqual(BiometricProfile.tanakaMaxHeartRate(ageYears: 25), 191)
 
         // Homem 40 anos, cintura 90 cm, RHR 60 bpm, PA 15 -> VO2pico ≈ 49.31, Idade de Condicionamento ≈ 37.4
         let vo2 = BiologicalAgeEngine.ntnuHuntVO2Peak(

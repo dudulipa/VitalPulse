@@ -231,7 +231,7 @@ struct WatchMiniRing: View {
             WatchArtDecoMiniRingView(progress: clamped, activeColor: tint, thickness: thickness)
         case .classic, .californiaSurf:
             ZStack {
-                Circle().stroke(Color.white.opacity(0.14), lineWidth: thickness)
+                Circle().stroke(WatchTheme.trackFill, lineWidth: thickness)
                 Circle()
                     .trim(from: 0, to: max(0.02, clamped))
                     .stroke(tint, style: StrokeStyle(lineWidth: thickness, lineCap: .round))
@@ -448,13 +448,14 @@ struct WatchVitalRow: Identifiable, Equatable {
 
     var id: String { key.rawValue }
 
-    static let zoneStart = 0.3
-    static let zoneEnd = 0.7
+    static let zoneStart = PersonalRangeBar.zone.lowerBound
+    static let zoneEnd = PersonalRangeBar.zone.upperBound
 
     static func placement(value: Double?, low: Double, high: Double) -> (position: Double?, inRange: Bool?) {
-        guard let value, value.isFinite, high > low else { return (nil, nil) }
-        let raw = zoneStart + (zoneEnd - zoneStart) * (value - low) / (high - low)
-        return (min(max(raw, 0.06), 0.94), value >= low && value <= high)
+        guard let value, let position = PersonalRangeBar.position(of: value, low: low, high: high) else {
+            return (nil, nil)
+        }
+        return (position, value >= low && value <= high)
     }
 
     /// 3 biomarcadores por página do Monitor de Saúde (0 = Saúde 1/2, 1 = Saúde 2/2).
@@ -597,7 +598,7 @@ struct WatchVitalsPage: View {
         case .hrv: return WatchTheme.hrv
         case .wristTemp: return WatchTheme.drain
         case .sleep: return WatchTheme.sleep
-        case .spo2: return Color(hex: 0x60A5FA)
+        case .spo2: return Color(hex: WatchTheme.Hex.spo2)
         case .battery: return WatchTheme.charge
         case .effort: return Color(hex: WatchTheme.Hex.stressMedium)
         }
@@ -942,7 +943,7 @@ struct WatchBatterySparkline: View {
         case .eightBit: return WatchTheme.eightBitBorder.opacity(0.7)
         case .solarpunk: return WatchTheme.solarpunkBrass.opacity(0.20)
         case .californiaSurf: return WatchTheme.californiaSurfOrange.opacity(0.20)
-        case .classic: return Color.white.opacity(0.08)
+        case .classic: return WatchTheme.hairline
         }
     }
 }

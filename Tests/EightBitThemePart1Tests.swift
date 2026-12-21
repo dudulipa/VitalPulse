@@ -38,7 +38,6 @@ final class EightBitThemePart1Tests: XCTestCase {
         XCTAssertNil(AppThemeMode.parse(from: "unknown_theme"))
 
         XCTAssertTrue(AppThemeMode.eightBit.isEightBit)
-        XCTAssertTrue(AppThemeMode.eightBit.isDark)
         XCTAssertFalse(AppThemeMode.light.isEightBit)
         XCTAssertFalse(AppThemeMode.darkGray.isEightBit)
         XCTAssertFalse(AppThemeMode.megaDark.isEightBit)
@@ -60,16 +59,9 @@ final class EightBitThemePart1Tests: XCTestCase {
         XCTAssertEqual(palette.cardShadow.y, 3)
 
         // Raios zerados apenas no tema .eightBit; preservados nos outros 3 temas
-        XCTAssertEqual(VitalTheme.Radii.innerCard(for: .eightBit), 0)
-        XCTAssertEqual(VitalTheme.Radii.outerSection(for: .eightBit), 0)
-        XCTAssertEqual(VitalTheme.Radii.nestedTile(for: .eightBit), 0)
-        XCTAssertEqual(VitalTheme.Radii.pill(for: .eightBit), 0)
-
+        XCTAssertEqual(VitalTheme.Radii.adaptive(22, for: .eightBit), 0)
         for classic in [AppThemeMode.light, .darkGray, .megaDark] {
-            XCTAssertEqual(VitalTheme.Radii.innerCard(for: classic), VitalTheme.Radii.innerCard)
-            XCTAssertEqual(VitalTheme.Radii.outerSection(for: classic), VitalTheme.Radii.outerSection)
-            XCTAssertEqual(VitalTheme.Radii.nestedTile(for: classic), VitalTheme.Radii.nestedTile)
-            XCTAssertEqual(VitalTheme.Radii.pill(for: classic), VitalTheme.Radii.pill)
+            XCTAssertEqual(VitalTheme.Radii.adaptive(22, for: classic), 22)
         }
     }
 

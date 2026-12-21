@@ -10,7 +10,7 @@ struct TopNavigationBarView: View {
         VitalGlassContainer(spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 leftSlot
-                    .frame(minWidth: VitalTheme.Layout.glassControlSize, alignment: .leading)
+                    .frame(minWidth: Theme.Sizes.heroFloatingButtonSize, alignment: .leading)
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -39,9 +39,9 @@ struct TopNavigationBarView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(theme.mockBadgeBackground)
-            .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
+            .clipShape(theme.pillShape)
             .overlay(
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                theme.pillShape
                     .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : .clear, lineWidth: theme.isEightBit ? 1.5 : 0)
             )
             .accessibilityLabel("Modo de dados simulados ativo")
@@ -70,8 +70,8 @@ struct TopNavigationBarView: View {
                 }
             }
             .frame(
-                width: VitalTheme.Layout.glassControlSize,
-                height: VitalTheme.Layout.glassControlSize
+                width: Theme.Sizes.heroFloatingButtonSize,
+                height: Theme.Sizes.heroFloatingButtonSize
             )
             .vitalGlassCircle(interactive: true)
         }
@@ -88,8 +88,8 @@ struct TopNavigationBarView: View {
                 .font(Theme.Typography.title)
                 .foregroundStyle(theme.textPrimary)
                 .frame(
-                    width: VitalTheme.Layout.glassControlSize,
-                    height: VitalTheme.Layout.glassControlSize
+                    width: Theme.Sizes.heroFloatingButtonSize,
+                    height: Theme.Sizes.heroFloatingButtonSize
                 )
                 .vitalGlassCircle(interactive: true)
         }
@@ -146,42 +146,5 @@ struct TopNavigationBarView: View {
         .padding(.horizontal, Theme.Spacing.xs)
         .padding(.vertical, Theme.Spacing.xxs)
         .vitalGlassCapsule(interactive: true)
-    }
-}
-
-/// Bloco da Bateria Corporal em arco 235° posicionado dentro do ScrollView principal
-/// para acompanhar a rolagem suavemente sem cortar os cards abaixo.
-struct BodyBatteryHeroView: View {
-    @Bindable var appState: AppState
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-
-    private var isCompactLandscape: Bool {
-        verticalSizeClass == .compact
-    }
-
-    var body: some View {
-        HStack {
-            Spacer(minLength: 0)
-
-            BodyBatteryArcView(
-                value: appState.batteryPreviewValue,
-                progress: appState.batteryProgress,
-                displayText: appState.batteryDisplayText,
-                isCompact: isCompactLandscape,
-                onTapScore: {
-                    appState.openHistory(
-                        for: .bodyBatteryLeft,
-                        inputs: appState.computedSummary?.bodyBattery.inputsBreakdown ?? []
-                    )
-                },
-                onTapReadiness: {
-                    appState.isReadinessSheetPresented = true
-                }
-            )
-
-            Spacer(minLength: 0)
-        }
-        .padding(.top, Theme.Spacing.xxs)
-        .padding(.bottom, Theme.Spacing.xs)
     }
 }

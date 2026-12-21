@@ -6,6 +6,8 @@ struct JournalView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.vitalTheme) private var theme
 
+    /// Sheet própria: o diário já está dentro da sheet de Perfil, e a da raiz não abre por cima dela.
+    @State private var tagHistory: HistoryModalRequest?
     @State private var noteDraft: String = ""
     @State private var isExportingJSON: Bool = false
     @State private var exportDocument = JournalJSONDocument()
@@ -15,30 +17,14 @@ struct JournalView: View {
     @State private var backupFeedbackMessage: String?
     @State private var backupFeedbackIsError: Bool = false
 
-    private struct GoalRowItem: Identifiable {
-        let id: String
-        let title: String
-        let icon: String
-        let subtitle: String
-        let currentValue: String
-        let progress: Double
-        let achieved: Bool
-        let ringTint: Color
-        let historyMetric: HistoryMetricKind
-        let inputs: [MetricInputItem]
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
             headerSection
 
-            if appState.rawMetrics == nil && appState.isLoadingRawMetrics {
-                LoadingStateView(
-                    message: "Carregando metas do dia \(appState.formattedSelectedDate)...",
-                    cardCount: 1
-                )
-            } else {
-                goalsGroupedListSection
+            if let error = appState.journalFileError {
+                VitalErrorBannerView(title: "Diário com problema", message: error) {
+                    Task { await appState.refreshCurrentTab() }
+                }
             }
 
             subjectiveCalibrationSection
@@ -46,6 +32,10 @@ struct JournalView: View {
             quickCheckInSection
             dailyNoteSection
             backupFooterSection
+        }
+        .sheet(item: $tagHistory) { request in
+            MetricHistoryModalView(appState: appState, request: request)
+                .vitalAppearance(appState.selectedTheme)
         }
         .sensoryFeedback(.selection, trigger: appState.journalRevision)
         .onAppear {
@@ -105,204 +95,13 @@ struct JournalView: View {
 
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            Text("Journal")
-                .font(Theme.Typography.largeTitle)
+            Text("Diário")
+                .vitalFont(.screenTitle)
                 .foregroundStyle(theme.textPrimary)
             Text(appState.formattedSelectedDate)
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
         }
-    }
-
-    // MARK: - 1. Metas do Dia (Lista Agrupada em Linhas Modernas)
-
-    private var goalsGroupedListSection: some View {
-        let rows = buildGoalRows()
-
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text("Metas do Dia")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(theme.textPrimary)
-
-                Spacer(minLength: Theme.Spacing.xs)
-
-                Button {
-                    appState.isProfileSheetPresented = true
-                } label: {
-                    Text("Editar")
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(theme.accent)
-                        .padding(.horizontal, Theme.Spacing.sm)
-                        .padding(.vertical, Theme.Spacing.xxs)
-                        .background(theme.accentSoft)
-                        .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Editar metas diárias")
-            }
-
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    goalListRow(row)
-
-                    if index < rows.count - 1 {
-                        VitalHairlineDivider(leadingInset: Theme.Spacing.dividerLeadingInset)
-                    }
-                }
-            }
-            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
-        }
-    }
-
-    private func buildGoalRows() -> [GoalRowItem] {
-        let goals = appState.userGoals
-        let raw = appState.rawMetrics
-        let sleepMinutes = raw?.sleepSummary.totalAsleepMinutes ?? 0
-        let steps = raw?.steps ?? 0
-        let activeKcal = Int((raw?.activeEnergyKcal ?? 0).rounded())
-        let dayWorkouts = raw?.workouts ?? []
-        let workoutMinutes = Int((dayWorkouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
-
-        return [
-            GoalRowItem(
-                id: "sleep",
-                title: "Sono",
-                icon: "bed.double.fill",
-                subtitle: "Meta \(goals.formattedSleepTarget)",
-                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
-                progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
-                achieved: sleepMinutes >= goals.sleepTargetMinutes,
-                ringTint: theme.metricSleep,
-                historyMetric: .sleepDuration,
-                inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
-            ),
-            GoalRowItem(
-                id: "steps",
-                title: "Passos",
-                icon: "figure.walk",
-                subtitle: "Meta \(Self.formatInt(goals.stepsTarget))",
-                currentValue: Self.formatInt(steps),
-                progress: Double(steps) / Double(max(1, goals.stepsTarget)),
-                achieved: steps >= goals.stepsTarget,
-                ringTint: theme.metricDistance,
-                historyMetric: .steps,
-                inputs: []
-            ),
-            GoalRowItem(
-                id: "active_energy",
-                title: "Calorias Ativas",
-                icon: "flame.fill",
-                subtitle: "Meta \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
-                currentValue: "\(Self.formatInt(activeKcal)) kcal",
-                progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
-                achieved: activeKcal >= goals.activeEnergyTargetKcal,
-                ringTint: theme.metricCalories,
-                historyMetric: .activeEnergy,
-                inputs: []
-            ),
-            GoalRowItem(
-                id: "workout",
-                title: "Treino",
-                icon: "figure.run",
-                subtitle: dayWorkouts.isEmpty
-                    ? "Sem treino hoje"
-                    : "\(dayWorkouts.count) \(dayWorkouts.count == 1 ? "treino" : "treinos")",
-                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
-                progress: dayWorkouts.isEmpty ? 0.0 : 1.0,
-                achieved: !dayWorkouts.isEmpty,
-                ringTint: theme.metricHeroLime,
-                historyMetric: .workoutDuration,
-                inputs: []
-            )
-        ]
-    }
-
-    private func goalListRow(_ item: GoalRowItem) -> some View {
-        let clamped = min(max(item.progress, 0.0), 1.0)
-        let ringColor = item.ringTint
-
-        return Button {
-            appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-        } label: {
-            HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-                ZStack {
-                    Circle()
-                        .stroke(theme.ringTrack, lineWidth: Theme.Sizes.goalRowRingLineWidth)
-
-                    Circle()
-                        .trim(from: 0, to: clamped)
-                        .stroke(
-                            ringColor,
-                            style: StrokeStyle(
-                                lineWidth: Theme.Sizes.goalRowRingLineWidth,
-                                lineCap: .round
-                            )
-                        )
-                        .rotationEffect(.degrees(Theme.Sizes.ringStartAngleDegrees))
-                        .animation(
-                            reduceMotion
-                                ? nil
-                                : .spring(
-                                    response: Theme.Sizes.ringSpringResponse,
-                                    dampingFraction: Theme.Sizes.ringSpringDamping
-                                ),
-                            value: clamped
-                        )
-
-                    VitalSymbol(item.icon)
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(ringColor)
-                }
-                .frame(
-                    width: Theme.Sizes.goalRowRingDiameter,
-                    height: Theme.Sizes.goalRowRingDiameter
-                )
-
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text(item.title)
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textPrimary)
-                        .lineLimit(1)
-
-                    Text(item.subtitle)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
-
-                Spacer(minLength: Theme.Spacing.xs)
-
-                HStack(spacing: Theme.Spacing.xs) {
-                    Text(item.currentValue)
-                        .font(Theme.Typography.headline)
-                        .foregroundStyle(ringColor)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
-
-                    if item.achieved {
-                        VitalSymbol("checkmark.circle.fill")
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(ringColor)
-                    }
-
-                    VitalSymbol("chevron.right")
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary)
-                }
-            }
-            .padding(.horizontal, Theme.Spacing.cardHorizontal)
-            .padding(.vertical, Theme.Spacing.rowVertical)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Meta de \(item.title)")
-        .accessibilityValue("\(item.currentValue), \(item.subtitle), \(item.achieved ? "meta atingida" : "em andamento")")
-        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - 1B. Calibração Subjetiva ("Como me sinto 1–5")
@@ -313,7 +112,7 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Como me sinto (1–5)")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -346,7 +145,7 @@ struct JournalView: View {
                     }
                 )
             }
-            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+            .vitalGroupedContainer()
         }
     }
 
@@ -420,7 +219,7 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Índice de Hooper (1–7)")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -433,7 +232,7 @@ struct JournalView: View {
                         .padding(.horizontal, Theme.Spacing.xs)
                         .padding(.vertical, Theme.Spacing.xxs)
                         .background(theme.accentSoft)
-                        .clipShape(Capsule())
+                        .clipShape(theme.pillShape)
                 } else {
                     Text("1 ótimo • 7 alto")
                         .font(Theme.Typography.caption)
@@ -480,7 +279,7 @@ struct JournalView: View {
                     onSelect: { appState.updateHooperField(sleepQuality: $0) }
                 )
             }
-            .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+            .vitalGroupedContainer()
         }
     }
 
@@ -551,7 +350,7 @@ struct JournalView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Check-in Rápido")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -573,7 +372,7 @@ struct JournalView: View {
                     pillTagChip(tag, isSelected: isSelected)
                         .contextMenu {
                             Button {
-                                appState.openHistory(for: .habitTag(id: tag.id, title: tag.title))
+                                tagHistory = HistoryModalRequest(metric: .habitTag(id: tag.id, title: tag.title))
                             } label: {
                                 Label("Ver histórico (7/30/90d)", vitalSymbol: "chart.xyaxis.line")
                             }
@@ -608,15 +407,15 @@ struct JournalView: View {
             .padding(.horizontal, Theme.Sizes.chipHorizontalPadding)
             .padding(.vertical, Theme.Sizes.chipVerticalPadding)
             .background(isSelected ? selectedBg : theme.chipInactiveBackground)
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
             .overlay(
-                Capsule()
+                theme.pillShape
                     .strokeBorder(
                         isSelected ? selectedBorder : theme.chipInactiveBorder,
                         lineWidth: Theme.Sizes.borderWidth
                     )
             )
-            .contentShape(Capsule())
+            .contentShape(theme.pillShape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tag.title)
@@ -630,7 +429,7 @@ struct JournalView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Nota do Dia")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -703,7 +502,7 @@ struct JournalView: View {
                 .foregroundStyle(theme.textSecondary)
                 .padding(.vertical, Theme.Spacing.xs)
                 .padding(.horizontal, Theme.Spacing.sm)
-                .contentShape(Capsule())
+                .contentShape(theme.pillShape)
             }
             .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityLabel("Exportar ou importar backup JSON do Journal")
@@ -760,15 +559,4 @@ struct JournalView: View {
         }
     }
 
-    private static let intFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f
-    }()
-
-    private static func formatInt(_ value: Int) -> String {
-        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
 }

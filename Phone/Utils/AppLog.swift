@@ -10,4 +10,6 @@ enum AppLog {
     static let stress = Logger(subsystem: subsystem, category: "Stress")
     static let watchSync = Logger(subsystem: subsystem, category: "WatchSync")
     static let performance = Logger(subsystem: subsystem, category: "Performance")
+    static let storage = Logger(subsystem: subsystem, category: "Storage")
+    static let assistant = Logger(subsystem: subsystem, category: "Assistant")
 }

@@ -3,6 +3,14 @@ import os
 import UIKit
 import WatchConnectivity
 
+/// O que aconteceu com um check-in vindo do Watch.
+enum WatchCheckInOutcome {
+    case applied
+    case ignoredOlder
+    /// O diário não abre agora (ex.: iPhone reiniciado e ainda bloqueado): nada foi gravado.
+    case journalUnavailable
+}
+
 /// Ponte iPhone ↔ Apple Watch (Fases B1/B2).
 ///
 /// O iPhone é a fonte autoritativa: lê o Apple Saúde, roda os motores v3 e publica um
@@ -15,40 +23,35 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
     static let shared = PhoneWatchSyncManager()
     /// Snapshot idêntico ao anterior só é reenviado após este intervalo (menor que o "dado antigo" do Watch).
     static let republishInterval: TimeInterval = 10 * 60
+    /// Bateria, diário e tema mudando em sequência viram um envio só.
+    static let pushDebounce: Duration = .milliseconds(1500)
 
-    private(set) var lastSnapshot: WatchSyncSnapshot?
-    private(set) var lastPublishedAt: Date?
-    private(set) var lastErrorDescription: String?
+    private var lastSnapshot: WatchSyncSnapshot?
 
     /// Acionado quando o Watch pede `requestRefresh` (o `AppState` recalcula e republica).
     var onRefreshRequested: (() -> Void)?
 
-    /// Aplica o check-in no `JournalStore` (o `AppState` faz o merge e republica). Retorna se mudou.
-    /// Check-ins que chegam antes da conexão (lançamento em background) ficam em buffer.
-    var onCheckInReceived: ((WatchCheckInPayload) -> Bool)? {
-        didSet { flushBufferedCheckIns() }
+    /// Aplica o check-in no `JournalStore` (o `AppState` faz o merge e republica).
+    /// Check-ins que chegam antes da conexão (lançamento em background) ou com o diário fechado ficam em buffer.
+    var onCheckInReceived: ((WatchCheckInPayload) -> WatchCheckInOutcome)? {
+        didSet { retryBufferedCheckIns() }
     }
 
-    /// Cópia thread-safe do último JSON para responder no `replyHandler` sem saltar de thread.
-    nonisolated private let replyStore = SnapshotReplyStore()
+    /// Último JSON publicado: responde ao Watch sem saltar de thread, inclusive logo após abrir em segundo plano.
+    nonisolated private let replyStore: SnapshotReplyStore
     private var pendingContextData: Data?
+    private var pushTask: Task<Void, Never>?
     private var bufferedCheckIns: [WatchCheckInPayload] = []
-    private let cacheURL: URL
 
     private override init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        self.cacheURL = caches
-            .appendingPathComponent("VitalPulseWatchSync", isDirectory: true)
-            .appendingPathComponent("phone-last-snapshot.json")
+        replyStore = SnapshotReplyStore(
+            url: caches
+                .appendingPathComponent("VitalPulseWatchSync", isDirectory: true)
+                .appendingPathComponent("phone-last-snapshot.json")
+        )
         super.init()
-
-        // Cold start (inclusive lançamento em background pelo Watch): responde com o último snapshot salvo.
-        if let data = try? Data(contentsOf: cacheURL),
-           let snapshot = try? WatchSyncSnapshot.decode(from: data) {
-            lastSnapshot = snapshot
-            replyStore.set(data)
-        }
     }
 
     func activate() {
@@ -85,7 +88,7 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         publish(snapshot)
     }
 
-    /// Publica o snapshot do dia atual. Coalescido pelo próprio `updateApplicationContext`.
+    /// Publica o snapshot do dia atual.
     func publish(_ snapshot: WatchSyncSnapshot) {
         // Recálculo sem mudança real (TTL / observers do Saúde): não gasta rádio nem bateria do Watch.
         // Reenvia mesmo sem mudança a cada `republishInterval` para o Watch saber que o dado segue atual.
@@ -99,25 +102,28 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         do {
             data = try snapshot.encodedJSON()
         } catch {
-            lastErrorDescription = "Falha ao codificar WatchSyncSnapshot"
             AppLog.watchSync.error("Falha ao codificar WatchSyncSnapshot: \(error.localizedDescription, privacy: .private)")
             return
         }
         guard data.count < WatchSyncSnapshot.maxPayloadBytes else {
-            lastErrorDescription = "WatchSyncSnapshot excedeu 32 KB (\(data.count) bytes)"
             AppLog.watchSync.fault("WatchSyncSnapshot excedeu 32 KB: \(data.count) bytes")
             return
         }
 
         lastSnapshot = snapshot
         replyStore.set(data)
-        persist(data)
-        pushApplicationContext(data)
+        pendingContextData = data
+        schedulePush()
+    }
+
+    /// Logo após abrir o app ainda não houve cálculo: vale o último snapshot salvo.
+    var currentSnapshot: WatchSyncSnapshot? {
+        lastSnapshot ?? replyStore.get().flatMap { try? WatchSyncSnapshot.decode(from: $0) }
     }
 
     /// Atualiza só o check-in (Tags + Hooper) no último snapshot do mesmo dia.
     func publishJournalUpdate(dayKey: String, entry: DailyJournalEntry?) {
-        guard let current = lastSnapshot, current.dayKey == dayKey else { return }
+        guard let current = currentSnapshot, current.dayKey == dayKey else { return }
         let updated = current.applyingJournal(entry)
         guard updated != current else { return }
         publish(updated)
@@ -125,7 +131,7 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
 
     /// Atualiza imediatamente o tema selecionado (`themeAccentModeRaw`) no último snapshot do Watch.
     func publishThemeUpdate(themeAccentModeRaw: String) {
-        guard let current = lastSnapshot else { return }
+        guard let current = currentSnapshot else { return }
         let updated = current.applyingTheme(themeAccentModeRaw)
         guard updated != current else { return }
         publish(updated)
@@ -135,45 +141,61 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
 
     /// Aplica o check-in e devolve o status para o `replyHandler`.
     private func handleCheckIn(_ payload: WatchCheckInPayload) -> String {
-        guard let handler = onCheckInReceived else {
-            bufferedCheckIns.append(payload)
+        switch onCheckInReceived?(payload) ?? .journalUnavailable {
+        case .applied:
             return WatchSyncTransport.statusApplied
+        case .ignoredOlder:
+            return WatchSyncTransport.statusIgnoredOlder
+        case .journalUnavailable:
+            // O Watch reenvia o mesmo check-in pela fila do sistema.
+            if !bufferedCheckIns.contains(where: { $0.id == payload.id }) {
+                bufferedCheckIns.append(payload)
+            }
+            return WatchSyncTransport.statusUnavailable
         }
-        return handler(payload) ? WatchSyncTransport.statusApplied : WatchSyncTransport.statusIgnoredOlder
     }
 
-    private func flushBufferedCheckIns() {
-        guard let handler = onCheckInReceived, !bufferedCheckIns.isEmpty else { return }
+    /// Chamado quando o diário passa a abrir.
+    func retryBufferedCheckIns() {
+        guard onCheckInReceived != nil, !bufferedCheckIns.isEmpty else { return }
         let pending = bufferedCheckIns.sorted { $0.clientTimestamp < $1.clientTimestamp }
         bufferedCheckIns.removeAll()
         for payload in pending {
-            _ = handler(payload)
+            _ = handleCheckIn(payload)
         }
     }
 
     // MARK: - Envio
 
-    private func pushApplicationContext(_ data: Data) {
-        guard WCSession.isSupported() else { return }
+    private func schedulePush() {
+        pushTask?.cancel()
+        // Em segundo plano o iOS pode suspender o app antes do fim da espera.
+        guard UIApplication.shared.applicationState == .active else {
+            pushPendingContext()
+            return
+        }
+        pushTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.pushDebounce)
+            guard !Task.isCancelled else { return }
+            self?.pushPendingContext()
+        }
+    }
+
+    /// Envia o snapshot pendente. Se não der (sessão inativa, app do Watch ausente), ele continua pendente.
+    func pushPendingContext() {
+        pushTask?.cancel()
+        guard let data = pendingContextData, WCSession.isSupported() else { return }
         let session = WCSession.default
         guard session.activationState == .activated else {
-            pendingContextData = data
             activate()
             return
         }
-        guard session.isPaired, session.isWatchAppInstalled else {
-            // Mantém pendente: será enviado quando o app do Watch for instalado.
-            pendingContextData = data
-            return
-        }
+        guard session.isPaired, session.isWatchAppInstalled else { return }
         do {
             try session.updateApplicationContext(WatchSyncTransport.payload(snapshotData: data))
             pendingContextData = nil
-            lastPublishedAt = Date()
-            lastErrorDescription = nil
         } catch {
-            pendingContextData = data
-            lastErrorDescription = error.localizedDescription
+            AppLog.watchSync.error("Falha ao enviar o snapshot ao Watch: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -184,22 +206,10 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         onRefreshRequested?()
     }
 
-    private func flushPendingContext() {
-        if let pending = pendingContextData ?? replyStore.get() {
-            pushApplicationContext(pending)
-        }
-    }
-
-    private func persist(_ data: Data) {
-        let url = cacheURL
-        Task.detached(priority: .utility) {
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: url, options: .atomic)
-            } catch {
-                AppLog.watchSync.error("Falha ao salvar o último snapshot do Watch: \(error.localizedDescription, privacy: .private)")
-            }
-        }
+    /// Sessão ativada ou relógio trocado: o app do Watch pode ainda não ter recebido nada.
+    private func pushAfterSessionChange() {
+        if pendingContextData == nil { pendingContextData = replyStore.get() }
+        pushPendingContext()
     }
 
     // MARK: - WCSessionDelegate
@@ -209,12 +219,10 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         activationDidCompleteWith activationState: WCSessionActivationState,
         error: Error?
     ) {
-        let message = error?.localizedDescription
-        Task { @MainActor in
-            let manager = PhoneWatchSyncManager.shared
-            if let message { manager.lastErrorDescription = message }
-            manager.flushPendingContext()
+        if let error {
+            AppLog.watchSync.error("Falha ao ativar a sessão com o Watch: \(error.localizedDescription, privacy: .public)")
         }
+        Task { @MainActor in PhoneWatchSyncManager.shared.pushAfterSessionChange() }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -225,7 +233,7 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
     }
 
     nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
-        Task { @MainActor in PhoneWatchSyncManager.shared.flushPendingContext() }
+        Task { @MainActor in PhoneWatchSyncManager.shared.pushAfterSessionChange() }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
@@ -269,7 +277,7 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
         }
         // Responde imediatamente com o snapshot mais recente e dispara o recálculo;
         // o resultado novo chega ao Watch pelo `updateApplicationContext`.
-        replyHandler(WatchSyncTransport.payload(snapshotData: replyStore.get()))
+        replyHandler(WatchSyncTransport.payload(snapshotData: replyStore.getAfterLoading()))
         Task { @MainActor in PhoneWatchSyncManager.shared.handleRefreshRequest() }
     }
 
@@ -280,21 +288,41 @@ final class PhoneWatchSyncManager: NSObject, WCSessionDelegate {
     }
 }
 
-/// Armazena o último JSON publicado com acesso seguro entre threads.
+/// Último JSON publicado, em memória (acesso seguro entre threads) e em disco (fila serial, fora da main).
 final class SnapshotReplyStore: @unchecked Sendable {
+    private let ioQueue = DispatchQueue(label: "vitalpulse.watch-snapshot-io", qos: .userInitiated)
     private let lock = NSLock()
+    private let url: URL
     private var data: Data?
 
-    func set(_ newValue: Data?) {
-        lock.lock()
-        data = newValue
-        lock.unlock()
+    init(url: URL) {
+        self.url = url
+        ioQueue.async { [self] in
+            guard let saved = try? Data(contentsOf: url) else { return } // primeira execução
+            lock.withLock { if data == nil { data = saved } }
+        }
     }
 
     func get() -> Data? {
-        lock.lock()
-        defer { lock.unlock() }
-        return data
+        lock.withLock { data }
+    }
+
+    /// Nunca na main. Espera a leitura do disco: o pedido do Watch pode ter acabado de abrir o app.
+    func getAfterLoading() -> Data? {
+        ioQueue.sync {}
+        return get()
+    }
+
+    func set(_ newValue: Data) {
+        lock.withLock { data = newValue }
+        ioQueue.async { [url] in
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try newValue.write(to: url, options: .atomic)
+            } catch {
+                AppLog.watchSync.error("Falha ao salvar o último snapshot do Watch: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 }
 

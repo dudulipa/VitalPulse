@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Container nativo de Liquid Glass (iOS 26+) com fallback seguro para iOS 17–25.
-/// Envolve controles flutuantes próximos (barra superior, controles sobre o mapa) para
-/// morphing e refração unificada do material vítreo.
+/// Container nativo de Liquid Glass (iOS 26+), que funde controles próximos num só material.
+/// Nos temas Signature e no iOS 17–25 só repassa o conteúdo.
 struct VitalGlassContainer<Content: View>: View {
     @Environment(\.vitalTheme) private var theme
     let spacing: CGFloat?
@@ -14,329 +13,156 @@ struct VitalGlassContainer<Content: View>: View {
     }
 
     var body: some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
-            content()
-        } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                if let spacing {
-                    GlassEffectContainer(spacing: spacing) {
-                        content()
-                    }
-                } else {
-                    GlassEffectContainer {
-                        content()
-                    }
-                }
-            } else {
+        if #available(iOS 26.0, *), theme.mode.isClassic {
+            GlassEffectContainer(spacing: spacing) {
                 content()
             }
-            #else
+        } else {
             content()
-            #endif
         }
     }
 }
 
-/// Aplica Liquid Glass nativo (`.glassEffect(.regular.interactive(), in: shape)`) no iOS 26+
-/// e fallback `.ultraThinMaterial` + borda especular no iOS 17–25.
-/// Usar exclusivamente em controles flutuantes (topo, mapa e seletores em pílula).
+/// Liquid Glass nativo nos temas clássicos (material translúcido no iOS 17–25) e placa sólida
+/// no desenho de cada tema Signature. Só para controles flutuantes: topo, mapa e seletores.
 private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
     @Environment(\.vitalTheme) private var theme
     let shape: S
     let interactive: Bool
 
     func body(content: Content) -> some View {
-        if theme.isEightBit {
-            eightBitBlock(content)
-        } else if theme.isPitWall {
-            pitWallBlock(content)
-        } else if theme.isSolarpunk {
-            solarpunkBlock(content)
-        } else if theme.isArtDeco {
-            artDecoBlock(content)
-        } else if theme.isCaliforniaSurf {
-            californiaSurfBlock(content)
-        } else {
-            #if compiler(>=6.2)
+        switch theme.mode {
+        case .light, .darkGray, .megaDark:
             if #available(iOS 26.0, *) {
-                content
-                    .glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+                content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
             } else {
-                fallbackGlass(content)
+                content.background { materialPlate }
             }
-            #else
-            fallbackGlass(content)
-            #endif
+        case .eightBit:
+            content
+                .background {
+                    PixelHardShadowBoxBackground(
+                        surface: theme.surfaceElevated,
+                        shadowColor: theme.pixelOuterBorder.opacity(0.95)
+                    )
+                }
+                .overlay { PixelFrame(highlight: theme.pixelInnerHighlight) }
+        case .pitWall:
+            content.background { plate(ChamferedRectangle(cut: 7)) }
+        case .solarpunk:
+            content.background { plate(shape) }
+        case .artDeco:
+            content.background {
+                plate(ArtDecoSteppedRectangle(step: 5), innerBorder: theme.artDecoGold.opacity(0.26))
+            }
+        case .californiaSurf:
+            content.background {
+                plate(shape, innerBorder: theme.californiaSurfTurquoise.opacity(0.24))
+            }
         }
     }
 
-    /// Bloco RPG sólido com borda dupla e sombra dura geométrica (exclusivamente atrás da caixa) no tema `.eightBit`.
-    private func eightBitBlock(_ content: Content) -> some View {
-        content
-            .background {
-                PixelHardShadowBoxBackground(
-                    surface: theme.surfaceElevated,
-                    shadowColor: theme.pixelOuterBorder.opacity(0.95)
-                )
-            }
-            .overlay(
-                Rectangle()
-                    .inset(by: 2)
-                    .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
-                    .allowsHitTesting(false)
-            )
-            .overlay(
-                Rectangle()
-                    .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                    .allowsHitTesting(false)
-            )
+    private func plate<P: InsettableShape>(_ form: P, innerBorder: Color = .clear) -> some View {
+        form
+            .fill(theme.surfaceElevated.opacity(0.96))
+            .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
+            .overlay { form.strokeBorder(theme.controlBorder, lineWidth: 1.1) }
+            .overlay { form.inset(by: 2.5).strokeBorder(innerBorder, lineWidth: 0.7) }
+            .allowsHitTesting(false)
     }
 
-    /// Controle chanfrado técnico do tema `.pitWall` (sombra estritamente na camada de fundo).
-    private func pitWallBlock(_ content: Content) -> some View {
-        content
-            .background {
-                ChamferedRectangle(cut: 7)
-                    .fill(theme.surfaceElevated)
-                    .shadow(color: Color.black.opacity(0.40), radius: 8, x: 0, y: 3)
-                    .overlay(
-                        ChamferedRectangle(cut: 7)
-                            .strokeBorder(theme.accent.opacity(0.38), lineWidth: 1.0)
-                    )
-                    .allowsHitTesting(false)
-            }
-    }
-
-    /// Controle botânico de vidro e latão do tema `.solarpunk` (sombra estritamente na camada de fundo).
-    private func solarpunkBlock(_ content: Content) -> some View {
-        content
-            .background {
-                shape
-                    .fill(theme.surfaceElevated.opacity(0.94))
-                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
-                    .overlay(
-                        shape
-                            .strokeBorder(theme.solarpunkBrass.opacity(0.58), lineWidth: 1.2)
-                    )
-                    .allowsHitTesting(false)
-            }
-    }
-
-    /// Controle escalonado dourado do tema `.artDeco` (sombra estritamente na camada de fundo).
-    private func artDecoBlock(_ content: Content) -> some View {
-        content
-            .background {
-                ArtDecoSteppedRectangle(step: 5)
-                    .fill(theme.surfaceElevated.opacity(0.96))
-                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
-                    .overlay(
-                        ArtDecoSteppedRectangle(step: 5)
-                            .strokeBorder(theme.artDecoGold.opacity(0.68), lineWidth: 1.0)
-                    )
-                    .overlay(
-                        ArtDecoSteppedRectangle(step: 3.5, insetAmount: 2.5)
-                            .strokeBorder(theme.artDecoGold.opacity(0.26), lineWidth: 0.65)
-                    )
-                    .allowsHitTesting(false)
-            }
-    }
-
-    /// Controle retrô surf do tema `.californiaSurf`: ameixa sólida + borda dupla laranja/turquesa (sombra só no fundo).
-    private func californiaSurfBlock(_ content: Content) -> some View {
-        content
-            .background {
-                shape
-                    .fill(theme.surfaceElevated.opacity(0.96))
-                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
-                    .overlay(
-                        shape
-                            .strokeBorder(theme.californiaSurfOrange.opacity(0.55), lineWidth: 1.1)
-                    )
-                    .overlay(
-                        shape
-                            .inset(by: 2.5)
-                            .strokeBorder(theme.californiaSurfTurquoise.opacity(0.24), lineWidth: 0.7)
-                    )
-                    .allowsHitTesting(false)
-            }
-    }
-
-    private func fallbackGlass(_ content: Content) -> some View {
+    private var materialPlate: some View {
         let shadow = theme.cardShadow
-        return content
-            .background(.ultraThinMaterial, in: shape)
-            .overlay(
-                shape.fill(theme.glassFallbackTint)
-                    .allowsHitTesting(false)
-            )
-            .overlay(
+        return shape
+            .fill(.ultraThinMaterial)
+            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            .overlay { shape.fill(theme.glassFallbackTint) }
+            .overlay {
                 shape.strokeBorder(
                     LinearGradient(
-                        colors: [
-                            theme.glassSpecularTop,
-                            theme.glassSpecularBottom
-                        ],
+                        colors: [theme.glassSpecularTop, theme.glassSpecularBottom],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: VitalTheme.Layout.glassSpecularStrokeWidth
+                    lineWidth: 0.75
                 )
-                .allowsHitTesting(false)
-            )
-            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+            }
+            .allowsHitTesting(false)
     }
 }
 
-/// Estilo de botão nativo Liquid Glass (`.buttonStyle(.glass)` / `.buttonStyle(.glassProminent)`) no iOS 26+,
-/// com fallback elegante em cápsula para iOS 17–25.
+/// Botões de ação: `.glass` / `.glassProminent` nos temas clássicos (iOS 26+) e placa do tema nos Signature.
 private struct VitalGlassActionButtonModifier: ViewModifier {
     @Environment(\.vitalTheme) private var theme
     let prominent: Bool
 
     func body(content: Content) -> some View {
-        if theme.isEightBit {
-            content
-                .buttonStyle(.plain)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, 6)
-                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background {
-                    PixelHardShadowBoxBackground(
-                        surface: prominent ? theme.accent : theme.surfaceElevated,
-                        shadowColor: theme.pixelOuterBorder.opacity(0.95),
-                        offsetX: 2,
-                        offsetY: 2
+        if !theme.mode.isClassic {
+            content.buttonStyle(ThemedPlateButtonStyle(prominent: prominent))
+        } else if #available(iOS 26.0, *) {
+            if prominent {
+                content.buttonStyle(.glassProminent)
+            } else {
+                content.buttonStyle(.glass)
+            }
+        } else if prominent {
+            content.buttonStyle(.borderedProminent).tint(theme.accent)
+        } else {
+            content.buttonStyle(.bordered).tint(theme.accent)
+        }
+    }
+}
+
+/// O recuo fica dentro do rótulo para que a placa inteira responda ao toque, não só o texto.
+private struct ThemedPlateButtonStyle: ButtonStyle {
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    let prominent: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, Theme.Spacing.sm)
+            .padding(.vertical, Theme.Spacing.xs)
+            .foregroundStyle(labelColor(for: configuration.role))
+            .background { plate }
+            .overlay {
+                if theme.isEightBit {
+                    PixelFrame(
+                        highlight: prominent ? theme.textPrimary.opacity(0.45) : theme.pixelInnerHighlight,
+                        inset: 1.5
                     )
                 }
-                .overlay(
-                    Rectangle()
-                        .inset(by: 1.5)
-                        .strokeBorder(
-                            prominent ? theme.textPrimary.opacity(0.45) : theme.pixelInnerHighlight,
-                            lineWidth: 1.5
-                        )
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    Rectangle()
-                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                        .allowsHitTesting(false)
-                )
-        } else if theme.isPitWall {
-            content
-                .buttonStyle(.plain)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, 6)
-                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background {
-                    ChamferedRectangle(cut: 6)
-                        .fill(prominent ? theme.accent : theme.surfaceElevated)
-                        .shadow(color: Color.black.opacity(0.38), radius: 6, x: 0, y: 2)
-                        .overlay(
-                            ChamferedRectangle(cut: 6)
-                                .strokeBorder(
-                                    prominent ? theme.textPrimary.opacity(0.45) : theme.accent.opacity(0.45),
-                                    lineWidth: 1.0
-                                )
-                        )
-                        .allowsHitTesting(false)
-                }
-        } else if theme.isSolarpunk {
-            content
-                .buttonStyle(.plain)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, 6)
-                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(prominent ? theme.accent : theme.surfaceElevated)
-                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(
-                                    prominent ? theme.solarpunkPollen.opacity(0.55) : theme.solarpunkBrass.opacity(0.60),
-                                    lineWidth: 1.15
-                                )
-                        )
-                        .allowsHitTesting(false)
-                }
-        } else if theme.isArtDeco {
-            content
-                .buttonStyle(.plain)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, 6)
-                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background {
-                    ArtDecoSteppedRectangle(step: 4.5)
-                        .fill(prominent ? theme.accent : theme.surfaceElevated)
-                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
-                        .overlay(
-                            ArtDecoSteppedRectangle(step: 4.5)
-                                .strokeBorder(
-                                    prominent ? ArtDecoPaletteTokens.goldHighlight.opacity(0.85) : theme.artDecoGold.opacity(0.70),
-                                    lineWidth: 1.0
-                                )
-                        )
-                        .allowsHitTesting(false)
-                }
-        } else if theme.isCaliforniaSurf {
-            content
-                .buttonStyle(.plain)
-                .padding(.horizontal, Theme.Spacing.sm)
-                .padding(.vertical, 6)
-                .foregroundStyle(prominent ? theme.onAccent : theme.textPrimary)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(prominent ? theme.accent : theme.surfaceElevated)
-                        .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
-                        .overlay(
-                            Capsule(style: .continuous)
-                                .strokeBorder(
-                                    prominent ? theme.californiaSurfMustard.opacity(0.75) : theme.californiaSurfMustard.opacity(0.55),
-                                    lineWidth: 1.2
-                                )
-                        )
-                        .allowsHitTesting(false)
-                }
-        } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                if prominent {
-                    content
-                        .buttonStyle(.glassProminent)
-                } else {
-                    content
-                        .buttonStyle(.glass)
-                }
-            } else {
-                fallbackStyled(content)
             }
-            #else
-            fallbackStyled(content)
-            #endif
-        }
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
+    }
+
+    private func labelColor(for role: ButtonRole?) -> Color {
+        if prominent { return theme.onAccent }
+        return role == .destructive ? theme.errorForeground : theme.textPrimary
     }
 
     @ViewBuilder
-    private func fallbackStyled(_ content: Content) -> some View {
-        if prominent {
-            content
-                .buttonStyle(.borderedProminent)
-                .tint(theme.accent)
+    private var plate: some View {
+        let fill = prominent ? theme.accent : theme.surfaceElevated
+        if theme.isEightBit {
+            PixelHardShadowBoxBackground(
+                surface: fill,
+                shadowColor: theme.pixelOuterBorder.opacity(0.95),
+                offsetX: 2,
+                offsetY: 2
+            )
         } else {
-            content
-                .buttonStyle(.bordered)
-                .tint(theme.accent)
+            theme.pillShape
+                .fill(fill)
+                .shadow(color: theme.cardShadow.color, radius: 6, x: 0, y: 2)
+                .overlay { theme.pillShape.strokeBorder(theme.controlBorder, lineWidth: 1.1) }
         }
     }
 }
 
 extension View {
-    func vitalLiquidGlass<S: InsettableShape>(
-        in shape: S,
-        interactive: Bool = true
-    ) -> some View {
+    func vitalLiquidGlass<S: InsettableShape>(in shape: S, interactive: Bool = true) -> some View {
         modifier(VitalLiquidGlassModifier(shape: shape, interactive: interactive))
     }
 

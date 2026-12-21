@@ -245,13 +245,6 @@ enum RMSSDEngine {
         )
     }
 
-    /// Compatibilidade direta: retorna apenas o RMSSD em ms (ou `nil` se bloqueado/insuficiente).
-    static func computeRMSSD(
-        beats: [(timeSinceStart: TimeInterval, precededByGap: Bool)]
-    ) -> Double? {
-        analyze(beats: beats).rmssdMs
-    }
-
     /// Agrega múltiplos resultados de séries da noite, preservando a mediana de `ln(RMSSD)`,
     /// a mediana em `ms`, a taxa média de artefatos e eventual sinalização de alta anomalia.
     static func aggregateNightResults(

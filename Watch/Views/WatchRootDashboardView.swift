@@ -5,7 +5,6 @@ enum WatchDestination: Hashable {
     case batteryDetail
     case stressDetail
     case metricHistory(String)
-    case radarDetail
     case quickCheckIn
 }
 
@@ -81,7 +80,6 @@ struct WatchRootDashboardView: View {
                 case .batteryDetail: WatchBatteryDetailView()
                 case .stressDetail: WatchStressDetailView()
                 case .metricHistory(let metricID): WatchMetricHistoryView(metricID: metricID)
-                case .radarDetail: WatchRadarDetailView()
                 case .quickCheckIn: WatchQuickCheckInPageView()
                 }
             }
@@ -90,7 +88,7 @@ struct WatchRootDashboardView: View {
     }
 
     private func batteryAccent(_ s: WatchSyncSnapshot) -> Color {
-        s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel) : WatchTheme.sleep
+        s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: theme) : WatchTheme.sleep
     }
 
     private func pageBackground(_ s: WatchSyncSnapshot, accent: Color) -> some View {
@@ -114,25 +112,12 @@ struct WatchRootDashboardView: View {
         }
     }
 
+    /// "Hoje" só quando o snapshot é mesmo de hoje; dado de ontem aparece com a data dele.
     static func dayLabel(for snapshot: WatchSyncSnapshot) -> String {
-        guard let date = dayKeyFormatter.date(from: snapshot.dayKey) else { return "Hoje" }
+        guard let date = DayKey.date(from: snapshot.dayKey) else { return "Sem data" }
         if Calendar.current.isDateInToday(date) && !snapshot.isMock { return "Hoje" }
-        return shortDateFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
+        return DateFormat.dayMonth.string(from: date)
     }
-
-    private static let dayKeyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
-        return f
-    }()
-
-    private static let shortDateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "d MMM"
-        return f
-    }()
 }
 
 // MARK: - Gauge Semicircular Segmentado de Stress (210° com 20 ticks radiais)
@@ -175,7 +160,7 @@ struct WatchSegmentedStressGauge: View {
                     path.addLine(to: CGPoint(x: center.x + cosA * outerR, y: center.y + sinA * outerR))
 
                     let isLit = idx < activeTicks
-                    let tickColor = isLit ? Self.segmentColor(fraction: fraction) : Color.white.opacity(0.14)
+                    let tickColor = isLit ? Self.segmentColor(fraction: fraction) : WatchTheme.trackFill
 
                     context.stroke(
                         path,
@@ -469,11 +454,6 @@ enum WatchLaunchOptions {
 }
 
 enum WatchFormat {
-    static func integer(_ value: Double?, unit: String) -> String {
-        guard let value else { return "--" }
-        return "\(Int(value.rounded())) \(unit)"
-    }
-
     static func integer(_ value: Int?) -> String {
         value.map(String.init) ?? "--"
     }

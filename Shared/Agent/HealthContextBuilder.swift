@@ -186,7 +186,8 @@ enum HealthContextBuilder {
 
         let battery = summary.bodyBattery
         let napSuffix = battery.napGain > 0 ? ", cochilos +\(battery.napGain)" : ""
-        lines.append("BATERIA CORPORAL: começou \(battery.startLevel), carregou +\(battery.charged) (sono +\(battery.sleepGain)\(napSuffix)), gastou -\(battery.drained), agora \(battery.left)/100 (escala 5–100) • \(battery.confidenceLevel.badgeText)")
+        let restSuffix = battery.restGain > 0 ? ", repouso +\(battery.restGain)" : ""
+        lines.append("BATERIA CORPORAL: ao dormir \(battery.startLevel), carregou +\(battery.charged) (sono +\(battery.sleepGain)\(napSuffix)\(restSuffix)), gastou -\(battery.drained) (treino -\(battery.workoutDrain), movimento -\(battery.movementDrain), stress -\(battery.stressDrain), basal -\(battery.basalDrain)), agora \(battery.left)/100 (escala 5–100) • \(battery.confidenceLevel.badgeText)")
         if !battery.naps.isEmpty {
             let napTexts = battery.naps.map { "\($0.formattedDuration) (+\($0.batteryGain) pts)" }.joined(separator: ", ")
             lines.append("  cochilos detectados: \(napTexts)")
@@ -250,7 +251,7 @@ enum HealthContextBuilder {
         if let minTime = sleep.minSleepHRTime, let remH = sleep.hoursAfterMinHR {
             let remMins = Int((remH * 60.0).rounded())
             let minBpmText = sleep.minSleepHRBpm.map { "\(Int($0.rounded())) bpm" } ?? "-"
-            lines.append("  Recovery Index: mínimo de FC (\(minBpmText)) às \(clock(minTime)), restando \(duration(remMins)) de sono")
+            lines.append("  Recovery Index: mínimo de FC (\(minBpmText)) às \(DateFormat.time.string(from: minTime)), restando \(duration(remMins)) de sono")
         }
         if let devMin = sleep.bedtimeDeviationMinutes {
             lines.append("  Regularidade circadiana: desvio de \(duration(Int(devMin.rounded()))) frente à mediana de 14 dias")
@@ -260,12 +261,16 @@ enum HealthContextBuilder {
             let s = raw.sleepSummary
             var stages = "  fases: REM \(duration(s.remMinutes)), profundo \(duration(s.deepMinutes)), leve \(duration(s.coreMinutes)), acordado \(duration(s.awakeMinutes))"
             if let bed = s.bedtimeStart, let wake = s.wakeTimeEnd {
-                stages += "; deitou \(clock(bed)), acordou \(clock(wake))"
+                stages += "; deitou \(DateFormat.time.string(from: bed)), acordou \(DateFormat.time.string(from: wake))"
             }
             lines.append(stages)
         }
 
         let b = summary.baselines
+        // O Monitor de Saúde mostra o RMSSD da noite quando ele existe: sem esta linha o chat citava outro número.
+        if let rmssd = snapshot.todayRaw?.nightRecovery?.nightRMSSDMs {
+            lines.append("VFC (RMSSD) da noite: \(fmt(rmssd, 0)) ms")
+        }
         lines.append(baselineLine("VFC (SDNN)", b.hrvSdnnMs, decimals: 0))
         lines.append(baselineLine("FC de repouso", b.restingHeartRateBpm, decimals: 0))
         lines.append(baselineLine("FC no sono", b.sleepHeartRateBpm, decimals: 0))
@@ -420,10 +425,14 @@ enum HealthContextBuilder {
         return line
     }
 
+    private static let habitTitles = Dictionary(
+        HabitTagDefinition.defaultCatalog.map { ($0.id, $0.title) },
+        uniquingKeysWith: { first, _ in first }
+    )
+
     private static func journalText(_ entry: DailyJournalEntry?) -> String? {
         guard let entry else { return nil }
-        let catalog = Dictionary(uniqueKeysWithValues: HabitTagDefinition.defaultCatalog.map { ($0.id, $0.title) })
-        let tags = entry.selectedTagIDs.compactMap { catalog[$0] }
+        let tags = entry.selectedTagIDs.compactMap { habitTitles[$0] }
         let note = entry.note.trimmingCharacters(in: .whitespacesAndNewlines)
         var parts: [String] = []
         if let morning = entry.morningFeelingScore { parts.append("sensação manhã \(morning)/5") }
@@ -456,15 +465,9 @@ enum HealthContextBuilder {
     }
 
     private static func fmt(_ value: Double, _ decimals: Int) -> String {
-        String(format: "%.\(decimals)f", value)
+        value.isFinite ? String(format: "%.\(decimals)f", value) : "-"
     }
 
-    private static func clock(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
-    }
 }
 
 /// Limpa a saída do modelo: remove blocos `<think>…</think>` que alguns modelos emitem.

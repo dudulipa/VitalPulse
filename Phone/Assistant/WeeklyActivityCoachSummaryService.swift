@@ -43,28 +43,15 @@ struct WeeklyActivityDigest: Equatable, Sendable {
             return seen.insert(workout.id).inserted
         }
 
-        let totalSeconds = recent.reduce(0.0) { $0 + max(0, $1.durationSeconds) }
-        let totalKcal = recent.compactMap(\.activeEnergyKcal).reduce(0.0, +)
-
-        var counts: [String: Int] = [:]
-        var firstSeen: [String: Date] = [:]
-        for workout in recent {
-            counts[workout.activityName, default: 0] += 1
-            if let current = firstSeen[workout.activityName] {
-                firstSeen[workout.activityName] = min(current, workout.startDate)
-            } else {
-                firstSeen[workout.activityName] = workout.startDate
-            }
-        }
-        let sportCounts = counts
+        let totals = WorkoutTotals(recent)
+        let sportCounts = Dictionary(grouping: recent, by: \.activityName)
+            .mapValues(\.count)
             .map { SportCount(name: $0.key, count: $0.value) }
             .sorted { lhs, rhs in
                 if lhs.count != rhs.count { return lhs.count > rhs.count }
                 return lhs.name < rhs.name
             }
 
-        let heartRates = recent.compactMap(\.avgHeartRateBpm).filter { $0 > 0 }
-        let avgHR = heartRates.isEmpty ? nil : Int((heartRates.reduce(0, +) / Double(heartRates.count)).rounded())
 
         let activeDays = Set(recent.map { calendar.startOfDay(for: $0.startDate) })
         var longest = 0
@@ -80,27 +67,22 @@ struct WeeklyActivityDigest: Equatable, Sendable {
         }
 
         return WeeklyActivityDigest(
-            dayKey: Self.dayKey(for: referenceDate, calendar: calendar),
-            workoutCount: recent.count,
-            totalMinutes: Int((totalSeconds / 60.0).rounded()),
-            totalActiveKcal: Int(totalKcal.rounded()),
+            dayKey: DayKey.string(for: referenceDate, calendar: calendar),
+            workoutCount: totals.count,
+            totalMinutes: totals.minutes,
+            totalActiveKcal: totals.activeKcal,
             sportCounts: sportCounts,
-            averageHeartRateBpm: avgHR,
+            averageHeartRateBpm: totals.averageHeartRateBpm,
             longestStreakDays: longest,
             status: status
         )
     }
 
-    static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-    }
-
     // MARK: Chave de cache determinística
 
-    /// `dayKey + contagem 7d + minutos 7d + ActivityStatus`, com hash FNV-1a estável entre execuções.
+    /// O dia e todos os números que o texto pode citar, com hash FNV-1a estável entre execuções.
     var cacheKey: String {
-        let raw = "\(dayKey)|\(workoutCount)|\(totalMinutes)|\(status.rawValue)"
+        let raw = ([dayKey] + detailLines).joined(separator: "|")
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in raw.utf8 {
             hash ^= UInt64(byte)
@@ -287,14 +269,20 @@ final class WeeklyActivityCoachSummaryService {
         let key = newDigest.cacheKey
         let prompt = newDigest.aiPrompt
         generationTask = Task { [weak self] in
-            let reply = try? await assistant.generateOneShot(
-                prompt: prompt,
-                allowLoadingLocalModel: true,
-                releaseLocalModelAfter: canReleaseLocalModel
-            )
+            var reply = ""
+            do {
+                reply = try await assistant.generateOneShot(
+                    prompt: prompt,
+                    allowLoadingLocalModel: true,
+                    releaseLocalModelAfter: canReleaseLocalModel
+                )
+            } catch {
+                // O texto calculado no aparelho continua no balão.
+                AppLog.assistant.error("Resumo do Coach sem IA: \(error.localizedDescription, privacy: .private)")
+            }
             guard let self, !Task.isCancelled, self.digest?.cacheKey == key else { return }
             self.isGenerating = false
-            let cleaned = WeeklyActivityDigest.clamp(reply ?? "")
+            let cleaned = WeeklyActivityDigest.clamp(reply)
             guard cleaned.count >= 20 else { return }
             self.text = cleaned
             self.source = .ai

@@ -372,6 +372,41 @@ final class BiometricEnginesAuditTests: XCTestCase {
         XCTAssertTrue(battery.timeline.allSatisfy { (5...100).contains($0.level) })
     }
 
+    /// Hoje parte do saldo real de ontem (34%) sem passar por "Ontem", e tudo o que a tela mostra fecha na conta:
+    /// início + ganho − gasto = saldo, com as parcelas somando exatamente o ganho e o gasto.
+    func testColdStartWithCarryOverClosesExactlyWithEveryPart() {
+        let now = at(19)
+        let w = workout(17...18, avgHR: 150, kcal: 520)
+        let hr = heartRate(from: -0.5, to: 19, every: 5) { h in
+            if (17.0...18.0).contains(h) { return 150 }
+            if (13.0...13.75).contains(h) { return 57 }
+            return h < 6 ? 52 : 76
+        }
+        let raw = rawDay(
+            now: now, hr: hr, hrv: sdnn([0.5, 3, 9, 15]), sleep: -0.5...6, naps: [13.0...13.75], workouts: [w]
+        )
+        let battery = pipeline(raw, history: history(days: 30), carry: 34, now: now).bodyBattery
+
+        XCTAssertEqual(battery.startLevel, 34)
+        XCTAssertLessThan(battery.timeline.map(\.level).max() ?? 100, 99, "6h30m a partir de 34% não enche a bateria")
+        XCTAssertEqual(battery.startLevel + battery.charged - battery.drained, battery.left)
+        XCTAssertEqual(battery.sleepGain + battery.napGain + battery.restGain, battery.charged)
+        XCTAssertEqual(battery.workoutDrain + battery.movementDrain + battery.stressDrain + battery.basalDrain, battery.drained)
+        XCTAssertGreaterThan(battery.workoutDrain, 0)
+        XCTAssertEqual(battery.balanceEquation, "34 + \(battery.charged) − \(battery.drained) = \(battery.left)%")
+    }
+
+    /// Primeiro dia, sem saldo de ontem: a noite leva a no máximo 55–85% conforme a nota, nunca 99%.
+    func testFirstDayWithoutHistoryWakesBetween55And85() {
+        let now = at(7.5)
+        let hr = heartRate(from: -1, to: 7.5, every: 5) { $0 < 7 ? 51 : 70 }
+        let raw = rawDay(now: now, hr: hr, hrv: sdnn([0.5, 3]), sleep: -1...7)
+        let battery = pipeline(raw, history: [], carry: nil, now: now).bodyBattery
+        let wake = level(battery, atHour: 7) ?? 0
+        XCTAssertTrue((55...85).contains(wake), "Acordou com \(wake)%")
+        XCTAssertNotEqual(battery.confidenceLevel, .high)
+    }
+
     // MARK: - 3. Stress
 
     /// FC 20/260 bpm e VFC −5/0/350 ms saem na fronteira e não mexem no Stress;

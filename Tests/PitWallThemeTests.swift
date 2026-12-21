@@ -12,7 +12,6 @@ final class PitWallThemeTests: XCTestCase {
         XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
         XCTAssertEqual(AppThemeMode.pitWall.title, "Pit Wall F1")
         XCTAssertEqual(AppThemeMode.pitWall.preferredColorScheme, .dark)
-        XCTAssertTrue(AppThemeMode.pitWall.isDark)
         XCTAssertTrue(AppThemeMode.pitWall.isPitWall)
         XCTAssertFalse(AppThemeMode.pitWall.isEightBit)
 
@@ -29,7 +28,6 @@ final class PitWallThemeTests: XCTestCase {
         XCTAssertEqual(palette.backgroundHex, 0x0B0D11)
         XCTAssertEqual(palette.surfaceHex, 0x141820)
         XCTAssertEqual(palette.surfaceElevatedHex, 0x1B202B)
-        XCTAssertFalse(palette.usesStepChartInterpolation)
     }
 
     // MARK: - 2. ThemeAssetResolver (Roteamento, Interpolação Retina vs Pixel e Scrim)
@@ -82,7 +80,7 @@ final class PitWallThemeTests: XCTestCase {
         for key in VitalIconKey.allCases {
             let pwIcon = pitWall.iconAsset(for: key)
             XCTAssertNotNil(pwIcon, "PitWall deve resolver ícone para \(key.rawValue)")
-            XCTAssertTrue(pwIcon?.hasPrefix("pw_icon_") ?? false)
+            XCTAssertTrue(pwIcon?.hasPrefix([.steps, .dumbbell].contains(key) ? "vp-" : "pw_icon_") ?? false, key.rawValue)
             XCTAssertNil(megaDark.iconAsset(for: key), "Temas padrão devem preservar SF Symbols")
             XCTAssertNotNil(eightBit.iconAsset(for: key))
         }
@@ -183,15 +181,15 @@ final class PitWallThemeTests: XCTestCase {
             .applyingTheme(AppThemeMode.pitWall.rawValue)
 
         XCTAssertEqual(snapshot.themeAccentModeRaw, "pitWall")
-        XCTAssertTrue(snapshot.isPitWallTheme)
-        XCTAssertFalse(snapshot.isEightBitTheme)
+        XCTAssertEqual(snapshot.visualTheme, .pitWall)
+        XCTAssertNotEqual(snapshot.visualTheme, .eightBit)
 
         let data = try snapshot.encodedJSON()
         XCTAssertLessThan(data.count, 32_768, "WatchSyncSnapshot deve ficar estritamente abaixo de 32 KB")
 
         let decoded = try WatchSyncSnapshot.decode(from: data)
         XCTAssertEqual(decoded.themeAccentModeRaw, "pitWall")
-        XCTAssertTrue(decoded.isPitWallTheme)
+        XCTAssertEqual(decoded.visualTheme, .pitWall)
 
         // Retrocompatibilidade decodeIfPresent sem themeAccentModeRaw
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -199,6 +197,6 @@ final class PitWallThemeTests: XCTestCase {
         let legacyData = try JSONSerialization.data(withJSONObject: json)
         let decodedLegacy = try WatchSyncSnapshot.decode(from: legacyData)
         XCTAssertNil(decodedLegacy.themeAccentModeRaw)
-        XCTAssertFalse(decodedLegacy.isPitWallTheme)
+        XCTAssertNotEqual(decodedLegacy.visualTheme, .pitWall)
     }
 }

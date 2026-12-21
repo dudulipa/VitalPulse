@@ -335,6 +335,7 @@ enum JournalStoreError: Error, LocalizedError, Equatable, Sendable {
     case invalidJSON(String)
     case unsupportedSchemaVersion(Int)
     case invalidAppName(String)
+    case fileUnavailable
 
     var errorDescription: String? {
         switch self {
@@ -344,6 +345,8 @@ enum JournalStoreError: Error, LocalizedError, Equatable, Sendable {
             return "Versão de schema incompatível (\(version)). Este app suporta apenas schemaVersion = \(JournalBackupPayload.currentSchemaVersion)."
         case .invalidAppName(let name):
             return "Backup incompatível (appName '\(name)' diferente de '\(JournalBackupPayload.expectedAppName)')."
+        case .fileUnavailable:
+            return "O diário salvo no iPhone não pôde ser lido agora. Desbloqueie o iPhone e tente de novo."
         }
     }
 }

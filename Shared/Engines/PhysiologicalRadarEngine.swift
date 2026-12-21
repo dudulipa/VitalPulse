@@ -36,10 +36,10 @@ struct PhysiologicalRadarEngine: Sendable {
         calendar: Calendar = .current
     ) -> PhysiologicalRadarResult {
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
+        let windowStart = calendar.addingDays(-60, to: targetDayStart)
         let sortedPrior = history
-            .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
+            .filter { $0.date >= windowStart && $0.date < targetDayStart }
             .sorted { $0.date < $1.date }
-            .suffix(60)
 
         let night = rawMetrics.nightRecovery
         let todaySnapshot = NightMarkerSnapshot(
@@ -55,12 +55,9 @@ struct PhysiologicalRadarEngine: Sendable {
 
         // Constrói baselines de referência de 60 dias excluindo os últimos 2 dias recentes para evitar
         // que a própria sequência de sobrecarga contamine sua média/SD de referência.
-        let baselinePool: [DailyBaselineSample]
-        if sortedPrior.count >= minimumBaselineDaysPerMarker + 2 {
-            baselinePool = Array(sortedPrior.dropLast(2))
-        } else {
-            baselinePool = Array(sortedPrior)
-        }
+        let baselinePool = sortedPrior.count >= minimumBaselineDaysPerMarker + 2
+            ? sortedPrior.dropLast(2)
+            : sortedPrior[...]
 
         let rhrRef = stats(baselinePool.compactMap { $0.nightLowest30mHRBpm ?? $0.sleepHeartRateAvgBpm ?? $0.restingHeartRateBpm })
         let rmssdRef = stats(baselinePool.compactMap(\.nightLnRMSSD))
@@ -143,10 +140,7 @@ struct PhysiologicalRadarEngine: Sendable {
 
         for prior in sortedPrior.reversed() {
             let priorDay = calendar.startOfDay(for: prior.date)
-            guard let prevExpected = calendar.date(byAdding: .day, value: -1, to: expectedDate),
-                  priorDay == prevExpected else {
-                break
-            }
+            guard priorDay == calendar.startOfDay(for: calendar.addingDays(-1, to: expectedDate)) else { break }
 
             let priorRHR = prior.nightLowest30mHRBpm ?? prior.sleepHeartRateAvgBpm ?? prior.restingHeartRateBpm
             let priorLnSDNN = prior.nightLnSDNN ?? prior.hrvSdnAvgMs.flatMap { $0 > 0 ? log($0) : nil }
@@ -208,13 +202,7 @@ struct PhysiologicalRadarEngine: Sendable {
     }
 
     private static func formatMarkersList(_ markers: [String]) -> String {
-        switch markers.count {
-        case 0: return ""
-        case 1: return markers[0]
-        case 2: return "\(markers[0]) e \(markers[1])"
-        default:
-            let head = markers.dropLast().joined(separator: ", ")
-            return "\(head) e \(markers.last!)"
-        }
+        guard let last = markers.last, markers.count > 1 else { return markers.first ?? "" }
+        return "\(markers.dropLast().joined(separator: ", ")) e \(last)"
     }
 }

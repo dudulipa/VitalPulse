@@ -80,8 +80,34 @@ struct TimelineChartPoint: Sendable, Identifiable, Equatable {
     }
 }
 
+/// Trecho contínuo da curva da Bateria: medido, ou estimado (`isGap`, desenhado tracejado).
+struct TimelineCurveSegment: Sendable, Identifiable, Equatable {
+    let id: Int
+    let isGap: Bool
+    let points: [TimelineChartPoint]
+    let minLevel: Int
+
+    /// O ponto de fronteira entra nos dois trechos, para a linha não abrir uma fenda.
+    static func split(_ points: [TimelineChartPoint]) -> [TimelineCurveSegment] {
+        var runs: [[TimelineChartPoint]] = []
+        for point in points {
+            if let last = runs.last?.last, last.isGap == point.isGap {
+                runs[runs.count - 1].append(point)
+            } else {
+                if !runs.isEmpty { runs[runs.count - 1].append(point) }
+                runs.append([point])
+            }
+        }
+        return runs.enumerated().compactMap { index, run in
+            guard let first = run.first, let minLevel = run.map(\.batteryValue).min() else { return nil }
+            return TimelineCurveSegment(id: index, isGap: first.isGap, points: run, minLevel: minLevel)
+        }
+    }
+}
+
 struct TimelineSeriesData: Sendable, Equatable {
     let points: [TimelineChartPoint]
+    let curveSegments: [TimelineCurveSegment]
     let sleepWindowHours: ClosedRange<Double>?
     let napIntervals: [ChartTimeBand]
     let workoutIntervals: [WorkoutChartBand]
@@ -105,6 +131,7 @@ struct TimelineSeriesData: Sendable, Equatable {
         troughTime: Date?
     ) {
         self.points = points
+        self.curveSegments = TimelineCurveSegment.split(points)
         self.sleepWindowHours = sleepWindowHours
         self.napIntervals = napIntervals
         self.workoutIntervals = workoutIntervals
@@ -190,10 +217,10 @@ enum ChartSeriesBuilder {
         calendar: Calendar = .current
     ) -> TimelineSeriesData {
         let dayStart = calendar.startOfDay(for: rawMetrics.date)
-        let dayEnd = dayStart.addingTimeInterval(24.0 * 3600.0)
+        let dayEnd = calendar.addingDays(1, to: dayStart)
         let battery = summary.bodyBattery
-        let stressByID = Dictionary(uniqueKeysWithValues: summary.stress.blocks.map { ($0.id, $0) })
-        let fiveMinByID = Dictionary(uniqueKeysWithValues: rawMetrics.fiveMinuteBlocks.map { ($0.index, $0) })
+        let stressByID = Dictionary(summary.stress.blocks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let fiveMinByID = Dictionary(rawMetrics.fiveMinuteBlocks.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
 
         let sleepStart = rawMetrics.sleepSummary.bedtimeStart
         let sleepEnd = rawMetrics.sleepSummary.wakeTimeEnd
@@ -285,9 +312,6 @@ enum ChartSeriesBuilder {
             }
 
         // Agrupa faixas contínuas de recarga (barra inferior com ícone ⚡) e lacunas sem leitura
-        var chargingIntervals: [ChartTimeBand] = []
-        var gapIntervals: [ChartTimeBand] = []
-
         func collectBands(prefix: String, matching predicate: (TimelineChartPoint) -> Bool) -> [ChartTimeBand] {
             var result: [ChartTimeBand] = []
             var runStart: TimelineChartPoint?
@@ -327,8 +351,8 @@ enum ChartSeriesBuilder {
             return result
         }
 
-        chargingIntervals = collectBands(prefix: "charge") { $0.isCharging || $0.phase == .sleepCharge || $0.phase == .napCharge }
-        gapIntervals = collectBands(prefix: "gap") { $0.isGap }
+        let chargingIntervals = collectBands(prefix: "charge") { $0.isCharging || $0.phase == .sleepCharge || $0.phase == .napCharge }
+        let gapIntervals = collectBands(prefix: "gap") { $0.isGap }
 
         let peak = points.max { a, b in
             if a.batteryValue != b.batteryValue { return a.batteryValue < b.batteryValue }
@@ -365,9 +389,9 @@ enum ChartSeriesBuilder {
         var slots: [StressInspectionSlot] = []
         slots.reserveCapacity(sortedBlocks.count)
 
-        var lowestVal: Int?
+        var lowestVal = Int.max
         var lowestTime: Date?
-        var highestVal: Int?
+        var highestVal = Int.min
         var highestTime: Date?
 
         var calmBlocks = 0
@@ -408,11 +432,11 @@ enum ChartSeriesBuilder {
             switch block.state {
             case .measured, .interpolated:
                 if let v = block.value {
-                    if lowestVal == nil || v < lowestVal! {
+                    if v < lowestVal {
                         lowestVal = v
                         lowestTime = block.startDate
                     }
-                    if highestVal == nil || v > highestVal! {
+                    if v > highestVal {
                         highestVal = v
                         highestTime = block.startDate
                     }

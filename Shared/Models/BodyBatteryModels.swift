@@ -59,16 +59,16 @@ struct BiometricProfile: Sendable, Codable, Equatable {
         self.observedWorkoutMaxHR30dBpm = try container.decodeIfPresent(Int.self, forKey: .observedWorkoutMaxHR30dBpm).map(Self.clampMaxHR)
     }
 
-    /// Equação de Nes/HUNT (`211 - 0.64 × Idade`) — nunca usar `220 - idade`.
-    static func nesHuntMaxHeartRate(ageYears: Int) -> Int {
-        clampMaxHR(Int((211.0 - 0.64 * Double(ageYears)).rounded()))
+    /// Equação de Tanaka (2001), `208 − 0,7 × idade`: única fonte da FC máxima estimada (nunca `220 − idade`).
+    static func tanakaMaxHeartRate(ageYears: Int) -> Int {
+        clampMaxHR(Int((208.0 - 0.7 * Double(ageYears)).rounded()))
     }
 
     /// Quanto o pico de um treino pode passar da estimativa por idade e ainda ser levado a sério.
-    /// Acima disso é quase sempre leitura falsa do sensor (o desvio da fórmula de Nes/HUNT é ~10 bpm).
+    /// Acima disso é quase sempre leitura falsa do sensor (o desvio da fórmula de Tanaka é ~10 bpm).
     static let maxPlausibleObservedExcessBpm: Int = 25
 
-    /// Prioridade: valor que o usuário editou -> estimativa (Nes/HUNT `211 - 0.64 × Idade`, ou 190 sem idade).
+    /// Prioridade: valor que o usuário editou -> estimativa (Tanaka `208 − 0,7 × idade`, ou 190 sem idade).
     /// O pico visto em treinos nos últimos 30 dias só SOBE a estimativa (quem bateu 205 tem máxima >= 205),
     /// nunca baixa: um treino de musculação ou karatê raramente chega à máxima real, e usar o pico do mês
     /// como máxima deixava todo esforço "pesado demais" (Stress, gasto da Bateria e carga de treino).
@@ -81,16 +81,15 @@ struct BiometricProfile: Sendable, Codable, Equatable {
         if let edited = userEditedMaxHeartRateBpm {
             return clampMaxHR(edited)
         }
-        let estimate: Int
-        if let age = ageYears, age > 0, age < 120 {
-            estimate = nesHuntMaxHeartRate(ageYears: age)
-        } else {
-            estimate = defaultMaxHeartRateBpm
-        }
-        return raisedByObservedPeak(estimate: estimate, observed: observedWorkoutMaxHR30d)
+        return raisedByObservedPeak(estimate: estimatedMaxHeartRate(ageYears: ageYears), observed: observedWorkoutMaxHR30d)
     }
 
-    static func raisedByObservedPeak(estimate: Int, observed: Double?) -> Int {
+    private static func estimatedMaxHeartRate(ageYears: Int?) -> Int {
+        guard let age = ageYears, age > 0, age < 120 else { return defaultMaxHeartRateBpm }
+        return tanakaMaxHeartRate(ageYears: age)
+    }
+
+    private static func raisedByObservedPeak(estimate: Int, observed: Double?) -> Int {
         guard let observed, observed.isFinite else { return clampMaxHR(estimate) }
         let peak = Int(observed.rounded())
         guard peak > estimate, peak <= estimate + maxPlausibleObservedExcessBpm else {
@@ -106,14 +105,9 @@ struct BiometricProfile: Sendable, Codable, Equatable {
             return Self.clampMaxHR(goalsHR)
         }
         // `maxHeartRateBpm` já vem resolvido pela fonte de dados (mesma regra de `resolveMaxHeartRate`).
-        let estimate: Int
-        if maxHeartRateBpm != Self.defaultMaxHeartRateBpm {
-            estimate = maxHeartRateBpm
-        } else if let age = ageYears, age > 0, age < 120 {
-            estimate = Self.nesHuntMaxHeartRate(ageYears: age)
-        } else {
-            estimate = Self.defaultMaxHeartRateBpm
-        }
+        let estimate = maxHeartRateBpm != Self.defaultMaxHeartRateBpm
+            ? maxHeartRateBpm
+            : Self.estimatedMaxHeartRate(ageYears: ageYears)
         return Self.raisedByObservedPeak(
             estimate: estimate,
             observed: observedWorkoutMaxHR30dBpm.map(Double.init)
@@ -122,6 +116,29 @@ struct BiometricProfile: Sendable, Codable, Equatable {
 
     private static func clampMaxHR(_ value: Int) -> Int {
         min(maxMaxHeartRateBpm, max(minMaxHeartRateBpm, value))
+    }
+}
+
+/// Faixa única do nível da Bateria: cor, rótulo e tom iguais no iPhone, no Watch e no snapshot.
+enum BatteryLevelBand: Sendable, Equatable {
+    case high
+    case medium
+    case low
+
+    init(level: Int) {
+        switch level {
+        case 70...: self = .high
+        case 40..<70: self = .medium
+        default: self = .low
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .high: return "Pronto"
+        case .medium: return "Estável"
+        case .low: return "Recarregar"
+        }
     }
 }
 
@@ -143,6 +160,8 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
     let isWorkout: Bool
     let sleepStage: SleepBlockStage?
     let isNapCharging: Bool
+    /// Já é o sono que conta para amanhã (deitou antes da meia-noite): hoje a Bateria não gasta nem recarrega nele.
+    let isNextNightSleep: Bool
 
     var id: Int { index }
 
@@ -156,6 +175,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         case isWorkout
         case sleepStage
         case isNapCharging
+        case isNextNightSleep
     }
 
     init(
@@ -167,7 +187,8 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         isSleep: Bool,
         isWorkout: Bool,
         sleepStage: SleepBlockStage? = nil,
-        isNapCharging: Bool = false
+        isNapCharging: Bool = false,
+        isNextNightSleep: Bool = false
     ) {
         self.index = index
         self.startDate = startDate
@@ -178,6 +199,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         self.isWorkout = isWorkout
         self.sleepStage = sleepStage
         self.isNapCharging = isNapCharging || (isSleep && sleepStage == .nap)
+        self.isNextNightSleep = isNextNightSleep
     }
 
     init(from decoder: Decoder) throws {
@@ -192,6 +214,7 @@ struct FiveMinuteActivityBlock: Sendable, Codable, Equatable, Identifiable {
         self.sleepStage = try c.decodeIfPresent(SleepBlockStage.self, forKey: .sleepStage)
         let decodedNap = try c.decodeIfPresent(Bool.self, forKey: .isNapCharging) ?? false
         self.isNapCharging = decodedNap || (self.isSleep && self.sleepStage == .nap)
+        self.isNextNightSleep = try c.decodeIfPresent(Bool.self, forKey: .isNextNightSleep) ?? false
     }
 }
 
@@ -298,9 +321,8 @@ struct NightRecoveryMetrics: Sendable, Codable, Equatable {
             return (nil, nil)
         }
         let inSleepValues = hrvSamples
-            .filter { $0.date >= sleepStart && $0.date <= sleepEnd }
+            .filter { $0.isPlausibleHRV && $0.date >= sleepStart && $0.date <= sleepEnd }
             .map(\.value)
-            .filter { $0.isFinite && $0 > 0 }
 
         guard !inSleepValues.isEmpty else {
             return (nil, nil)
@@ -322,9 +344,7 @@ struct NightRecoveryMetrics: Sendable, Codable, Equatable {
         guard let sleepStart, let sleepEnd, sleepEnd > sleepStart else {
             return fallbackRestingHR
         }
-        let inSleep = samples
-            .filter { $0.date >= sleepStart && $0.date <= sleepEnd && $0.value.isFinite && $0.value >= 25.0 && $0.value <= 220.0 }
-            .sorted { $0.date < $1.date }
+        let inSleep = samples.filter { $0.date >= sleepStart && $0.date <= sleepEnd && $0.isPlausibleHeartRate }
 
         guard !inSleep.isEmpty else {
             return fallbackRestingHR
@@ -381,9 +401,7 @@ struct NightRecoveryMetrics: Sendable, Codable, Equatable {
         guard let sleepStart, let sleepEnd, sleepEnd > sleepStart else {
             return nil
         }
-        let inSleep = samples
-            .filter { $0.date >= sleepStart && $0.date <= sleepEnd && $0.value.isFinite && $0.value >= 25.0 && $0.value <= 220.0 }
-            .sorted { $0.date < $1.date }
+        let inSleep = samples.filter { $0.date >= sleepStart && $0.date <= sleepEnd && $0.isPlausibleHeartRate }
 
         guard !inSleep.isEmpty else { return nil }
 

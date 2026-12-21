@@ -8,6 +8,22 @@ enum DayKey {
         let day = comps.day ?? 1
         return String(format: "%04d-%02d-%02d", year, month, day)
     }
+
+    /// Início do dia da chave, ou `nil` se ela não for uma data real.
+    static func date(from key: String, calendar: Calendar = .current) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3,
+              let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+              string(for: date, calendar: calendar) == key else { return nil }
+        return date
+    }
+}
+
+extension Calendar {
+    /// Dias de calendário (na troca de horário um dia tem 23 h ou 25 h), nunca múltiplos de 86.400 s.
+    func addingDays(_ days: Int, to date: Date) -> Date {
+        self.date(byAdding: .day, value: days, to: date) ?? date.addingTimeInterval(Double(days) * 86_400)
+    }
 }
 
 struct RoutePoint: Sendable, Codable, Equatable {
@@ -48,15 +64,31 @@ struct TimedMetricSample: Sendable, Codable, Identifiable, Equatable {
 
 /// Limites de artefato dos sinais vitais: fora deles a leitura é descartada (nunca "grampeada" para dentro).
 enum VitalPlausibility {
+    static let heartRateRange = TimedMetricSample.minPlausibleHeartRateBpm...TimedMetricSample.maxPlausibleHeartRateBpm
     static let spo2PercentRange: ClosedRange<Double> = 50...100
     static let respiratoryRateRange: ClosedRange<Double> = 4...60
     static let wristTemperatureCelsiusRange: ClosedRange<Double> = 30...43
+    /// Queda da FC em 1 min após o treino: negativa ou acima de 120 bpm é leitura solta.
+    static let heartRateRecoveryRange: ClosedRange<Double> = 0...120
+    static let vo2MaxRange: ClosedRange<Double> = 10...100
+    static let leanBodyMassKgRange: ClosedRange<Double> = 10...200
+    static let waistCircumferenceCmRange: ClosedRange<Double> = 30...250
+
+    /// O próprio valor se for finito e estiver na faixa; senão `nil` (métrica ausente, nunca um número inventado).
+    static func valid(_ value: Double?, in range: ClosedRange<Double>) -> Double? {
+        guard let value, value.isFinite, range.contains(value) else { return nil }
+        return value
+    }
 
     /// HealthKit entrega SpO2 como fração (0,97): converte UMA vez para % e rejeita fora de 50–100%.
     static func spo2Percent(fromHealthKit raw: Double) -> Double? {
-        guard raw.isFinite else { return nil }
-        let pct = raw <= 1.0 ? raw * 100.0 : raw
-        return spo2PercentRange.contains(pct) ? pct : nil
+        valid(raw <= 1.0 ? raw * 100.0 : raw, in: spo2PercentRange)
+    }
+
+    /// Média das leituras de SpO2 válidas. A última leitura solta do dia não é comparável com o histórico, que é média.
+    static func averageSpO2Percent(fromHealthKit raw: [Double]) -> Double? {
+        let valid = raw.compactMap(spo2Percent(fromHealthKit:))
+        return valid.isEmpty ? nil : valid.reduce(0.0, +) / Double(valid.count)
     }
 }
 
@@ -135,13 +167,15 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
     let durationSeconds: Double
     let activeEnergyKcal: Double?
     let distanceMeters: Double?
-    let avgHeartRateBpm: Double?
-    let maxHeartRateBpm: Double?
-    let hasGPSRoute: Bool
-    let routePointCount: Int
+    var avgHeartRateBpm: Double?
+    var maxHeartRateBpm: Double?
+    var hasGPSRoute: Bool
+    var routePointCount: Int
     let routePoints: [RoutePoint]
     let sourceName: String
     let sessionRPE: Int?
+    /// Gravado pelo Apple Watch: decide qual registro fica quando dois apps gravam o mesmo treino.
+    let isWatchSource: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -159,6 +193,7 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
         case routePoints
         case sourceName
         case sessionRPE
+        case isWatchSource
     }
 
     init(
@@ -176,7 +211,8 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
         routePointCount: Int,
         routePoints: [RoutePoint],
         sourceName: String,
-        sessionRPE: Int? = nil
+        sessionRPE: Int? = nil,
+        isWatchSource: Bool = false
     ) {
         self.id = id
         self.activityTypeCode = activityTypeCode
@@ -186,13 +222,14 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
         self.durationSeconds = durationSeconds
         self.activeEnergyKcal = activeEnergyKcal
         self.distanceMeters = distanceMeters
-        self.avgHeartRateBpm = avgHeartRateBpm
-        self.maxHeartRateBpm = maxHeartRateBpm
+        self.avgHeartRateBpm = VitalPlausibility.valid(avgHeartRateBpm, in: VitalPlausibility.heartRateRange)
+        self.maxHeartRateBpm = VitalPlausibility.valid(maxHeartRateBpm, in: VitalPlausibility.heartRateRange)
         self.hasGPSRoute = hasGPSRoute
         self.routePointCount = routePointCount
         self.routePoints = routePoints
         self.sourceName = sourceName
         self.sessionRPE = sessionRPE.map { min(10, max(1, $0)) }
+        self.isWatchSource = isWatchSource
     }
 
     init(from decoder: Decoder) throws {
@@ -212,10 +249,17 @@ struct RawWorkoutSummary: Sendable, Codable, Identifiable, Equatable {
         self.routePoints = try c.decodeIfPresent([RoutePoint].self, forKey: .routePoints) ?? []
         self.sourceName = try c.decodeIfPresent(String.self, forKey: .sourceName) ?? ""
         self.sessionRPE = try c.decodeIfPresent(Int.self, forKey: .sessionRPE).map { min(10, max(1, $0)) }
+        self.isWatchSource = try c.decodeIfPresent(Bool.self, forKey: .isWatchSource) ?? false
     }
 
     var formattedDuration: String {
         RawSleepSummary.formatDuration(minutes: Int((durationSeconds / 60.0).rounded()))
+    }
+
+    /// Duração nula ou energia/distância negativa é registro corrompido, não treino.
+    var isPlausible: Bool {
+        durationSeconds.isFinite && durationSeconds > 0 && endDate > startDate
+            && (activeEnergyKcal ?? 0) >= 0 && (distanceMeters ?? 0) >= 0
     }
 }
 
@@ -238,20 +282,20 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     let workoutMinutes: Int
     let workoutCount: Int
     let workoutActiveCaloriesKcal: Double?
-    let bodyBatteryLeft: Int?
-    let bodyBatteryCharged: Int?
-    let bodyBatteryDrained: Int?
+    var bodyBatteryLeft: Int?
+    var bodyBatteryCharged: Int?
+    var bodyBatteryDrained: Int?
     let fatigueATL: Double?
-    let stressAverage: Double?
-    let stressLowest: Double?
-    let stressHighest: Double?
+    var stressAverage: Double?
+    var stressLowest: Double?
+    var stressHighest: Double?
 
     // Campos estendidos da Bateria Corporal v2/v3 (baselines isolados 7d/60d, regularidade e encadeamento)
     let nightLnSDNN: Double?
-    let nightLnRMSSD: Double?
+    var nightLnRMSSD: Double?
     let nightLowest30mHRBpm: Double?
     let sleepEfficiency: Double?
-    let batteryEndOfDay: Int?
+    var batteryEndOfDay: Int?
     /// Minutos de deslocamento do horário de dormir relativos à meia-noite (ex.: 23:30 = -30, 00:15 = +15).
     let bedtimeOffsetMinutes: Double?
     /// Hora local habitual de acordar (ex.: 6.75 = 06:45).
@@ -260,11 +304,11 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
     // Campos estendidos Mobile v4 (Health Monitor SpO2 + Motor Biology / Idade Biológica + Cochilos)
     let oxygenSaturationPercent: Double?
     let vo2MaxMlKgMin: Double?
-    let leanBodyMassKg: Double?
+    var leanBodyMassKg: Double?
     let appleExerciseMinutes: Double?
     let strengthWorkoutMinutes: Int?
     let napMinutes: Int?
-    let sleepScore: Int?
+    var sleepScore: Int?
 
     enum CodingKeys: String, CodingKey {
         case dayKey
@@ -441,6 +485,24 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             || dailyTrainingLoad > 0
     }
 
+    /// A busca em lote do histórico não traz o que só o motor completo calcula (RMSSD, Bateria, Stress, nota do sono):
+    /// aproveita do cache, senão forçar a atualização apagaria essas colunas de 60 dias.
+    func fillingComputedGaps(from cached: DailyBaselineSample?) -> DailyBaselineSample {
+        guard let cached else { return self }
+        var merged = self
+        merged.nightLnRMSSD = nightLnRMSSD ?? cached.nightLnRMSSD
+        merged.bodyBatteryLeft = bodyBatteryLeft ?? cached.bodyBatteryLeft
+        merged.bodyBatteryCharged = bodyBatteryCharged ?? cached.bodyBatteryCharged
+        merged.bodyBatteryDrained = bodyBatteryDrained ?? cached.bodyBatteryDrained
+        merged.batteryEndOfDay = batteryEndOfDay ?? cached.batteryEndOfDay
+        merged.stressAverage = stressAverage ?? cached.stressAverage
+        merged.stressLowest = stressLowest ?? cached.stressLowest
+        merged.stressHighest = stressHighest ?? cached.stressHighest
+        merged.sleepScore = sleepScore ?? cached.sleepScore
+        merged.leanBodyMassKg = leanBodyMassKg ?? cached.leanBodyMassKg
+        return merged
+    }
+
     /// Amostra de baseline de um dia já calculado pelo motor completo (bateria real, não a estimativa
     /// grosseira de `fetchBaselineHistory`).
     static func make(
@@ -449,17 +511,17 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
         calendar: Calendar = .current
     ) -> DailyBaselineSample {
         let dayStart = calendar.startOfDay(for: raw.date)
-        let workoutMins = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
-        let strengthMins = Int(
-            (raw.workouts
-                .filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }
-                .reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded()
-        )
+        let workoutMins = WorkoutTotals(raw.workouts).minutes
+        let strengthMins = WorkoutTotals(
+            raw.workouts.filter { $0.activityTypeCode == 50 || $0.activityTypeCode == 20 || $0.activityTypeCode == 59 }
+        ).minutes
         let napMins = raw.naps.reduce(0) { $0 + $1.durationMinutes }
         let workoutKcalValues = raw.workouts.compactMap(\.activeEnergyKcal)
         let workoutActiveKcal: Double? = workoutKcalValues.isEmpty
             ? (raw.workouts.isEmpty ? 0.0 : nil)
             : workoutKcalValues.reduce(0.0, +)
+        // Sem sono nem FC a Bateria é só o nível padrão descendo: não entra no histórico nem vira saldo de ontem.
+        let battery = summary.flatMap { $0.hasBatterySignal ? $0.bodyBattery : nil }
 
         return DailyBaselineSample(
             dayKey: DayKey.string(for: dayStart, calendar: calendar),
@@ -478,9 +540,9 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             workoutMinutes: workoutMins,
             workoutCount: raw.workouts.count,
             workoutActiveCaloriesKcal: workoutActiveKcal,
-            bodyBatteryLeft: summary?.bodyBattery.left,
-            bodyBatteryCharged: summary?.bodyBattery.charged,
-            bodyBatteryDrained: summary?.bodyBattery.drained,
+            bodyBatteryLeft: battery?.left,
+            bodyBatteryCharged: battery?.charged,
+            bodyBatteryDrained: battery?.drained,
             fatigueATL: summary?.fatigue.atl7d,
             stressAverage: summary?.stress.average.map(Double.init),
             stressLowest: summary?.stress.lowest.map(Double.init),
@@ -489,7 +551,7 @@ struct DailyBaselineSample: Sendable, Codable, Equatable {
             nightLnRMSSD: raw.nightRecovery?.nightLnRMSSD,
             nightLowest30mHRBpm: raw.nightRecovery?.nightLowest30mHRBpm,
             sleepEfficiency: raw.nightRecovery?.sleepEfficiency,
-            batteryEndOfDay: summary?.bodyBattery.left,
+            batteryEndOfDay: battery?.left,
             bedtimeOffsetMinutes: raw.sleepSummary.bedtimeStart.map {
                 NightRecoveryMetrics.bedtimeOffsetMinutesFromMidnight($0, calendar: calendar)
             },
@@ -571,30 +633,36 @@ struct RawDayMetrics: Sendable, Codable, Equatable {
         self.steps = steps
         self.activeEnergyKcal = activeEnergyKcal
         self.basalEnergyKcal = basalEnergyKcal
-        self.restingHeartRateBpm = restingHeartRateBpm
+        // Fronteira única de saneamento: nenhum motor recebe leitura fora do possível (ver `VitalPlausibility`).
+        self.restingHeartRateBpm = VitalPlausibility.valid(restingHeartRateBpm, in: VitalPlausibility.heartRateRange)
         self.heartRateSummary = heartRateSummary
-        // Fronteira única de saneamento: nenhum motor recebe FC fora de 25–240 bpm nem VFC fora de (0, 300] ms.
         self.heartRateSamples = heartRateSamples.filter(\.isPlausibleHeartRate)
-        self.sleepHeartRateAvgBpm = sleepHeartRateAvgBpm
+        self.sleepHeartRateAvgBpm = VitalPlausibility.valid(sleepHeartRateAvgBpm, in: VitalPlausibility.heartRateRange)
         self.hrvSamples = hrvSamples.filter(\.isPlausibleHRV)
         self.sleepSummary = sleepSummary
         self.respiratoryRateSummary = respiratoryRateSummary
-        self.wristTemperatureCelsius = wristTemperatureCelsius
+        self.wristTemperatureCelsius = VitalPlausibility.valid(
+            wristTemperatureCelsius, in: VitalPlausibility.wristTemperatureCelsiusRange
+        )
         self.wristTemperatureDate = wristTemperatureDate
-        self.heartRateRecoveryBpm = heartRateRecoveryBpm
+        self.heartRateRecoveryBpm = VitalPlausibility.valid(
+            heartRateRecoveryBpm, in: VitalPlausibility.heartRateRecoveryRange
+        )
         self.heartRateRecoveryDate = heartRateRecoveryDate
-        self.workouts = workouts
-        self.recentWorkouts = recentWorkouts
+        self.workouts = workouts.filter(\.isPlausible)
+        self.recentWorkouts = recentWorkouts.filter(\.isPlausible)
         self.metricErrors = metricErrors
         self.fetchedAt = fetchedAt
         self.fiveMinuteBlocks = fiveMinuteBlocks
         self.nightRecovery = nightRecovery
         self.biometricProfile = biometricProfile
         self.naps = naps
-        self.oxygenSaturationPercent = oxygenSaturationPercent
-        self.vo2MaxMlKgMin = vo2MaxMlKgMin
-        self.leanBodyMassKg = leanBodyMassKg
-        self.waistCircumferenceCm = waistCircumferenceCm
+        self.oxygenSaturationPercent = VitalPlausibility.valid(oxygenSaturationPercent, in: VitalPlausibility.spo2PercentRange)
+        self.vo2MaxMlKgMin = VitalPlausibility.valid(vo2MaxMlKgMin, in: VitalPlausibility.vo2MaxRange)
+        self.leanBodyMassKg = VitalPlausibility.valid(leanBodyMassKg, in: VitalPlausibility.leanBodyMassKgRange)
+        self.waistCircumferenceCm = VitalPlausibility.valid(
+            waistCircumferenceCm, in: VitalPlausibility.waistCircumferenceCmRange
+        )
         self.appleExerciseMinutes = appleExerciseMinutes
     }
 

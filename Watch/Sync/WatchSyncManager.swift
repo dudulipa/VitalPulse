@@ -115,7 +115,8 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     private var resetStateTask: Task<Void, Never>?
     private var resetDeliveryTask: Task<Void, Never>?
     private var sendTimeoutTask: Task<Void, Never>?
-    private var transferOnActivation = false
+    /// Uma fila só: uma gravação antiga não passa na frente da nova, nem uma remoção apaga o que veio depois.
+    private static let ioQueue = DispatchQueue(label: "vitalpulse.watch-cache-io", qos: .utility)
 
     /// Tempo máximo do `sendMessage` antes do fallback para a fila `transferUserInfo`.
     static let sendMessageTimeoutSeconds: UInt64 = 8
@@ -134,39 +135,9 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             .appendingPathComponent("watch-last-snapshot.json")
     }
 
-    /// `true` quando o iPhone sincronizou o tema 8-Bit (ou `-appTheme eightBit` em `-useMockData`).
-    var isEightBitTheme: Bool {
-        snapshot?.isEightBitTheme ?? false
-    }
-
-    /// `true` quando o iPhone sincronizou o tema Pit Wall F1 (ou `-appTheme pitWall` em `-useMockData`).
-    var isPitWallTheme: Bool {
-        snapshot?.isPitWallTheme ?? false
-    }
-
-    /// `true` quando o iPhone sincronizou o tema Solarpunk Bio-Lab (ou `-appTheme solarpunk` em `-useMockData`).
-    var isSolarpunkTheme: Bool {
-        snapshot?.isSolarpunkTheme ?? false
-    }
-
-    /// `true` quando o iPhone sincronizou o tema Art Déco 1920 (ou `-appTheme artDeco` em `-useMockData`).
-    var isArtDecoTheme: Bool {
-        snapshot?.isArtDecoTheme ?? false
-    }
-
-    /// `true` quando o iPhone sincronizou o tema Califórnia Surf 70 (ou `-appTheme californiaSurf` em `-useMockData`).
-    var isCaliforniaSurfTheme: Bool {
-        snapshot?.isCaliforniaSurfTheme ?? false
-    }
-
-    /// Tema visual ativo no Apple Watch (Clássico, 8-Bit, Pit Wall F1, Solarpunk Bio-Lab ou Art Déco 1920 Dress Watch 42mm).
-    var activeVisualTheme: WatchVisualTheme {
-        if isEightBitTheme { return .eightBit }
-        if isPitWallTheme { return .pitWall }
-        if isSolarpunkTheme { return .solarpunk }
-        if isArtDecoTheme { return .artDeco }
-        if isCaliforniaSurfTheme { return .californiaSurf }
-        return .classic
+    /// Tema sincronizado do iPhone (ou `-appTheme` em `-useMockData`).
+    var visualTheme: WatchVisualTheme {
+        snapshot?.visualTheme ?? .classic
     }
 
     /// Mostra o selo de iPhone fora de alcance (real ou simulado em `-watchMockEdgeState disconnected`).
@@ -290,7 +261,6 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         pendingCheckIn = payload
-        // O `transferUserInfo` já está na fila do sistema (sobrevive ao encerramento do app).
         checkInDelivery = .queued
         if let current = snapshot {
             snapshot = current.applyingCheckIn(payload)
@@ -298,28 +268,20 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func persist(_ envelope: WatchSnapshotCacheEnvelope) {
-        guard let data = try? WatchSyncSnapshot.makeEncoder().encode(envelope) else { return }
-        write(data, to: cacheURL)
+        write(envelope, to: cacheURL)
     }
 
-    private func persistPendingCheckIn(_ payload: WatchCheckInPayload?) {
-        let url = pendingCheckInURL
-        guard let payload else {
-            Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: url) }
-            return
-        }
-        guard let data = try? payload.encodedJSON() else { return }
-        write(data, to: url)
-    }
-
-    private func write(_ data: Data, to url: URL) {
-        Task.detached(priority: .utility) {
+    /// `nil` apaga o arquivo.
+    private func write<Value: Encodable & Sendable>(_ value: Value?, to url: URL) {
+        Self.ioQueue.async {
+            let files = FileManager.default
             do {
-                try FileManager.default.createDirectory(
-                    at: url.deletingLastPathComponent(),
-                    withIntermediateDirectories: true
-                )
-                try data.write(to: url, options: .atomic)
+                guard let value else {
+                    if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+                    return
+                }
+                try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try WatchSyncSnapshot.makeEncoder().encode(value).write(to: url, options: .atomic)
             } catch {
                 WatchLog.sync.error("Falha ao gravar o cache do relógio: \(error.localizedDescription, privacy: .private)")
             }
@@ -544,7 +506,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             return
         }
         pendingCheckIn = payload
-        persistPendingCheckIn(payload)
+        write(payload, to: pendingCheckInURL)
         deliver(payload)
     }
 
@@ -599,12 +561,12 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func fallbackToQueue(_ payload: WatchCheckInPayload) {
-        guard pendingCheckIn == payload, checkInDelivery == .sending else { return }
+        guard pendingCheckIn?.id == payload.id, checkInDelivery == .sending else { return }
         enqueue(payload)
     }
 
-    /// Enfileira no `transferUserInfo` (FIFO garantido pelo sistema, sem App Groups),
-    /// cancelando check-ins antigos ainda na fila: só o mais recente importa.
+    /// Enfileira no `transferUserInfo` (FIFO garantido pelo sistema, sem App Groups). De cada dia só o check-in
+    /// mais recente importa; os de outros dias continuam na fila.
     private func enqueue(_ payload: WatchCheckInPayload) {
         sendTimeoutTask?.cancel()
         guard WCSession.isSupported(),
@@ -614,13 +576,12 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
         let session = WCSession.default
         guard session.activationState == .activated else {
-            transferOnActivation = true
-            activateSessionIfPossible()
+            activateSessionIfPossible() // `requeuePendingCheckIn` envia quando a sessão ativar
             setDelivery(.queued)
             return
         }
         for transfer in session.outstandingUserInfoTransfers
-        where (transfer.userInfo[WatchSyncTransport.actionKey] as? String) == WatchSyncTransport.checkInAction {
+        where WatchSyncTransport.checkIn(from: transfer.userInfo)?.dayKey == payload.dayKey {
             transfer.cancel()
         }
         session.transferUserInfo(message)
@@ -639,14 +600,14 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     private func markCheckInDelivered(_ payload: WatchCheckInPayload) {
-        guard pendingCheckIn == payload else { return }
+        guard pendingCheckIn?.id == payload.id else { return }
         pendingCheckIn = nil
-        persistPendingCheckIn(nil)
+        write(WatchCheckInPayload?.none, to: pendingCheckInURL)
         setDelivery(.delivered)
     }
 
     private func handleUserInfoTransferFinished(_ payload: WatchCheckInPayload?, errorMessage: String?) {
-        guard let payload, pendingCheckIn == payload else { return }
+        guard let payload, pendingCheckIn?.id == payload.id else { return }
         if let errorMessage {
             setDelivery(.failed("Falha ao enviar: \(errorMessage)"))
         } else {
@@ -654,10 +615,14 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    private func flushTransferOnActivation() {
-        guard transferOnActivation, let pending = pendingCheckIn else { return }
-        transferOnActivation = false
-        enqueue(pending)
+    /// Reenvia o check-in que ficou só no relógio: app encerrado no meio do envio, sessão que ainda não estava ativa
+    /// ou transferência que falhou.
+    private func requeuePendingCheckIn() {
+        guard let pending = pendingCheckIn, checkInDelivery != .sending else { return }
+        let isQueued = WCSession.default.outstandingUserInfoTransfers.contains {
+            WatchSyncTransport.checkIn(from: $0.userInfo)?.id == pending.id
+        }
+        if !isQueued { enqueue(pending) }
     }
 
     private func setDelivery(_ state: WatchCheckInDelivery) {
@@ -686,7 +651,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             let manager = WatchSyncManager.shared
             manager.updateReachability(reachable)
             manager.applyIncoming(data)
-            manager.flushTransferOnActivation()
+            if activationState == .activated { manager.requeuePendingCheckIn() }
             manager.refreshIfStale()
         }
     }

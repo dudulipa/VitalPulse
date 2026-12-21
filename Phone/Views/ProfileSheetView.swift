@@ -44,11 +44,7 @@ struct ProfileSheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") {
-                        dismiss()
-                    }
-                    .font(Theme.Typography.subheadline)
-                    .vitalGlassButtonStyle()
+                    SheetCloseButton { dismiss() }
                 }
             }
             .sensoryFeedback(.selection, trigger: appState.selectedTheme)
@@ -126,7 +122,7 @@ struct ProfileSheetView: View {
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(theme.accentSoft)
-                    .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous))
+                    .clipShape(theme.pillShape)
             }
 
             Text("Escolha entre os \(AppThemeMode.classicModes.count) temas Clássicos ou as \(AppThemeMode.signatureModes.count) Signature Skins completas com personagens, cenários e Watch 42mm. A troca é imediata em todo o app.")
@@ -348,7 +344,7 @@ struct ProfileSheetView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label("Perfil & Biologia", systemImage: "person.text.rectangle.fill")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             Text("Salvo apenas no seu aparelho. Usado na saudação da Home e como fallback caso idade, sexo ou cintura não estejam preenchidos no Apple Saúde.")
@@ -365,13 +361,7 @@ struct ProfileSheetView: View {
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textPrimary)
                     .textInputAutocapitalization(.words)
-                    .padding(Theme.Spacing.sm)
-                    .background(theme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .vitalInsetRow(bordered: true)
             }
 
             Stepper(value: ageValueBinding, in: 15...100, step: 1) {
@@ -379,15 +369,13 @@ struct ProfileSheetView: View {
                     Text("Idade (fallback Biologia)")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    Text("\(ageValueBinding.wrappedValue) anos • FCmáx Nes/HUNT: \(Int(BiologicalAgeEngine.nesHuntMaxHeartRate(ageYears: Double(ageValueBinding.wrappedValue)).rounded())) bpm")
+                    Text("\(ageValueBinding.wrappedValue) anos • FCmáx estimada: \(BiometricProfile.tanakaMaxHeartRate(ageYears: ageValueBinding.wrappedValue)) bpm")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(theme.accent)
                         .monospacedDigit()
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             HStack(spacing: Theme.Spacing.xs) {
                 Text("Sexo biológico")
@@ -402,9 +390,7 @@ struct ProfileSheetView: View {
                 .pickerStyle(.menu)
                 .tint(theme.accent)
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Stepper(value: waistBinding, in: 55...150, step: 1) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -417,9 +403,7 @@ struct ProfileSheetView: View {
                         .monospacedDigit()
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             NavigationLink {
                 ScrollView {
@@ -472,7 +456,7 @@ struct ProfileSheetView: View {
         )
 
         let maxHRBinding = Binding<Int>(
-            get: { appState.userGoals.maxHeartRateBpm },
+            get: { appState.effectiveMaxHeartRateBpm },
             set: { newVal in
                 var updated = appState.userGoals
                 updated.maxHeartRateBpm = newVal
@@ -483,7 +467,7 @@ struct ProfileSheetView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label("Metas Pessoais", vitalSymbol: "target")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             Text("Alterar a meta de sono recalcula imediatamente o Sleep Score e a Bateria Corporal.")
@@ -505,9 +489,7 @@ struct ProfileSheetView: View {
                         .foregroundStyle(theme.metricSleep)
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Stepper(
                 value: stepsBinding,
@@ -518,14 +500,12 @@ struct ProfileSheetView: View {
                     Text("Meta de Passos")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    Text("\(Self.formatInt(appState.userGoals.stepsTarget)) passos")
+                    Text("\(DecimalFormat.string(appState.userGoals.stepsTarget)) passos")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(theme.metricDistance)
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Stepper(
                 value: energyBinding,
@@ -536,14 +516,12 @@ struct ProfileSheetView: View {
                     Text("Meta de Calorias Ativas")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    Text("\(Self.formatInt(appState.userGoals.activeEnergyTargetKcal)) kcal")
+                    Text("\(DecimalFormat.string(appState.userGoals.activeEnergyTargetKcal)) kcal")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(theme.metricCalories)
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Stepper(
                 value: maxHRBinding,
@@ -554,14 +532,12 @@ struct ProfileSheetView: View {
                     Text("FC Máxima (Zonas Z1–Z5)")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)
-                    Text("\(appState.userGoals.maxHeartRateBpm) bpm")
+                    Text("\(appState.effectiveMaxHeartRateBpm) bpm\(appState.userGoals.maxHeartRateIsCustom ? "" : " (estimada)")")
                         .font(Theme.Typography.captionBold)
                         .foregroundStyle(theme.metricHeartRate)
                 }
             }
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Toggle(isOn: $appState.allowAwakeMicroRecharge) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -575,9 +551,7 @@ struct ProfileSheetView: View {
                 }
             }
             .tint(theme.accent)
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
         }
         .vitalCard()
     }
@@ -608,7 +582,7 @@ struct ProfileSheetView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Label("Assistente IA (Local & Nuvem)", vitalSymbol: "sparkles")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -621,7 +595,7 @@ struct ProfileSheetView: View {
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(theme.accentSoft)
-                    .clipShape(Capsule())
+                    .clipShape(theme.pillShape)
             }
 
             Text("Escolha entre o modelo offline no iPhone (Qwen 1.7B) ou uma API compatível com OpenAI. Apenas métricas agregadas são enviadas — nunca coordenadas GPS.")
@@ -647,7 +621,7 @@ struct ProfileSheetView: View {
                             .padding(.horizontal, Theme.Spacing.xs)
                             .background(
                                 isSelected ? theme.accent : theme.surfaceElevated,
-                                in: Capsule()
+                                in: theme.pillShape
                             )
                     }
                     .buttonStyle(.plain)
@@ -655,7 +629,7 @@ struct ProfileSheetView: View {
                 }
             }
             .padding(Theme.Spacing.xxs)
-            .background(theme.surfaceElevated, in: Capsule())
+            .background(theme.surfaceElevated, in: theme.pillShape)
 
             if assistant.agentSettings.mode == .cloud {
                 cloudSettingsContent(
@@ -703,9 +677,7 @@ struct ProfileSheetView: View {
                             .foregroundStyle(theme.textSecondary)
                             .monospacedDigit()
                     }
-                    .padding(Theme.Spacing.sm)
-                    .background(theme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+                    .vitalInsetRow()
                 }
                 .buttonStyle(.plain)
             }
@@ -739,10 +711,10 @@ struct ProfileSheetView: View {
                                 .padding(.vertical, Theme.Spacing.xs)
                                 .background(
                                     isActive ? theme.accent : theme.surfaceElevated,
-                                    in: Capsule()
+                                    in: theme.pillShape
                                 )
                                 .overlay(
-                                    Capsule()
+                                    theme.pillShape
                                         .strokeBorder(
                                             isActive ? theme.accent : theme.border,
                                             lineWidth: Theme.Sizes.borderWidth
@@ -765,13 +737,7 @@ struct ProfileSheetView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
-                    .padding(Theme.Spacing.sm)
-                    .background(theme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .vitalInsetRow(bordered: true)
             }
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -784,13 +750,7 @@ struct ProfileSheetView: View {
                     .foregroundStyle(theme.textPrimary)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .padding(Theme.Spacing.sm)
-                    .background(theme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .vitalInsetRow(bordered: true)
             }
 
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -815,7 +775,7 @@ struct ProfileSheetView: View {
                                 ? theme.liveBadgeBackground
                                 : theme.warningSoft
                         )
-                        .clipShape(Capsule())
+                        .clipShape(theme.pillShape)
                 }
 
                 SecureField("Cole sua API Key aqui…", text: $apiKeyDraft)
@@ -823,13 +783,7 @@ struct ProfileSheetView: View {
                     .foregroundStyle(theme.textPrimary)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .padding(Theme.Spacing.sm)
-                    .background(theme.surfaceElevated)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-                    )
+                    .vitalInsetRow(bordered: true)
 
                 HStack(spacing: Theme.Spacing.xs) {
                     Button {
@@ -873,9 +827,7 @@ struct ProfileSheetView: View {
                 }
             }
             .tint(theme.accent)
-            .padding(Theme.Spacing.sm)
-            .background(theme.surfaceElevated)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+            .vitalInsetRow()
 
             Button {
                 Task { await runConnectionTest() }
@@ -967,7 +919,7 @@ struct ProfileSheetView: View {
     private var backupAndRestoreCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Label("Backup e Restauração (JSON)", vitalSymbol: "doc.badge.arrow.up.fill")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             Text("Salve suas metas e histórico de Journal em JSON local para restaurar após qualquer reinstalação.")
@@ -1024,7 +976,7 @@ struct ProfileSheetView: View {
     private var dataModeAndCacheCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Fonte de Dados & Cache")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             HStack(spacing: Theme.Spacing.xs) {
@@ -1079,7 +1031,7 @@ struct ProfileSheetView: View {
 
     private var cacheSubtitle: String {
         if let cleared = appState.lastCacheClearDate {
-            let time = cleared.formatted(Date.FormatStyle(date: .omitted, time: .standard))
+            let time = DateFormat.timeWithSeconds.string(from: cleared)
             return "Limpo às \(time)."
         }
         return "Força recálculo completo dos últimos 60 dias."
@@ -1105,7 +1057,7 @@ struct ProfileSheetView: View {
     private var auditNavigationCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Auditoria & Diagnóstico")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             NavigationLink {
@@ -1189,9 +1141,7 @@ struct ProfileSheetView: View {
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(theme.textSecondary)
         }
-        .padding(Theme.Spacing.sm)
-        .background(theme.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .vitalInsetRow()
     }
 
     // MARK: - Helpers
@@ -1242,15 +1192,4 @@ struct ProfileSheetView: View {
         }
     }
 
-    private static let intFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f
-    }()
-
-    private static func formatInt(_ value: Int) -> String {
-        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
 }

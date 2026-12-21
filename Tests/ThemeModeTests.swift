@@ -125,7 +125,6 @@ final class ThemeModeTests: XCTestCase {
         XCTAssertNotEqual(darkGray.backgroundHex, megaDark.backgroundHex)
         XCTAssertNotEqual(darkGray.surfaceHex, megaDark.surfaceHex)
         XCTAssertNotEqual(darkGray.surfaceElevatedHex, megaDark.surfaceElevatedHex)
-        XCTAssertNotEqual(darkGray.outerSectionHex, megaDark.outerSectionHex)
         XCTAssertNotEqual(darkGray.background, megaDark.background)
         XCTAssertNotEqual(darkGray.surface, megaDark.surface)
 

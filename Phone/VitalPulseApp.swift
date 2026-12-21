@@ -17,8 +17,7 @@ struct VitalPulseApp: App {
     var body: some Scene {
         WindowGroup {
             MainShellView(appState: appState)
-                .environment(\.vitalTheme, appState.themePalette)
-                .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                .vitalAppearance(appState.selectedTheme)
         }
     }
 }

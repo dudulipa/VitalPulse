@@ -20,7 +20,6 @@ final class ArtDecoThemeTests: XCTestCase {
 
         XCTAssertEqual(AppThemeMode.artDeco.title, "Art Déco 1920")
         XCTAssertEqual(AppThemeMode.artDeco.preferredColorScheme, .dark)
-        XCTAssertTrue(AppThemeMode.artDeco.isDark)
         XCTAssertTrue(AppThemeMode.artDeco.isArtDeco)
         XCTAssertFalse(AppThemeMode.artDeco.isEightBit)
         XCTAssertFalse(AppThemeMode.artDeco.isPitWall)
@@ -46,7 +45,6 @@ final class ArtDecoThemeTests: XCTestCase {
         XCTAssertEqual(palette.backgroundHex, 0x09090C)
         XCTAssertEqual(palette.surfaceHex, 0x121319)
         XCTAssertEqual(palette.surfaceElevatedHex, 0x1A1C25)
-        XCTAssertFalse(palette.usesStepChartInterpolation)
 
         // Valida geometria da moldura escalonada Art Déco (`ArtDecoSteppedRectangle`)
         let rect = CGRect(x: 0, y: 0, width: 160, height: 80)
@@ -67,7 +65,6 @@ final class ArtDecoThemeTests: XCTestCase {
 
         // Renderização suave (.interpolation(.high)) para .artDeco, .solarpunk e .pitWall; pixel só para .eightBit
         XCTAssertFalse(artDeco.usesPixelInterpolation)
-        XCTAssertTrue(artDeco.usesThemedRasterIcons)
         XCTAssertFalse(solarpunk.usesPixelInterpolation)
         XCTAssertFalse(pitWall.usesPixelInterpolation)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
@@ -109,7 +106,7 @@ final class ArtDecoThemeTests: XCTestCase {
         for key in VitalIconKey.allCases {
             let adIcon = artDeco.iconAsset(for: key)
             XCTAssertNotNil(adIcon, "Art Déco 1920 deve resolver ícone para \(key.rawValue)")
-            XCTAssertTrue(adIcon?.hasPrefix("ad_icon_") ?? false)
+            XCTAssertTrue(adIcon?.hasPrefix([.steps, .dumbbell].contains(key) ? "vp-" : "ad_icon_") ?? false, key.rawValue)
             XCTAssertNil(megaDark.iconAsset(for: key), "Temas padrão devem preservar SF Symbols")
         }
     }
@@ -211,10 +208,10 @@ final class ArtDecoThemeTests: XCTestCase {
                 .applyingTheme(mode.rawValue)
 
             XCTAssertEqual(snapshot.themeAccentModeRaw, mode.rawValue)
-            XCTAssertEqual(snapshot.isArtDecoTheme, mode == .artDeco)
-            XCTAssertEqual(snapshot.isSolarpunkTheme, mode == .solarpunk)
-            XCTAssertEqual(snapshot.isPitWallTheme, mode == .pitWall)
-            XCTAssertEqual(snapshot.isEightBitTheme, mode == .eightBit)
+            XCTAssertEqual(snapshot.visualTheme == .artDeco, mode == .artDeco)
+            XCTAssertEqual(snapshot.visualTheme == .solarpunk, mode == .solarpunk)
+            XCTAssertEqual(snapshot.visualTheme == .pitWall, mode == .pitWall)
+            XCTAssertEqual(snapshot.visualTheme == .eightBit, mode == .eightBit)
 
             let data = try snapshot.encodedJSON()
             XCTAssertLessThan(
@@ -225,7 +222,7 @@ final class ArtDecoThemeTests: XCTestCase {
 
             let decoded = try WatchSyncSnapshot.decode(from: data)
             XCTAssertEqual(decoded.themeAccentModeRaw, mode.rawValue)
-            XCTAssertEqual(decoded.isArtDecoTheme, mode == .artDeco)
+            XCTAssertEqual(decoded.visualTheme == .artDeco, mode == .artDeco)
         }
 
         // Retrocompatibilidade decodeIfPresent sem themeAccentModeRaw
@@ -235,6 +232,6 @@ final class ArtDecoThemeTests: XCTestCase {
         let legacyData = try JSONSerialization.data(withJSONObject: json)
         let decodedLegacy = try WatchSyncSnapshot.decode(from: legacyData)
         XCTAssertNil(decodedLegacy.themeAccentModeRaw)
-        XCTAssertFalse(decodedLegacy.isArtDecoTheme)
+        XCTAssertNotEqual(decodedLegacy.visualTheme, .artDeco)
     }
 }

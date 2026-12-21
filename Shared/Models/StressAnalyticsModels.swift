@@ -61,15 +61,6 @@ enum StressMoodLevel: String, CaseIterable, Identifiable, Sendable, Codable {
         }
     }
 
-    var shortCaption: String {
-        switch self {
-        case .great: return "Calmo e recuperado"
-        case .normal: return "Equilíbrio autonômico"
-        case .payAttention: return "Atenção ao ritmo"
-        case .overload: return "Sobrecarga elevada"
-        }
-    }
-
     var guidanceMessage: String {
         switch self {
         case .great:
@@ -153,10 +144,6 @@ struct StressMatrixCell: Identifiable, Sendable, Equatable {
     /// Bloco de 2 horas: 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22
     let hourSlot: Int
     let state: StressMatrixCellState
-
-    var hourLabel: String {
-        String(format: "%02d", hourSlot)
-    }
 }
 
 struct StressMatrixRow: Identifiable, Sendable, Equatable {

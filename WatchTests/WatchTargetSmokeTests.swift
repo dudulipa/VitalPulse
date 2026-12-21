@@ -180,7 +180,7 @@ final class WatchTargetSmokeTests: XCTestCase {
             activateSession: false
         )
 
-        XCTAssertTrue(manager.isEightBitTheme)
+        XCTAssertEqual(manager.visualTheme, .eightBit)
         XCTAssertEqual(manager.initialScreen, .batteryDetail)
         XCTAssertEqual(manager.snapshot?.themeAccentModeRaw, "eightBit")
         XCTAssertLessThan(try XCTUnwrap(manager.snapshot?.encodedJSON().count), 32_768)

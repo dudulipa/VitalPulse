@@ -17,8 +17,7 @@ struct VitalPulseWatchApp: App {
         WindowGroup {
             WatchRootDashboardView(initialScreen: syncManager.initialScreen, initialPage: syncManager.initialPage)
                 .environmentObject(syncManager)
-                .environment(\.watchEightBitTheme, syncManager.isEightBitTheme)
-                .environment(\.watchVisualTheme, syncManager.activeVisualTheme)
+                .environment(\.watchVisualTheme, syncManager.visualTheme)
                 .modifier(MockDynamicTypeOverride(size: syncManager.mockDynamicTypeSize))
                 .onChange(of: scenePhase) { _, phase in
                     // Pulso levantado num dia novo / dado antigo: pede o snapshot atual ao iPhone.

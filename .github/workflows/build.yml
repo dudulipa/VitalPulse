@@ -405,9 +405,6 @@ jobs:
             capture_phone "screenshots/iphone_stress_hero_light.png" "stress" "light"
             capture_phone "screenshots/iphone_activity_coach_light.png" "activity" "light"
             capture_phone "screenshots/iphone_stress_scene_great_light.png" "stress" "light" -stressMockZone great
-            # Temas padrão modernos (bonecos, cabecinhas, Coach e cenários novos; zero fonte pixelada).
-            capture_phone "screenshots/iphone_stress_light_modern.png" "stress" "light"
-            capture_phone "screenshots/iphone_activity_light_modern.png" "activity" "light"
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
@@ -425,16 +422,19 @@ jobs:
             capture_phone "screenshots/iphone_stress_scene_overload_dark.png" "stress" "megaDark" -stressMockZone overload
             capture_phone "screenshots/iphone_activity_coach_dark.png" "activity" "darkGray"
             capture_phone "screenshots/iphone_activity_list_dark.png" "activity" "megaDark" -activityScrollToList
-            capture_phone "screenshots/iphone_stress_dark_modern.png" "stress" "darkGray"
             capture_phone "screenshots/iphone_stress_dark_matrix_modern.png" "stress" "darkGray" -stressScrollToMatrix
-            capture_phone "screenshots/iphone_activity_dark_modern.png" "activity" "darkGray"
+            capture_phone "screenshots/iphone_battery_detail_dark.png" "home" "darkGray" -openBatteryDetail
+            capture_phone "screenshots/iphone_workout_detail_dark.png" "activity" "darkGray" -openFirstWorkoutDetail
+            capture_phone "screenshots/iphone_history_sleep_dark.png" "home" "darkGray" -openHistoryMetric sleepDuration
+            xcrun simctl ui "$IPHONE_UDID" content_size accessibility-large || true
+            capture_phone "screenshots/iphone_home_dark_accessibility_text.png" "home" "darkGray"
+            xcrun simctl ui "$IPHONE_UDID" content_size large || true
 
             echo "=== Tema 8-Bit (Parte 2: Fix Sombras/Silkscreen-Regular + Blocos HP + Gráficos .stepCenter) ==="
             capture_phone "screenshots/iphone_home_8bit_hp.png" "home" "eightBit"
             capture_phone "screenshots/iphone_biology_8bit.png" "biology" "eightBit" -biologySection bioAge
             capture_phone "screenshots/iphone_stress_8bit_blur04.png" "stress" "eightBit"
             capture_phone "screenshots/iphone_activity_8bit_blur04.png" "activity" "eightBit"
-            capture_phone "screenshots/iphone_stress_8bit_preserved.png" "stress" "eightBit"
             capture_phone "screenshots/iphone_battery_detail_8bit.png" "home" "eightBit" -openBatteryDetail
 
             echo "=== Tema Pit Wall F1 (Etapa 1: Telemetria F1 + Personagens Stress/Activity + HUD) ==="
@@ -489,7 +489,11 @@ jobs:
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_vitals2_surf.png" "dashboard" -watchInitialPage 3 -appTheme californiaSurf
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals1_pitwall.png" "dashboard" -watchInitialPage 2 -appTheme pitWall
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p3_vitals1_dark.png" "dashboard" -watchInitialPage 2 -appTheme darkGray
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_vitals2_dark.png" "dashboard" -watchInitialPage 3 -appTheme darkGray
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p4_vitals2_8bit.png" "dashboard" -watchInitialPage 3 -appTheme eightBit
             # P5: Tendência 24h.
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p5_trend_dark.png" "dashboard" -watchInitialPage 4 -appTheme darkGray
+            capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p5_trend_8bit.png" "dashboard" -watchInitialPage 4 -appTheme eightBit
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p5_trend_surf.png" "dashboard" -watchInitialPage 4 -appTheme californiaSurf
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_p5_trend_solarpunk.png" "dashboard" -watchInitialPage 4 -appTheme solarpunk
             capture_watch "$WATCH_UDID" "screenshots/watch_42mm_03_history_sleep.png" "history_sleep"

@@ -26,6 +26,29 @@ extension ThemePalette {
         return mode == .light ? base * 0.7 : base
     }
 
+    /// Intensidade da aura atrás do personagem.
+    var stressAuraOpacity: Double {
+        switch mode {
+        case .light: return 0.24
+        case .darkGray: return 0.34
+        case .megaDark: return 0.40
+        case .eightBit: return 0.28
+        case .pitWall, .artDeco, .californiaSurf: return 0.30
+        case .solarpunk: return 0.32
+        }
+    }
+
+    /// Intensidade do brilho na cor da zona, no topo da tela de Stress.
+    var stressAtmosphereOpacity: Double {
+        switch mode {
+        case .darkGray: return 0.27
+        case .megaDark: return 0.32
+        case .eightBit: return 0.16
+        case .solarpunk: return 0.22
+        case .light, .pitWall, .artDeco, .californiaSurf: return 0.20
+        }
+    }
+
     /// Reforço na base do palco, sob o rótulo / pílula / frase.
     var stressStageBaseVeil: Color {
         switch mode {
@@ -52,8 +75,4 @@ extension ThemePalette {
         Color.black.opacity(mode == .light ? 0.30 : 0.42)
     }
 
-    /// Sombra de contraste para os textos sobre o cenário.
-    var stressStageTextShadow: Color {
-        mode == .light ? Color.white.opacity(0.85) : Color.black.opacity(0.65)
-    }
 }

@@ -104,7 +104,7 @@ struct VitalsCalculationsView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(bg)
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     // MARK: - 2. Bateria Corporal
@@ -123,7 +123,7 @@ struct VitalsCalculationsView: View {
                         .padding(.horizontal, Theme.Spacing.xs)
                         .padding(.vertical, Theme.Spacing.xxs)
                         .background(theme.warningSoft)
-                        .clipShape(Capsule())
+                        .clipShape(theme.pillShape)
                 } else {
                     Text("5–100")
                         .font(Theme.Typography.captionBold)
@@ -178,7 +178,7 @@ struct VitalsCalculationsView: View {
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(theme.accentSoft)
-                    .clipShape(Capsule())
+                    .clipShape(theme.pillShape)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
@@ -246,17 +246,17 @@ struct VitalsCalculationsView: View {
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
                 statPill(
                     label: "ATL (7d)",
-                    value: Self.formatDecimal(fatigue.atl7d, digits: 1),
+                    value: DecimalFormat.string(fatigue.atl7d, digits: 1),
                     accent: fatigueColor(fatigue.level)
                 )
                 statPill(
                     label: "Carga Hoje",
-                    value: Self.formatDecimal(fatigue.dailyLoad, digits: 1),
+                    value: DecimalFormat.string(fatigue.dailyLoad, digits: 1),
                     accent: theme.accent
                 )
                 statPill(
                     label: "CTL (28d)",
-                    value: Self.formatDecimal(fatigue.ctl28d, digits: 1),
+                    value: DecimalFormat.string(fatigue.ctl28d, digits: 1),
                     accent: theme.textSecondary
                 )
             }
@@ -287,7 +287,7 @@ struct VitalsCalculationsView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(theme.surfaceElevated)
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     // MARK: - 5. Stress 24h
@@ -339,7 +339,7 @@ struct VitalsCalculationsView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                     ForEach(stress.blocks) { block in
                         HStack(spacing: Theme.Spacing.xs) {
-                            Text(Self.formatTime(block.startDate))
+                            Text(DateFormat.time.string(from: block.startDate))
                                 .font(Theme.Typography.mono)
                                 .foregroundStyle(theme.textSecondary)
 
@@ -442,9 +442,7 @@ struct VitalsCalculationsView: View {
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             }
         }
-        .padding(Theme.Spacing.sm)
-        .background(theme.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+        .vitalInsetRow()
     }
 
     private func baselineStatusBadge(_ baseline: MetricBaseline, isCalibrating: Bool) -> some View {
@@ -475,7 +473,7 @@ struct VitalsCalculationsView: View {
             .padding(.horizontal, Theme.Spacing.xs)
             .padding(.vertical, Theme.Spacing.xxs)
             .background(bg)
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     // MARK: - Reusable Subviews & Formatting
@@ -536,12 +534,12 @@ struct VitalsCalculationsView: View {
             return RawSleepSummary.formatDuration(minutes: Int(value.rounded()))
         }
         if baseline.id == "wrist_temp" {
-            return "\(Self.formatDecimal(value, digits: 2)) \(baseline.unit)"
+            return "\(DecimalFormat.string(value, digits: 2)) \(baseline.unit)"
         }
         if baseline.id == "respiratory" || baseline.id == "hrv" {
-            return "\(Self.formatDecimal(value, digits: 1)) \(baseline.unit)"
+            return "\(DecimalFormat.string(value, digits: 1)) \(baseline.unit)"
         }
-        return "\(Self.formatDecimal(value, digits: 0)) \(baseline.unit)"
+        return "\(DecimalFormat.string(value, digits: 0)) \(baseline.unit)"
     }
 
     private func formatRange(_ baseline: MetricBaseline) -> String {
@@ -550,19 +548,12 @@ struct VitalsCalculationsView: View {
             return "\(RawSleepSummary.formatDuration(minutes: Int(low.rounded())))–\(RawSleepSummary.formatDuration(minutes: Int(high.rounded())))"
         }
         if baseline.id == "wrist_temp" {
-            return "\(Self.formatDecimal(low, digits: 2))–\(Self.formatDecimal(high, digits: 2)) \(baseline.unit)"
+            return "\(DecimalFormat.string(low, digits: 2))–\(DecimalFormat.string(high, digits: 2)) \(baseline.unit)"
         }
         if baseline.id == "respiratory" {
-            return "\(Self.formatDecimal(low, digits: 1))–\(Self.formatDecimal(high, digits: 1)) \(baseline.unit)"
+            return "\(DecimalFormat.string(low, digits: 1))–\(DecimalFormat.string(high, digits: 1)) \(baseline.unit)"
         }
-        return "\(Self.formatDecimal(low, digits: 0))–\(Self.formatDecimal(high, digits: 0)) \(baseline.unit)"
+        return "\(DecimalFormat.string(low, digits: 0))–\(DecimalFormat.string(high, digits: 0)) \(baseline.unit)"
     }
 
-    private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        DecimalFormat.string(value, digits: digits)
-    }
-
-    private static func formatTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
-    }
 }

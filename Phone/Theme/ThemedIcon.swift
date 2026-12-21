@@ -131,7 +131,9 @@ struct ThemedIcon: View {
             ThemedSpriteImage(name: pixelAsset, usesPixelInterpolation: true)
                 .frame(width: size, height: size)
         } else if let key = iconKey, let resolvedAsset = resolver.iconAsset(for: key) {
-            ThemedSpriteImage(name: resolvedAsset, usesPixelInterpolation: resolver.usesPixelInterpolation)
+            // Passos e treino caem nos vetores do app; aí vale o do símbolo pedido (corrida ≠ caminhada).
+            let vector = VitalIcon(rawValue: resolvedAsset).map { VitalIcon.forSymbol(sfSymbol) ?? $0 }
+            ThemedSpriteImage(name: vector?.rawValue ?? resolvedAsset, usesPixelInterpolation: resolver.usesPixelInterpolation)
                 .frame(width: size, height: size)
         } else if hierarchical {
             Image(systemName: sfSymbol)

@@ -560,12 +560,12 @@ final class BodyBatteryV2Tests: XCTestCase {
             t += rrSec
             exactBeats.append((t, false))
         }
-        let exactRMSSD = try XCTUnwrap(RMSSDEngine.computeRMSSD(beats: exactBeats))
+        let exactRMSSD = try XCTUnwrap(RMSSDEngine.analyze(beats: exactBeats).rmssdMs)
         XCTAssertEqual(exactRMSSD, 40.0, accuracy: 0.0001)
 
         // 8B. Exigência mínima de >= 20 diferenças sucessivas: 19 diferenças deve retornar nil
         let only19Diffs = Array(exactBeats.prefix(21)) // 21 batimentos = 20 RRs = 19 diferenças
-        XCTAssertNil(RMSSDEngine.computeRMSSD(beats: only19Diffs))
+        XCTAssertNil(RMSSDEngine.analyze(beats: only19Diffs).rmssdMs)
 
         // 8C. Quebra de sequência em precededByGap == true, descarte de RR fora de 300...2000ms e variação > 20%:
         // Inserimos um gap + um RR impossível de 150ms + um RR impossível de 2500ms + um salto ectópico >20%
@@ -597,7 +597,7 @@ final class BodyBatteryV2Tests: XCTestCase {
             mixedBeats.append((cur, false))
         }
 
-        let filteredRMSSD = try XCTUnwrap(RMSSDEngine.computeRMSSD(beats: mixedBeats))
+        let filteredRMSSD = try XCTUnwrap(RMSSDEngine.analyze(beats: mixedBeats).rmssdMs)
         XCTAssertEqual(filteredRMSSD, 30.0, accuracy: 3.0, "Gaps, RRs fora de 300...2000ms e artefatos devem ser filtrados/corrigidos por Lipponen-Tarvainen preservando RMSSD próximo de 30 ms")
 
         // 8D. Isolamento estrito de baselines (RMSSD NUNCA compara contra SDNN nem vice-versa):
@@ -703,18 +703,18 @@ final class BodyBatteryV2Tests: XCTestCase {
     func testBiometricProfileMaxHRPriorityAndCacheSchemaVersionBumped() {
         // O valor que o usuário editou sempre vence o pico dos treinos.
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 186, userEditedMaxHeartRateBpm: 178, ageYears: 40), 178)
-        // Pico acima da estimativa (185) sobe a máxima; pico abaixo não baixa.
+        // Pico acima da estimativa (180) sobe a máxima; pico abaixo não baixa.
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 192, userEditedMaxHeartRateBpm: nil, ageYears: 40), 192)
-        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 165, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 165, userEditedMaxHeartRateBpm: nil, ageYears: 40), 180)
         // Pico absurdo (> estimativa + 25) é erro do sensor e é ignorado.
-        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 228, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
-        // 16 anos: 211 - 0,64 × 16 = 200,8 -> 201; treino de 172 não derruba a máxima.
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: 228, userEditedMaxHeartRateBpm: nil, ageYears: 40), 180)
+        // 16 anos: 208 - 0,7 × 16 = 196,8 -> 197; treino de 172 não derruba a máxima.
         let teen = BiometricProfile(biologicalSex: .male, ageYears: 16, observedWorkoutMaxHR30dBpm: 172)
-        XCTAssertEqual(teen.effectiveMaxHeartRate(), 201)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(), 197)
         XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: 205), 205)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: 178, ageYears: 40), 178)
-        // Nes/HUNT: 211 - 0.64 * 40 = 185.4 -> 185 bpm (nunca 220 - idade)
-        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: 40), 185)
+        // Tanaka: 208 - 0,7 × 40 = 180 bpm
+        XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: 40), 180)
         XCTAssertEqual(BiometricProfile.resolveMaxHeartRate(observedWorkoutMaxHR30d: nil, userEditedMaxHeartRateBpm: nil, ageYears: nil), 190)
         XCTAssertGreaterThanOrEqual(DailySummaryCache.currentSchemaVersion, 3)
     }

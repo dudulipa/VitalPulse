@@ -330,16 +330,6 @@ struct ThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    /// Indica se o tema usa ícones rasterizados dedicados em vez de `SF Symbols`.
-    var usesThemedRasterIcons: Bool {
-        switch mode {
-        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf:
-            return true
-        case .light, .darkGray, .megaDark:
-            return false
-        }
-    }
-
     // MARK: - Stress (Personagens, Carinhas, Cenários, Rótulos & Scrim)
 
     func stressCharacterAsset(for zone: StressZone) -> String {
@@ -496,6 +486,11 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .light, .darkGray, .megaDark, .eightBit:
             return zone.pixelTitle
         }
+    }
+
+    /// Só o nome temático ("FLORESCENDO"), para colunas estreitas onde "FLORESCENDO // GREAT" ficaria ilegível.
+    func stressZoneShortTitle(for zone: StressZone) -> String {
+        stressZoneSubtitle(for: zone).components(separatedBy: " // ").first ?? zone.pixelTitle
     }
 
     func stressMatrixSubtitle(for bucket: StressLevelBucket) -> String {
@@ -672,9 +667,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .temperature: return PitWallAsset.iconTemp.rawValue
             case .spo2: return PitWallAsset.iconSpO2.rawValue
             case .flame: return PitWallAsset.iconFlame.rawValue
-            case .dumbbell, .timer, .hourglass: return PitWallAsset.iconTimer.rawValue
-            case .steps, .goal: return PitWallAsset.iconFlag.rawValue
+            case .timer, .hourglass: return PitWallAsset.iconTimer.rawValue
+            case .goal: return PitWallAsset.iconFlag.rawValue
             case .dna, .vial: return PitWallAsset.iconDNA.rawValue
+            // Os 12 ícones do tema não têm caminhada nem halteres: usa os vetores do app, na cor da métrica.
+            case .steps: return VitalIcon.walk.rawValue
+            case .dumbbell: return VitalIcon.dumbbell.rawValue
             case .aiCoach: return PitWallAsset.iconRadio.rawValue
             }
         case .solarpunk:
@@ -687,9 +685,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .temperature: return SolarpunkAsset.iconTemp.rawValue
             case .spo2: return SolarpunkAsset.iconSpO2.rawValue
             case .flame: return SolarpunkAsset.iconFlame.rawValue
-            case .dumbbell, .timer, .hourglass: return SolarpunkAsset.iconTimer.rawValue
-            case .steps, .goal: return SolarpunkAsset.iconGoal.rawValue
+            case .timer, .hourglass: return SolarpunkAsset.iconTimer.rawValue
+            case .goal: return SolarpunkAsset.iconGoal.rawValue
             case .dna, .vial: return SolarpunkAsset.iconDNA.rawValue
+            // Os 12 ícones do tema não têm caminhada nem halteres: usa os vetores do app, na cor da métrica.
+            case .steps: return VitalIcon.walk.rawValue
+            case .dumbbell: return VitalIcon.dumbbell.rawValue
             case .aiCoach: return SolarpunkAsset.iconAI.rawValue
             }
         case .artDeco:
@@ -702,9 +703,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .temperature: return ArtDecoAsset.iconTemp.rawValue
             case .spo2: return ArtDecoAsset.iconSpO2.rawValue
             case .flame: return ArtDecoAsset.iconFlame.rawValue
-            case .dumbbell, .timer, .hourglass: return ArtDecoAsset.iconTimer.rawValue
-            case .steps, .goal: return ArtDecoAsset.iconGoal.rawValue
+            case .timer, .hourglass: return ArtDecoAsset.iconTimer.rawValue
+            case .goal: return ArtDecoAsset.iconGoal.rawValue
             case .dna, .vial: return ArtDecoAsset.iconDNA.rawValue
+            // Os 12 ícones do tema não têm caminhada nem halteres: usa os vetores do app, na cor da métrica.
+            case .steps: return VitalIcon.walk.rawValue
+            case .dumbbell: return VitalIcon.dumbbell.rawValue
             case .aiCoach: return ArtDecoAsset.iconAI.rawValue
             }
         case .californiaSurf:
@@ -717,9 +721,12 @@ struct ThemeAssetResolver: Equatable, Sendable {
             case .temperature: return CaliforniaSurfAsset.iconTemp.rawValue
             case .spo2: return CaliforniaSurfAsset.iconSpO2.rawValue
             case .flame: return CaliforniaSurfAsset.iconFlame.rawValue
-            case .dumbbell, .timer, .hourglass: return CaliforniaSurfAsset.iconTimer.rawValue
-            case .steps, .goal: return CaliforniaSurfAsset.iconTrophy.rawValue
+            case .timer, .hourglass: return CaliforniaSurfAsset.iconTimer.rawValue
+            case .goal: return CaliforniaSurfAsset.iconTrophy.rawValue
             case .dna, .vial: return CaliforniaSurfAsset.iconDNA.rawValue
+            // Os 12 ícones do tema não têm caminhada nem halteres: usa os vetores do app, na cor da métrica.
+            case .steps: return VitalIcon.walk.rawValue
+            case .dumbbell: return VitalIcon.dumbbell.rawValue
             case .aiCoach: return CaliforniaSurfAsset.iconAI.rawValue
             }
         }

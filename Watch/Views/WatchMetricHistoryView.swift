@@ -15,7 +15,12 @@ struct WatchMetricHistoryView: View {
                 if let history {
                     heroHeader(history, accent: accent)
 
-                    WatchHistoryChartCard(history: history, accent: accent, chartHeight: 84)
+                    WatchHistoryChartCard(
+                        history: history,
+                        accent: accent,
+                        lastDayLabel: sync.snapshot.map { WatchRootDashboardView.dayLabel(for: $0) } ?? "Sem data",
+                        chartHeight: 84
+                    )
 
                     if let rangeText = history.rangeDisplayText {
                         rangePill(rangeText: rangeText, accent: accent)
@@ -117,8 +122,7 @@ struct WatchMetricHistoryView: View {
     // MARK: - Card Pílula Faixa
 
     private func rangePill(rangeText: String, accent: Color) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return HStack(spacing: 6) {
+        HStack(spacing: 6) {
             Text("Faixa")
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(WatchTheme.textSecondary)
@@ -138,8 +142,7 @@ struct WatchMetricHistoryView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(shape.fill(Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+        .watchGlassCard(cornerRadius: WatchTheme.Radius.pill)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Faixa pessoal \(rangeText)")
     }
@@ -147,8 +150,7 @@ struct WatchMetricHistoryView: View {
     // MARK: - Análise de Tendências
 
     private func trendsSection(_ trends: [WatchMetricTrendDelta]) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Análise de Tendências")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(WatchTheme.textSecondary)
@@ -160,14 +162,13 @@ struct WatchMetricHistoryView: View {
                     trendRow(trend)
                     if index < trends.count - 1 {
                         Rectangle()
-                            .fill(Color.white.opacity(0.08))
+                            .fill(WatchTheme.hairline)
                             .frame(height: 0.5)
                             .padding(.horizontal, 10)
                     }
                 }
             }
-            .background(shape.fill(Color.white.opacity(0.07)))
-            .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+            .watchGlassCard()
         }
     }
 
@@ -274,9 +275,11 @@ struct WatchMetricHistoryView: View {
 // MARK: - Gráfico de Histórico 14 dias reutilizável (Swift Charts)
 
 struct WatchHistoryChartCard: View {
-    @Environment(\.watchEightBitTheme) private var isEightBit
+    @Environment(\.watchVisualTheme) private var visualTheme
     let history: WatchMetricHistory
     let accent: Color
+    /// Rótulo do último ponto: "Hoje" só vale se o snapshot for de hoje.
+    let lastDayLabel: String
     var chartHeight: CGFloat = 94
 
     private struct IndexedPoint: Identifiable {
@@ -292,7 +295,7 @@ struct WatchHistoryChartCard: View {
         }
         let maxX = max(13, history.recentPoints.count - 1)
         let latestIndex = indexed.last?.index
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let isEightBit = visualTheme == .eightBit
 
         VStack(alignment: .leading, spacing: 4) {
             if indexed.isEmpty {
@@ -377,7 +380,8 @@ struct WatchHistoryChartCard: View {
                 .chartYAxis(.hidden)
                 .chartXAxis {
                     AxisMarks(values: [0.0, Double(maxX / 2), maxXDouble]) { value in
-                        AxisValueLabel {
+                        // Pontas ancoradas para dentro: centralizado, o último rótulo saía cortado ("H").
+                        AxisValueLabel(anchor: value.index == 0 ? .topLeading : (value.index == value.count - 1 ? .topTrailing : .top)) {
                             if let raw = value.as(Double.self) {
                                 Text(xAxisLabel(index: Int(raw.rounded()), maxX: maxX))
                                     .font(.system(size: 9))
@@ -391,25 +395,12 @@ struct WatchHistoryChartCard: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .background {
-            if isEightBit {
-                Rectangle().fill(WatchTheme.eightBitSurface)
-            } else {
-                shape.fill(Color.white.opacity(0.07))
-            }
-        }
-        .overlay {
-            if isEightBit {
-                Rectangle().strokeBorder(WatchTheme.eightBitBorder, lineWidth: 2)
-            } else {
-                shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75)
-            }
-        }
+        .watchGlassCard()
         .accessibilityLabel("Histórico de 14 dias de \(history.title)")
     }
 
     private func xAxisLabel(index: Int, maxX: Int) -> String {
-        if index == maxX { return "Hoje" }
+        if index == maxX { return lastDayLabel }
         let daysAgo = maxX - index
         return "-\(daysAgo)d"
     }

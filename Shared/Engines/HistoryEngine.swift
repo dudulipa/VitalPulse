@@ -15,6 +15,34 @@ enum DurationFormatter {
     }
 }
 
+/// Datas e horários em pt-BR com um formatador por padrão, criado uma vez só.
+/// "HH:mm" é fixo: o estilo do sistema vira "4:00 PM" em aparelhos com região de 12 h.
+enum DateFormat: String, CaseIterable, Sendable {
+    case time = "HH:mm"
+    case timeWithSeconds = "HH:mm:ss"
+    case dayMonth = "d MMM"
+    case dayMonthYear = "dd MMM yyyy"
+    case dayMonthTime = "d MMM • HH:mm"
+    case numericDayMonth = "dd/MM"
+    case longDate = "d 'de' MMMM 'de' yyyy"
+    case weekday = "EEEE"
+
+    private static let formatters: [DateFormat: DateFormatter] = Dictionary(
+        uniqueKeysWithValues: allCases.map { format in
+            let f = DateFormatter()
+            f.locale = Locale(identifier: "pt_BR")
+            f.timeZone = .autoupdatingCurrent
+            f.dateFormat = format.rawValue
+            return (format, f)
+        }
+    )
+
+    func string(from date: Date) -> String {
+        // pt-BR abrevia o mês com ponto ("21 de dez."), que sobra no meio das legendas curtas.
+        (Self.formatters[self]?.string(from: date) ?? "").replacingOccurrences(of: ".", with: "")
+    }
+}
+
 /// Números pt-BR ("1,5", "12.345") com formatadores criados uma vez só: antes cada chamada
 /// (por ponto de gráfico e a cada `body`) instanciava um `NumberFormatter`.
 enum DecimalFormat {
@@ -30,6 +58,10 @@ enum DecimalFormat {
     static func string(_ value: Double, digits: Int) -> String {
         guard formatters.indices.contains(digits) else { return String(format: "%.\(digits)f", value) }
         return formatters[digits].string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+    }
+
+    static func string(_ value: Int) -> String {
+        string(Double(value), digits: 0)
     }
 }
 
@@ -56,16 +88,13 @@ enum HistoryEngine {
 
         // Pré-calcula série EMA 7d de Fatigue (ATL) sobre baselineHistory ordenado,
         // caso algum dia ainda não tenha fatigueATL gravado diretamente.
-        let computedATLByKey = computeRollingATLMap(from: baselineHistory)
+        let computedATLByKey = computeRollingATLMap(from: baselineHistory, calendar: calendar)
 
         var points: [HistoryDataPoint] = []
         points.reserveCapacity(totalDays)
 
         for offset in stride(from: totalDays - 1, through: 0, by: -1) {
-            guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: endDayStart) else {
-                continue
-            }
-            let dayStart = calendar.startOfDay(for: dayDate)
+            let dayStart = calendar.startOfDay(for: calendar.addingDays(-offset, to: endDayStart))
             let key = DayKey.string(for: dayStart, calendar: calendar)
             let sample = baselineByKey[key]
             let summary = dailySummaries[key]
@@ -143,24 +172,18 @@ enum HistoryEngine {
         journalEntry: DailyJournalEntry?,
         fallbackATL: Double?
     ) -> (value: Double?, secondary: Double?) {
+        // Dia sem relógio não tem Bateria para mostrar: o resumo dele é só o nível padrão descendo.
+        let battery = summary.flatMap { $0.hasBatterySignal ? $0.bodyBattery : nil }
+
         switch metric {
         case .bodyBatteryLeft:
-            if let left = summary?.bodyBattery.left {
-                return (Double(left), nil)
-            }
-            return (sample?.bodyBatteryLeft.map(Double.init), nil)
+            return ((battery?.left ?? sample?.bodyBatteryLeft).map(Double.init), nil)
 
         case .bodyBatteryCharged:
-            if let charged = summary?.bodyBattery.charged {
-                return (Double(charged), nil)
-            }
-            return (sample?.bodyBatteryCharged.map(Double.init), nil)
+            return ((battery?.charged ?? sample?.bodyBatteryCharged).map(Double.init), nil)
 
         case .bodyBatteryDrained:
-            if let drained = summary?.bodyBattery.drained {
-                return (Double(drained), nil)
-            }
-            return (sample?.bodyBatteryDrained.map(Double.init), nil)
+            return ((battery?.drained ?? sample?.bodyBatteryDrained).map(Double.init), nil)
 
         case .sleepDuration:
             let minutes = summary?.sleepScore.totalAsleepMinutes ?? sample?.totalSleepMinutes ?? 0
@@ -254,16 +277,21 @@ enum HistoryEngine {
         return value
     }
 
-    private static func computeRollingATLMap(from history: [DailyBaselineSample]) -> [String: Double] {
-        guard !history.isEmpty else { return [:] }
+    private static func computeRollingATLMap(from history: [DailyBaselineSample], calendar: Calendar) -> [String: Double] {
         let sorted = history.sorted { $0.date < $1.date }
-        let alpha = 2.0 / 8.0 // EMA 7 dias
-        var atl = sorted[0].dailyTrainingLoad
+        guard let first = sorted.first else { return [:] }
+        let keep = 1.0 - FatigueEngine.alphaATL
+        var atl = first.dailyTrainingLoad
+        var previousDay = first.date
         var map: [String: Double] = [:]
         map.reserveCapacity(sorted.count)
         for sample in sorted {
-            atl = alpha * sample.dailyTrainingLoad + (1.0 - alpha) * atl
+            // Dia sem registro conta como descanso, igual ao FatigueEngine.
+            let daysApart = calendar.dateComponents([.day], from: previousDay, to: sample.date).day ?? 1
+            atl *= pow(keep, Double(max(0, daysApart - 1)))
+            atl = FatigueEngine.alphaATL * sample.dailyTrainingLoad + keep * atl
             map[sample.dayKey] = atl
+            previousDay = sample.date
         }
         return map
     }
@@ -304,7 +332,7 @@ enum HistoryEngine {
         }
 
         let validValues = points.compactMap(\.value).filter(\.isFinite)
-        guard !validValues.isEmpty else {
+        guard let minVal = validValues.min(), let maxVal = validValues.max() else {
             return HistorySummaryStats(
                 average: nil,
                 min: nil,
@@ -323,8 +351,6 @@ enum HistoryEngine {
         }
 
         let avg = validValues.reduce(0.0, +) / Double(validValues.count)
-        let minVal = validValues.min()!
-        let maxVal = validValues.max()!
         let latestVal = points.last(where: { $0.value != nil })?.value
         let trend = computeNumericTrend(metric: metric, points: points)
 
@@ -481,6 +507,6 @@ enum HistoryEngine {
     }
 
     private static func formatInteger(_ value: Int) -> String {
-        DecimalFormat.string(Double(value), digits: 0)
+        DecimalFormat.string(value)
     }
 }

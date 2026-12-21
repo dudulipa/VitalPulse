@@ -1,12 +1,6 @@
 import SwiftUI
 
-/// Tela principal editorial da aba `Home` (v4):
-/// - Cabeçalho (`Hoje` + `"8 dez ⌄"` + cápsula Liquid Glass unificada `Activity Status` | `Perfil`)
-/// - Saudação editorial dinâmica (com primeiro nome opcional de Perfil, nunca hardcoded)
-/// - 3 Anéis Circulares Hero (`Esforço`, `Bateria`, `Sono`)
-/// - Card de Insight da IA (toca para abrir o Chat IA redesenhado)
-/// - Seção `Metas Diárias` (transferida do Journal, preservando histórico e edição)
-/// - Grade `Monitor de Saúde` 2×3 com indicador vertical de faixa pessoal de 60 dias
+/// Aba Home: saudação, três anéis (Esforço, Bateria, Sono), insight do dia, metas e Monitor de Saúde.
 struct HomeView: View {
     @Bindable var appState: AppState
     @Environment(\.vitalTheme) private var theme
@@ -20,19 +14,19 @@ struct HomeView: View {
             editorialTopHeader
             greetingSection
 
-            if let summary = appState.computedSummary, let raw = appState.rawMetrics {
-                if !raw.metricErrors.isEmpty {
-                    VitalErrorBannerView(
-                        message: raw.metricErrors.values.sorted().first ?? "Erro ao consultar o Apple Saúde.",
-                        onRetry: {
-                            Task { await appState.refreshCurrentTab() }
-                        },
-                        onOpenProfile: {
-                            appState.isProfileSheetPresented = true
-                        }
-                    )
-                }
+            if let error = appState.dayReadErrorMessage {
+                VitalErrorBannerView(
+                    message: error,
+                    onRetry: {
+                        Task { await appState.refreshCurrentTab() }
+                    },
+                    onOpenProfile: {
+                        appState.isProfileSheetPresented = true
+                    }
+                )
+            }
 
+            if let summary = appState.computedSummary, let raw = appState.rawMetrics {
                 if !appState.currentDayHasBiometricData {
                     heroRingsRow(strain: nil, battery: nil, sleep: nil)
 
@@ -107,7 +101,7 @@ struct HomeView: View {
                                 .padding(.vertical, 2)
                                 .background(
                                     theme.mockBadgeBackground,
-                                    in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                                    in: theme.pillShape
                                 )
                         }
                     }
@@ -148,7 +142,7 @@ struct HomeView: View {
                     appState.isActivityStatusSheetPresented = true
                 } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        theme.pillShape
                             .fill(statusColor.opacity(theme.mode == .light ? 0.16 : 0.24))
                         Image(systemName: status.symbolName)
                             .font(Theme.Typography.subheadline.weight(.semibold))
@@ -164,7 +158,7 @@ struct HomeView: View {
                     appState.isProfileSheetPresented = true
                 } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        theme.pillShape
                             .fill(theme.surfaceElevated)
                         if let initials = appState.localProfile.initials {
                             Text(initials)
@@ -231,7 +225,7 @@ struct HomeView: View {
                     .padding(.vertical, 5)
                     .background(
                         statusColor.opacity(0.14),
-                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        in: theme.pillShape
                     )
                 }
                 .buttonStyle(.plain)
@@ -290,56 +284,16 @@ struct HomeView: View {
                 HStack(alignment: .center, spacing: 8) {
                     if theme.isEightBit {
                         PixelSpriteView(.stateMascot, size: 38)
-                        Text(insight.title)
-                            .vitalFont(.cardTitle)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    } else if theme.isPitWall {
-                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 22)
-                        VStack(alignment: .leading, spacing: 3) {
-                            PitWallTelemetryTag(text: "ERS // CARGA", accent: theme.accent)
-                            Text(insight.title)
-                                .vitalFont(.cardTitle)
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-                    } else if theme.isSolarpunk {
+                    } else if theme.mode.isIllustrated {
                         ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
-                        VStack(alignment: .leading, spacing: 3) {
-                            SolarpunkBioBadge(text: "BIO-LAB • INSIGHT", accent: theme.solarpunkChlorophyll)
-                            Text(insight.title)
-                                .vitalFont(.cardTitle)
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-                    } else if theme.isArtDeco {
-                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
-                        VStack(alignment: .leading, spacing: 3) {
-                            ArtDecoGildedBadge(text: "ART DÉCO • INSIGHT", accent: theme.artDecoGold)
-                            Text(insight.title)
-                                .vitalFont(.cardTitle)
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-                    } else if theme.isCaliforniaSurf {
-                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
-                        VStack(alignment: .leading, spacing: 3) {
-                            CaliforniaSurfBadge(text: "SURF REPORT • INSIGHT")
-                            Text(insight.title)
-                                .vitalFont(.cardTitle)
-                                .foregroundStyle(theme.textPrimary)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
                     } else {
                         Image(systemName: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(theme.chatAccent)
+                    }
 
+                    VStack(alignment: .leading, spacing: 3) {
+                        SignatureBadge(topic: .insight, accent: theme.accent)
                         Text(insight.title)
                             .vitalFont(.cardTitle)
                             .foregroundStyle(theme.textPrimary)
@@ -348,28 +302,13 @@ struct HomeView: View {
                     }
                 }
 
-                ZStack(alignment: .bottom) {
-                    Text(insight.body)
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineSpacing(3)
-                        .lineLimit(4)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
-                    if !theme.isEightBit {
-                        LinearGradient(
-                            colors: [
-                                theme.surface.opacity(0.0),
-                                theme.surface.opacity(0.65)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 18)
-                        .allowsHitTesting(false)
-                    }
-                }
+                Text(insight.body)
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineSpacing(3)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 4)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(alignment: .center) {
                     Text(insight.timestamp)
@@ -380,7 +319,7 @@ struct HomeView: View {
                     Spacer(minLength: Theme.Spacing.xs)
 
                     ZStack {
-                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        theme.pillShape
                             .fill(theme.surfaceElevated)
                         Image(systemName: "arrow.right")
                             .font(Theme.Typography.captionBold)
@@ -388,7 +327,7 @@ struct HomeView: View {
                     }
                     .frame(width: 30, height: 30)
                     .overlay(
-                        RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        theme.pillShape
                             .strokeBorder(
                                 theme.isEightBit ? theme.pixelInnerHighlight : theme.border,
                                 lineWidth: theme.isEightBit ? 1.5 : Theme.Sizes.softBorderWidth
@@ -397,11 +336,7 @@ struct HomeView: View {
                 }
                 .padding(.top, 2)
             }
-            .pixelCardStyle(
-                horizontalPadding: Theme.Spacing.md,
-                verticalPadding: Theme.Spacing.md,
-                cornerRadius: Theme.Radius.grouped
-            )
+            .vitalCard(cornerRadius: Theme.Radius.grouped)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -453,7 +388,7 @@ struct HomeView: View {
         }
 
         let referenceTime = summary.bodyBattery.timeline.last?.timestamp ?? summary.computedAt
-        let timestamp = Self.formatTime24h(referenceTime)
+        let timestamp = DateFormat.time.string(from: referenceTime)
         return (title, body, timestamp)
     }
 
@@ -478,7 +413,7 @@ struct HomeView: View {
         let sleepMinutes = raw.sleepSummary.totalAsleepMinutes
         let steps = raw.steps ?? 0
         let activeKcal = Int((raw.activeEnergyKcal ?? 0).rounded())
-        let workoutMinutes = Int((raw.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+        let workouts = WorkoutTotals(raw.workouts)
 
         let items: [HomeGoalItem] = [
             HomeGoalItem(
@@ -499,8 +434,8 @@ struct HomeView: View {
                 title: "Passos",
                 icon: "figure.walk",
                 pixelAsset: .iconSteps,
-                targetText: "Meta \(Self.formatInt(goals.stepsTarget))",
-                currentValue: Self.formatInt(steps),
+                targetText: "Meta \(DecimalFormat.string(goals.stepsTarget))",
+                currentValue: DecimalFormat.string(steps),
                 progress: Double(steps) / Double(max(1, goals.stepsTarget)),
                 achieved: steps >= goals.stepsTarget,
                 tint: theme.metricDistance,
@@ -512,8 +447,8 @@ struct HomeView: View {
                 title: "Calorias Ativas",
                 icon: "flame.fill",
                 pixelAsset: .iconFlame,
-                targetText: "Meta \(Self.formatInt(goals.activeEnergyTargetKcal)) kcal",
-                currentValue: "\(Self.formatInt(activeKcal)) kcal",
+                targetText: "Meta \(DecimalFormat.string(goals.activeEnergyTargetKcal)) kcal",
+                currentValue: "\(DecimalFormat.string(activeKcal)) kcal",
                 progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
                 achieved: activeKcal >= goals.activeEnergyTargetKcal,
                 tint: theme.metricCalories,
@@ -525,31 +460,26 @@ struct HomeView: View {
                 title: "Treino",
                 icon: "figure.run",
                 pixelAsset: .iconDumbbell,
-                targetText: raw.workouts.isEmpty
+                targetText: workouts.count == 0
                     ? "Sem treino hoje"
-                    : "\(raw.workouts.count) \(raw.workouts.count == 1 ? "treino" : "treinos")",
-                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workoutMinutes),
-                progress: raw.workouts.isEmpty ? 0.0 : 1.0,
-                achieved: !raw.workouts.isEmpty,
+                    : "\(workouts.count) \(workouts.count == 1 ? "treino" : "treinos")",
+                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workouts.minutes),
+                progress: workouts.count == 0 ? 0.0 : 1.0,
+                achieved: workouts.count > 0,
                 tint: theme.batteryRingStart,
                 historyMetric: .workoutDuration,
                 inputs: []
             )
         ]
 
-        let goalColumns = dynamicTypeSize.isAccessibilitySize
-            ? [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
-            : [
-                GridItem(.flexible(), spacing: Theme.Spacing.xs),
-                GridItem(.flexible(), spacing: Theme.Spacing.xs)
-            ]
+        let goalColumns = Array(
+            repeating: GridItem(.flexible(), spacing: Theme.Spacing.xs),
+            count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
+        )
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text(theme.isPitWall ? "METAS DIÁRIAS" : "Metas Diárias")
-                    .vitalFont(.sectionHeader)
-                    .tracking(theme.isPitWall ? 1.0 : 0)
-                    .foregroundStyle(theme.textPrimary)
+                HomeSectionTitle(text: "Metas Diárias")
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -563,10 +493,10 @@ struct HomeView: View {
                         .padding(.vertical, 4)
                         .background(
                             theme.accentSoft,
-                            in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            in: theme.pillShape
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                            theme.pillShape
                                 .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : .clear, lineWidth: theme.isEightBit ? 1.5 : 0)
                         )
                 }
@@ -582,13 +512,14 @@ struct HomeView: View {
         }
     }
 
+
     private func compactGoalTile(_ item: HomeGoalItem) -> some View {
         let clamped = min(max(item.progress, 0.0), 1.0)
 
         return Button {
             appState.openHistory(for: item.historyMetric, inputs: item.inputs)
         } label: {
-            VStack(alignment: .leading, spacing: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 8 : 0) {
+            VStack(alignment: .leading, spacing: theme.mode.isIllustrated ? 8 : 0) {
                 HStack(alignment: .center, spacing: 10) {
                     ZStack {
                         if theme.isEightBit {
@@ -607,71 +538,19 @@ struct HomeView: View {
                                     ChamferedRectangle(cut: 6)
                                         .strokeBorder(item.tint.opacity(0.45), lineWidth: 1)
                                 )
-                        } else if theme.isSolarpunk {
+                        } else if let endTint = theme.signatureSecondary {
                             Circle()
                                 .fill(theme.surfaceElevated)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(theme.solarpunkBrass.opacity(0.45), lineWidth: 1.0)
-                                )
+                                .overlay { Circle().strokeBorder(theme.controlBorder, lineWidth: 1.1) }
                             Circle()
                                 .trim(from: 0, to: clamped)
                                 .stroke(
                                     LinearGradient(
-                                        colors: [theme.solarpunkChlorophyll, theme.solarpunkPollen],
+                                        colors: [item.tint, endTint],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
-                                    style: StrokeStyle(lineWidth: 2.8, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .padding(1.5)
-                        } else if theme.isArtDeco {
-                            Circle()
-                                .fill(theme.surfaceElevated)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(theme.artDecoGold.opacity(0.75), lineWidth: 1.1)
-                                )
-                                .overlay(
-                                    Circle()
-                                        .inset(by: 2.5)
-                                        .strokeBorder(theme.artDecoGold.opacity(0.30), lineWidth: 0.65)
-                                )
-                            Circle()
-                                .trim(from: 0, to: clamped)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [theme.artDecoEmerald, theme.artDecoGold],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    style: StrokeStyle(lineWidth: 2.4, lineCap: .butt)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .padding(1.5)
-                        } else if theme.isCaliforniaSurf {
-                            // Ícone emoldurado em anel dourado/turquesa
-                            Circle()
-                                .fill(theme.surfaceElevated)
-                                .overlay(
-                                    Circle()
-                                        .strokeBorder(theme.californiaSurfMustard.opacity(0.75), lineWidth: 1.1)
-                                )
-                                .overlay(
-                                    Circle()
-                                        .inset(by: 2.5)
-                                        .strokeBorder(theme.californiaSurfTurquoise.opacity(0.40), lineWidth: 0.7)
-                                )
-                            Circle()
-                                .trim(from: 0, to: clamped)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [theme.californiaSurfTurquoise, theme.californiaSurfMustard],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    style: StrokeStyle(lineWidth: 2.6, lineCap: .round)
+                                    style: StrokeStyle(lineWidth: 2.6, lineCap: theme.isArtDeco ? .butt : .round)
                                 )
                                 .rotationEffect(.degrees(-90))
                                 .padding(1.5)
@@ -695,7 +574,7 @@ struct HomeView: View {
                         ThemedIcon(
                             sfSymbol: item.icon,
                             pixelAsset: item.pixelAsset,
-                            size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 21 : 16,
+                            size: theme.mode.isIllustrated ? 21 : 16,
                             sfSize: 11,
                             weight: .bold
                         )
@@ -712,13 +591,14 @@ struct HomeView: View {
                                 .minimumScaleFactor(0.8)
 
                             if item.achieved {
-                                ThemedIcon(
-                                    sfSymbol: "checkmark.circle.fill",
-                                    pixelAsset: .iconTrophy,
-                                    size: 13,
-                                    sfSize: 10,
-                                    weight: .regular
-                                )
+                                Group {
+                                    if theme.isEightBit {
+                                        ThemedIcon(sfSymbol: "checkmark.circle.fill", pixelAsset: .iconTrophy, size: 13)
+                                    } else {
+                                        VitalSymbol("checkmark.seal.fill")
+                                            .font(Theme.Typography.captionBold)
+                                    }
+                                }
                                 .foregroundStyle(item.tint)
                             }
                         }
@@ -741,48 +621,18 @@ struct HomeView: View {
                     Spacer(minLength: 0)
                 }
 
-                if theme.isPitWall {
-                    PitWallSectorProgressBarView(
-                        progress: clamped,
-                        tint: item.tint,
-                        sectors: 3,
-                        height: 4
-                    )
-                } else if theme.isSolarpunk {
-                    SolarpunkOrganicProgressBarView(
-                        progress: clamped,
-                        tint: theme.solarpunkChlorophyll,
-                        endTint: theme.solarpunkPollen,
-                        height: 4.5
-                    )
-                } else if theme.isArtDeco {
-                    ArtDecoSteppedProgressBarView(
-                        progress: clamped,
-                        tint: theme.artDecoEmerald,
-                        endTint: theme.artDecoGold,
-                        height: 4.5
-                    )
-                } else if theme.isCaliforniaSurf {
-                    CaliforniaSurfStripedProgressBarView(
-                        progress: clamped,
-                        tint: theme.californiaSurfPalm,
-                        endTint: theme.californiaSurfTurquoise,
-                        height: 4.5
-                    )
+                if theme.mode.isIllustrated {
+                    ThemedProgressBar(progress: clamped, tint: item.tint, endTint: theme.signatureSecondary, height: 4.5)
                 }
             }
-            .pixelCardStyle(
-                horizontalPadding: 12,
-                verticalPadding: 10,
-                cornerRadius: 16,
-                borderLineWidth: Theme.Sizes.softBorderWidth
-            )
+            .vitalCard(.plain(lineWidth: Theme.Sizes.softBorderWidth), horizontalPadding: 12, verticalPadding: 10, cornerRadius: 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Meta de \(item.title)")
-        .accessibilityValue("\(item.currentValue), \(item.targetText)")
+        .accessibilityValue("\(item.currentValue), \(item.targetText)\(item.achieved ? ", meta atingida" : "")")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
     // MARK: - Radar de Sobrecarga Fisiológica (Bem-estar, Recolhível)
@@ -826,11 +676,7 @@ struct HomeView: View {
             }
         }
         .tint(theme.textSecondary)
-        .vitalTintedCardStyle(
-            tint: theme.warningForeground,
-            padding: Theme.Spacing.sm,
-            cornerRadius: Theme.Radius.card
-        )
+        .vitalCard(.tinted(theme.warningForeground), padding: Theme.Spacing.sm)
     }
 
     // MARK: - Date Picker Sheet
@@ -847,79 +693,11 @@ struct HomeView: View {
         return NavigationStack {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: Theme.Spacing.sm) {
-                    // Barra de atalhos separada do cabeçalho, logo abaixo do título e acima do calendário
                     HStack(spacing: Theme.Spacing.xs) {
-                        Button {
-                            appState.goToPreviousDay()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: "chevron.left")
-                                    .font(.caption.weight(.semibold))
-                                Text("Dia anterior")
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.82)
-                            }
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(theme.textPrimary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .padding(.horizontal, 8)
-                            .background(theme.surfaceElevated, in: Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                            )
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            appState.selectedDate = todayStart
-                        } label: {
-                            Text("Hoje")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(appState.isToday ? theme.onAccent : theme.textPrimary)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
-                                .padding(.horizontal, 8)
-                                .background(
-                                    appState.isToday ? theme.accent : theme.surfaceElevated,
-                                    in: Capsule()
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(
-                                            appState.isToday ? theme.accent.opacity(0.45) : theme.border,
-                                            lineWidth: Theme.Sizes.softBorderWidth
-                                        )
-                                )
-                        }
-                        .buttonStyle(.plain)
-
-                        Button {
-                            appState.goToNextDay()
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text("Próximo")
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.82)
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(theme.textPrimary)
-                            .opacity(appState.isToday ? Theme.Sizes.disabledOpacity : 1.0)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .padding(.horizontal, 8)
-                            .background(theme.surfaceElevated, in: Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(appState.isToday)
+                        dayShortcut("Dia anterior", leadingSymbol: "chevron.left") { appState.goToPreviousDay() }
+                        dayShortcut("Hoje", isSelected: appState.isToday) { appState.selectedDate = todayStart }
+                        dayShortcut("Próximo", trailingSymbol: "chevron.right") { appState.goToNextDay() }
+                            .disabled(appState.isToday)
                     }
                     .padding(.horizontal, Theme.Spacing.md)
                     .padding(.top, Theme.Spacing.xs)
@@ -949,34 +727,69 @@ struct HomeView: View {
                 }
             }
         }
-        .environment(\.vitalTheme, appState.themePalette)
-        .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+        .vitalAppearance(appState.selectedTheme)
         .presentationDetents([.height(480), .large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    private static let time24hFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
-
-    private static func formatTime24h(_ date: Date) -> String {
-        time24hFormatter.string(from: date)
+    private func dayShortcut(
+        _ title: String,
+        leadingSymbol: String? = nil,
+        trailingSymbol: String? = nil,
+        isSelected: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let leadingSymbol { VitalSymbol(leadingSymbol).font(Theme.Typography.captionBold) }
+                Text(title)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                if let trailingSymbol { VitalSymbol(trailingSymbol).font(Theme.Typography.captionBold) }
+            }
+            .font(Theme.Typography.subheadline)
+        }
+        .buttonStyle(DayShortcutStyle(isSelected: isSelected))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+}
 
-    private static let intFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f
-    }()
+private struct HomeSectionTitle: View {
+    @Environment(\.vitalTheme) private var theme
+    let text: String
 
-    private static func formatInt(_ value: Int) -> String {
-        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    var body: some View {
+        Text(theme.isPitWall ? text.uppercased() : text)
+            .vitalFont(.sectionHeader)
+            .tracking(theme.isPitWall ? 1.0 : 0)
+            .foregroundStyle(theme.textPrimary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct DayShortcutStyle: ButtonStyle {
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    let isSelected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isSelected ? theme.onAccent : theme.textPrimary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .padding(.horizontal, 8)
+            .background(isSelected ? theme.accent : theme.surfaceElevated, in: theme.pillShape)
+            .overlay {
+                theme.pillShape.strokeBorder(
+                    isSelected ? theme.accent.opacity(0.45) : theme.border,
+                    lineWidth: Theme.Sizes.softBorderWidth
+                )
+            }
+            .contentShape(theme.pillShape)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : Theme.Sizes.disabledOpacity)
     }
 }
 
@@ -1173,14 +986,7 @@ struct HealthMonitorGridView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text(theme.isPitWall ? "MONITOR DE SAÚDE" : "Monitor de Saúde")
-                    .vitalFont(.sectionHeader)
-                    .tracking(theme.isPitWall ? 1.0 : 0)
-                    .foregroundStyle(theme.textPrimary)
-
-                if theme.isPitWall {
-                    PitWallTelemetryTag(text: "SYS.01 // VFC", accent: theme.batteryHigh)
-                }
+                HomeSectionTitle(text: "Monitor de Saúde")
 
                 Spacer(minLength: Theme.Spacing.xs)
 
@@ -1208,8 +1014,7 @@ struct HealthMonitorGridView: View {
     }
 
     private func monitorCardView(_ card: MonitorCardItem) -> some View {
-        return HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            // Esquerda: ícone + nome no topo, valor + unidade no meio, badge de status na base
+        HStack(alignment: .center, spacing: Theme.Spacing.xs) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack(spacing: 5) {
                     ThemedIcon(
@@ -1266,11 +1071,7 @@ struct HealthMonitorGridView: View {
             )
         }
         .frame(minHeight: 80, alignment: .center)
-        .pixelCardStyle(
-            horizontalPadding: 14,
-            verticalPadding: 14,
-            cornerRadius: 20
-        )
+        .vitalCard(padding: 14, cornerRadius: 20)
         .contentShape(Rectangle())
     }
 
@@ -1288,7 +1089,7 @@ struct HealthMonitorGridView: View {
             title: "Freq. Resp.",
             icon: "wind",
             pixelAsset: .iconLungs,
-            valueText: respVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
+            valueText: respVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: respVal != nil ? "rpm" : "",
             statusLabel: respBadge.label,
             statusSymbol: respBadge.symbol,
@@ -1296,7 +1097,7 @@ struct HealthMonitorGridView: View {
             normalizedPosition: normalizedPosition(value: respVal, baseline: respBaseline),
             historyMetric: .respiratoryRate,
             inputs: [
-                MetricInputItem(label: "Média do dia", value: respVal.map { "\(Self.formatDecimal($0, digits: 1)) rpm" } ?? "Sem dados"),
+                MetricInputItem(label: "Média do dia", value: respVal.map { "\(DecimalFormat.string($0, digits: 1)) rpm" } ?? "Sem dados"),
                 MetricInputItem(label: "Faixa 60d", value: formatRange(respBaseline, digits: 1))
             ]
         )
@@ -1312,7 +1113,7 @@ struct HealthMonitorGridView: View {
             title: "FC Repouso",
             icon: "heart.fill",
             pixelAsset: .iconHeart,
-            valueText: rhrVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
+            valueText: rhrVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: rhrVal != nil ? "bpm" : "",
             statusLabel: rhrBadge.label,
             statusSymbol: rhrBadge.symbol,
@@ -1320,8 +1121,8 @@ struct HealthMonitorGridView: View {
             normalizedPosition: normalizedPosition(value: rhrVal, baseline: rhrBaseline),
             historyMetric: .sleepHeartRate,
             inputs: [
-                MetricInputItem(label: "FC Repouso", value: raw.restingHeartRateBpm.map { "\(Self.formatDecimal($0, digits: 1)) bpm" } ?? "Sem dados"),
-                MetricInputItem(label: "FC Sono", value: raw.sleepHeartRateAvgBpm.map { "\(Self.formatDecimal($0, digits: 1)) bpm" } ?? "Sem dados"),
+                MetricInputItem(label: "FC Repouso", value: raw.restingHeartRateBpm.map { "\(DecimalFormat.string($0, digits: 1)) bpm" } ?? "Sem dados"),
+                MetricInputItem(label: "FC Sono", value: raw.sleepHeartRateAvgBpm.map { "\(DecimalFormat.string($0, digits: 1)) bpm" } ?? "Sem dados"),
                 MetricInputItem(label: "Faixa 60d", value: formatRange(rhrBaseline, digits: 0))
             ]
         )
@@ -1337,7 +1138,7 @@ struct HealthMonitorGridView: View {
             title: hrvTitle,
             icon: "waveform.path.ecg",
             pixelAsset: .iconHRV,
-            valueText: hrvVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
+            valueText: hrvVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: hrvVal != nil ? "ms" : "",
             statusLabel: hrvBadge.label,
             statusSymbol: hrvBadge.symbol,
@@ -1345,8 +1146,8 @@ struct HealthMonitorGridView: View {
             normalizedPosition: normalizedPosition(value: hrvVal, baseline: hrvBaseline),
             historyMetric: .hrvSdnn,
             inputs: [
-                MetricInputItem(label: hrvTitle, value: hrvVal.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "Sem dados"),
-                MetricInputItem(label: "VFC (SDNN) dia", value: raw.hrvAverageMs.map { "\(Self.formatDecimal($0, digits: 1)) ms" } ?? "Sem dados"),
+                MetricInputItem(label: hrvTitle, value: hrvVal.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "Sem dados"),
+                MetricInputItem(label: "VFC (SDNN) dia", value: raw.hrvAverageMs.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "Sem dados"),
                 MetricInputItem(label: "Faixa 60d", value: formatRange(hrvBaseline, digits: 0))
             ]
         )
@@ -1355,33 +1156,30 @@ struct HealthMonitorGridView: View {
         let spo2Val = raw.oxygenSaturationPercent
         let spo2Baseline = summary.baselines.oxygenSaturationPercent
         let spo2Badge: (label: String, symbol: String, color: Color)
-        let spo2Pos: Double?
         if let spo2Baseline {
             spo2Badge = resolveBadge(baseline: spo2Baseline, higherIsPositive: true, isCalibrating: isCalibrating)
-            spo2Pos = normalizedPosition(value: spo2Val, baseline: spo2Baseline)
         } else if let spo2Val {
-            if spo2Val >= 95.0 {
-                spo2Badge = ("Normal", "checkmark.circle.fill", theme.statusGood)
-                spo2Pos = min(max((spo2Val - 92.0) / 8.0, 0.2), 0.85)
-            } else {
-                spo2Badge = ("Abaixo", "arrow.down.circle.fill", theme.statusHigh)
-                spo2Pos = 0.16
-            }
+            spo2Badge = spo2Val >= 95.0
+                ? ("Normal", "checkmark.circle.fill", theme.statusGood)
+                : ("Abaixo", "arrow.down.circle.fill", theme.statusHigh)
         } else {
             spo2Badge = ("Sem dados", "minus.circle.fill", theme.statusNeutral)
-            spo2Pos = nil
         }
         let spo2Card = MonitorCardItem(
             id: "spo2",
             title: "SpO2",
             icon: "lungs.fill",
             pixelAsset: .iconSpO2,
-            valueText: spo2Val.map { "\(Int($0.rounded()))" } ?? "--",
-            unitText: spo2Val != nil ? "%" : "",
+            valueText: spo2Val.map { "\(Int($0.rounded()))%" } ?? "--",
+            unitText: "",
             statusLabel: spo2Badge.label,
             statusSymbol: spo2Badge.symbol,
             statusColor: spo2Badge.color,
-            normalizedPosition: spo2Pos,
+            normalizedPosition: PersonalRangeBar.position(
+                of: spo2Val,
+                low: spo2Baseline?.lowerBound ?? 95,
+                high: spo2Baseline?.upperBound ?? 100
+            ),
             historyMetric: .oxygenSaturation,
             inputs: [
                 MetricInputItem(label: "SpO2 médio", value: spo2Val.map { "\(Int($0.rounded()))%" } ?? "Sem dados"),
@@ -1398,7 +1196,7 @@ struct HealthMonitorGridView: View {
             title: "Temp. Pulso",
             icon: "thermometer.medium",
             pixelAsset: .iconTemp,
-            valueText: tempVal.map { Self.formatDecimal($0, digits: 1) } ?? "--",
+            valueText: tempVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: tempVal != nil ? "°C" : "",
             statusLabel: tempBadge.label,
             statusSymbol: tempBadge.symbol,
@@ -1406,7 +1204,7 @@ struct HealthMonitorGridView: View {
             normalizedPosition: normalizedPosition(value: tempVal, baseline: tempBaseline),
             historyMetric: .wristTemperature,
             inputs: [
-                MetricInputItem(label: "Temperatura hoje", value: tempVal.map { "\(Self.formatDecimal($0, digits: 2)) °C" } ?? "Sem dados"),
+                MetricInputItem(label: "Temperatura hoje", value: tempVal.map { "\(DecimalFormat.string($0, digits: 2)) °C" } ?? "Sem dados"),
                 MetricInputItem(label: "Faixa 60d", value: formatRange(tempBaseline, digits: 2))
             ]
         )
@@ -1473,34 +1271,24 @@ struct HealthMonitorGridView: View {
     private func normalizedPosition(value: Double?, baseline: MetricBaseline) -> Double? {
         guard let value,
               let low = baseline.lowerBound,
-              let high = baseline.upperBound,
-              high > low else {
+              let high = baseline.upperBound else {
             return nil
         }
-        let span = high - low
-        // Zona central [0.25 ... 0.75] corresponde exatamente a [low ... high];
-        // abaixo de 0.25 = abaixo da faixa; acima de 0.75 = acima da faixa.
-        let expandedLow = low - span * 0.5
-        let expandedHigh = high + span * 0.5
-        let normalized = (value - expandedLow) / max(0.0001, expandedHigh - expandedLow)
-        return min(max(normalized, 0.08), 0.92)
+        return PersonalRangeBar.position(of: value, low: low, high: high)
     }
 
     private func formatRange(_ baseline: MetricBaseline, digits: Int) -> String {
         guard let low = baseline.lowerBound, let high = baseline.upperBound else { return "--" }
         let separator = baseline.unit == "%" ? "" : " "  // SpO2 "95–100%", sem espaço
-        return "\(Self.formatDecimal(low, digits: digits))–\(Self.formatDecimal(high, digits: digits))\(separator)\(baseline.unit)"
+        return "\(DecimalFormat.string(low, digits: digits))–\(DecimalFormat.string(high, digits: digits))\(separator)\(baseline.unit)"
     }
 
-    private static func formatDecimal(_ value: Double, digits: Int) -> String {
-        DecimalFormat.string(value, digits: digits)
-    }
 }
 
 // MARK: - Barra Vertical de Faixa Pessoal (Vertical Range Indicator)
 
 /// Cápsula vertical editorial mostrando:
-/// - Zona central colorida representando o baseline pessoal de 60 dias (25%–75% da altura)
+/// - Zona central colorida representando o baseline pessoal de 60 dias (`PersonalRangeBar.zone`)
 /// - Pequenas marcações horizontais discretas acima e abaixo fora da faixa
 /// - Ponto circular branco com borda/miolo colorido posicionado proporcionalmente à leitura atual
 struct VerticalRangeIndicatorView: View {
@@ -1554,7 +1342,7 @@ struct VerticalRangeIndicatorView: View {
             Capsule()
                 .fill(theme.rangeIndicatorTrack)
                 .overlay(
-                    Capsule()
+                    theme.pillShape
                         .strokeBorder(theme.border.opacity(0.75), lineWidth: 0.75)
                 )
 

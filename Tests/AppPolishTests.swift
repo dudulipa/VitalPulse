@@ -21,7 +21,7 @@ final class AppPolishTests: XCTestCase {
         let normalSource = MockDataSource(scenario: .normal)
         let normalRaw = await normalSource.fetchRawMetrics(for: referenceDate)
         let normalHistory = await normalSource.fetchBaselineHistory(endingAt: referenceDate, days: 90)
-        let normalWorkouts = await normalSource.fetchWorkouts(for: .days90, referenceDate: referenceDate)
+        let normalWorkouts = await normalSource.fetchWorkouts(for: .days90, referenceDate: referenceDate).workouts
 
         XCTAssertGreaterThan(normalRaw.sleepSummary.totalAsleepMinutes, 0)
         XCTAssertFalse(normalRaw.hrvSamples.isEmpty)
@@ -32,7 +32,7 @@ final class AppPolishTests: XCTestCase {
         let emptySource = MockDataSource(scenario: .empty)
         let emptyRaw = await emptySource.fetchRawMetrics(for: referenceDate)
         let emptyHistory = await emptySource.fetchBaselineHistory(endingAt: referenceDate, days: 90)
-        let emptyWorkouts = await emptySource.fetchWorkouts(for: .all, referenceDate: referenceDate)
+        let emptyWorkouts = await emptySource.fetchWorkouts(for: .all, referenceDate: referenceDate).workouts
 
         XCTAssertEqual(emptyRaw.sleepSummary.totalAsleepMinutes, 0)
         XCTAssertTrue(emptyRaw.hrvSamples.isEmpty)

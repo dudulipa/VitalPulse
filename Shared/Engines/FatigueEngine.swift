@@ -40,7 +40,7 @@ struct FatigueEngine: Sendable {
 
         // 1. Integração cardiovascular exponencial (Banister TRIMP) amostra a amostra / bloco a bloco
         let workoutSamples = heartRateSamples
-            .filter { $0.date >= workout.startDate && $0.date <= workout.endDate && $0.value.isFinite && $0.value > 0 }
+            .filter { $0.isPlausibleHeartRate && $0.date >= workout.startDate && $0.date <= workout.endDate }
             .sorted { $0.date < $1.date }
 
         let cardioTRIMP: Double
@@ -223,18 +223,13 @@ struct FatigueEngine: Sendable {
             neuroTotal += breakdown.neuromuscularLoad
         }
 
+        // Calorias fora dos treinos (passos, rotina). A mesma conta com ou sem treino: com uma fórmula para cada caso,
+        // registrar uma caminhada curta BAIXAVA o Esforço do dia.
+        // Piso absoluto (~1 u.a. TRIMP a cada 15 kcal de NEAT de baixa FC): sem ele, quem tem média alta
+        // de kcal (dias de treino inflam a média) via um dia comum de 6–7 mil passos cair abaixo de 10%.
         let baselineKcal = max(200.0, baselineActiveEnergyKcal ?? 450.0)
-        let totalActiveKcal = max(0.0, activeEnergyKcal ?? 0.0)
-
-        let nonWorkoutLoad: Double
-        if workouts.isEmpty {
-            // Piso absoluto (~1 u.a. TRIMP a cada 15 kcal de NEAT de baixa FC): sem ele, quem tem média alta
-            // de kcal (dias de treino inflam a média) via um dia comum de 6–7 mil passos cair abaixo de 10%.
-            nonWorkoutLoad = min(25.0, max(totalActiveKcal / 15.0, (totalActiveKcal / baselineKcal) * 20.0))
-        } else {
-            let residualKcal = max(0.0, totalActiveKcal - workoutKcalTotal)
-            nonWorkoutLoad = min(15.0, residualKcal / 30.0)
-        }
+        let residualKcal = max(0.0, (activeEnergyKcal ?? 0.0) - workoutKcalTotal)
+        let nonWorkoutLoad = min(25.0, max(residualKcal / 15.0, (residualKcal / baselineKcal) * 20.0))
 
         let totalDaily = clamp(cardioTotal + neuroTotal + nonWorkoutLoad, min: 0.0, max: 200.0)
         return (totalDaily, cardioTotal, neuroTotal)
@@ -248,8 +243,7 @@ struct FatigueEngine: Sendable {
     ) -> FatigueResult {
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
         // Últimos 28 dias do calendário (não as últimas 28 entradas, que pulavam semanas quando faltavam dias).
-        let windowStart = calendar.date(byAdding: .day, value: -28, to: targetDayStart)
-            ?? targetDayStart.addingTimeInterval(-28 * 86_400)
+        let windowStart = calendar.addingDays(-28, to: targetDayStart)
         let priorHistory = history
             .filter {
                 let day = calendar.startOfDay(for: $0.date)
@@ -294,8 +288,7 @@ struct FatigueEngine: Sendable {
             var day = firstDay
             while day < targetDayStart {
                 series.append(loadByDay[day] ?? 0)
-                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-                day = next
+                day = calendar.startOfDay(for: calendar.addingDays(1, to: day))
             }
         }
         series.append(todayLoad)
@@ -313,7 +306,7 @@ struct FatigueEngine: Sendable {
             level = .light
         }
 
-        let workoutMinutesTotal = Int((rawMetrics.workouts.reduce(0.0) { $0 + $1.durationSeconds } / 60.0).rounded())
+        let workoutMinutesTotal = WorkoutTotals(rawMetrics.workouts).minutes
         var inputs: [MetricInputItem] = [
             MetricInputItem(label: "Carga de hoje (TRIMP)", value: String(format: "%.1f u.a.", todayLoad)),
             MetricInputItem(label: "TRIMP cardio (bloco a bloco)", value: String(format: "%.1f", loadBreakdown.cardioTRIMP)),

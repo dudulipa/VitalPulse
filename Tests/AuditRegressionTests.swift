@@ -327,7 +327,6 @@ final class AuditRegressionTests: XCTestCase {
         let data = try snapshot.encodedJSON()
         print("AuditRegressionTests: WatchSyncSnapshot pior caso = \(data.count) bytes")
         XCTAssertLessThan(data.count, WatchSyncSnapshot.maxPayloadBytes)
-        XCTAssertTrue(snapshot.fitsPayloadBudget)
         XCTAssertEqual(snapshot.compactStressBlocks.count, WatchSyncSnapshot.maxStressBlocks)
         XCTAssertEqual(snapshot.compactBatterySeries.count, WatchSyncSnapshot.maxBatteryPoints)
 
@@ -510,7 +509,7 @@ final class RecordingSource: HealthDataSource, @unchecked Sendable {
         await base.fetchBaselineHistory(endingAt: date, days: days)
     }
 
-    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary] {
+    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> (workouts: [RawWorkoutSummary], error: String?) {
         await base.fetchWorkouts(for: period, referenceDate: referenceDate)
     }
 
@@ -542,7 +541,7 @@ final class AuditAppStateRegressionTests: XCTestCase {
 
     override func tearDownWithError() throws {
         defaults.removePersistentDomain(forName: suiteName)
-        // O AppState grava o cache em `Task.detached`, que pode ainda estar terminando: limpeza best-effort do tmp.
+        // O cache e o diário são gravados em filas próprias, que podem ainda estar terminando: limpeza best-effort do tmp.
         try? FileManager.default.removeItem(at: tempDir)
         try super.tearDownWithError()
     }

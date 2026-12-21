@@ -110,6 +110,28 @@ struct BodyBatteryEngine: Sendable {
         return 1.0 + 0.15 * sin(2.0 * .pi * (hoursSinceWake - 2.0) / 24.0)
     }
 
+    /// Sem o saldo de ontem não dá para saber quanto faltava recarregar: a noite leva a bateria no máximo a 55–85%,
+    /// conforme a nota do sono, em vez de completar até 100.
+    static func firstDaySleepCeiling(sleepScore: Int?) -> Double {
+        55.0 + 0.30 * clamp(Double(sleepScore ?? 0), min: 0.0, max: 100.0)
+    }
+
+    /// Arredonda as parcelas para inteiros que somam exatamente `total` (método do maior resto): o que a tela mostra fecha.
+    static func apportion(_ parts: [Double], total: Int) -> [Int] {
+        var rounded = parts.map { Int($0.rounded(.down)) }
+        var missing = total - rounded.reduce(0, +)
+        let byRemainder = parts.indices.sorted { lhs, rhs in
+            let left = parts[lhs] - parts[lhs].rounded(.down)
+            let right = parts[rhs] - parts[rhs].rounded(.down)
+            return left != right ? left > right : parts[lhs] > parts[rhs]
+        }
+        for index in byRemainder where missing > 0 {
+            rounded[index] += 1
+            missing -= 1
+        }
+        return rounded
+    }
+
     static func compute(
         rawMetrics: RawDayMetrics,
         baselines: BaselineReport,
@@ -123,6 +145,9 @@ struct BodyBatteryEngine: Sendable {
         now: Date = Date()
     ) -> BodyBatteryResult {
         let bateriaAoDormir = clamp(Double(previousDayEndingLevel ?? defaultStartLevel), min: minLevel, max: maxLevel)
+        let mainSleepCeiling = previousDayEndingLevel == nil
+            ? firstDaySleepCeiling(sleepScore: sleepScore.score)
+            : maxLevel
         let night = resolveNightRecovery(from: rawMetrics)
         let rec = baselines.recoveryBaselines
         let dayStart = calendar.startOfDay(for: rawMetrics.date)
@@ -148,9 +173,8 @@ struct BodyBatteryEngine: Sendable {
                 )
             )
             let sigmaPost = max(rec.rmssdPosteriorStdLn ?? BaselineEngine.bayesianPriorLogStdDev, BaselineEngine.minPosteriorLogStdDev)
-            let hrvMix = (rec.rmssd7Valid && rec.rmssd7Mean != nil)
-                ? (0.5 * nightLnRMSSD + 0.5 * rec.rmssd7Mean!)
-                : nightLnRMSSD
+            let weekMean = rec.rmssd7Valid ? rec.rmssd7Mean : nil
+            let hrvMix = weekMean.map { 0.5 * (nightLnRMSSD + $0) } ?? nightLnRMSSD
             zHRV = clamp((hrvMix - muPost) / sigmaPost, min: -2.5, max: 2.5)
             hrvSourceUsed = "VFC (RMSSD)"
             calibrationValidNights = rec.rmssdValidDays
@@ -163,9 +187,8 @@ struct BodyBatteryEngine: Sendable {
                 )
             )
             let sigmaPost = max(rec.sdnnPosteriorStdLn ?? BaselineEngine.bayesianPriorLogStdDev, BaselineEngine.minPosteriorLogStdDev)
-            let hrvMix = (rec.sdnn7Valid && rec.sdnn7Mean != nil)
-                ? (0.5 * nightLnSDNN + 0.5 * rec.sdnn7Mean!)
-                : nightLnSDNN
+            let weekMean = rec.sdnn7Valid ? rec.sdnn7Mean : nil
+            let hrvMix = weekMean.map { 0.5 * (nightLnSDNN + $0) } ?? nightLnSDNN
             zHRV = clamp((hrvMix - muPost) / sigmaPost, min: -2.5, max: 2.5)
             hrvSourceUsed = "VFC (SDNN)"
             calibrationValidNights = rec.sdnnValidDays
@@ -234,7 +257,7 @@ struct BodyBatteryEngine: Sendable {
             )
         }
 
-        let stress5mByID = Dictionary(uniqueKeysWithValues: stress.fiveMinuteBlocks.map { ($0.id, $0) })
+        let stress5mByID = Dictionary(stress.fiveMinuteBlocks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         let hrMax = rawMetrics.biometricProfile.effectiveMaxHeartRate(
             userGoalsMaxHeartRateBpm: userGoalsMaxHeartRateBpm
@@ -285,6 +308,7 @@ struct BodyBatteryEngine: Sendable {
         var sleepGainAccum = 0.0
         var napGainAccum = 0.0
         var workoutDrainAccum = 0.0
+        var movementDrainAccum = 0.0
         var stressDrainAccum = 0.0
         var basalDrainAccum = 0.0
         var restGainAccum = 0.0
@@ -316,7 +340,7 @@ struct BodyBatteryEngine: Sendable {
                     dB = -2.0 * ((preMidnightStress - sleepSympatheticStressThreshold) / 65.0) * satD * dtHours
                 }
                 let prev = runningLevel
-                let next = clamp(prev + dB, min: minLevel, max: maxLevel)
+                let next = clamp(prev + dB, min: minLevel, max: max(prev, mainSleepCeiling))
                 let applied = next - prev
                 if applied > 0 {
                     effectiveChargedTotal += applied
@@ -329,12 +353,14 @@ struct BodyBatteryEngine: Sendable {
             }
         }
 
-        let startLevel = clampInt(Int(runningLevel.rounded()), min: Int(minLevel), max: Int(maxLevel))
+        // Saldo ao dormir: a recarga antes da meia-noite já está em `charged`, então início + ganho − gasto = saldo final.
+        let startLevel = Int(bateriaAoDormir.rounded())
 
         // MARK: - 4. Integração Sequencial Stock-and-Flow Bloco a Bloco (5 minutos)
 
         var consecutiveRestBlocks = 0
         var totalDailyTRIMP = 0.0
+        var workoutTRIMP = 0.0
         var stressBlocksCount = 0
         var sleepRechargeHourRates: [Double] = []
 
@@ -377,7 +403,10 @@ struct BodyBatteryEngine: Sendable {
             var matchedWorkoutID: UUID?
             var isGapBlock = false
 
-            if isNapBlock {
+            if block.isNextNightSleep {
+                // A recarga deste sono entra em amanhã: aqui o nível só espera a meia-noite.
+                consecutiveRestBlocks = 0
+            } else if isNapBlock {
                 // Recarga positiva real de cochilo diurno/vespertino (respeitando saturação suave até 100
                 // e sem sobrescrever o sono principal noturno nem herdar penalidades de lacuna noturna).
                 consecutiveRestBlocks = 0
@@ -385,7 +414,7 @@ struct BodyBatteryEngine: Sendable {
                 let napSession = napSessionsBase.first { $0.startDate < block.endDate && $0.endDate > block.startDate }
                 let hrForNap = block.avgHeartRateBpm ?? napSession?.averageHR
                 let hrQualityFactor: Double = {
-                    guard let hr = hrForNap, hr.isFinite, hr > 25.0 else { return 0.92 }
+                    guard let hr = hrForNap, VitalPlausibility.heartRateRange.contains(hr) else { return 0.92 }
                     let excess = max(0.0, hr - rhrBase)
                     return clamp(1.10 - (excess / 28.0) * 0.45, min: 0.55, max: 1.12)
                 }()
@@ -465,22 +494,11 @@ struct BodyBatteryEngine: Sendable {
                     }
 
                     totalDailyTRIMP += trimpBlock
+                    if block.isWorkout { workoutTRIMP += trimpBlock }
                     delta = -(kBasal * dtHours + fitScale * exerciseCost) * satD
-                    bucket = .workout
-                } else if blockStressValue == nil {
-                    // Lei 6: Relógio fora do pulso acordado (.noData)
-                    consecutiveRestBlocks = 0
-                    isGapBlock = true
-                    let runLen = awakeNoDataRunLengths[arrayPos]
-                    if runLen < daytimeShortGapMaxBlocks {
-                        let stepsFactor = min(3.5, Double(block.steps) * 0.012)
-                        delta = -(kBasal * circadian + stepsFactor) * satD * dtHours
-                    } else {
-                        delta = -(kBasal * circadian) * satD * dtHours
-                    }
-                    bucket = .basal
-                } else {
-                    let sVal = blockStressValue!
+                    // Andar bastante fora de um treino gasta igual, mas não é "Treino" para quem não treinou.
+                    bucket = block.isWorkout ? .workout : .movement
+                } else if let sVal = blockStressValue {
                     if sVal <= deepRestStressCeiling && block.steps < 20 {
                         // Lei 4: Vigília em Repouso Profundo Sustentado (S <= 25 e passos < 20 por >= 4 blocos = 20 min)
                         consecutiveRestBlocks += 1
@@ -494,10 +512,7 @@ struct BodyBatteryEngine: Sendable {
                             }
                         } else {
                             // Antes de 20 min seguidos: vigília normal
-                            let stressNorm = max(0.0, (sVal - deepRestStressCeiling) / 75.0)
-                            let basalPart = kBasal * circadian * dtHours
-                            let stressPart = kStress * pow(stressNorm, 1.35) * dtHours
-                            delta = -(basalPart + stressPart) * satD
+                            delta = -(kBasal * circadian) * satD * dtHours
                             bucket = .basal
                         }
                     } else {
@@ -513,11 +528,20 @@ struct BodyBatteryEngine: Sendable {
                         }
                         bucket = (stressPart > 0.0001) ? .mixedBasalAndStress(basalShare: basalPart / (basalPart + stressPart)) : .basal
                     }
+                } else {
+                    // Lei 6: Relógio fora do pulso acordado (.noData)
+                    consecutiveRestBlocks = 0
+                    isGapBlock = true
+                    let isShortGap = awakeNoDataRunLengths[arrayPos] < daytimeShortGapMaxBlocks
+                    let stepsFactor = isShortGap ? min(3.5, Double(block.steps) * 0.012) : 0.0
+                    delta = -(kBasal * circadian + stepsFactor) * satD * dtHours
+                    bucket = .basal
                 }
             }
 
             let previousLevel = runningLevel
-            let nextLevel = clamp(previousLevel + delta, min: minLevel, max: maxLevel)
+            let ceiling = isPrimarySleepBlock ? max(previousLevel, mainSleepCeiling) : maxLevel
+            let nextLevel = clamp(previousLevel + delta, min: minLevel, max: ceiling)
             let appliedDelta = nextLevel - previousLevel
 
             if appliedDelta > 0 {
@@ -544,6 +568,8 @@ struct BodyBatteryEngine: Sendable {
                     if let workoutID = matchedWorkoutID {
                         workoutDrainByID[workoutID, default: 0.0] += loss
                     }
+                case .movement:
+                    movementDrainAccum += loss
                 case .stress:
                     stressDrainAccum += loss
                 case .mixedBasalAndStress(let basalShare):
@@ -570,25 +596,32 @@ struct BodyBatteryEngine: Sendable {
             )
         }
 
-        let enrichedNaps: [NapSession] = napSessionsBase.map { nap in
-            let rawGain = napGainBySessionID[nap.id] ?? 0.0
-            let intGain = rawGain >= 0.35 ? max(1, Int(rawGain.rounded())) : Int(rawGain.rounded())
-            return nap.withBatteryGain(intGain)
-        }
-        let roundedWorkoutDrains: [UUID: Int] = workoutDrainByID.mapValues { max(1, Int($0.rounded())) }
-
-        // Fonte única de verdade: `left` é EXATAMENTE o último ponto da timeline (5...100)
+        // Fonte única de verdade: `left` é EXATAMENTE o último ponto da timeline (5...100) e, em inteiros,
+        // início + ganho − gasto = saldo, com as parcelas somando cada total.
         let finalLeft = timeline.last?.level
             ?? clampInt(Int(runningLevel.rounded()), min: Int(minLevel), max: Int(maxLevel))
         let totalCharged = Int(effectiveChargedTotal.rounded())
-        let totalDrained = Int(effectiveDrainedTotal.rounded())
-        let sleepGain = Int(sleepGainAccum.rounded())
-        let napGain = Int(napGainAccum.rounded())
-        let workoutDrain = Int(workoutDrainAccum.rounded())
-        let stressDrain = Int(stressDrainAccum.rounded())
-        let basalDrain = Int(basalDrainAccum.rounded())
-        let restGain = Int(restGainAccum.rounded())
+        let totalDrained = max(0, startLevel + totalCharged - finalLeft)
+        let gains = apportion([sleepGainAccum, napGainAccum, restGainAccum], total: totalCharged)
+        let (sleepGain, napGain, restGain) = (gains[0], gains[1], gains[2])
+        let drains = apportion(
+            [workoutDrainAccum, movementDrainAccum, stressDrainAccum, basalDrainAccum],
+            total: totalDrained
+        )
+        let (workoutDrain, movementDrain, stressDrain, basalDrain) = (drains[0], drains[1], drains[2], drains[3])
         let stressMinutes = stressBlocksCount * 5
+
+        let napGains = apportion(napSessionsBase.map { napGainBySessionID[$0.id] ?? 0.0 }, total: napGain)
+        let enrichedNaps = zip(napSessionsBase, napGains).map { nap, gain in nap.withBatteryGain(gain) }
+
+        // O treino de ontem que passou da meia-noite gasta hoje, mas não está na lista de hoje: fica só no total.
+        let workoutIDs = workoutDrainByID.keys.sorted { $0.uuidString < $1.uuidString }
+        let drainPerWorkout = workoutIDs.map { workoutDrainByID[$0] ?? 0.0 }
+        let unlistedDrain = max(0.0, workoutDrainAccum - drainPerWorkout.reduce(0.0, +))
+        let roundedWorkoutDrains = Dictionary(
+            zip(workoutIDs, apportion(drainPerWorkout + [unlistedDrain], total: workoutDrain)),
+            uniquingKeysWith: +
+        )
 
         // Taxa média efetiva de carga horária no sono e Fator Q normalizado para compatibilidade de telemetria
         let avgSleepChargeRate: Double = {
@@ -602,7 +635,7 @@ struct BodyBatteryEngine: Sendable {
         // MARK: - 5. Confiança do Sinal, Top 3 Fatores e Destaque de Divergência
 
         // Janela honesta: [00:00, min(24:00, agora)] — nunca o dia inteiro quando ainda é manhã.
-        let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+        let dayEnd = calendar.addingDays(1, to: dayStart)
         let elapsedEnd = min(dayEnd, max(dayStart, now))
         let hrCoverage = hourlyHeartRateCoverage(
             heartRateSamples: rawMetrics.heartRateSamples,
@@ -647,10 +680,11 @@ struct BodyBatteryEngine: Sendable {
             napDurationMinutes: totalNapMinutes,
             restGain: restGain,
             workoutDrain: workoutDrain,
+            movementDrain: movementDrain,
             stressDrain: stressDrain,
             basalDrain: basalDrain,
             hoursSlept: hoursSlept,
-            totalDailyTRIMP: totalDailyTRIMP,
+            workoutTRIMP: workoutTRIMP,
             stressMinutes: stressMinutes
         )
 
@@ -705,9 +739,15 @@ struct BodyBatteryEngine: Sendable {
             MetricInputItem(label: "zRHR (sono 30m vs 60d)", value: rhrValueText),
             MetricInputItem(label: "Ganho no sono (ΔB)", value: sleepText),
             MetricInputItem(label: "TRIMP diário (Banister)", value: String(format: "%.1f (CTL %.0f • escala %.2fx)", totalDailyTRIMP, fatigue.ctl28d, fitScale)),
-            MetricInputItem(label: "Drenagem: Treino / Stress / Basal", value: "-\(workoutDrain) / -\(stressDrain) / -\(basalDrain)"),
+            MetricInputItem(
+                label: "Gasto: Treino / Movimento / Stress / Basal",
+                value: "-\(workoutDrain) / -\(movementDrain) / -\(stressDrain) / -\(basalDrain)"
+            ),
             MetricInputItem(label: "Repouso acordado", value: allowAwakeMicroRecharge ? "Micro-recarga ativa" : "Apenas desacelera queda"),
-            MetricInputItem(label: "Saldo final (5–100)", value: "\(finalLeft)%")
+            MetricInputItem(
+                label: "Fechamento (5–100)",
+                value: "\(startLevel) + \(totalCharged) − \(totalDrained) = \(finalLeft)%"
+            )
         ]
         if napGain > 0 {
             let napDetail = totalNapMinutes > 0
@@ -739,7 +779,9 @@ struct BodyBatteryEngine: Sendable {
             allowAwakeMicroRecharge: allowAwakeMicroRecharge,
             sleepGain: sleepGain,
             napGain: napGain,
+            restGain: restGain,
             workoutDrain: workoutDrain,
+            movementDrain: movementDrain,
             stressDrain: stressDrain,
             basalDrain: basalDrain,
             autonomicMultiplierMANS: mANS,
@@ -760,6 +802,7 @@ struct BodyBatteryEngine: Sendable {
         case nap
         case restCharge
         case workout
+        case movement
         case stress
         case basal
         case mixedBasalAndStress(basalShare: Double)
@@ -783,13 +826,10 @@ struct BodyBatteryEngine: Sendable {
         var napIndices: Set<Int> = []
         var napSessions: [NapSession] = explicitNaps
 
-        // 1. Qualquer bloco pertencente a um `NapSession` explícito ou marcado `isNapCharging` é cochilo
-        if !explicitNaps.isEmpty {
-            for block in blocks {
-                if block.isNapCharging || explicitNaps.contains(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
-                    napIndices.insert(block.index)
-                }
-            }
+        // 1. Blocos de um `NapSession` explícito. Bloco `isNapCharging` sem sessão ganha a sua no passo 2.
+        for block in blocks
+        where explicitNaps.contains(where: { $0.startDate < block.endDate && $0.endDate > block.startDate }) {
+            napIndices.insert(block.index)
         }
 
         // 2. Agrupa runs de `isSleep == true` ainda não atribuídos a `explicitNaps`
@@ -847,7 +887,7 @@ struct BodyBatteryEngine: Sendable {
                 if let first = run.first, let last = run.last {
                     let alreadyCovered = napSessions.contains { $0.startDate < last.endDate && $0.endDate > first.startDate }
                     if !alreadyCovered {
-                        let hrs = run.compactMap(\.avgHeartRateBpm).filter { $0.isFinite && $0 > 25 }
+                        let hrs = run.compactMap(\.avgHeartRateBpm).filter { VitalPlausibility.heartRateRange.contains($0) }
                         let avgHR: Double? = hrs.isEmpty ? nil : (hrs.reduce(0.0, +) / Double(hrs.count))
                         napSessions.append(
                             NapSession(
@@ -1001,10 +1041,11 @@ struct BodyBatteryEngine: Sendable {
         napDurationMinutes: Int = 0,
         restGain: Int,
         workoutDrain: Int,
+        movementDrain: Int,
         stressDrain: Int,
         basalDrain: Int,
         hoursSlept: Double,
-        totalDailyTRIMP: Double,
+        workoutTRIMP: Double,
         stressMinutes: Int
     ) -> [BatteryContributor] {
         var candidates: [BatteryContributor] = []
@@ -1052,7 +1093,18 @@ struct BodyBatteryEngine: Sendable {
                     label: "Treino",
                     symbolName: "figure.run",
                     pointsDelta: -workoutDrain,
-                    detailText: String(format: "TRIMP %.0f", totalDailyTRIMP)
+                    detailText: String(format: "TRIMP %.0f", workoutTRIMP)
+                )
+            )
+        }
+        if movementDrain > 0 {
+            candidates.append(
+                BatteryContributor(
+                    id: "movement",
+                    label: "Movimento",
+                    symbolName: "figure.walk",
+                    pointsDelta: -movementDrain,
+                    detailText: "Passos fora de treino"
                 )
             )
         }
@@ -1183,20 +1235,17 @@ struct BodyBatteryEngine: Sendable {
         }
 
         let dayStart = calendar.startOfDay(for: rawMetrics.date)
-        let blockCount: Int
-        if let lastStressEnd = stress.blocks.map(\.endDate).max() {
-            let minutes = max(5.0, lastStressEnd.timeIntervalSince(dayStart) / 60.0)
-            blockCount = min(288, max(1, Int((minutes / 5.0).rounded())))
-        } else {
-            blockCount = 288
-        }
+        let blocksInDay = Int(calendar.addingDays(1, to: dayStart).timeIntervalSince(dayStart) / 300.0)
+        let blockCount = stress.blocks.map(\.endDate).max().map { lastStressEnd in
+            min(blocksInDay, max(1, Int((lastStressEnd.timeIntervalSince(dayStart) / 300.0).rounded())))
+        } ?? blocksInDay
 
         let sleepStart = rawMetrics.sleepSummary.bedtimeStart
         let sleepEnd = rawMetrics.sleepSummary.wakeTimeEnd
 
         var hrSumByBlock: [Int: Double] = [:]
         var hrCountByBlock: [Int: Int] = [:]
-        for sample in rawMetrics.heartRateSamples where sample.value.isFinite {
+        for sample in rawMetrics.heartRateSamples where sample.isPlausibleHeartRate {
             let idx = Int(floor(sample.date.timeIntervalSince(dayStart) / 300.0))
             guard idx >= 0 && idx < blockCount else { continue }
             hrSumByBlock[idx, default: 0.0] += sample.value

@@ -36,19 +36,6 @@ struct StressPixelFaceView: View {
     }
 }
 
-/// Wrapper compatível para eventuais chamadas herdadas usando `StressMoodCharacterView`.
-struct StressMoodCharacterView: View {
-    let mood: StressMoodLevel
-    var size: CGFloat = VitalTheme.Layout.moodCharacterSize
-    var isActive: Bool = true
-
-    var body: some View {
-        StressPixelCharacterView(mood: mood, size: size)
-            .opacity(isActive ? 1.0 : 0.45)
-            .scaleEffect(isActive ? 1.0 : 0.90)
-    }
-}
-
 // MARK: - Palco Hero Centralizado com Bonequinho Dinâmico + Glow Ambiente (Sem Caixa Pesada)
 
 struct StressHeroStageView: View {
@@ -61,6 +48,9 @@ struct StressHeroStageView: View {
 
     @State private var isFloatingUp: Bool = false
     @State private var isAuraExpanded: Bool = false
+
+    /// Os personagens ilustrados têm mais detalhe e ocupam mais espaço que os sprites.
+    private var characterSize: CGFloat { theme.mode.isIllustrated ? 148 : 128 }
 
     private var activeMood: StressMoodLevel {
         classification?.mood ?? .normal
@@ -81,8 +71,8 @@ struct StressHeroStageView: View {
                         .fill(
                             RadialGradient(
                                 stops: [
-                                    .init(color: accentColor.opacity(outerAuraCoreOpacity), location: 0.0),
-                                    .init(color: accentColor.opacity(outerAuraMidOpacity), location: 0.52),
+                                    .init(color: accentColor.opacity(theme.stressAuraOpacity), location: 0.0),
+                                    .init(color: accentColor.opacity(theme.stressAuraOpacity * 0.40), location: 0.52),
                                     .init(color: accentColor.opacity(0.0), location: 1.0)
                                 ],
                                 center: .center,
@@ -99,8 +89,8 @@ struct StressHeroStageView: View {
                         .fill(
                             RadialGradient(
                                 stops: [
-                                    .init(color: accentColor.opacity(innerCoreOpacity), location: 0.0),
-                                    .init(color: accentColor.opacity(innerMidOpacity), location: 0.58),
+                                    .init(color: accentColor.opacity(theme.stressAuraOpacity * 1.2), location: 0.0),
+                                    .init(color: accentColor.opacity(theme.stressAuraOpacity * 0.48), location: 0.58),
                                     .init(color: accentColor.opacity(0.0), location: 1.0)
                                 ],
                                 center: .center,
@@ -118,13 +108,9 @@ struct StressHeroStageView: View {
                         .scaleEffect(isFloatingUp ? 0.9 : 1.0)
                         .offset(y: classification == nil ? 54 : 60)
 
-                    // Sprite centralizado (128x128pt no legado/8-Bit, 148x148pt nos temas ilustrados Pit Wall / Solarpunk / Art Déco)
                     Group {
                         if let classification {
-                            StressPixelCharacterView(
-                                mood: classification.mood,
-                                size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 148 : 128
-                            )
+                            StressPixelCharacterView(mood: classification.mood, size: characterSize)
                                 .id(classification.mood)
                                 .transition(
                                     reduceMotion
@@ -135,19 +121,13 @@ struct StressHeroStageView: View {
                                         )
                                 )
                         } else {
-                            StressPixelCharacterView(mood: .normal, size: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 132 : 116)
+                            StressPixelCharacterView(mood: .normal, size: characterSize * 0.9)
                                 .opacity(0.45)
                         }
                     }
                     .offset(y: isFloatingUp ? -3 : 3)
-                    .shadow(
-                        color: accentColor.opacity(theme.mode == .light ? 0.22 : ((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.34 : 0.42)),
-                        radius: theme.mode == .light ? 12 : 18,
-                        x: 0,
-                        y: 6
-                    )
                 }
-                .frame(height: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 182 : 168)
+                .frame(height: characterSize + 36)
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
             }
@@ -157,94 +137,31 @@ struct StressHeroStageView: View {
                 value: classification?.mood
             )
 
-            // 2. Rótulo de Zona (8-Bits nos temas base/RPG; badge técnico Pit Wall F1 em .pitWall)
             VStack(spacing: Theme.Spacing.xs) {
                 if let classification {
-                    let zoneLabel = theme.assetResolver.stressZoneSubtitle(for: classification.mood)
-                    if theme.isPitWall {
-                        VStack(spacing: 5) {
-                            PitWallTelemetryTag(text: "THM // STRESS", accent: accentColor)
-                            Text(zoneLabel)
-                                .font(.system(size: 22, weight: .bold, design: .monospaced))
-                                .tracking(2.0)
-                                .foregroundStyle(accentColor)
-                                .id("label_\(classification.mood.rawValue)")
-                                .transition(.opacity)
-                        }
-                    } else if theme.isSolarpunk {
-                        VStack(spacing: 5) {
-                            SolarpunkBioBadge(text: "ESTUFA • ESTRESSE", accent: accentColor)
-                            Text(zoneLabel)
-                                .font(.system(size: 19, weight: .bold, design: .rounded))
-                                .tracking(1.1)
-                                .foregroundStyle(accentColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .id("label_\(classification.mood.rawValue)")
-                                .transition(.opacity)
-                        }
-                    } else if theme.isArtDeco {
-                        VStack(spacing: 5) {
-                            ArtDecoGildedBadge(text: "ART DÉCO • ESTRESSE", accent: theme.artDecoGold)
-                            Text(zoneLabel)
-                                .font(.system(size: 19, weight: .semibold, design: .serif))
-                                .tracking(1.6)
-                                .foregroundStyle(ArtDecoPaletteTokens.goldHighlight)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.72)
-                                .id("label_\(classification.mood.rawValue)")
-                                .transition(.opacity)
-                        }
-                    } else if theme.isCaliforniaSurf {
-                        VStack(spacing: 5) {
-                            CaliforniaSurfBadge(text: "SURF REPORT • ESTRESSE", accent: theme.californiaSurfMustard)
-                            Text(zoneLabel)
-                                .font(.system(size: 19, weight: .heavy, design: .rounded))
-                                .tracking(1.0)
-                                .foregroundStyle(accentColor)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.68)
-                                .id("label_\(classification.mood.rawValue)")
-                                .transition(.opacity)
-                        }
-                    } else {
-                        PixelLabel(
-                            text: zoneLabel,
+                    VStack(spacing: 5) {
+                        SignatureBadge(topic: .stress, accent: accentColor)
+                        ZoneLabel(
+                            text: theme.assetResolver.stressZoneSubtitle(for: classification.mood),
                             size: 20,
-                            color: accentColor,
-                            bold: !theme.isEightBit,
-                            tracking: 1.4,
-                            glowRadius: theme.mode == .light ? 0 : (theme.isEightBit ? 0 : 10),
-                            glowOpacity: theme.mode == .megaDark ? 0.55 : 0.42,
-                            relativeTo: .title3
+                            color: theme.isArtDeco ? ArtDecoPaletteTokens.goldHighlight : accentColor
                         )
-                        .shadow(color: theme.isEightBit ? .clear : theme.stressStageTextShadow, radius: 1.5, x: 0, y: 1)
                         .id("label_\(classification.mood.rawValue)")
                         .transition(.opacity)
                     }
 
-                    // 3. Pílula Translúcida Refinada (`58 • 14:00`)
                     scorePill(score: classification.score, date: latestDate, color: accentColor)
 
-                    // 4. Frase Curta de Orientação de Bem-Estar
                     Text(classification.mood.guidanceMessage)
                         .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textPrimary.opacity(0.86))
+                        .foregroundStyle(theme.textPrimary.opacity(0.9))
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 312)
                         .padding(.top, 2)
-                        .shadow(color: (theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? .clear : theme.stressStageTextShadow, radius: 2, x: 0, y: 1)
                 } else {
-                    PixelLabel(
-                        text: "SEM LEITURA",
-                        size: 16,
-                        color: theme.textSecondary,
-                        bold: true,
-                        tracking: 1.2,
-                        relativeTo: .headline
-                    )
+                    ZoneLabel(text: "SEM LEITURA", size: 16, color: theme.textSecondary)
                     Text("Use o Apple Watch ao longo do dia para acompanhar seu ritmo autonômico.")
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textSecondary)
@@ -261,6 +178,10 @@ struct StressHeroStageView: View {
         .onAppear {
             startAmbientAnimations()
         }
+        .onDisappear {
+            isFloatingUp = false
+            isAuraExpanded = false
+        }
         .onChange(of: reduceMotion) { _, newValue in
             if newValue {
                 isFloatingUp = false
@@ -276,20 +197,12 @@ struct StressHeroStageView: View {
     }
 
     private func scorePill(score: Int, date: Date?, color: Color) -> some View {
-        let timeStr = date.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)) }
-        let pillFill: Color = switch theme.mode {
-        case .light: Color.white.opacity(0.86)
-        case .darkGray: theme.surfaceElevated.opacity(0.88)
-        case .megaDark: theme.surfaceElevated.opacity(0.92)
-        case .eightBit: theme.surfaceElevated
-        case .pitWall, .solarpunk, .artDeco, .californiaSurf: theme.surface.opacity(0.94)
-        }
+        let timeStr = date.map(DateFormat.time.string)
 
         return HStack(spacing: Theme.Spacing.xs) {
-            RoundedRectangle(cornerRadius: theme.isEightBit ? 0 : 99, style: .continuous)
+            RoundedRectangle(cornerRadius: theme.isEightBit ? 0 : 3.5)
                 .fill(color)
                 .frame(width: 7, height: 7)
-                .shadow(color: theme.isEightBit ? .clear : color.opacity(0.65), radius: 4, x: 0, y: 0)
 
             Text("\(score)")
                 .vitalFont(.compactMetricValue)
@@ -297,7 +210,7 @@ struct StressHeroStageView: View {
                 .monospacedDigit()
                 .contentTransition(reduceMotion ? .identity : .numericText())
 
-            if let timeStr, !timeStr.isEmpty {
+            if let timeStr {
                 Text("•")
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(theme.textSecondary.opacity(0.65))
@@ -313,46 +226,22 @@ struct StressHeroStageView: View {
         .background {
             if theme.isEightBit {
                 PixelHardShadowBoxBackground(
-                    surface: pillFill,
+                    surface: theme.surfaceElevated,
                     shadowColor: theme.pixelOuterBorder.opacity(0.95),
                     offsetX: 2,
                     offsetY: 2
                 )
-            } else if theme.isPitWall {
-                ChamferedRectangle(cut: 6)
-                    .fill(pillFill)
-                    .shadow(color: color.opacity(0.20), radius: 8, x: 0, y: 3)
             } else {
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                    .fill(pillFill)
-                    .shadow(
-                        color: theme.mode == .light ? Color.black.opacity(0.05) : color.opacity(0.14),
-                        radius: 8,
-                        x: 0,
-                        y: 3
-                    )
+                theme.pillShape
+                    .fill(theme.surfaceElevated.opacity(0.92))
+                    .shadow(color: theme.cardShadow.color, radius: 8, x: 0, y: 3)
             }
         }
         .overlay {
-            if theme.isPitWall {
-                ChamferedRectangle(cut: 6)
-                    .strokeBorder(color.opacity(0.55), lineWidth: 1.0)
-            } else if theme.isSolarpunk {
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                    .strokeBorder(theme.solarpunkBrass.opacity(0.68), lineWidth: 1.2)
-            } else if theme.isArtDeco {
-                ArtDecoSteppedRectangle(step: 5)
-                    .strokeBorder(theme.artDecoGold.opacity(0.78), lineWidth: 1.0)
-            } else if theme.isCaliforniaSurf {
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                    .strokeBorder(theme.californiaSurfOrange.opacity(0.65), lineWidth: 1.1)
-            } else {
-                RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                    .strokeBorder(
-                        theme.isEightBit ? color : color.opacity(theme.mode == .light ? 0.34 : 0.38),
-                        lineWidth: theme.isEightBit ? 1.5 : 0.85
-                    )
-            }
+            theme.pillShape.strokeBorder(
+                theme.mode.isIllustrated ? theme.controlBorder : color.opacity(theme.isEightBit ? 1 : 0.38),
+                lineWidth: theme.isEightBit ? 1.5 : 1
+            )
         }
     }
 
@@ -430,7 +319,7 @@ struct StressHeroStageView: View {
                 .aspectRatio(contentMode: .fill)
                 .frame(width: scaledWidth, height: scaledHeight)
                 .blur(radius: resolver.stressBackgroundBlurRadius, opaque: true)
-                .saturation((theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf) ? 0.88 : 0.76)
+                .saturation(theme.mode.isIllustrated ? 0.88 : 0.76)
                 .offset(x: offsetX)
                 .frame(width: size.width, height: size.height)
                 .clipped()
@@ -470,8 +359,8 @@ struct StressHeroStageView: View {
             // Reforço na base sob rótulo / pílula / frase.
             LinearGradient(
                 stops: [
-                    .init(color: theme.stressStageBaseVeil.opacity(0), location: 0.46),
-                    .init(color: theme.stressStageBaseVeil, location: 0.80),
+                    .init(color: theme.stressStageBaseVeil.opacity(0), location: 0.42),
+                    .init(color: theme.stressStageBaseVeil, location: 0.68),
                     .init(color: theme.stressStageBaseVeil, location: 1)
                 ],
                 startPoint: .top,
@@ -481,61 +370,9 @@ struct StressHeroStageView: View {
         .frame(width: size.width, height: size.height)
     }
 
-    private var outerAuraCoreOpacity: Double {
-        switch theme.mode {
-        case .light: return 0.24
-        case .darkGray: return 0.34
-        case .megaDark: return 0.40
-        case .eightBit: return 0.28
-        case .pitWall: return 0.30
-        case .solarpunk: return 0.32
-        case .artDeco: return 0.30
-        case .californiaSurf: return 0.30
-        }
-    }
-
-    private var outerAuraMidOpacity: Double {
-        switch theme.mode {
-        case .light: return 0.09
-        case .darkGray: return 0.14
-        case .megaDark: return 0.17
-        case .eightBit: return 0.10
-        case .pitWall: return 0.12
-        case .solarpunk: return 0.13
-        case .artDeco: return 0.12
-        case .californiaSurf: return 0.12
-        }
-    }
-
-    private var innerCoreOpacity: Double {
-        switch theme.mode {
-        case .light: return 0.30
-        case .darkGray: return 0.42
-        case .megaDark: return 0.48
-        case .eightBit: return 0.34
-        case .pitWall: return 0.36
-        case .solarpunk: return 0.38
-        case .artDeco: return 0.36
-        case .californiaSurf: return 0.36
-        }
-    }
-
-    private var innerMidOpacity: Double {
-        switch theme.mode {
-        case .light: return 0.10
-        case .darkGray: return 0.16
-        case .megaDark: return 0.19
-        case .eightBit: return 0.12
-        case .pitWall: return 0.14
-        case .solarpunk: return 0.15
-        case .artDeco: return 0.14
-        case .californiaSurf: return 0.14
-        }
-    }
-
     private var accessibilitySummary: String {
         guard let classification else { return "Sem leitura recente" }
-        let timeStr = latestDate.map { "às \($0.formatted(Date.FormatStyle(date: .omitted, time: .shortened)))" } ?? ""
+        let timeStr = latestDate.map { "às \(DateFormat.time.string(from: $0))" } ?? ""
         return "\(classification.mood.title), escore \(classification.score) de 100 \(timeStr). \(classification.mood.guidanceMessage)"
     }
 }
@@ -580,22 +417,20 @@ struct StressScaleGuideSheet: View {
 
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: Theme.Spacing.xs) {
-                                        PixelLabel(
-                                            text: mood.pixelTitle,
+                                        ZoneLabel(
+                                            text: theme.assetResolver.stressZoneShortTitle(for: mood),
                                             size: 13,
                                             color: color,
-                                            bold: true,
-                                            tracking: 1.0,
                                             alignment: .leading
                                         )
                                         Spacer(minLength: 4)
                                         Text(mood.rangeLabel)
-                                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                                            .vitalFont(.microBold)
                                             .foregroundStyle(color)
                                             .monospacedDigit()
                                             .padding(.horizontal, 8)
                                             .padding(.vertical, 3)
-                                            .background(color.opacity(0.14), in: Capsule())
+                                            .background(color.opacity(0.14), in: theme.pillShape)
                                     }
 
                                     Text(mood.guidanceMessage)
@@ -604,16 +439,10 @@ struct StressScaleGuideSheet: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(Theme.Spacing.sm)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(theme.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                    .strokeBorder(
-                                        isCurrent ? color.opacity(0.65) : theme.border,
-                                        lineWidth: isCurrent ? 1.5 : 0.75
-                                    )
+                            .vitalCard(
+                                .plain(border: isCurrent ? color.opacity(0.65) : nil, lineWidth: isCurrent ? 1.5 : 0.75),
+                                padding: Theme.Spacing.sm,
+                                cornerRadius: 20
                             )
                         }
                     }
@@ -621,7 +450,7 @@ struct StressScaleGuideSheet: View {
                     // Legenda resumida das 3 carinhas da matriz de 2h
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         Text("Matriz de 2 horas e Distribuição")
-                            .font(Theme.Typography.headline)
+                            .vitalFont(.sectionHeader)
                             .foregroundStyle(theme.textPrimary)
 
                         HStack(spacing: Theme.Spacing.xs) {
@@ -629,12 +458,10 @@ struct StressScaleGuideSheet: View {
                                 let color = theme.matrixColor(for: level)
                                 VStack(spacing: 6) {
                                     StressPixelFaceView(level: level, size: 28)
-                                    PixelLabel(
-                                        text: level.pixelTitle,
+                                    ZoneLabel(
+                                        text: theme.assetResolver.stressMatrixSubtitle(for: level),
                                         size: 10,
-                                        color: color,
-                                        bold: true,
-                                        tracking: 0.8
+                                        color: color
                                     )
                                     Text(level.rangeLabel)
                                         .font(Theme.Typography.caption)
@@ -642,13 +469,7 @@ struct StressScaleGuideSheet: View {
                                         .monospacedDigit()
                                 }
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, Theme.Spacing.sm)
-                                .background(theme.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                        .strokeBorder(theme.border, lineWidth: 0.75)
-                                )
+                                .vitalCard(horizontalPadding: Theme.Spacing.xxs, verticalPadding: Theme.Spacing.sm, cornerRadius: 16)
                             }
                         }
                     }
@@ -661,17 +482,7 @@ struct StressScaleGuideSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(theme.textPrimary)
-                            .frame(width: 30, height: 30)
-                            .background(theme.modalCloseBackground, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Fechar escala de estresse")
+                    SheetCloseButton { dismiss() }
                 }
             }
         }

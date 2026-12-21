@@ -54,24 +54,20 @@ struct SleepScoreEngine: Sendable {
             durationRaw = clamp(100.0 - (durationRatio - 1.15) * 80.0, min: 70.0, max: 100.0)
         }
 
-        // 2. Eficiência real do Apple Watch (15% — NUNCA usa `inBed`)
-        let efficiency = NightRecoveryMetrics.computeSleepEfficiency(
-            asleepMinutes: sleep.totalAsleepMinutes,
-            awakeMinutes: sleep.awakeMinutes
-        )
-        let efficiencyRaw: Double
-        if efficiency >= 0.92 {
-            efficiencyRaw = 100.0
-        } else {
-            efficiencyRaw = clamp(((efficiency - 0.65) / 0.27) * 100.0, min: 0.0, max: 100.0)
-        }
+        let restorativeMinutes = sleep.remMinutes + sleep.deepMinutes
+        let stagedMinutes = restorativeMinutes + sleep.coreMinutes
+        let hasStageBreakdown = stagedMinutes > 0 && stagedMinutes * 2 >= sleep.totalAsleepMinutes
+
+        // 2. Eficiência real do Apple Watch (15% — NUNCA usa `inBed`). Quem grava estágios também grava os despertares:
+        // zero minuto acordado é uma noite inteira. Sem estágios não há como saber, e o peso vai para os outros pilares.
+        let efficiency: Double? = sleep.awakeMinutes > 0 || hasStageBreakdown
+            ? Double(sleep.totalAsleepMinutes) / Double(sleep.totalAsleepMinutes + sleep.awakeMinutes)
+            : nil
+        let efficiencyRaw = efficiency.map { clamp((($0 - 0.65) / 0.27) * 100.0, min: 0.0, max: 100.0) }
 
         // 3. Arquitetura de estágios (15% — faixa-alvo 30%–45% compensando subestimação de Deep no pulso).
         // Proporção sobre os minutos ESTAGIADOS: trechos "não especificados" (iPhone/relógio sem estágios)
         // não diluem REM + Profundo; com menos da metade da noite estagiada o pilar é redistribuído.
-        let restorativeMinutes = sleep.remMinutes + sleep.deepMinutes
-        let stagedMinutes = restorativeMinutes + sleep.coreMinutes
-        let hasStageBreakdown = stagedMinutes > 0 && stagedMinutes * 2 >= sleep.totalAsleepMinutes
         let architectureRaw: Double?
         let restorativePct: Double?
         if hasStageBreakdown {
@@ -136,17 +132,11 @@ struct SleepScoreEngine: Sendable {
 
         // 5. Regularidade Circadiana (15% — desvio absoluto do horário de dormir vs. mediana dos últimos 14 dias)
         let targetDayStart = calendar.startOfDay(for: rawMetrics.date)
-        let prior14Bedtimes: [Double] = {
-            if !history.isEmpty {
-                return history
-                    .filter { calendar.startOfDay(for: $0.date) < targetDayStart }
-                    .sorted { $0.date < $1.date }
-                    .suffix(14)
-                    .compactMap(\.bedtimeOffsetMinutes)
-                    .filter(\.isFinite)
-            }
-            return []
-        }()
+        let windowStart = calendar.addingDays(-14, to: targetDayStart)
+        let prior14Bedtimes = history
+            .filter { $0.date >= windowStart && $0.date < targetDayStart }
+            .compactMap(\.bedtimeOffsetMinutes)
+            .filter(\.isFinite)
 
         let medianBedtime14: Double?
         let validBedtimeCount: Int
@@ -189,8 +179,10 @@ struct SleepScoreEngine: Sendable {
         weightedSum += durationRaw * weightDuration
         activeWeight += weightDuration
 
-        weightedSum += efficiencyRaw * weightEfficiency
-        activeWeight += weightEfficiency
+        if let eff = efficiencyRaw {
+            weightedSum += eff * weightEfficiency
+            activeWeight += weightEfficiency
+        }
 
         if let arch = architectureRaw {
             weightedSum += arch * weightArchitecture
@@ -227,7 +219,9 @@ struct SleepScoreEngine: Sendable {
             ),
             MetricInputItem(
                 label: "Eficiência Watch (15%)",
-                value: "\(Int((efficiency * 100.0).rounded()))% (\(RawSleepSummary.formatDuration(minutes: sleep.awakeMinutes)) acordado)"
+                value: efficiency.map {
+                    "\(Int(($0 * 100.0).rounded()))% (\(RawSleepSummary.formatDuration(minutes: sleep.awakeMinutes)) acordado)"
+                } ?? "Sem registro de despertares (redistribuído)"
             ),
             MetricInputItem(
                 label: "REM + Profundo (15%)",
@@ -282,7 +276,7 @@ struct SleepScoreEngine: Sendable {
             score: finalScore,
             durationScore: Int(durationRaw.rounded()),
             architectureScore: architectureRaw.map { Int($0.rounded()) },
-            efficiencyScore: Int(efficiencyRaw.rounded()),
+            efficiencyScore: efficiencyRaw.map { Int($0.rounded()) },
             recoveryScore: recoveryRaw.map { Int($0.rounded()) },
             targetSleepMinutes: safeTarget,
             totalAsleepMinutes: sleep.totalAsleepMinutes,

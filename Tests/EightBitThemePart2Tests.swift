@@ -51,16 +51,6 @@ final class EightBitThemePart2Tests: XCTestCase {
         let eightBit = ThemePalette.forMode(.eightBit)
         let megaDark = ThemePalette.forMode(.megaDark)
 
-        // Gráficos em degrau (.stepCenter) e barras retas somente no tema 8-Bit
-        XCTAssertTrue(eightBit.usesStepChartInterpolation)
-        XCTAssertEqual(eightBit.chartBarCornerRadius(default: 6), 0)
-
-        for classic in [AppThemeMode.light, .darkGray, .megaDark] {
-            let palette = ThemePalette.forMode(classic)
-            XCTAssertFalse(palette.usesStepChartInterpolation)
-            XCTAssertEqual(palette.chartBarCornerRadius(default: 6), 6)
-        }
-
         // Apenas títulos grandes usam Bold; números/badges/seletores usam Regular; corpo fica na fonte padrão
         XCTAssertNotEqual(
             Theme.Typography.font(.segmentedControl, for: .eightBit),
@@ -118,19 +108,19 @@ final class EightBitThemePart2Tests: XCTestCase {
             .applyingTheme(AppThemeMode.eightBit.rawValue)
 
         XCTAssertEqual(snapshot.themeAccentModeRaw, "eightBit")
-        XCTAssertTrue(snapshot.isEightBitTheme)
+        XCTAssertEqual(snapshot.visualTheme, .eightBit)
 
         let data = try snapshot.encodedJSON()
         XCTAssertLessThan(data.count, 32_768, "WatchSyncSnapshot deve ficar estritamente abaixo de 32 KB")
 
         let decoded = try WatchSyncSnapshot.decode(from: data)
         XCTAssertEqual(decoded.themeAccentModeRaw, "eightBit")
-        XCTAssertTrue(decoded.isEightBitTheme)
+        XCTAssertEqual(decoded.visualTheme, .eightBit)
 
         // Mutação via applyingTheme
         let reverted = decoded.applyingTheme(AppThemeMode.megaDark.rawValue)
         XCTAssertEqual(reverted.themeAccentModeRaw, "megaDark")
-        XCTAssertFalse(reverted.isEightBitTheme)
+        XCTAssertNotEqual(reverted.visualTheme, .eightBit)
     }
 
     func testWatchSyncSnapshotDecodeIfPresentBackwardCompatibilityWithoutThemeField() throws {
@@ -145,7 +135,7 @@ final class EightBitThemePart2Tests: XCTestCase {
 
         let decodedLegacy = try WatchSyncSnapshot.decode(from: legacyData)
         XCTAssertNil(decodedLegacy.themeAccentModeRaw)
-        XCTAssertFalse(decodedLegacy.isEightBitTheme)
+        XCTAssertNotEqual(decodedLegacy.visualTheme, .eightBit)
         XCTAssertEqual(decodedLegacy.batteryLevel, snapshot.batteryLevel)
     }
 }

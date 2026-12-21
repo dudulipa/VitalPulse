@@ -257,10 +257,8 @@ final class HealthAssistant {
     /// Libera a memória do modelo local (os arquivos baixados continuam no aparelho).
     func unload() {
         loadToken = UUID()
-        generationTask?.cancel()
-        generationTask = nil
+        stopGenerating()
         container = nil
-        isGenerating = false
         MLX.Memory.clearCache()
         phase = .idle
     }
@@ -412,6 +410,8 @@ final class HealthAssistant {
                     notice: nil
                 )
             }
+            // Interrompida pela pessoa: a conversa pode até já ter sido limpa.
+            guard !Task.isCancelled else { return }
             if Self.cleaned(raw).isEmpty {
                 updateAnswer(
                     at: answerIndex,
@@ -421,6 +421,7 @@ final class HealthAssistant {
                 )
             }
         } catch {
+            guard !Task.isCancelled else { return }
             updateAnswer(
                 at: answerIndex,
                 text: "Erro ao gerar a resposta: \(error.localizedDescription)",
@@ -460,7 +461,7 @@ final class HealthAssistant {
 
         var raw = ""
         for try await chunk in session.streamResponse(to: chat) {
-            if Task.isCancelled { break }
+            try Task.checkCancellation()
             raw += chunk
         }
         let cleaned = Self.cleaned(raw)
@@ -544,6 +545,10 @@ final class HealthAssistant {
         generationTask?.cancel()
         generationTask = nil
         isGenerating = false
+        // Interrompida antes da primeira palavra: não deixa um balão vazio na conversa.
+        if let last = messages.last, last.role == .assistant, last.text.isEmpty {
+            messages.removeLast()
+        }
     }
 
     private func updateAnswer(at index: Int, text: String, modelBadge: String?, notice: String?) {

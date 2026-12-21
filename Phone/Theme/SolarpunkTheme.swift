@@ -124,35 +124,6 @@ struct SolarpunkTopCornerOrnaments: View {
     }
 }
 
-/// ViewModifier dedicado para cards Solarpunk Bio-Lab (`cornerRadius: 18`, borda latão `#C88A3E` `1.2pt` @ `0.55`).
-struct SolarpunkCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    var fillColor: Color? = nil
-    var tintBorder: Color? = nil
-    var horizontalPadding: CGFloat = Theme.Spacing.md
-    var verticalPadding: CGFloat = Theme.Spacing.md
-    var cornerRadius: CGFloat = 18
-
-    func body(content: Content) -> some View {
-        let surface = fillColor ?? theme.surface
-        let resolvedBorder = tintBorder ?? SolarpunkPaletteTokens.brass.opacity(0.55)
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                SolarpunkCardBackground(
-                    surface: surface,
-                    borderColor: resolvedBorder,
-                    cornerRadius: cornerRadius,
-                    borderLineWidth: 1.2,
-                    shadowColor: theme.cardShadow.color,
-                    showCornerOrnaments: true
-                )
-            }
-    }
-}
-
 /// Textura orgânica de vidro/estufa e folhagem em baixíssima opacidade (`0.03`) sobre o fundo `#0B1712`.
 struct SolarpunkConservatoryBackground: View {
     var body: some View {

@@ -31,7 +31,6 @@ final class CaliforniaSurfThemeTests: XCTestCase {
         XCTAssertEqual(palette.batteryHigh, palette.californiaSurfPalm)
         XCTAssertEqual(palette.metricSleep, palette.californiaSurfTurquoise)
         XCTAssertEqual(palette.statusAlert, palette.californiaSurfCoral)
-        XCTAssertFalse(palette.usesStepChartInterpolation)
         for other in AppThemeMode.allCases where other != .californiaSurf {
             XCTAssertNotEqual(palette, ThemePalette.forMode(other), "\(other)")
         }
@@ -60,7 +59,6 @@ final class CaliforniaSurfThemeTests: XCTestCase {
     func testThemeAssetResolverCaliforniaSurfRouting() {
         let resolver = ThemeAssetResolver(mode: .californiaSurf)
         XCTAssertFalse(resolver.usesPixelInterpolation)
-        XCTAssertTrue(resolver.usesThemedRasterIcons)
 
         XCTAssertEqual(resolver.stressCharacterAsset(for: .great), "cs_stress_char_great")
         XCTAssertEqual(resolver.stressCharacterAsset(for: .overload), "cs_stress_char_overload")
@@ -84,7 +82,8 @@ final class CaliforniaSurfThemeTests: XCTestCase {
         }
 
         for key in VitalIconKey.allCases {
-            XCTAssertTrue(resolver.iconAsset(for: key)?.hasPrefix("cs_icon_") ?? false, key.rawValue)
+            let prefix = [.steps, .dumbbell].contains(key) ? "vp-" : "cs_icon_"
+            XCTAssertTrue(resolver.iconAsset(for: key)?.hasPrefix(prefix) ?? false, key.rawValue)
         }
         XCTAssertEqual(resolver.iconAsset(for: .battery), "cs_icon_battery")
         XCTAssertEqual(resolver.iconAsset(for: .goal), "cs_icon_trophy")
@@ -137,7 +136,7 @@ final class CaliforniaSurfThemeTests: XCTestCase {
 
         for mode in AppThemeMode.allCases {
             let snapshot = WatchSyncSnapshot.mockSample(for: Date()).applyingTheme(mode.rawValue)
-            XCTAssertEqual(snapshot.isCaliforniaSurfTheme, mode == .californiaSurf, mode.rawValue)
+            XCTAssertEqual(snapshot.visualTheme == .californiaSurf, mode == .californiaSurf, mode.rawValue)
             XCTAssertLessThan(try snapshot.encodedJSON().count, 32_768)
         }
     }

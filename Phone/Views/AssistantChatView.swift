@@ -1,12 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Tela de Chat com o Assistente de IA redesenhada (v4 Editorial):
-/// - Preserva 100% do motor híbrido (`HealthAssistant`: Qwen 1.7B local MLX + API Nuvem com Keychain + fallback offline)
-/// - Brilho ambiente lavanda/violeta suave no topo dissolvendo no fundo do tema ativo (Claro / Escuro / Mega Escuro)
-/// - Barra superior flutuante em Liquid Glass (`=` histórico, orb brilhante + `Novo chat`, cápsula dupla configurações + `X`)
-/// - Respostas editoriais sem balões pesados com ações sutis (`Copiar`, `Gostei`, `Não gostei`) e sugestões `↳` clicáveis
-/// - Compositor flutuante inferior com faixa lavanda do motor ativo + `"Configurar →"`, botão `+`, pílula de modo e botão `↑`
+/// Chat com o Assistente: respostas em texto corrido, sugestões clicáveis e compositor com a escolha do motor.
 struct AssistantChatView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
@@ -111,6 +106,7 @@ struct AssistantChatView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
         .sheet(isPresented: $isHistoryDrawerPresented) {
             sessionContextSheet
+                .vitalAppearance(appState.selectedTheme)
         }
         .onAppear {
             if let seed = appState.consumeCoachChatSeed() {
@@ -321,9 +317,8 @@ struct AssistantChatView: View {
     private var editorialEmptyGreeting: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                Text("✨ Como posso ajudar hoje?")
-                    .font(.system(size: 26, weight: .bold, design: .rounded))
-                    .tracking(-0.4)
+                Text("Como posso ajudar hoje?")
+                    .vitalFont(.screenTitle)
                     .foregroundStyle(theme.textPrimary)
 
                 Text("Analiso seu sono, Bateria Corporal, cochilos, VFC, treinos e Status de Atividade (\(appState.effectiveActivityStatus.title)) com total privacidade.")
@@ -345,7 +340,11 @@ struct AssistantChatView: View {
     }
 
     private func userPromptPill(_ message: AssistantMessage) -> some View {
-        HStack {
+        let bubble = RoundedRectangle(
+            cornerRadius: VitalTheme.Radii.adaptive(20, for: theme.mode),
+            style: .continuous
+        )
+        return HStack {
             Spacer(minLength: 44)
             Text(message.text)
                 .font(Theme.Typography.subheadline)
@@ -354,12 +353,9 @@ struct AssistantChatView: View {
                 .padding(.vertical, 11)
                 .background(
                     theme.surfaceElevated,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    in: bubble
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                )
+                .overlay { bubble.strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth) }
         }
     }
 
@@ -382,15 +378,14 @@ struct AssistantChatView: View {
             } else {
                 if let title = parsed.title {
                     Text(title)
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .tracking(-0.3)
+                        .vitalFont(.sectionTitle)
                         .foregroundStyle(theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if !parsed.body.isEmpty {
                     Text(LocalizedStringKey(parsed.body))
-                        .font(.system(size: 16, weight: .regular))
+                        .font(Theme.Typography.body)
                         .foregroundStyle(theme.textPrimary.opacity(0.92))
                         .lineSpacing(5)
                         .textSelection(.enabled)
@@ -503,6 +498,10 @@ struct AssistantChatView: View {
 
     private var floatingBottomComposer: some View {
         let shadow = theme.cardShadow
+        let shape = RoundedRectangle(
+            cornerRadius: VitalTheme.Radii.adaptive(24, for: theme.mode),
+            style: .continuous
+        )
 
         return VStack(spacing: 0) {
             // Faixa superior translúcida lavanda mostrando motor ativo + "Configurar →"
@@ -605,9 +604,9 @@ struct AssistantChatView: View {
                         .foregroundStyle(theme.textPrimary)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 7)
-                        .background(theme.surfaceElevated, in: Capsule())
+                        .background(theme.surfaceElevated, in: theme.pillShape)
                         .overlay(
-                            Capsule().strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
+                            theme.pillShape.strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
                         )
                     }
 
@@ -642,12 +641,13 @@ struct AssistantChatView: View {
             .padding(.vertical, 12)
             .background(theme.surface)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
-        )
-        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth) }
+        .background {
+            shape
+                .fill(theme.surface)
+                .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
+        }
     }
 
     // MARK: - 5. Estados de Setup / Download / Falha (Mesmo visual lavanda)
@@ -661,7 +661,7 @@ struct AssistantChatView: View {
                         .foregroundStyle(theme.chatAccent)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("IA 100% no seu iPhone")
-                            .font(Theme.Typography.headline)
+                            .vitalFont(.sectionHeader)
                             .foregroundStyle(theme.textPrimary)
                         Text("O modelo open source roda localmente no aparelho. Seus dados de saúde não saem do iPhone e funcionam sem internet após o download.")
                             .font(Theme.Typography.caption)
@@ -740,7 +740,7 @@ struct AssistantChatView: View {
                         .foregroundStyle(theme.chatAccent)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Modo Nuvem sem API Key")
-                            .font(Theme.Typography.headline)
+                            .vitalFont(.sectionHeader)
                             .foregroundStyle(theme.textPrimary)
                         Text("Salve sua API Key com segurança no Keychain do iOS em Perfil > Assistente IA, ou troque para o modelo local Qwen 1.7B.")
                             .font(Theme.Typography.caption)
@@ -850,7 +850,7 @@ struct AssistantChatView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") { isHistoryDrawerPresented = false }
+                    SheetCloseButton { isHistoryDrawerPresented = false }
                 }
             }
         }
@@ -876,7 +876,7 @@ struct AssistantChatView: View {
             let sleepText = appState.rawMetrics?.sleepSummary.formattedTotalAsleep ?? "7h 28m"
             let napText = appState.computedSummary?.bodyBattery.naps.first?.formattedDuration ?? "0h 45m"
             let reply = """
-            ✨ Resumo personalizado de bem-estar
+            Resumo personalizado de bem-estar
 
             Com base nos dados de hoje (\(sleepText) de sono principal, cochilo de \(napText) e Bateria Corporal em \(battery)%), sua recuperação se mantém consistente dentro da sua faixa pessoal de 60 dias.
 
@@ -900,7 +900,7 @@ struct AssistantChatView: View {
         let sleepDur = appState.rawMetrics?.sleepSummary.formattedTotalAsleep ?? "7h 28m"
         let napGain = appState.computedSummary?.bodyBattery.naps.reduce(0) { $0 + $1.batteryGain } ?? 9
         let napDur = appState.computedSummary?.bodyBattery.naps.first?.formattedDuration ?? "0h 45m"
-        let hrvText = appState.rawMetrics?.hrvAverageMs.map { String(format: "%.1f ms", $0) } ?? "62,0 ms"
+        let hrvText = appState.rawMetrics?.hrvAverageMs.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "62,0 ms"
 
         mockDemoMessages = [
             AssistantMessage(
@@ -910,7 +910,7 @@ struct AssistantChatView: View {
             AssistantMessage(
                 role: .assistant,
                 text: """
-                ⚡️ Recuperação reforçada pelo cochilo
+                Recuperação reforçada pelo cochilo
 
                 Você começou o dia com boa base após \(sleepDur) de sono principal e uma VFC (SDNN) média de \(hrvText), dentro da sua faixa de 60 dias.
 

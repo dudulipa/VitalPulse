@@ -21,9 +21,7 @@ enum ActivityPeriodFilter: String, CaseIterable, Identifiable, Sendable {
     /// (antes era hoje + N dias anteriores, um dia a mais do que o rótulo "7 dias").
     func windowStart(endingOn referenceDate: Date, calendar: Calendar = .current) -> Date? {
         guard let dayWindow else { return nil }
-        let dayStart = calendar.startOfDay(for: referenceDate)
-        return calendar.date(byAdding: .day, value: -(dayWindow - 1), to: dayStart)
-            ?? dayStart.addingTimeInterval(-Double(dayWindow - 1) * 86_400)
+        return calendar.addingDays(-(dayWindow - 1), to: calendar.startOfDay(for: referenceDate))
     }
 }
 
@@ -54,16 +52,6 @@ enum HeartRateZoneLevel: Int, CaseIterable, Identifiable, Sendable, Codable {
         case .z3: return "Z3 Tempo"
         case .z4: return "Z4 Limiar"
         case .z5: return "Z5 Máximo"
-        }
-    }
-
-    var percentRangeLabel: String {
-        switch self {
-        case .z1: return "50–60%"
-        case .z2: return "60–70%"
-        case .z3: return "70–80%"
-        case .z4: return "80–90%"
-        case .z5: return "90–100%+"
         }
     }
 
@@ -148,19 +136,44 @@ struct SportBaselineComparison: Sendable, Codable, Equatable {
     }
 }
 
+/// Totais de um grupo de treinos: Home, Diário, Atividade, Coach e histórico usam esta mesma conta.
+struct WorkoutTotals: Sendable, Equatable {
+    let count: Int
+    let minutes: Int
+    let activeKcal: Int
+    let minutesPerSession: Int
+    /// Só entre os treinos com energia registrada.
+    let kcalPerSession: Int?
+    /// Ponderada pela duração: 10 min de aquecimento não pesam como 1 h de corrida.
+    let averageHeartRateBpm: Int?
+
+    init(_ workouts: [RawWorkoutSummary]) {
+        let seconds = workouts.reduce(0.0) { $0 + max(0, $1.durationSeconds) }
+        let energies = workouts.compactMap(\.activeEnergyKcal).filter { $0 > 0 }
+        let withHeartRate = workouts.filter { ($0.avgHeartRateBpm ?? 0) > 0 && $0.durationSeconds > 0 }
+        let beats = withHeartRate.reduce(0.0) { $0 + ($1.avgHeartRateBpm ?? 0) * $1.durationSeconds }
+        let beatSeconds = withHeartRate.reduce(0.0) { $0 + $1.durationSeconds }
+
+        count = workouts.count
+        minutes = Int((seconds / 60).rounded())
+        activeKcal = Int(energies.reduce(0, +).rounded())
+        minutesPerSession = minutes / max(count, 1)
+        kcalPerSession = energies.isEmpty ? nil : activeKcal / energies.count
+        averageHeartRateBpm = beatSeconds > 0 ? Int((beats / beatSeconds).rounded()) : nil
+    }
+}
+
 struct WorkoutDetailData: Sendable, Codable, Equatable {
     let summary: RawWorkoutSummary
+    /// Curva para o gráfico, já reduzida; as zonas são calculadas antes, com todas as amostras.
     let heartRateSamples: [TimedMetricSample]
     let routeCoordinates: [GeoCoordinate]
     let zones: [HeartRateZoneSlice]
     let sportBaseline: SportBaselineComparison
     let heartRateRecoveryBpm: Double?
     let heartRateRecoverySource: String
+    let elevationGainMeters: Double?
     let detailErrors: [String]
-
-    var elevationGainMeters: Double? {
-        ActivityEngine.computeElevationGainMeters(from: routeCoordinates)
-    }
 }
 
 extension RawWorkoutSummary {
@@ -192,13 +205,5 @@ extension RawWorkoutSummary {
             return nil
         }
         return durationSeconds / (dist / 1000.0)
-    }
-
-    var formattedPaceMinPerKm: String? {
-        guard let pace = paceSecondsPerKm, pace.isFinite, pace > 0 else { return nil }
-        let totalSeconds = Int(pace.rounded())
-        let mins = totalSeconds / 60
-        let secs = totalSeconds % 60
-        return String(format: "%d:%02d /km", mins, secs)
     }
 }

@@ -50,7 +50,12 @@ struct WatchStressDetailView: View {
         let avg = empty ? nil : s.averageStress
         let peak = empty ? nil : s.highestStress
 
-        heroSection(current: current, currentTime: empty ? nil : s.currentStressTime, average: avg, peak: peak)
+        heroSection(
+            current: current,
+            timeLabel: Self.heroTimeLabel(day: WatchRootDashboardView.dayLabel(for: s), currentTime: empty ? nil : s.currentStressTime),
+            average: avg,
+            peak: peak
+        )
 
         chartCard(blocks: s.compactStressBlocks, empty: empty)
 
@@ -77,14 +82,14 @@ struct WatchStressDetailView: View {
 
     // MARK: - Hero: Gauge Semicircular + Méd/Pico (sem duplicar rótulo da zona)
 
-    /// "Hoje" (os números são do dia desde a meia-noite, não das últimas 24h) e o horário da leitura atual,
+    /// Dia do snapshot (os números são desde a meia-noite, não das últimas 24h) e o horário da leitura atual,
     /// para saber se o número é recente ou de horas atrás (o Watch mostra o que o iPhone calculou no último sync).
-    static func heroTimeLabel(currentTime: Date?) -> String {
-        guard let currentTime else { return "Hoje" }
-        return "Hoje · \(currentTime.formatted(date: .omitted, time: .shortened))"
+    static func heroTimeLabel(day: String, currentTime: Date?) -> String {
+        guard let currentTime else { return day }
+        return "\(day) · \(DateFormat.time.string(from: currentTime))"
     }
 
-    private func heroSection(current: Int?, currentTime: Date?, average: Int?, peak: Int?) -> some View {
+    private func heroSection(current: Int?, timeLabel: String, average: Int?, peak: Int?) -> some View {
         HStack(alignment: .center, spacing: 8) {
             WatchSegmentedStressGauge(value: current, size: 76)
 
@@ -93,7 +98,7 @@ struct WatchStressDetailView: View {
                     Image(systemName: "clock")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(WatchTheme.textTertiary)
-                    Text(Self.heroTimeLabel(currentTime: currentTime))
+                    Text(timeLabel)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(WatchTheme.textTertiary)
                         .lineLimit(1)
@@ -134,8 +139,7 @@ struct WatchStressDetailView: View {
     }
 
     private func chartCard(blocks: [CompactStressPoint], empty: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             if empty {
                 emptyChartView
             } else {
@@ -145,8 +149,7 @@ struct WatchStressDetailView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .background(shape.fill(Color.white.opacity(0.07)))
-        .overlay(shape.strokeBorder(Color.white.opacity(0.11), lineWidth: 0.75))
+        .watchGlassCard()
     }
 
     private var emptyChartView: some View {
@@ -237,7 +240,7 @@ struct WatchStressDetailView: View {
         .chartXAxis {
             AxisMarks(values: [0.0, 6.0, 12.0, 18.0, 24.0]) { value in
                 AxisGridLine()
-                    .foregroundStyle(Color.white.opacity(0.08))
+                    .foregroundStyle(WatchTheme.hairline)
                 AxisValueLabel {
                     if let hour = value.as(Double.self) {
                         Text("\(Int(hour.rounded()))h")
@@ -248,7 +251,7 @@ struct WatchStressDetailView: View {
                 }
             }
         }
-        .accessibilityLabel("Curva contínua de stress das últimas 24 horas")
+        .accessibilityLabel("Curva de stress do dia, de 0 a 24 horas")
     }
 
     private func buildSegments(
@@ -342,8 +345,7 @@ struct WatchStressDetailView: View {
     }
 
     private func zonePill(title: String, percent: Int, tint: Color) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return VStack(spacing: 2) {
+        VStack(spacing: 2) {
             Text("\(percent)%")
                 .font(.system(size: 13, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -358,8 +360,7 @@ struct WatchStressDetailView: View {
         .padding(.vertical, 6)
         .padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
-        .background(shape.fill(tint.opacity(0.12)))
-        .overlay(shape.strokeBorder(tint.opacity(0.28), lineWidth: 0.7))
+        .watchGlassCard(tint: tint, cornerRadius: WatchTheme.Radius.pill)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title) \(percent) por cento")
     }

@@ -95,7 +95,7 @@ struct ActivityStatusSheetView: View {
                 Spacer(minLength: Theme.Spacing.xs)
 
                 Text("Status de Atividade")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -143,7 +143,7 @@ struct ActivityStatusSheetView: View {
                 // Bold title + secondary subtitle
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.title)
-                        .font(Theme.Typography.headline)
+                        .vitalFont(.sectionHeader)
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
 
@@ -179,18 +179,18 @@ struct ActivityStatusSheetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 // Sombra só no fundo: aplicada ao container ela também borrava texto e ícones.
-                Capsule()
+                theme.pillShape
                     .fill(theme.surface)
                     .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
             }
             .overlay(
-                Capsule()
+                theme.pillShape
                     .strokeBorder(
                         isSelected ? tint.opacity(0.55) : theme.border,
                         lineWidth: isSelected ? 1.5 : Theme.Sizes.borderWidth
                     )
             )
-            .contentShape(Capsule())
+            .contentShape(theme.pillShape)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
@@ -258,12 +258,12 @@ struct ActivityStatusSheetView: View {
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
             .background {
-                Capsule()
+                theme.pillShape
                     .fill(theme.surface)
                     .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
             }
             .overlay(
-                Capsule()
+                theme.pillShape
                     .strokeBorder(theme.border, lineWidth: Theme.Sizes.borderWidth)
             )
         }
@@ -299,7 +299,7 @@ struct ActivityStatusSheetView: View {
                 selectedDuration = .untilDate(newValue)
             }
         }
-        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
     }
 
     private var isUntilDateSelected: Bool {

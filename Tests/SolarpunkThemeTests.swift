@@ -12,7 +12,6 @@ final class SolarpunkThemeTests: XCTestCase {
         XCTAssertEqual(AppThemeMode.allCases, [.light, .darkGray, .megaDark, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf])
         XCTAssertEqual(AppThemeMode.solarpunk.title, "Solarpunk")
         XCTAssertEqual(AppThemeMode.solarpunk.preferredColorScheme, .dark)
-        XCTAssertTrue(AppThemeMode.solarpunk.isDark)
         XCTAssertTrue(AppThemeMode.solarpunk.isSolarpunk)
         XCTAssertFalse(AppThemeMode.solarpunk.isEightBit)
         XCTAssertFalse(AppThemeMode.solarpunk.isPitWall)
@@ -32,7 +31,6 @@ final class SolarpunkThemeTests: XCTestCase {
         XCTAssertEqual(palette.backgroundHex, 0x0B1712)
         XCTAssertEqual(palette.surfaceHex, 0x13241C)
         XCTAssertEqual(palette.surfaceElevatedHex, 0x1A3126)
-        XCTAssertFalse(palette.usesStepChartInterpolation)
     }
 
     // MARK: - 2. ThemeAssetResolver (Roteamento, Interpolação Suave, Rótulos & Scrim Calibrado)
@@ -45,7 +43,6 @@ final class SolarpunkThemeTests: XCTestCase {
 
         // Renderização suave (.interpolation(.high)) para .solarpunk e .pitWall; pixel só para .eightBit
         XCTAssertFalse(solarpunk.usesPixelInterpolation)
-        XCTAssertTrue(solarpunk.usesThemedRasterIcons)
         XCTAssertFalse(pitWall.usesPixelInterpolation)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
         XCTAssertFalse(megaDark.usesPixelInterpolation)
@@ -89,7 +86,7 @@ final class SolarpunkThemeTests: XCTestCase {
         for key in VitalIconKey.allCases {
             let spIcon = solarpunk.iconAsset(for: key)
             XCTAssertNotNil(spIcon, "Solarpunk deve resolver ícone para \(key.rawValue)")
-            XCTAssertTrue(spIcon?.hasPrefix("sp_icon_") ?? false)
+            XCTAssertTrue(spIcon?.hasPrefix([.steps, .dumbbell].contains(key) ? "vp-" : "sp_icon_") ?? false, key.rawValue)
             XCTAssertNil(megaDark.iconAsset(for: key), "Temas padrão devem preservar SF Symbols")
         }
     }
@@ -190,16 +187,16 @@ final class SolarpunkThemeTests: XCTestCase {
             .applyingTheme(AppThemeMode.solarpunk.rawValue)
 
         XCTAssertEqual(snapshot.themeAccentModeRaw, "solarpunk")
-        XCTAssertTrue(snapshot.isSolarpunkTheme)
-        XCTAssertFalse(snapshot.isPitWallTheme)
-        XCTAssertFalse(snapshot.isEightBitTheme)
+        XCTAssertEqual(snapshot.visualTheme, .solarpunk)
+        XCTAssertNotEqual(snapshot.visualTheme, .pitWall)
+        XCTAssertNotEqual(snapshot.visualTheme, .eightBit)
 
         let data = try snapshot.encodedJSON()
         XCTAssertLessThan(data.count, 32_768, "WatchSyncSnapshot deve ficar estritamente abaixo de 32 KB")
 
         let decoded = try WatchSyncSnapshot.decode(from: data)
         XCTAssertEqual(decoded.themeAccentModeRaw, "solarpunk")
-        XCTAssertTrue(decoded.isSolarpunkTheme)
+        XCTAssertEqual(decoded.visualTheme, .solarpunk)
 
         // Retrocompatibilidade decodeIfPresent sem themeAccentModeRaw
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -207,6 +204,6 @@ final class SolarpunkThemeTests: XCTestCase {
         let legacyData = try JSONSerialization.data(withJSONObject: json)
         let decodedLegacy = try WatchSyncSnapshot.decode(from: legacyData)
         XCTAssertNil(decodedLegacy.themeAccentModeRaw)
-        XCTAssertFalse(decodedLegacy.isSolarpunkTheme)
+        XCTAssertNotEqual(decodedLegacy.visualTheme, .solarpunk)
     }
 }

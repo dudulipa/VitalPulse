@@ -147,9 +147,10 @@ struct BiometricPipeline: Sendable {
                 maxHeartRateBpm: hrMax,
                 biologicalSex: rawMetrics.biometricProfile.biologicalSex
             ).totalLoad
-            let strainPct = min(100, max(5, Int((100.0 * (1.0 - exp(-trimp / 65.0))).rounded())))
-            let drain = bodyBattery.workoutDrainsByID[workout.id]
-                ?? max(1, Int((trimp * BodyBatteryEngine.kExercise).rounded()))
+            // Mesma curva do Esforço do dia: um treino nunca mostra mais esforço que o dia em que aconteceu.
+            let strainPct = computeDailyStrainPercent(dailyLoad: trimp)
+            // Só o que a Bateria descontou de verdade: um valor estimado aqui não fecharia com o total gasto.
+            let drain = bodyBattery.workoutDrainsByID[workout.id] ?? 0
             events.append(
                 DailyTimelineEvent(
                     id: "workout-\(workout.id.uuidString)",
@@ -161,7 +162,7 @@ struct BiometricPipeline: Sendable {
                     durationMinutes: mins,
                     scoreOrStrainPercent: strainPct,
                     activeCaloriesKcal: workout.activeEnergyKcal.map { Int($0.rounded()) },
-                    batteryDelta: -abs(drain),
+                    batteryDelta: -drain,
                     symbolName: workout.sportSymbolName,
                     workoutID: workout.id,
                     detailSubtitle: workout.hasGPSRoute ? "GPS" : "Indoor"

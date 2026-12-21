@@ -102,7 +102,7 @@ struct DiagnosticView: View {
                     ? theme.mockBadgeBackground
                     : theme.liveBadgeBackground
             )
-            .clipShape(Capsule())
+            .clipShape(theme.pillShape)
     }
 
     private var actionsGrid: some View {
@@ -205,7 +205,7 @@ struct DiagnosticView: View {
             if let auth = appState.authResult {
                 diagnosticRow(title: "Status", value: auth.requestSucceeded ? "Sucesso" : "Falha")
                 diagnosticRow(title: "Disponível na chamada", value: auth.isHealthDataAvailable ? "true" : "false")
-                diagnosticRow(title: "Horário", value: Self.formatDateTime(auth.timestamp))
+                diagnosticRow(title: "Horário", value: DateFormat.dayMonthTime.string(from: auth.timestamp))
                 diagnosticRow(title: "Erro / Código", value: auth.errorDescription ?? "Nenhum erro")
             } else {
                 Text("Ainda não solicitado nesta sessão.")
@@ -223,7 +223,7 @@ struct DiagnosticView: View {
                 diagnosticRow(title: "Passos retornados", value: "\(steps.steps)")
                 diagnosticRow(
                     title: "Intervalo consultado",
-                    value: "\(Self.formatDateTime(steps.startDate)) → \(Self.formatDateTime(steps.endDate))"
+                    value: "\(DateFormat.dayMonthTime.string(from: steps.startDate)) → \(DateFormat.dayMonthTime.string(from: steps.endDate))"
                 )
                 diagnosticRow(title: "Origem", value: steps.sourceLabel)
                 diagnosticRow(title: "Erro exato", value: steps.errorDescription ?? "Nenhum erro")
@@ -241,7 +241,7 @@ struct DiagnosticView: View {
 
             diagnosticRow(
                 title: "firstLaunchDate",
-                value: Self.formatDateTime(appState.persistenceSnapshot.firstLaunchDate)
+                value: DateFormat.dayMonthTime.string(from: appState.persistenceSnapshot.firstLaunchDate)
             )
             diagnosticRow(
                 title: "launchCount",
@@ -249,7 +249,7 @@ struct DiagnosticView: View {
             )
             diagnosticRow(
                 title: "lastManualCheckDate",
-                value: appState.persistenceSnapshot.lastManualCheckDate.map(Self.formatDateTime) ?? "Nunca gravado"
+                value: appState.persistenceSnapshot.lastManualCheckDate.map(DateFormat.dayMonthTime.string) ?? "Nunca gravado"
             )
 
             Divider()
@@ -280,9 +280,4 @@ struct DiagnosticView: View {
         }
     }
 
-    private static func formatDateTime(_ date: Date) -> String {
-        date.formatted(
-            Date.FormatStyle(date: .numeric, time: .standard)
-        )
-    }
 }

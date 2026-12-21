@@ -55,7 +55,7 @@ struct MetricHistoryModalView: View {
     private var topBar: some View {
         HStack(alignment: .center, spacing: Theme.Spacing.sm) {
             Text(displayTitle)
-                .font(Theme.Typography.title)
+                .vitalFont(.sectionTitle)
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
@@ -88,37 +88,11 @@ struct MetricHistoryModalView: View {
     // MARK: - 2. Seletor de Período em Pílula (7d | 30d | 90d)
 
     private var rangePicker: some View {
-        VitalGlassContainer {
-            HStack(spacing: Theme.Spacing.xxs) {
-                ForEach(HistoryRange.allCases) { range in
-                    let isSelected = range == appState.selectedHistoryRange
-                    Button {
-                        appState.selectedHistoryRange = range
-                    } label: {
-                        Text(shortRangeLabel(range))
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(
-                                isSelected ? theme.textPrimary : theme.textSecondary
-                            )
-                            .monospacedDigit()
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Theme.Spacing.xs)
-                            .background {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(theme.segmentedActivePillFill)
-                                }
-                            }
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(range.label)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(Theme.Spacing.xxs)
-            .vitalGlassCapsule(interactive: true)
-        }
+        PeriodPicker(
+            options: HistoryRange.allCases,
+            selection: appState.selectedHistoryRange,
+            title: \.label
+        ) { appState.selectedHistoryRange = $0 }
     }
 
     // MARK: - 3. Card do Gráfico Arredondado
@@ -151,7 +125,7 @@ struct MetricHistoryModalView: View {
                 minimalLegend(series: series)
             }
         }
-        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
     }
 
     private func heroReadout(
@@ -163,7 +137,7 @@ struct MetricHistoryModalView: View {
         let tint: Color
 
         if let point = inspectedPoint {
-            label = Self.formatDayMonthLong(point.date)
+            label = DateFormat.dayMonth.string(from: point.date)
             value = point.formattedValue
             tint = point.value == nil ? theme.textSecondary : metricAccentColor
         } else {
@@ -181,7 +155,7 @@ struct MetricHistoryModalView: View {
                 .monospacedDigit()
 
             Text(value)
-                .font(Theme.Typography.metricHero)
+                .vitalFont(.metricHero)
                 .foregroundStyle(tint)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -243,7 +217,7 @@ struct MetricHistoryModalView: View {
                                 ? (val >= 0.5 ? theme.batteryHigh : theme.historyBarMuted)
                                 : (metGoal ? theme.batteryHigh : metricAccentColor)
                         )
-                        .cornerRadius(theme.isEightBit ? 0 : Theme.Radius.sm)
+                        .cornerRadius(theme.isEightBit || theme.isPitWall ? 0 : Theme.Radius.sm)
                     }
                 }
             } else {
@@ -255,41 +229,16 @@ struct MetricHistoryModalView: View {
                                 y: .value("Valor", val),
                                 series: .value("Segmento", segIndex)
                             )
-                            .interpolationMethod(theme.isEightBit ? .stepCenter : .monotone)
-                            .lineStyle(
-                                StrokeStyle(
-                                    lineWidth: Theme.Sizes.chartLineWidth,
-                                    lineCap: theme.isEightBit ? .square : .round,
-                                    lineJoin: theme.isEightBit ? .miter : .round
-                                )
-                            )
+                            .interpolationMethod(theme.chartInterpolation)
+                            .lineStyle(theme.chartLineStyle())
                             .foregroundStyle(metricAccentColor)
 
                             if showPoints || segment.count == 1 {
-                                if theme.isEightBit {
-                                    PointMark(
-                                        x: .value("Data", point.date, unit: .day),
-                                        y: .value("Valor", val)
-                                    )
-                                    .symbol {
-                                        let side: CGFloat = series.range == .days7 ? 7 : 5
-                                        Rectangle()
-                                            .fill(metricAccentColor)
-                                            .frame(width: side, height: side)
-                                            .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1))
-                                    }
-                                } else {
-                                    PointMark(
-                                        x: .value("Data", point.date, unit: .day),
-                                        y: .value("Valor", val)
-                                    )
-                                    .symbolSize(
-                                        series.range == .days7
-                                            ? Theme.Sizes.historyPointSymbolSize
-                                            : Theme.Sizes.historyDensePointSymbolSize
-                                    )
-                                    .foregroundStyle(metricAccentColor)
-                                }
+                                PointMark(
+                                    x: .value("Data", point.date, unit: .day),
+                                    y: .value("Valor", val)
+                                )
+                                .symbol { ThemedChartMarker(color: metricAccentColor, size: series.range == .days7 ? 7 : 5) }
                             }
                         }
                     }
@@ -307,25 +256,11 @@ struct MetricHistoryModalView: View {
                     .foregroundStyle(theme.chartSelectionLine)
 
                 if let val = pt.value {
-                    if theme.isEightBit {
-                        PointMark(
-                            x: .value("Selecionado", pt.date, unit: .day),
-                            y: .value("Valor", val)
-                        )
-                        .symbol {
-                            Rectangle()
-                                .fill(metricAccentColor)
-                                .frame(width: 9, height: 9)
-                                .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
-                        }
-                    } else {
-                        PointMark(
-                            x: .value("Selecionado", pt.date, unit: .day),
-                            y: .value("Valor", val)
-                        )
-                        .symbolSize(Theme.Sizes.chartPointSymbolSize)
-                        .foregroundStyle(metricAccentColor)
-                    }
+                    PointMark(
+                        x: .value("Selecionado", pt.date, unit: .day),
+                        y: .value("Valor", val)
+                    )
+                    .symbol { ThemedChartMarker(color: metricAccentColor) }
                 }
             }
         }
@@ -336,16 +271,12 @@ struct MetricHistoryModalView: View {
         }
         .chartXAxis {
             AxisMarks(values: xAxisDates) { value in
-                AxisGridLine(
-                    stroke: StrokeStyle(
-                        lineWidth: Theme.Sizes.borderWidth,
-                        dash: theme.isEightBit ? [2, 3] : []
-                    )
-                )
+                AxisGridLine(stroke: theme.chartGridStyle())
                     .foregroundStyle(theme.chartGridLine)
-                if let date = value.as(Date.self) {
+                if let date
+ = value.as(Date.self) {
                     AxisValueLabel(centered: true) {
-                        Text(Self.formatShortAxisDate(date))
+                        Text(DateFormat.numericDayMonth.string(from: date))
                             .font(Theme.Typography.caption)
                             .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
@@ -356,14 +287,10 @@ struct MetricHistoryModalView: View {
         }
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
-                AxisGridLine(
-                    stroke: StrokeStyle(
-                        lineWidth: Theme.Sizes.borderWidth,
-                        dash: theme.isEightBit ? [2, 3] : []
-                    )
-                )
+                AxisGridLine(stroke: theme.chartGridStyle())
                     .foregroundStyle(theme.chartGridLine)
-                if let num = value.as(Double.self) {
+                if let num
+ = value.as(Double.self) {
                     AxisValueLabel {
                         Text(formatYAxisTick(num))
                             .font(Theme.Typography.caption)
@@ -450,7 +377,7 @@ struct MetricHistoryModalView: View {
                 }
             }
         }
-        .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+        .vitalGroupedContainer()
     }
 
     private func buildSummaryRows(stats: HistorySummaryStats) -> [SummaryRow] {
@@ -519,92 +446,11 @@ struct MetricHistoryModalView: View {
             if request.metric == .bodyBatteryLeft
                 || request.metric == .bodyBatteryCharged
                 || request.metric == .bodyBatteryDrained {
-                batteryExplainabilityCard(summary.bodyBattery)
+                BatteryFactorsCard(battery: summary.bodyBattery)
             } else if request.metric == .sleepDuration {
                 sleepRecoveryAndRegularityCard(summary.sleepScore)
             }
         }
-    }
-
-    private func batteryExplainabilityCard(_ battery: BodyBatteryResult) -> some View {
-        let badgeFG: Color
-        let badgeBG: Color
-        switch battery.confidenceLevel {
-        case .high:
-            badgeFG = theme.liveBadgeForeground
-            badgeBG = theme.liveBadgeBackground
-        case .medium:
-            badgeFG = theme.accent
-            badgeBG = theme.accentSoft
-        case .low, .calibrating:
-            badgeFG = theme.warningForeground
-            badgeBG = theme.warningSoft
-        }
-
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text("Fatores do Dia")
-                    .font(Theme.Typography.headline)
-                    .foregroundStyle(theme.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                Text(battery.confidenceLevel.badgeText)
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(badgeFG)
-                    .monospacedDigit()
-                    .padding(.horizontal, Theme.Spacing.xs)
-                    .padding(.vertical, Theme.Spacing.xxs)
-                    .background(badgeBG)
-                    .clipShape(Capsule())
-            }
-
-            // Motivo real da confiança (cobertura de FC, sono, VFC, baseline) — nunca escondido.
-            if battery.confidenceLevel != .high, let reason = battery.confidenceReason {
-                Text(reason)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if !battery.topContributors.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(battery.topContributors.enumerated()), id: \.element.id) { index, item in
-                        HStack(spacing: Theme.Spacing.sm) {
-                            VitalSymbol(item.symbolName)
-                                .font(Theme.Typography.caption)
-                                .foregroundStyle(item.pointsDelta >= 0 ? theme.batteryHigh : theme.metricFatigue)
-                            Text(item.label)
-                                .font(Theme.Typography.subheadline)
-                                .foregroundStyle(theme.textPrimary)
-                            if let detail = item.detailText {
-                                Text("• \(detail)")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(theme.textSecondary)
-                                    .monospacedDigit()
-                            }
-                            Spacer(minLength: Theme.Spacing.xs)
-                            Text(item.formattedDelta)
-                                .font(Theme.Typography.subheadline)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(item.pointsDelta >= 0 ? theme.batteryHigh : theme.metricCalories)
-                                .monospacedDigit()
-                        }
-                        .padding(.vertical, Theme.Spacing.xs)
-
-                        if index < battery.topContributors.count - 1 {
-                            VitalHairlineDivider()
-                        }
-                    }
-                }
-            }
-
-            if let divergence = battery.divergenceHighlight {
-                Text(divergence)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
     }
 
     @ViewBuilder
@@ -615,7 +461,7 @@ struct MetricHistoryModalView: View {
         if hasRecovery || hasRegularity {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 Text("Recuperação & Regularidade")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 VStack(spacing: 0) {
@@ -627,7 +473,7 @@ struct MetricHistoryModalView: View {
                                 Text("Índice de Recuperação")
                                     .font(Theme.Typography.subheadline)
                                     .foregroundStyle(theme.textPrimary)
-                                Text("Mínimo FC \(bpmPrefix)\(Self.formatClock(minTime))")
+                                Text("Mínimo FC \(bpmPrefix)\(DateFormat.time.string(from: minTime))")
                                     .font(Theme.Typography.caption)
                                     .foregroundStyle(theme.textSecondary)
                                     .monospacedDigit()
@@ -679,7 +525,7 @@ struct MetricHistoryModalView: View {
                     }
                 }
             }
-            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+            .vitalCard(cornerRadius: Theme.Radius.grouped)
         }
     }
 
@@ -730,7 +576,7 @@ struct MetricHistoryModalView: View {
                 .foregroundStyle(theme.textPrimary)
         }
         .tint(theme.textSecondary)
-        .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
     }
 
     // MARK: - Helpers
@@ -787,10 +633,18 @@ struct MetricHistoryModalView: View {
     }
 
     private func trendColor(_ text: String?) -> Color {
-        guard let text else { return theme.textSecondary }
-        if text.hasPrefix("+") { return theme.statusGood }
-        if text.hasPrefix("-") { return theme.statusHigh }
-        return theme.textSecondary
+        guard let text, let isRising = text.hasPrefix("+") ? true : (text.hasPrefix("-") ? false : nil) else {
+            return theme.textSecondary
+        }
+        switch request.metric {
+        case .sleepHeartRate, .stressDailyPeak, .stressDailyAverage, .stressDailyLowest:
+            return isRising ? theme.statusHigh : theme.statusGood
+        case .bodyBatteryDrained, .fatigueATL, .respiratoryRate, .wristTemperature:
+            // Subir ou descer aqui não é bom nem ruim por si só.
+            return theme.textPrimary
+        default:
+            return isRising ? theme.statusGood : theme.statusHigh
+        }
     }
 
     private func nearestPoint(to date: Date, in points: [HistoryDataPoint]) -> HistoryDataPoint? {
@@ -848,7 +702,7 @@ struct MetricHistoryModalView: View {
             return DurationFormatter.formatHoursMinutes(totalMinutes: Int(value.rounded()))
         }
         if request.metric == .wristTemperature {
-            return String(format: "%.1f", value)
+            return DecimalFormat.string(value, digits: 1)
         }
         if request.metric == .oxygenSaturation {
             return "\(Int(value.rounded()))%"
@@ -857,34 +711,9 @@ struct MetricHistoryModalView: View {
             return value >= 0.5 ? "Sim" : "0"
         }
         if value >= 1000 {
-            return String(format: "%.1fk", value / 1000.0)
+            return "\(DecimalFormat.string(value / 1000.0, digits: 1))k"
         }
         return "\(Int(value.rounded()))"
     }
 
-    private static let shortAxisFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "dd/MM"
-        return f
-    }()
-
-    private static let dayMonthLongFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "dd MMM"
-        return f
-    }()
-
-    private static func formatShortAxisDate(_ date: Date) -> String {
-        shortAxisFormatter.string(from: date)
-    }
-
-    private static func formatDayMonthLong(_ date: Date) -> String {
-        dayMonthLongFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
-    }
-
-    private static func formatClock(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
-    }
 }

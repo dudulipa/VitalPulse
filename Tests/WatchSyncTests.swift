@@ -144,7 +144,6 @@ final class WatchSyncTests: XCTestCase {
 
         let data = try snapshot.encodedJSON()
         XCTAssertLessThan(data.count, 32_768, "Payload completo deve ficar < 32 KB (atual: \(data.count) bytes)")
-        XCTAssertTrue(snapshot.fitsPayloadBudget)
 
         let payload = WatchSyncTransport.payload(snapshotData: data)
         XCTAssertEqual(payload[WatchSyncTransport.statusKey] as? String, WatchSyncTransport.statusOK)

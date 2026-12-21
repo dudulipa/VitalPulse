@@ -98,7 +98,7 @@ struct WorkoutDetailView: View {
         .presentationCornerRadius(Theme.Radius.sheet)
         .presentationDragIndicator(.visible)
         .sensoryFeedback(.selection, trigger: isSatelliteMap)
-        .task(id: "\(workout.id.uuidString)-\(appState.userGoals.maxHeartRateBpm)") {
+        .task(id: "\(workout.id.uuidString)-\(appState.effectiveMaxHeartRateBpm)") {
             await appState.loadWorkoutDetail(for: workout)
         }
         .task(id: geocodeTaskKey) {
@@ -309,14 +309,14 @@ struct WorkoutDetailView: View {
 
             // Métrica Principal Sobreposta com proporção equilibrada (~28pt bold)
             if let dist = s.distanceMeters, dist > 0 {
-                Text(Self.formatDistance(dist))
+                Text(Self.kilometers(dist))
                     .font(Theme.Typography.workoutHeroMetric)
                     .foregroundStyle(theme.metricHeroLime)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(Theme.Sizes.minScaleFactor)
             } else if let kcal = s.activeEnergyKcal {
-                Text("\(Self.formatInt(Int(kcal.rounded()))) kcal")
+                Text("\(DecimalFormat.string(Int(kcal.rounded()))) kcal")
                     .font(Theme.Typography.workoutHeroMetric)
                     .foregroundStyle(theme.metricCalories)
                     .monospacedDigit()
@@ -332,7 +332,7 @@ struct WorkoutDetailView: View {
             }
 
             HStack(spacing: Theme.Spacing.xs) {
-                Text("\(Self.formatDateOnly(s.startDate)) • \(Self.formatTime(s.startDate))–\(Self.formatTime(s.endDate))")
+                Text("\(DateFormat.dayMonthYear.string(from: s.startDate)) • \(DateFormat.time.string(from: s.startDate))–\(DateFormat.time.string(from: s.endDate))")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.heroOverlaySecondaryText)
                     .monospacedDigit()
@@ -370,7 +370,7 @@ struct WorkoutDetailView: View {
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Detalhes do Treino")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             LazyVGrid(columns: detailGridColumns, spacing: Theme.Spacing.sm) {
@@ -417,12 +417,7 @@ struct WorkoutDetailView: View {
             minHeight: Theme.Sizes.workoutMetricCardMinHeight,
             alignment: .topLeading
         )
-        .vitalSoftMetricCardStyle(
-            tint: cell.accent,
-            horizontalPadding: Theme.Spacing.cardHorizontal,
-            verticalPadding: Theme.Spacing.cardHorizontal,
-            cornerRadius: Theme.Radius.grouped
-        )
+        .vitalCard(.soft(cell.accent), padding: Theme.Spacing.cardHorizontal, cornerRadius: Theme.Radius.grouped)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(cell.label)
         .accessibilityValue(cell.value)
@@ -455,12 +450,7 @@ struct WorkoutDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(Theme.Sizes.minScaleFactor)
         }
-        .vitalSoftMetricCardStyle(
-            tint: cell.accent,
-            horizontalPadding: Theme.Spacing.md,
-            verticalPadding: Theme.Spacing.cardHorizontal,
-            cornerRadius: Theme.Radius.grouped
-        )
+        .vitalCard(.soft(cell.accent), horizontalPadding: Theme.Spacing.md, verticalPadding: Theme.Spacing.cardHorizontal, cornerRadius: Theme.Radius.grouped)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(cell.label)
         .accessibilityValue(cell.value)
@@ -484,7 +474,7 @@ struct WorkoutDetailView: View {
                     id: "distance",
                     label: "Distância",
                     icon: "point.topleft.down.to.point.bottomright.curvepath.fill",
-                    value: Self.formatDistance(dist),
+                    value: Self.kilometers(dist),
                     accent: theme.metricDistance
                 )
             )
@@ -495,7 +485,7 @@ struct WorkoutDetailView: View {
                 id: "calories",
                 label: "Calorias Ativas",
                 icon: "flame.fill",
-                value: s.activeEnergyKcal.map { "\(Self.formatInt(Int($0.rounded()))) kcal" } ?? "--",
+                value: s.activeEnergyKcal.map { "\(DecimalFormat.string(Int($0.rounded()))) kcal" } ?? "--",
                 accent: theme.metricCalories
             )
         )
@@ -542,7 +532,7 @@ struct WorkoutDetailView: View {
                     id: "elevation",
                     label: "Ganho de Elevação",
                     icon: "mountain.2.fill",
-                    value: "\(Self.formatInt(Int(elevation.rounded()))) m",
+                    value: "\(DecimalFormat.string(Int(elevation.rounded()))) m",
                     accent: theme.metricHeroLime
                 )
             )
@@ -569,7 +559,7 @@ struct WorkoutDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
                 Text("Baseline do Esporte")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
 
                 Spacer(minLength: Theme.Spacing.xs)
@@ -581,7 +571,7 @@ struct WorkoutDetailView: View {
                     .padding(.horizontal, Theme.Spacing.xs)
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(badgeTint.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
-                    .clipShape(Capsule())
+                    .clipShape(theme.pillShape)
             }
 
             if baseline.hasBaseline {
@@ -608,7 +598,7 @@ struct WorkoutDetailView: View {
                                 .padding(.horizontal, Theme.Spacing.xs)
                                 .padding(.vertical, Theme.Spacing.xxs)
                                 .background(row.deltaColor.opacity(Theme.Sizes.badgeSoftBackgroundOpacity))
-                                .clipShape(Capsule())
+                                .clipShape(theme.pillShape)
                         }
                         .padding(.horizontal, Theme.Spacing.md)
                         .padding(.vertical, Theme.Spacing.rowVertical)
@@ -619,7 +609,7 @@ struct WorkoutDetailView: View {
                         }
                     }
                 }
-                .vitalGroupedContainer(cornerRadius: Theme.Radius.grouped)
+                .vitalGroupedContainer()
             } else {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("\(baseline.sampleWorkoutCount) de \(baseline.minimumRequiredCount) treinos anteriores de \(sportName) nos últimos 90 dias.")
@@ -627,7 +617,7 @@ struct WorkoutDetailView: View {
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+                .vitalCard(cornerRadius: Theme.Radius.grouped)
             }
         }
     }
@@ -651,7 +641,7 @@ struct WorkoutDetailView: View {
                 BaselineLineItem(
                     id: "energy",
                     title: "Calorias Ativas",
-                    baselineText: "Média 90d: \(Self.formatInt(Int(avgEnergy.rounded()))) kcal",
+                    baselineText: "Média 90d: \(DecimalFormat.string(Int(avgEnergy.rounded()))) kcal",
                     deltaText: Self.formatPercentDelta(baseline.energyDeltaPercent),
                     deltaColor: deltaColor(for: baseline.energyDeltaPercent, isPositiveGood: true)
                 )
@@ -673,7 +663,7 @@ struct WorkoutDetailView: View {
                 BaselineLineItem(
                     id: "dist",
                     title: "Distância",
-                    baselineText: "Média 90d: \(Self.formatDistance(avgDist))",
+                    baselineText: "Média 90d: \(Self.kilometers(avgDist))",
                     deltaText: Self.formatPercentDelta(baseline.distanceDeltaPercent),
                     deltaColor: deltaColor(for: baseline.distanceDeltaPercent, isPositiveGood: true)
                 )
@@ -697,10 +687,10 @@ struct WorkoutDetailView: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack(spacing: Theme.Spacing.xs) {
                 Text("Zonas Cardíacas")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
-                Text("FC Máx \(appState.userGoals.maxHeartRateBpm) bpm")
+                Text("FC Máx \(appState.effectiveMaxHeartRateBpm) bpm")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
@@ -717,7 +707,7 @@ struct WorkoutDetailView: View {
                     }
                 }
             }
-            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+            .vitalCard(cornerRadius: Theme.Radius.grouped)
         }
     }
 
@@ -749,29 +739,9 @@ struct WorkoutDetailView: View {
                     .monospacedDigit()
             }
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(theme.ringTrack)
-                        .frame(height: Theme.Sizes.zoneBarHeight)
-                    if fraction > 0 {
-                        Capsule()
-                            .fill(color)
-                            .frame(
-                                width: max(Theme.Sizes.zoneBarHeight, geo.size.width * fraction),
-                                height: Theme.Sizes.zoneBarHeight
-                            )
-                            .shadow(
-                                color: color.opacity(Theme.Sizes.zoneBarGlowOpacity),
-                                radius: Theme.Sizes.zoneBarGlowRadius,
-                                x: 0,
-                                y: 0
-                            )
-                    }
-                }
-            }
-            .frame(height: Theme.Sizes.zoneBarHeight)
+            ThemedProgressBar(progress: fraction, tint: color, height: Theme.Sizes.zoneBarHeight)
         }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - C3) Curva de FC & Recuperação Pós-Treino
@@ -779,7 +749,7 @@ struct WorkoutDetailView: View {
     private func heartRateCurveAndRecoverySection(detail: WorkoutDetailData) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Frequência Cardíaca")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
@@ -817,7 +787,7 @@ struct WorkoutDetailView: View {
                     }
                 }
             }
-            .vitalCardStyle(padding: Theme.Spacing.md, cornerRadius: Theme.Radius.grouped)
+            .vitalCard(cornerRadius: Theme.Radius.grouped)
         }
     }
 
@@ -825,8 +795,10 @@ struct WorkoutDetailView: View {
         let points: [(minute: Double, bpm: Double)] = samples.map { sample in
             (max(0.0, sample.date.timeIntervalSince(startDate) / 60.0), sample.value)
         }
-        let minVal = max(40.0, (points.map(\.bpm).min() ?? 90.0) - 10.0)
-        let maxVal = min(220.0, (points.map(\.bpm).max() ?? 180.0) + 10.0)
+        let lowest = points.map(\.bpm).min() ?? 90.0
+        let highest = points.map(\.bpm).max() ?? 180.0
+        let minVal = lowest - 10.0
+        let maxVal = highest + 10.0
         let totalMinutes = max(1.0, points.last?.minute ?? 1.0)
 
         return Chart {
@@ -836,14 +808,14 @@ struct WorkoutDetailView: View {
                     yStart: .value("Base", minVal),
                     yEnd: .value("FC", point.bpm)
                 )
-                .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
+                .interpolationMethod(theme.chartInterpolation)
                 .foregroundStyle(theme.hrCurveAreaGradient())
 
                 LineMark(
                     x: .value("Minuto", point.minute),
                     y: .value("FC", point.bpm)
                 )
-                .interpolationMethod(theme.isEightBit ? .stepCenter : .catmullRom)
+                .interpolationMethod(theme.chartInterpolation)
                 .lineStyle(
                     StrokeStyle(
                         lineWidth: Theme.Sizes.chartLineWidth,
@@ -901,7 +873,7 @@ struct WorkoutDetailView: View {
         .frame(height: Theme.Sizes.miniChartHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Curva de frequência cardíaca do treino")
-        .accessibilityValue("\(samples.count) amostras registradas durante \(displaySummary.formattedDuration)")
+        .accessibilityValue("De \(Int(lowest)) a \(Int(highest)) bpm em \(displaySummary.formattedDuration)")
     }
 
     // MARK: - Loading & Error Cards
@@ -951,53 +923,8 @@ struct WorkoutDetailView: View {
 
     // MARK: - Formatters
 
-    private static let dateOnlyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "dd MMM yyyy"
-        return f
-    }()
-
-    private static let timeOnlyFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
-
-    private static let intFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.maximumFractionDigits = 0
-        return f
-    }()
-
-    private static let distanceFormatter: NumberFormatter = {
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = 2
-        f.maximumFractionDigits = 2
-        return f
-    }()
-
-    private static func formatDateOnly(_ date: Date) -> String {
-        dateOnlyFormatter.string(from: date).replacingOccurrences(of: ".", with: "")
-    }
-
-    private static func formatTime(_ date: Date) -> String {
-        timeOnlyFormatter.string(from: date)
-    }
-
-    private static func formatInt(_ value: Int) -> String {
-        intFormatter.string(from: NSNumber(value: value)) ?? "\(value)"
-    }
-
-    private static func formatDistance(_ meters: Double) -> String {
-        let km = meters / 1000.0
-        let formatted = distanceFormatter.string(from: NSNumber(value: km)) ?? String(format: "%.2f", km)
-        return "\(formatted) km"
+    private static func kilometers(_ meters: Double) -> String {
+        "\(DecimalFormat.string(meters / 1000, digits: 2)) km"
     }
 
     private static func formatPace(_ paceSecondsPerKm: Double?) -> String? {
@@ -1027,7 +954,8 @@ private struct WorkoutHeroMapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.vitalTheme) private var theme
 
-    let coordinates: [GeoCoordinate]
+    /// Convertida uma vez: mover o mapa reavalia o `body`, e a rota tem centenas de pontos.
+    private let route: [CLLocationCoordinate2D]
     let sportSymbolName: String
     let isSatelliteMap: Bool
     let recenterNonce: Int
@@ -1040,23 +968,19 @@ private struct WorkoutHeroMapView: View {
         isSatelliteMap: Bool,
         recenterNonce: Int
     ) {
-        self.coordinates = coordinates
         self.sportSymbolName = sportSymbolName
         self.isSatelliteMap = isSatelliteMap
         self.recenterNonce = recenterNonce
-        let clCoords = coordinates.map {
+        let route = coordinates.map {
             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
         }
-        _cameraPosition = State(initialValue: .region(Self.heroBoundingRegion(for: clCoords)))
+        self.route = route
+        _cameraPosition = State(initialValue: .region(Self.heroBoundingRegion(for: route)))
     }
 
     var body: some View {
-        let clCoords = coordinates.map {
-            CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
-        }
-
         Map(position: $cameraPosition) {
-            MapPolyline(coordinates: clCoords)
+            MapPolyline(coordinates: route)
                 .stroke(
                     theme.mapRouteStroke,
                     style: StrokeStyle(
@@ -1066,7 +990,7 @@ private struct WorkoutHeroMapView: View {
                     )
                 )
 
-            if let markerCoord = clCoords.first {
+            if let markerCoord = route.first {
                 Annotation("Início", coordinate: markerCoord) {
                     ZStack {
                         Circle()
@@ -1099,7 +1023,7 @@ private struct WorkoutHeroMapView: View {
         }
         .mapStyle(isSatelliteMap ? .hybrid(elevation: .realistic) : .standard(elevation: .realistic))
         .onChange(of: recenterNonce) { _, _ in
-            let targetRegion = Self.heroBoundingRegion(for: clCoords)
+            let targetRegion = Self.heroBoundingRegion(for: route)
             if reduceMotion {
                 cameraPosition = .region(targetRegion)
             } else {

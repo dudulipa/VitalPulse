@@ -65,11 +65,7 @@ enum ActivityStatusDuration: Codable, Sendable, Equatable {
         case .todayOnly:
             return "Apenas hoje"
         case .untilDate(let date):
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "pt_BR")
-            formatter.dateFormat = "d MMM"
-            let text = formatter.string(from: date).replacingOccurrences(of: ".", with: "")
-            return "Até \(text)"
+            return "Até \(DateFormat.dayMonth.string(from: date))"
         }
     }
 }

@@ -23,6 +23,7 @@ enum WatchTheme {
         static let sleep: UInt32 = 0x38BDF8         // ciano profundo
         static let hrv: UInt32 = 0xA78BFA           // lavanda / VFC
         static let heart: UInt32 = 0xFF6B6B         // coral cardíaco
+        static let spo2: UInt32 = 0x60A5FA          // azul-oxigênio
 
         // Stress 24h
         static let stressRest: UInt32 = 0x38BDF8    // azul-calmo
@@ -149,45 +150,21 @@ enum WatchTheme {
         .system(size: size, weight: weight, design: .monospaced)
     }
 
-    static func batteryColor(for level: Int, visualTheme: WatchVisualTheme) -> Color {
-        switch visualTheme {
-        case .classic:
-            return batteryColor(for: level)
-        case .eightBit:
-            switch level {
-            case 70...: return Color(hex: Hex.eightBitGreenHP)
-            case 40..<70: return Color(hex: Hex.eightBitGoldXP)
-            default: return Color(hex: Hex.eightBitCoralAlert)
-            }
-        case .pitWall:
-            switch level {
-            case 70...: return pitWallGreen
-            case 40..<70: return pitWallAmber
-            default: return pitWallRed
-            }
-        case .solarpunk:
-            switch level {
-            case 70...: return solarpunkChlorophyll
-            case 40..<70: return solarpunkPollen
-            default: return solarpunkTerracotta
-            }
-        case .artDeco:
-            switch level {
-            case 70...: return artDecoEmerald
-            case 40..<70: return artDecoAmber
-            default: return artDecoCrimson
-            }
-        case .californiaSurf:
-            switch level {
-            case 70...: return californiaSurfPalm
-            case 40..<70: return californiaSurfMustard
-            default: return californiaSurfCoral
-            }
+    /// Cores da Bateria (alta, média, baixa) no tema ativo; os cortes vêm de `BatteryLevelBand`.
+    static func batteryColor(for level: Int, visualTheme: WatchVisualTheme = .classic) -> Color {
+        let colors: (high: Color, medium: Color, low: Color) = switch visualTheme {
+        case .classic: (charge, drain, low)
+        case .eightBit: (Color(hex: Hex.eightBitGreenHP), Color(hex: Hex.eightBitGoldXP), Color(hex: Hex.eightBitCoralAlert))
+        case .pitWall: (pitWallGreen, pitWallAmber, pitWallRed)
+        case .solarpunk: (solarpunkChlorophyll, solarpunkPollen, solarpunkTerracotta)
+        case .artDeco: (artDecoEmerald, artDecoAmber, artDecoCrimson)
+        case .californiaSurf: (californiaSurfPalm, californiaSurfMustard, californiaSurfCoral)
         }
-    }
-
-    static func batteryColor(for level: Int, isEightBit: Bool) -> Color {
-        batteryColor(for: level, visualTheme: isEightBit ? .eightBit : .classic)
+        switch BatteryLevelBand(level: level) {
+        case .high: return colors.high
+        case .medium: return colors.medium
+        case .low: return colors.low
+        }
     }
 
     // Cores base e hierarquia tipográfica
@@ -212,6 +189,7 @@ enum WatchTheme {
     // Superfícies translúcidas (Glass Cards)
     static let glassFill = Color.white.opacity(0.07)
     static let glassHighlight = Color.white.opacity(0.11)
+    static let hairline = Color.white.opacity(0.08)
     static let glassStroke = Color.white.opacity(0.12)
     static let glassStrokeTop = Color.white.opacity(0.20)
     static let glassStrokeWidth: CGFloat = 0.75
@@ -229,14 +207,12 @@ enum WatchTheme {
 
     enum Radius {
         static let card: CGFloat = 16
-        static let heroCard: CGFloat = 18
         static let pill: CGFloat = 12
     }
 
     /// Bases para `@ScaledMetric` (escalam com Dynamic Type, sem alturas fixas rígidas em cards de texto).
     enum Metric {
         static let cardPadding: CGFloat = 9
-        static let compactCardPadding: CGFloat = 7
         static let ringDiameter: CGFloat = 108
         static let ringLineWidth: CGFloat = 12.5
         static let chartHeight: CGFloat = 70
@@ -249,39 +225,27 @@ enum WatchTheme {
 
     // MARK: - Bateria Corporal
 
-    static func batteryColor(for level: Int) -> Color {
-        switch level {
-        case 70...: return charge
-        case 40..<70: return drain
-        default: return low
-        }
-    }
-
     static func batteryStatusLabel(for level: Int) -> String {
-        switch level {
-        case 70...: return "Pronto"
-        case 40..<70: return "Estável"
-        default: return "Recarregar"
-        }
+        BatteryLevelBand(level: level).label
     }
 
     /// Gradiente angular suave para o arco de 270° da Bateria Corporal.
     static func batteryArcGradient(for level: Int) -> AngularGradient {
         let stops: [Gradient.Stop]
-        switch level {
-        case 70...:
+        switch BatteryLevelBand(level: level) {
+        case .high:
             stops = [
                 .init(color: Color(hex: 0x10B981), location: 0.0),
                 .init(color: charge, location: 0.55),
                 .init(color: Color(hex: 0x6EF5B0), location: 1.0)
             ]
-        case 40..<70:
+        case .medium:
             stops = [
                 .init(color: Color(hex: 0xF59E0B), location: 0.0),
                 .init(color: drain, location: 0.55),
                 .init(color: Color(hex: 0xFFD166), location: 1.0)
             ]
-        default:
+        case .low:
             stops = [
                 .init(color: Color(hex: 0xEF4444), location: 0.0),
                 .init(color: low, location: 0.55),
@@ -346,19 +310,7 @@ enum WatchTheme {
         return currentStress >= 51 ? Color(hex: Hex.stressMedium) : Color(hex: Hex.stressRest)
     }
 
-    // MARK: - VFC & Hooper
-
-    static func hrvStatusColor(for status: String, hasValue: Bool) -> Color {
-        guard hasValue else { return textTertiary }
-        let normalized = status.lowercased()
-        if normalized.contains("abaixo") || normalized.contains("fora") {
-            return low
-        }
-        if normalized.contains("calibr") {
-            return drain
-        }
-        return charge
-    }
+    // MARK: - Hooper
 
     /// Escala cromática do Índice de Hooper (1 verde-menta → 7 coral).
     static func hooperColor(for value: Int?) -> Color {
@@ -431,29 +383,11 @@ enum WatchTheme {
     }
 }
 
-enum WatchVisualTheme: String, Sendable {
-    case classic
-    case eightBit
-    case pitWall
-    case solarpunk
-    case artDeco
-    case californiaSurf
-}
-
-private struct WatchEightBitThemeEnvironmentKey: EnvironmentKey {
-    static let defaultValue: Bool = false
-}
-
 private struct WatchVisualThemeEnvironmentKey: EnvironmentKey {
     static let defaultValue: WatchVisualTheme = .classic
 }
 
 extension EnvironmentValues {
-    var watchEightBitTheme: Bool {
-        get { self[WatchEightBitThemeEnvironmentKey.self] }
-        set { self[WatchEightBitThemeEnvironmentKey.self] = newValue }
-    }
-
     var watchVisualTheme: WatchVisualTheme {
         get { self[WatchVisualThemeEnvironmentKey.self] }
         set { self[WatchVisualThemeEnvironmentKey.self] = newValue }
@@ -494,7 +428,6 @@ struct WatchChamferedRectangle: InsettableShape, Sendable {
 /// (`topOpacity` no topo → `#000000` puro na base), aplicado via `.containerBackground(for: .navigation)`.
 /// No tema 8-Bit usa fundo sólido `#0C0F1A`; no Pit Wall F1 usa Modo Cockpit OLED `#07090C` com leve halo ciano no topo.
 struct WatchAmbientBackground: View {
-    @Environment(\.watchEightBitTheme) private var isEightBit
     @Environment(\.watchVisualTheme) private var visualTheme
 
     let accent: Color
@@ -502,7 +435,7 @@ struct WatchAmbientBackground: View {
     var topOpacity: Double = 0.24
 
     var body: some View {
-        if isEightBit || visualTheme == .eightBit {
+        if visualTheme == .eightBit {
             WatchTheme.eightBitBackground
                 .ignoresSafeArea()
         } else if visualTheme == .pitWall {
@@ -590,7 +523,6 @@ struct WatchAmbientBackground: View {
 /// Modificador de cartão translúcido (Glass Card) com borda especular fina de 0.75pt e cantos contínuos de 16pt.
 /// No tema 8-Bit aplica raio `0` e borda sólida `2pt` (`#3E4E78`).
 struct WatchGlassSurface: ViewModifier {
-    @Environment(\.watchEightBitTheme) private var isEightBit
     @Environment(\.watchVisualTheme) private var visualTheme
 
     var tint: Color? = nil
@@ -600,7 +532,7 @@ struct WatchGlassSurface: ViewModifier {
     var retroStripe: Bool = false
 
     func body(content: Content) -> some View {
-        if isEightBit || visualTheme == .eightBit {
+        if visualTheme == .eightBit {
             content
                 .background {
                     ZStack {

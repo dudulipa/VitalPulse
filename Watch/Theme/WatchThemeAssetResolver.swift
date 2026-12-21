@@ -39,18 +39,7 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
     }
 
     init(themeAccentModeRaw: String?) {
-        let probe = WatchSyncSnapshot(
-            dayKey: "", generatedAt: .distantPast, isMock: false,
-            themeAccentModeRaw: themeAccentModeRaw,
-            batteryLevel: WatchSyncSnapshot.minBattery, batteryCharged: 0, batteryDrained: 0,
-            confidenceBadge: "", isCalibrating: false
-        )
-        if probe.isEightBitTheme { visualTheme = .eightBit }
-        else if probe.isPitWallTheme { visualTheme = .pitWall }
-        else if probe.isSolarpunkTheme { visualTheme = .solarpunk }
-        else if probe.isArtDecoTheme { visualTheme = .artDeco }
-        else if probe.isCaliforniaSurfTheme { visualTheme = .californiaSurf }
-        else { visualTheme = .classic }
+        self.init(visualTheme: WatchVisualTheme(themeAccentModeRaw: themeAccentModeRaw))
     }
 
     /// Prefixo do lote de sprites: `df` = bonecos/cenários modernos dos temas base; `px` = pixel art do 8-Bit.
@@ -95,9 +84,8 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
     }
 
     static let allSpriteNames: [String] = {
-        let themes: [WatchVisualTheme] = [.classic, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
         var names = Set<String>()
-        for theme in themes {
+        for theme in WatchVisualTheme.allCases {
             let resolver = WatchThemeAssetResolver(visualTheme: theme)
             StressZone.allCases.forEach { names.insert(resolver.stressCharacterAsset(for: $0)) }
             BiomarkerKey.allCases.forEach { if let name = resolver.iconAsset(for: $0) { names.insert(name) } }

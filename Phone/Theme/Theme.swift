@@ -61,10 +61,6 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    var isDark: Bool {
-        self != .light
-    }
-
     var isEightBit: Bool {
         self == .eightBit
     }
@@ -92,6 +88,15 @@ enum AppThemeMode: String, CaseIterable, Identifiable, Codable, Sendable {
 
     static var signatureModes: [AppThemeMode] {
         [.eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
+    }
+
+    var isClassic: Bool {
+        Self.classicModes.contains(self)
+    }
+
+    /// Temas com cenários e personagens ilustrados em alta definição (todo Signature menos o 8-Bit).
+    var isIllustrated: Bool {
+        !isClassic && self != .eightBit
     }
 
     static func parse(from raw: String) -> AppThemeMode? {
@@ -136,13 +141,11 @@ struct ThemePalette: Equatable, Sendable {
 
     // Concrete hex anchors for deterministic testing and visual preview consistency
     let backgroundHex: UInt32
-    let outerSectionHex: UInt32
     let surfaceHex: UInt32
     let surfaceElevatedHex: UInt32
 
     // Core Surfaces & Typography
     let background: Color
-    let outerSectionSurface: Color
     let surface: Color
     let surfaceElevated: Color
     let textPrimary: Color
@@ -172,14 +175,8 @@ struct ThemePalette: Equatable, Sendable {
     // Body Battery & Readiness
     let arcTrack: Color
     let batteryHigh: Color
-    let batteryHighStart: Color
-    let batteryHighEnd: Color
     let batteryMedium: Color
-    let batteryMediumStart: Color
-    let batteryMediumEnd: Color
     let batteryLow: Color
-    let batteryLowStart: Color
-    let batteryLowEnd: Color
     let arcThumbRing: Color
 
     // Stress & Mood
@@ -190,9 +187,6 @@ struct ThemePalette: Equatable, Sendable {
     let moodNormal: Color
     let moodPayAttention: Color
     let moodOverload: Color
-    let moodFeatureInk: Color
-    let moodHeartHighlight: Color
-    let moodGlassesGlint: Color
     let matrixLow: Color
     let matrixNormal: Color
     let matrixHigh: Color
@@ -210,14 +204,12 @@ struct ThemePalette: Equatable, Sendable {
     let errorForeground: Color
     let warningSoft: Color
     let warningForeground: Color
-    let headerBackground: Color
     let skeletonFill: Color
     let glassFallbackTint: Color
     let glassSpecularTop: Color
     let glassSpecularBottom: Color
     let segmentedActivePillFill: Color
     let heroFloatingButtonForeground: Color
-    let heroFloatingButtonBorder: Color
     let heroOverlaySecondaryText: Color
     let heroTopScrimColor: Color
 
@@ -228,12 +220,6 @@ struct ThemePalette: Equatable, Sendable {
     let chartNoDataFill: Color
     let chartSleepBandFill: Color
     let chartWorkoutBandFill: Color
-    let timelineLine: Color
-    let timelineAreaTop: Color
-    let timelineAreaBottom: Color
-    let stressZoneCalmFill: Color
-    let stressZoneModerateFill: Color
-    let stressZoneHighFill: Color
 
     let zone1: Color
     let zone2: Color
@@ -242,8 +228,6 @@ struct ThemePalette: Equatable, Sendable {
     let zone5: Color
 
     let mapRouteStroke: Color
-    let mapStartPin: Color
-    let mapEndPin: Color
 
     let hrCurveLine: Color
     let hrCurveAreaTop: Color
@@ -254,8 +238,6 @@ struct ThemePalette: Equatable, Sendable {
     let historyBarMuted: Color
 
     // Gauges, Status & Journal
-    let gaugeTrack: Color
-    let gaugeTick: Color
     let statusGood: Color
     let statusLow: Color
     let statusHigh: Color
@@ -263,9 +245,7 @@ struct ThemePalette: Equatable, Sendable {
     let statusNeutral: Color
     let chipInactiveBackground: Color
     let chipInactiveBorder: Color
-    let modalCloseBackground: Color
     let noteFieldBackground: Color
-    let badgeForeground: Color
 
     // v4 Editorial Home Rings, Activity Status, Energy Detail, AI Chat & Biology
     let strainStart: Color
@@ -371,28 +351,12 @@ struct ThemePalette: Equatable, Sendable {
     /// Borda interna de destaque das janelas RPG no tema `.eightBit` (`#3E4E78`).
     var pixelInnerHighlight: Color { Self.hex(0x3E4E78) }
 
-    /// Acento violeta sólido do tema `.eightBit` (`#A578FF`).
-    var pixelBiologyViolet: Color { Self.hex(0xA578FF) }
-
     /// Animação padrão sensível ao tema (snappy/seca no `.eightBit`, precisa no `.pitWall`, orgânica fluida no `.solarpunk` e temas base).
     func standardAnimation(reduceMotion: Bool) -> Animation? {
         guard !reduceMotion else { return nil }
         if isEightBit { return .linear(duration: 0.12) }
         if isPitWall { return .easeOut(duration: 0.22) }
         return .spring(response: 0.35, dampingFraction: 0.84)
-    }
-
-    /// Interpolação de linhas/áreas em `Swift Charts` (`.stepCenter` no `.eightBit`).
-    var usesStepChartInterpolation: Bool { isEightBit }
-
-    /// Raio de barras em `Swift Charts` (`0` no `.eightBit`, `1.5` técnico no `.pitWall`, orgânico `5` no `.solarpunk`, simétrico `1` no `.artDeco`).
-    func chartBarCornerRadius(default radius: CGFloat = 4) -> CGFloat {
-        if isEightBit { return 0 }
-        if isCaliforniaSurf { return max(radius, 6) }
-        if isPitWall { return 1.5 }
-        if isArtDeco { return 1.0 }
-        if isSolarpunk { return max(radius, 5) }
-        return radius
     }
 
     private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
@@ -420,11 +384,9 @@ struct ThemePalette: Equatable, Sendable {
     static let light = ThemePalette(
         mode: .light,
         backgroundHex: 0xF2F5FA,
-        outerSectionHex: 0xE6ECF5,
         surfaceHex: 0xFFFFFF,
         surfaceElevatedHex: 0xF0F4FA,
         background: hex(0xF2F5FA),
-        outerSectionSurface: hex(0xE6ECF5, alpha: 0.92),
         surface: hex(0xFFFFFF),
         surfaceElevated: hex(0xF0F4FA),
         textPrimary: hex(0x0F172A),
@@ -448,14 +410,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0x7C3AED),
         arcTrack: hex(0x0F172A, alpha: 0.10),
         batteryHigh: hex(0x059669),
-        batteryHighStart: hex(0x047857),
-        batteryHighEnd: hex(0x10B981),
         batteryMedium: hex(0xD97706),
-        batteryMediumStart: hex(0xEA580C),
-        batteryMediumEnd: hex(0xF59E0B),
         batteryLow: hex(0xE11D48),
-        batteryLowStart: hex(0xBE123C),
-        batteryLowEnd: hex(0xF43F5E),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
         stressCalm: hex(0x0E7490),
         stressModerate: hex(0xB45309),
@@ -464,9 +420,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x5576F2),
         moodPayAttention: hex(0xDF7A1C),
         moodOverload: hex(0xE03140),
-        moodFeatureInk: hex(0x1E222E),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.34),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0xC99700),
         matrixNormal: hex(0x3B7EF0),
         matrixHigh: hex(0xE03140),
@@ -482,14 +435,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0x9F1239),
         warningSoft: hex(0xEA580C, alpha: 0.14),
         warningForeground: hex(0xC2410C),
-        headerBackground: hex(0xF2F5FA, alpha: 0.92),
         skeletonFill: hex(0xD8E2EE),
         glassFallbackTint: hex(0xFFFFFF, alpha: 0.42),
         glassSpecularTop: hex(0xFFFFFF, alpha: 0.85),
         glassSpecularBottom: hex(0x94A3B8, alpha: 0.22),
         segmentedActivePillFill: hex(0x0284C7, alpha: 0.14),
         heroFloatingButtonForeground: hex(0x0F172A),
-        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.45),
         heroOverlaySecondaryText: hex(0x334155),
         heroTopScrimColor: hex(0xF2F5FA, alpha: 0.32),
         chartGridLine: hex(0xCBD5E1, alpha: 0.55),
@@ -498,28 +449,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x94A3B8, alpha: 0.18),
         chartSleepBandFill: hex(0x4F46E5, alpha: 0.16),
         chartWorkoutBandFill: hex(0xEA580C, alpha: 0.20),
-        timelineLine: hex(0x059669),
-        timelineAreaTop: hex(0x059669, alpha: 0.34),
-        timelineAreaBottom: hex(0x059669, alpha: 0.02),
-        stressZoneCalmFill: hex(0x0891B2, alpha: 0.08),
-        stressZoneModerateFill: hex(0xD97706, alpha: 0.08),
-        stressZoneHighFill: hex(0xDC2626, alpha: 0.09),
         zone1: hex(0x0284C7),
         zone2: hex(0x059669),
         zone3: hex(0xCA8A04),
         zone4: hex(0xEA580C),
         zone5: hex(0xE11D48),
         mapRouteStroke: hex(0x65C800),
-        mapStartPin: hex(0x458F00),
-        mapEndPin: hex(0xE11D48),
         hrCurveLine: hex(0xDC2626),
         hrCurveAreaTop: hex(0xDC2626, alpha: 0.30),
         hrCurveAreaBottom: hex(0xDC2626, alpha: 0.02),
         historyReferenceBandFill: hex(0x059669, alpha: 0.12),
         historyGoalLine: hex(0x059669, alpha: 0.82),
         historyBarMuted: hex(0x94A3B8, alpha: 0.35),
-        gaugeTrack: hex(0xE2E8F0),
-        gaugeTick: hex(0x94A3B8, alpha: 0.72),
         statusGood: hex(0x059669),
         statusLow: hex(0x0284C7),
         statusHigh: hex(0xEA580C),
@@ -527,9 +468,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0x64748B),
         chipInactiveBackground: hex(0xFFFFFF, alpha: 0.90),
         chipInactiveBorder: hex(0xCBD5E1, alpha: 0.65),
-        modalCloseBackground: hex(0xE2E8F0, alpha: 0.85),
         noteFieldBackground: hex(0xFFFFFF),
-        badgeForeground: hex(0xFFFFFF),
         strainStart: hex(0xF5B800),
         strainEnd: hex(0xF97316),
         batteryRingStart: hex(0x65C800),
@@ -576,11 +515,9 @@ struct ThemePalette: Equatable, Sendable {
     static let darkGray = ThemePalette(
         mode: .darkGray,
         backgroundHex: 0x1C1D21,
-        outerSectionHex: 0x23252A,
         surfaceHex: 0x292B31,
         surfaceElevatedHex: 0x33363E,
         background: hex(0x1C1D21),
-        outerSectionSurface: hex(0x23252A),
         surface: hex(0x292B31),
         surfaceElevated: hex(0x33363E),
         textPrimary: hex(0xF8FAFC),
@@ -604,14 +541,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0xC4B5FD),
         arcTrack: hex(0xFFFFFF, alpha: 0.14),
         batteryHigh: hex(0x2EE8A5),
-        batteryHighStart: hex(0x10B981),
-        batteryHighEnd: hex(0x7CF7C4),
         batteryMedium: hex(0xFF9F0A),
-        batteryMediumStart: hex(0xFF6B00),
-        batteryMediumEnd: hex(0xFFD60A),
         batteryLow: hex(0xFF453A),
-        batteryLowStart: hex(0xFF2D55),
-        batteryLowEnd: hex(0xFF758F),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
         stressCalm: hex(0x22D3EE),
         stressModerate: hex(0xFBBF24),
@@ -620,9 +551,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x7C9BFF),
         moodPayAttention: hex(0xFF9F43),
         moodOverload: hex(0xFF4D5A),
-        moodFeatureInk: hex(0x161922),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0xFFD23F),
         matrixNormal: hex(0x5E9EFF),
         matrixHigh: hex(0xFF4D5A),
@@ -638,14 +566,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFDA4AF),
         warningSoft: hex(0xFF7A1A, alpha: 0.18),
         warningForeground: hex(0xFDBA74),
-        headerBackground: hex(0x1C1D21, alpha: 0.88),
         skeletonFill: hex(0x3B3F4A),
         glassFallbackTint: hex(0xFFFFFF, alpha: 0.08),
         glassSpecularTop: hex(0xFFFFFF, alpha: 0.30),
         glassSpecularBottom: hex(0xFFFFFF, alpha: 0.07),
         segmentedActivePillFill: hex(0xFFFFFF, alpha: 0.16),
         heroFloatingButtonForeground: hex(0xF8FAFC),
-        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.28),
         heroOverlaySecondaryText: hex(0xD5DCE6),
         heroTopScrimColor: hex(0x141519, alpha: 0.42),
         chartGridLine: hex(0xFFFFFF, alpha: 0.12),
@@ -654,28 +580,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x94A3B8, alpha: 0.18),
         chartSleepBandFill: hex(0x818CF8, alpha: 0.18),
         chartWorkoutBandFill: hex(0xFF7A1A, alpha: 0.22),
-        timelineLine: hex(0x2EE8A5),
-        timelineAreaTop: hex(0x2EE8A5, alpha: 0.36),
-        timelineAreaBottom: hex(0x2EE8A5, alpha: 0.02),
-        stressZoneCalmFill: hex(0x22D3EE, alpha: 0.09),
-        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.09),
-        stressZoneHighFill: hex(0xFF453A, alpha: 0.10),
         zone1: hex(0x38BDF8),
         zone2: hex(0x2EE8A5),
         zone3: hex(0xFFD60A),
         zone4: hex(0xFF7A1A),
         zone5: hex(0xFF375F),
         mapRouteStroke: hex(0xA8F724),
-        mapStartPin: hex(0xA8F724),
-        mapEndPin: hex(0xFF375F),
         hrCurveLine: hex(0xFF375F),
         hrCurveAreaTop: hex(0xFF375F, alpha: 0.34),
         hrCurveAreaBottom: hex(0xFF375F, alpha: 0.02),
         historyReferenceBandFill: hex(0x2EE8A5, alpha: 0.14),
         historyGoalLine: hex(0x2EE8A5, alpha: 0.84),
         historyBarMuted: hex(0x94A3B8, alpha: 0.32),
-        gaugeTrack: hex(0x1E2026),
-        gaugeTick: hex(0x94A3B8, alpha: 0.55),
         statusGood: hex(0x2EE8A5),
         statusLow: hex(0x38BDF8),
         statusHigh: hex(0xFF7A1A),
@@ -683,9 +599,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0xA3B1C4),
         chipInactiveBackground: hex(0x32353D),
         chipInactiveBorder: hex(0xFFFFFF, alpha: 0.10),
-        modalCloseBackground: hex(0x363A44, alpha: 0.88),
         noteFieldBackground: hex(0x292B31),
-        badgeForeground: hex(0xFFFFFF),
         strainStart: hex(0xFFD60A),
         strainEnd: hex(0xFF7A1A),
         batteryRingStart: hex(0xA8F724),
@@ -732,11 +646,9 @@ struct ThemePalette: Equatable, Sendable {
     static let megaDark = ThemePalette(
         mode: .megaDark,
         backgroundHex: 0x06080E,
-        outerSectionHex: 0x0D111A,
         surfaceHex: 0x121722,
         surfaceElevatedHex: 0x1A2130,
         background: hex(0x06080E),
-        outerSectionSurface: hex(0x0D111A),
         surface: hex(0x121722),
         surfaceElevated: hex(0x1A2130),
         textPrimary: hex(0xF8FAFC),
@@ -760,14 +672,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0xC4B5FD),
         arcTrack: hex(0xFFFFFF, alpha: 0.12),
         batteryHigh: hex(0x2EE8A5),
-        batteryHighStart: hex(0x10B981),
-        batteryHighEnd: hex(0x7CF7C4),
         batteryMedium: hex(0xFF9F0A),
-        batteryMediumStart: hex(0xFF6B00),
-        batteryMediumEnd: hex(0xFFD60A),
         batteryLow: hex(0xFF453A),
-        batteryLowStart: hex(0xFF2D55),
-        batteryLowEnd: hex(0xFF758F),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.92),
         stressCalm: hex(0x22D3EE),
         stressModerate: hex(0xFBBF24),
@@ -776,9 +682,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x7C9BFF),
         moodPayAttention: hex(0xFF9F43),
         moodOverload: hex(0xFF4D5A),
-        moodFeatureInk: hex(0x161922),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0xFFD23F),
         matrixNormal: hex(0x5E9EFF),
         matrixHigh: hex(0xFF4D5A),
@@ -794,14 +697,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFDA4AF),
         warningSoft: hex(0xFF7A1A, alpha: 0.16),
         warningForeground: hex(0xFDBA74),
-        headerBackground: hex(0x06080E, alpha: 0.88),
         skeletonFill: hex(0x222E42),
         glassFallbackTint: hex(0xFFFFFF, alpha: 0.06),
         glassSpecularTop: hex(0xFFFFFF, alpha: 0.28),
         glassSpecularBottom: hex(0xFFFFFF, alpha: 0.06),
         segmentedActivePillFill: hex(0xFFFFFF, alpha: 0.14),
         heroFloatingButtonForeground: hex(0xF8FAFC),
-        heroFloatingButtonBorder: hex(0xFFFFFF, alpha: 0.28),
         heroOverlaySecondaryText: hex(0xCBD5E1),
         heroTopScrimColor: hex(0x04060B, alpha: 0.42),
         chartGridLine: hex(0x334155, alpha: 0.55),
@@ -810,28 +711,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x64748B, alpha: 0.18),
         chartSleepBandFill: hex(0x818CF8, alpha: 0.16),
         chartWorkoutBandFill: hex(0xFF7A1A, alpha: 0.20),
-        timelineLine: hex(0x2EE8A5),
-        timelineAreaTop: hex(0x2EE8A5, alpha: 0.36),
-        timelineAreaBottom: hex(0x2EE8A5, alpha: 0.02),
-        stressZoneCalmFill: hex(0x22D3EE, alpha: 0.08),
-        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.08),
-        stressZoneHighFill: hex(0xFF453A, alpha: 0.09),
         zone1: hex(0x38BDF8),
         zone2: hex(0x2EE8A5),
         zone3: hex(0xFFD60A),
         zone4: hex(0xFF7A1A),
         zone5: hex(0xFF375F),
         mapRouteStroke: hex(0xA8F724),
-        mapStartPin: hex(0xA8F724),
-        mapEndPin: hex(0xFF375F),
         hrCurveLine: hex(0xFF375F),
         hrCurveAreaTop: hex(0xFF375F, alpha: 0.32),
         hrCurveAreaBottom: hex(0xFF375F, alpha: 0.02),
         historyReferenceBandFill: hex(0x2EE8A5, alpha: 0.12),
         historyGoalLine: hex(0x2EE8A5, alpha: 0.82),
         historyBarMuted: hex(0x475569, alpha: 0.35),
-        gaugeTrack: hex(0x0D121D),
-        gaugeTick: hex(0x475569, alpha: 0.72),
         statusGood: hex(0x2EE8A5),
         statusLow: hex(0x38BDF8),
         statusHigh: hex(0xFF7A1A),
@@ -839,9 +730,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0x94A3B8),
         chipInactiveBackground: hex(0x131823),
         chipInactiveBorder: hex(0xFFFFFF, alpha: 0.08),
-        modalCloseBackground: hex(0x1E293B, alpha: 0.85),
         noteFieldBackground: hex(0x121722),
-        badgeForeground: hex(0xFFFFFF),
         strainStart: hex(0xFFD60A),
         strainEnd: hex(0xFF7A1A),
         batteryRingStart: hex(0xA8F724),
@@ -888,11 +777,9 @@ struct ThemePalette: Equatable, Sendable {
     static let eightBit = ThemePalette(
         mode: .eightBit,
         backgroundHex: 0x121521,
-        outerSectionHex: 0x171B2B,
         surfaceHex: 0x1C2233,
         surfaceElevatedHex: 0x252D44,
         background: hex(0x121521),
-        outerSectionSurface: hex(0x171B2B),
         surface: hex(0x1C2233),
         surfaceElevated: hex(0x252D44),
         textPrimary: hex(0xF5F7FF),
@@ -916,14 +803,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0xA578FF),
         arcTrack: hex(0x2C3652),
         batteryHigh: hex(0x38E57C),
-        batteryHighStart: hex(0x38E57C),
-        batteryHighEnd: hex(0x38E57C),
         batteryMedium: hex(0xFFCC33),
-        batteryMediumStart: hex(0xFFCC33),
-        batteryMediumEnd: hex(0xFFCC33),
         batteryLow: hex(0xFF4D5E),
-        batteryLowStart: hex(0xFF4D5E),
-        batteryLowEnd: hex(0xFF4D5E),
         arcThumbRing: hex(0xF5F7FF),
         stressCalm: hex(0x48B8FF),
         stressModerate: hex(0xFFCC33),
@@ -932,9 +813,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x48B8FF),
         moodPayAttention: hex(0xFFCC33),
         moodOverload: hex(0xFF4D5E),
-        moodFeatureInk: hex(0x080A10),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.30),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0xFFCC33),
         matrixNormal: hex(0x48B8FF),
         matrixHigh: hex(0xFF4D5E),
@@ -950,14 +828,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFF4D5E),
         warningSoft: hex(0xFFCC33, alpha: 0.20),
         warningForeground: hex(0xFFCC33),
-        headerBackground: hex(0x121521),
         skeletonFill: hex(0x2B3550),
         glassFallbackTint: hex(0x252D44),
         glassSpecularTop: hex(0x3E4E78),
         glassSpecularBottom: hex(0x080A10),
         segmentedActivePillFill: hex(0x3E4E78),
         heroFloatingButtonForeground: hex(0xF5F7FF),
-        heroFloatingButtonBorder: hex(0x3E4E78),
         heroOverlaySecondaryText: hex(0xC8D4EE),
         heroTopScrimColor: hex(0x080A10, alpha: 0.50),
         chartGridLine: hex(0x3E4E78, alpha: 0.55),
@@ -966,28 +842,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x3E4E78, alpha: 0.22),
         chartSleepBandFill: hex(0x48B8FF, alpha: 0.18),
         chartWorkoutBandFill: hex(0xFFCC33, alpha: 0.20),
-        timelineLine: hex(0x38E57C),
-        timelineAreaTop: hex(0x38E57C, alpha: 0.30),
-        timelineAreaBottom: hex(0x38E57C, alpha: 0.04),
-        stressZoneCalmFill: hex(0x48B8FF, alpha: 0.10),
-        stressZoneModerateFill: hex(0xFFCC33, alpha: 0.10),
-        stressZoneHighFill: hex(0xFF4D5E, alpha: 0.11),
         zone1: hex(0x48B8FF),
         zone2: hex(0x38E57C),
         zone3: hex(0xFFCC33),
         zone4: hex(0xFF9F1C),
         zone5: hex(0xFF4D5E),
         mapRouteStroke: hex(0x38E57C),
-        mapStartPin: hex(0x38E57C),
-        mapEndPin: hex(0xFF4D5E),
         hrCurveLine: hex(0xFF4D5E),
         hrCurveAreaTop: hex(0xFF4D5E, alpha: 0.28),
         hrCurveAreaBottom: hex(0xFF4D5E, alpha: 0.04),
         historyReferenceBandFill: hex(0x38E57C, alpha: 0.16),
         historyGoalLine: hex(0x38E57C),
         historyBarMuted: hex(0x3E4E78, alpha: 0.45),
-        gaugeTrack: hex(0x121521),
-        gaugeTick: hex(0x5A6E9E),
         statusGood: hex(0x38E57C),
         statusLow: hex(0x48B8FF),
         statusHigh: hex(0xFFCC33),
@@ -995,9 +861,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0xA6B5D6),
         chipInactiveBackground: hex(0x252D44),
         chipInactiveBorder: hex(0x3E4E78),
-        modalCloseBackground: hex(0x252D44),
         noteFieldBackground: hex(0x1C2233),
-        badgeForeground: hex(0x080A10),
         strainStart: hex(0xFFCC33),
         strainEnd: hex(0xFFCC33),
         batteryRingStart: hex(0x38E57C),
@@ -1044,11 +908,9 @@ struct ThemePalette: Equatable, Sendable {
     static let pitWall = ThemePalette(
         mode: .pitWall,
         backgroundHex: 0x0B0D11,
-        outerSectionHex: 0x10141C,
         surfaceHex: 0x141820,
         surfaceElevatedHex: 0x1B202B,
         background: hex(0x0B0D11),
-        outerSectionSurface: hex(0x10141C),
         surface: hex(0x141820),
         surfaceElevated: hex(0x1B202B),
         textPrimary: hex(0xF3F6FA),
@@ -1072,14 +934,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0x38BDF8),
         arcTrack: hex(0x202836),
         batteryHigh: hex(0x22E584),
-        batteryHighStart: hex(0x00E5FF),
-        batteryHighEnd: hex(0x22E584),
         batteryMedium: hex(0xFFD12E),
-        batteryMediumStart: hex(0xFF8A1F),
-        batteryMediumEnd: hex(0xFFD12E),
         batteryLow: hex(0xFF4D2E),
-        batteryLowStart: hex(0xDC2626),
-        batteryLowEnd: hex(0xFF4D2E),
         arcThumbRing: hex(0xF3F6FA),
         stressCalm: hex(0x00E5FF),
         stressModerate: hex(0xFFD12E),
@@ -1088,9 +944,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x00E5FF),
         moodPayAttention: hex(0xFFD12E),
         moodOverload: hex(0xFF4D2E),
-        moodFeatureInk: hex(0x0B0D11),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.28),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0x22E584),
         matrixNormal: hex(0x00E5FF),
         matrixHigh: hex(0xFF4D2E),
@@ -1106,14 +959,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFF6E54),
         warningSoft: hex(0xFFD12E, alpha: 0.16),
         warningForeground: hex(0xFFD12E),
-        headerBackground: hex(0x0B0D11, alpha: 0.94),
         skeletonFill: hex(0x1E2532),
         glassFallbackTint: hex(0x1B202B, alpha: 0.92),
         glassSpecularTop: hex(0x00E5FF, alpha: 0.38),
         glassSpecularBottom: hex(0x2A3548, alpha: 0.85),
         segmentedActivePillFill: hex(0x00E5FF, alpha: 0.20),
         heroFloatingButtonForeground: hex(0xF3F6FA),
-        heroFloatingButtonBorder: hex(0x00E5FF, alpha: 0.40),
         heroOverlaySecondaryText: hex(0xB9C6D8),
         heroTopScrimColor: hex(0x07090C, alpha: 0.52),
         chartGridLine: hex(0x2A3548, alpha: 0.65),
@@ -1122,28 +973,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x334155, alpha: 0.20),
         chartSleepBandFill: hex(0x00E5FF, alpha: 0.12),
         chartWorkoutBandFill: hex(0xFF4D2E, alpha: 0.15),
-        timelineLine: hex(0x00E5FF),
-        timelineAreaTop: hex(0x00E5FF, alpha: 0.28),
-        timelineAreaBottom: hex(0x00E5FF, alpha: 0.02),
-        stressZoneCalmFill: hex(0x00E5FF, alpha: 0.08),
-        stressZoneModerateFill: hex(0xFFD12E, alpha: 0.08),
-        stressZoneHighFill: hex(0xFF4D2E, alpha: 0.10),
         zone1: hex(0x00E5FF),
         zone2: hex(0x22E584),
         zone3: hex(0xFFD12E),
         zone4: hex(0xFF8A1F),
         zone5: hex(0xFF4D2E),
         mapRouteStroke: hex(0x00E5FF),
-        mapStartPin: hex(0x22E584),
-        mapEndPin: hex(0xFF4D2E),
         hrCurveLine: hex(0xFF4D2E),
         hrCurveAreaTop: hex(0xFF4D2E, alpha: 0.30),
         hrCurveAreaBottom: hex(0xFF4D2E, alpha: 0.02),
         historyReferenceBandFill: hex(0x22E584, alpha: 0.14),
         historyGoalLine: hex(0x22E584, alpha: 0.88),
         historyBarMuted: hex(0x334155, alpha: 0.45),
-        gaugeTrack: hex(0x0F131B),
-        gaugeTick: hex(0x475569, alpha: 0.72),
         statusGood: hex(0x22E584),
         statusLow: hex(0x00E5FF),
         statusHigh: hex(0xFFD12E),
@@ -1151,9 +992,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0x8D9BB0),
         chipInactiveBackground: hex(0x181D27),
         chipInactiveBorder: hex(0x2A3548),
-        modalCloseBackground: hex(0x1B202B),
         noteFieldBackground: hex(0x141820),
-        badgeForeground: hex(0x071018),
         strainStart: hex(0xFFD12E),
         strainEnd: hex(0xFF4D2E),
         batteryRingStart: hex(0x00E5FF),
@@ -1200,11 +1039,9 @@ struct ThemePalette: Equatable, Sendable {
     static let solarpunk = ThemePalette(
         mode: .solarpunk,
         backgroundHex: 0x0B1712,
-        outerSectionHex: 0x0F1F18,
         surfaceHex: 0x13241C,
         surfaceElevatedHex: 0x1A3126,
         background: hex(0x0B1712),
-        outerSectionSurface: hex(0x0F1F18),
         surface: hex(0x13241C),
         surfaceElevated: hex(0x1A3126),
         textPrimary: hex(0xF3F7F2),
@@ -1228,14 +1065,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0x34D399),
         arcTrack: hex(0x1E382C),
         batteryHigh: hex(0x34D399),
-        batteryHighStart: hex(0x10B981),
-        batteryHighEnd: hex(0x6EE7B7),
         batteryMedium: hex(0xFBBF24),
-        batteryMediumStart: hex(0xC88A3E),
-        batteryMediumEnd: hex(0xFBBF24),
         batteryLow: hex(0xE86A4A),
-        batteryLowStart: hex(0xD95338),
-        batteryLowEnd: hex(0xF08B6E),
         arcThumbRing: hex(0xF3F7F2),
         stressCalm: hex(0x38BDF8),
         stressModerate: hex(0xFBBF24),
@@ -1244,9 +1075,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x38BDF8),
         moodPayAttention: hex(0xFBBF24),
         moodOverload: hex(0xE86A4A),
-        moodFeatureInk: hex(0x0B1712),
-        moodHeartHighlight: hex(0xFFFFFF, alpha: 0.30),
-        moodGlassesGlint: hex(0xFFFFFF),
         matrixLow: hex(0x34D399),
         matrixNormal: hex(0x38BDF8),
         matrixHigh: hex(0xE86A4A),
@@ -1262,14 +1090,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xF28C72),
         warningSoft: hex(0xFBBF24, alpha: 0.16),
         warningForeground: hex(0xFBBF24),
-        headerBackground: hex(0x0B1712, alpha: 0.94),
         skeletonFill: hex(0x1D3329),
         glassFallbackTint: hex(0x1A3126, alpha: 0.90),
         glassSpecularTop: hex(0xC88A3E, alpha: 0.52),
         glassSpecularBottom: hex(0x34D399, alpha: 0.22),
         segmentedActivePillFill: hex(0x34D399, alpha: 0.22),
         heroFloatingButtonForeground: hex(0xF3F7F2),
-        heroFloatingButtonBorder: hex(0xC88A3E, alpha: 0.58),
         heroOverlaySecondaryText: hex(0xCBDAD1),
         heroTopScrimColor: hex(0x07110D, alpha: 0.52),
         chartGridLine: hex(0xC88A3E, alpha: 0.24),
@@ -1278,28 +1104,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x284336, alpha: 0.24),
         chartSleepBandFill: hex(0x38BDF8, alpha: 0.13),
         chartWorkoutBandFill: hex(0xFBBF24, alpha: 0.15),
-        timelineLine: hex(0x34D399),
-        timelineAreaTop: hex(0x34D399, alpha: 0.30),
-        timelineAreaBottom: hex(0x38BDF8, alpha: 0.03),
-        stressZoneCalmFill: hex(0x38BDF8, alpha: 0.08),
-        stressZoneModerateFill: hex(0xFBBF24, alpha: 0.08),
-        stressZoneHighFill: hex(0xE86A4A, alpha: 0.10),
         zone1: hex(0x38BDF8),
         zone2: hex(0x34D399),
         zone3: hex(0xFBBF24),
         zone4: hex(0xC88A3E),
         zone5: hex(0xE86A4A),
         mapRouteStroke: hex(0x34D399),
-        mapStartPin: hex(0x34D399),
-        mapEndPin: hex(0xE86A4A),
         hrCurveLine: hex(0xE86A4A),
         hrCurveAreaTop: hex(0xE86A4A, alpha: 0.28),
         hrCurveAreaBottom: hex(0xE86A4A, alpha: 0.02),
         historyReferenceBandFill: hex(0x34D399, alpha: 0.14),
         historyGoalLine: hex(0xC88A3E, alpha: 0.88),
         historyBarMuted: hex(0x2B4437, alpha: 0.48),
-        gaugeTrack: hex(0x0E1D17),
-        gaugeTick: hex(0xC88A3E, alpha: 0.60),
         statusGood: hex(0x34D399),
         statusLow: hex(0x38BDF8),
         statusHigh: hex(0xFBBF24),
@@ -1307,9 +1123,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0xA6BEB0),
         chipInactiveBackground: hex(0x172B22),
         chipInactiveBorder: hex(0xC88A3E, alpha: 0.42),
-        modalCloseBackground: hex(0x1A3126),
         noteFieldBackground: hex(0x13241C),
-        badgeForeground: hex(0x07140E),
         strainStart: hex(0xFBBF24),
         strainEnd: hex(0xE86A4A),
         batteryRingStart: hex(0x34D399),
@@ -1356,11 +1170,9 @@ struct ThemePalette: Equatable, Sendable {
     static let artDeco = ThemePalette(
         mode: .artDeco,
         backgroundHex: 0x09090C,
-        outerSectionHex: 0x0E0F14,
         surfaceHex: 0x121319,
         surfaceElevatedHex: 0x1A1C25,
         background: hex(0x09090C),
-        outerSectionSurface: hex(0x0E0F14),
         surface: hex(0x121319),
         surfaceElevated: hex(0x1A1C25),
         textPrimary: hex(0xF5EFE0),
@@ -1384,14 +1196,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0x60A5FA),
         arcTrack: hex(0x1F222E),
         batteryHigh: hex(0x2DD4BF),
-        batteryHighStart: hex(0x0D9488),
-        batteryHighEnd: hex(0xD4AF37),
         batteryMedium: hex(0xF59E0B),
-        batteryMediumStart: hex(0xD4AF37),
-        batteryMediumEnd: hex(0xF59E0B),
         batteryLow: hex(0xD64550),
-        batteryLowStart: hex(0xB91C1C),
-        batteryLowEnd: hex(0xD64550),
         arcThumbRing: hex(0xD4AF37),
         stressCalm: hex(0x2DD4BF),
         stressModerate: hex(0xF59E0B),
@@ -1400,9 +1206,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x60A5FA),
         moodPayAttention: hex(0xF59E0B),
         moodOverload: hex(0xD64550),
-        moodFeatureInk: hex(0x09090C),
-        moodHeartHighlight: hex(0xF3DE8A, alpha: 0.36),
-        moodGlassesGlint: hex(0xF5EFE0),
         matrixLow: hex(0x2DD4BF),
         matrixNormal: hex(0x60A5FA),
         matrixHigh: hex(0xD64550),
@@ -1418,14 +1221,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFDA4AF),
         warningSoft: hex(0xF59E0B, alpha: 0.18),
         warningForeground: hex(0xFCD34D),
-        headerBackground: hex(0x09090C, alpha: 0.92),
         skeletonFill: hex(0x1F222E),
         glassFallbackTint: hex(0x121319, alpha: 0.92),
         glassSpecularTop: hex(0xD4AF37, alpha: 0.50),
         glassSpecularBottom: hex(0xD4AF37, alpha: 0.14),
         segmentedActivePillFill: hex(0xD4AF37, alpha: 0.22),
         heroFloatingButtonForeground: hex(0xF5EFE0),
-        heroFloatingButtonBorder: hex(0xD4AF37, alpha: 0.65),
         heroOverlaySecondaryText: hex(0xE6DCC4),
         heroTopScrimColor: hex(0x09090C, alpha: 0.56),
         chartGridLine: hex(0xD4AF37, alpha: 0.14),
@@ -1434,28 +1235,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x232634, alpha: 0.35),
         chartSleepBandFill: hex(0x3B82F6, alpha: 0.16),
         chartWorkoutBandFill: hex(0xF59E0B, alpha: 0.18),
-        timelineLine: hex(0x2DD4BF),
-        timelineAreaTop: hex(0x0D9488, alpha: 0.34),
-        timelineAreaBottom: hex(0xD4AF37, alpha: 0.03),
-        stressZoneCalmFill: hex(0x0D9488, alpha: 0.09),
-        stressZoneModerateFill: hex(0xF59E0B, alpha: 0.09),
-        stressZoneHighFill: hex(0xD64550, alpha: 0.10),
         zone1: hex(0x60A5FA),
         zone2: hex(0x2DD4BF),
         zone3: hex(0xD4AF37),
         zone4: hex(0xF59E0B),
         zone5: hex(0xD64550),
         mapRouteStroke: hex(0xD4AF37),
-        mapStartPin: hex(0x2DD4BF),
-        mapEndPin: hex(0xD64550),
         hrCurveLine: hex(0xD64550),
         hrCurveAreaTop: hex(0xD64550, alpha: 0.32),
         hrCurveAreaBottom: hex(0xD4AF37, alpha: 0.03),
         historyReferenceBandFill: hex(0x0D9488, alpha: 0.14),
         historyGoalLine: hex(0xD4AF37, alpha: 0.88),
         historyBarMuted: hex(0x2A2D3A, alpha: 0.55),
-        gaugeTrack: hex(0x0D0E14),
-        gaugeTick: hex(0xD4AF37, alpha: 0.68),
         statusGood: hex(0x2DD4BF),
         statusLow: hex(0x60A5FA),
         statusHigh: hex(0xF59E0B),
@@ -1463,9 +1254,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0xB8AE9A),
         chipInactiveBackground: hex(0x161820),
         chipInactiveBorder: hex(0xD4AF37, alpha: 0.42),
-        modalCloseBackground: hex(0x1A1C25),
         noteFieldBackground: hex(0x121319),
-        badgeForeground: hex(0x09090C),
         strainStart: hex(0xF59E0B),
         strainEnd: hex(0xD4AF37),
         batteryRingStart: hex(0x0D9488),
@@ -1512,11 +1301,9 @@ struct ThemePalette: Equatable, Sendable {
     static let californiaSurf = ThemePalette(
         mode: .californiaSurf,
         backgroundHex: 0x161221,
-        outerSectionHex: 0x1B1628,
         surfaceHex: 0x211B2E,
         surfaceElevatedHex: 0x2B233D,
         background: hex(0x161221),
-        outerSectionSurface: hex(0x1B1628),
         surface: hex(0x211B2E),
         surfaceElevated: hex(0x2B233D),
         textPrimary: hex(0xFAF3E6),
@@ -1540,14 +1327,8 @@ struct ThemePalette: Equatable, Sendable {
         sportYoga: hex(0x2EC4B6),
         arcTrack: hex(0x342A4A),
         batteryHigh: hex(0x34D399),
-        batteryHighStart: hex(0x1FA77A),
-        batteryHighEnd: hex(0x34D399),
         batteryMedium: hex(0xF7B538),
-        batteryMediumStart: hex(0xF7B538),
-        batteryMediumEnd: hex(0xFF6B35),
         batteryLow: hex(0xFF5A36),
-        batteryLowStart: hex(0xD9431F),
-        batteryLowEnd: hex(0xFF5A36),
         arcThumbRing: hex(0xFF6B35),
         stressCalm: hex(0x34D399),
         stressModerate: hex(0xF7B538),
@@ -1556,9 +1337,6 @@ struct ThemePalette: Equatable, Sendable {
         moodNormal: hex(0x2EC4B6),
         moodPayAttention: hex(0xF7B538),
         moodOverload: hex(0xFF5A36),
-        moodFeatureInk: hex(0x161221),
-        moodHeartHighlight: hex(0xFFD27A, alpha: 0.36),
-        moodGlassesGlint: hex(0xFAF3E6),
         matrixLow: hex(0x34D399),
         matrixNormal: hex(0x2EC4B6),
         matrixHigh: hex(0xFF5A36),
@@ -1574,14 +1352,12 @@ struct ThemePalette: Equatable, Sendable {
         errorForeground: hex(0xFFA59B),
         warningSoft: hex(0xF7B538, alpha: 0.18),
         warningForeground: hex(0xFFD27A),
-        headerBackground: hex(0x161221, alpha: 0.92),
         skeletonFill: hex(0x342A4A),
         glassFallbackTint: hex(0x211B2E, alpha: 0.92),
         glassSpecularTop: hex(0xF7B538, alpha: 0.50),
         glassSpecularBottom: hex(0xF7B538, alpha: 0.14),
         segmentedActivePillFill: hex(0xF7B538, alpha: 0.22),
         heroFloatingButtonForeground: hex(0xFAF3E6),
-        heroFloatingButtonBorder: hex(0xF7B538, alpha: 0.65),
         heroOverlaySecondaryText: hex(0xF2E2C4),
         heroTopScrimColor: hex(0x161221, alpha: 0.56),
         chartGridLine: hex(0xF7B538, alpha: 0.14),
@@ -1590,28 +1366,18 @@ struct ThemePalette: Equatable, Sendable {
         chartNoDataFill: hex(0x372D4C, alpha: 0.35),
         chartSleepBandFill: hex(0x1A9E93, alpha: 0.16),
         chartWorkoutBandFill: hex(0xF7B538, alpha: 0.18),
-        timelineLine: hex(0x2EC4B6),
-        timelineAreaTop: hex(0x1A9E93, alpha: 0.34),
-        timelineAreaBottom: hex(0xF7B538, alpha: 0.03),
-        stressZoneCalmFill: hex(0x34D399, alpha: 0.09),
-        stressZoneModerateFill: hex(0xF7B538, alpha: 0.09),
-        stressZoneHighFill: hex(0xFF5A36, alpha: 0.10),
         zone1: hex(0x2EC4B6),
         zone2: hex(0x34D399),
         zone3: hex(0xF7B538),
         zone4: hex(0xFF6B35),
         zone5: hex(0xFF5A36),
         mapRouteStroke: hex(0xFF6B35),
-        mapStartPin: hex(0x34D399),
-        mapEndPin: hex(0xFF5A36),
         hrCurveLine: hex(0xFF5A36),
         hrCurveAreaTop: hex(0xFF5A36, alpha: 0.32),
         hrCurveAreaBottom: hex(0xF7B538, alpha: 0.03),
         historyReferenceBandFill: hex(0x34D399, alpha: 0.14),
         historyGoalLine: hex(0xFF6B35, alpha: 0.88),
         historyBarMuted: hex(0x3C3252, alpha: 0.55),
-        gaugeTrack: hex(0x120E1C),
-        gaugeTick: hex(0xF7B538, alpha: 0.68),
         statusGood: hex(0x34D399),
         statusLow: hex(0x2EC4B6),
         statusHigh: hex(0xFF6B35),
@@ -1619,9 +1385,7 @@ struct ThemePalette: Equatable, Sendable {
         statusNeutral: hex(0xC9B8A6),
         chipInactiveBackground: hex(0x241D33),
         chipInactiveBorder: hex(0xF7B538, alpha: 0.42),
-        modalCloseBackground: hex(0x2B233D),
         noteFieldBackground: hex(0x211B2E),
-        badgeForeground: hex(0x161221),
         strainStart: hex(0xF7B538),
         strainEnd: hex(0xFF6B35),
         batteryRingStart: hex(0x1FA77A),
@@ -1666,51 +1430,12 @@ struct ThemePalette: Equatable, Sendable {
     // MARK: - Semantic Helper Methods
 
     func batteryColor(for value: Int?) -> Color {
-        readinessColor(for: value)
-    }
-
-    func readinessColor(for score: Int?) -> Color {
-        guard let score else { return textSecondary }
-        if score >= 80 { return batteryHigh }
-        if score >= 55 { return batteryMedium }
-        return batteryLow
-    }
-
-    func readinessColor(for status: ReadinessStatus) -> Color {
-        switch status {
-        case .ready: return batteryHigh
-        case .moderate: return batteryMedium
-        case .recover: return batteryLow
+        guard let value else { return textSecondary }
+        switch BatteryLevelBand(level: value) {
+        case .high: return batteryHigh
+        case .medium: return batteryMedium
+        case .low: return batteryLow
         }
-    }
-
-    func batteryGradient(for value: Int?) -> LinearGradient {
-        guard let value else {
-            return LinearGradient(
-                colors: [textSecondary.opacity(0.45), textSecondary.opacity(0.25)],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-        if value >= 80 {
-            return LinearGradient(
-                colors: [batteryHighStart, batteryHigh, batteryHighEnd],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-        if value >= 55 {
-            return LinearGradient(
-                colors: [batteryMediumStart, batteryMedium, batteryMediumEnd],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
-        return LinearGradient(
-            colors: [batteryLowStart, batteryLow, batteryLowEnd],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
     }
 
     func heroAmbientGlow(for color: Color) -> RadialGradient {
@@ -1846,14 +1571,6 @@ struct ThemePalette: Equatable, Sendable {
         }
     }
 
-    func timelineAreaGradient() -> LinearGradient {
-        LinearGradient(
-            colors: [timelineAreaTop, timelineAreaBottom],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
     func hrCurveAreaGradient() -> LinearGradient {
         LinearGradient(
             colors: [hrCurveAreaTop, hrCurveAreaBottom],
@@ -1880,17 +1597,6 @@ struct ThemePalette: Equatable, Sendable {
                 .init(color: matrixHigh.opacity(0.24), location: 0.0),
                 .init(color: matrixNormal.opacity(0.14), location: 0.5),
                 .init(color: matrixLow.opacity(0.03), location: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    func verticalGaugeGradient(for tint: Color) -> LinearGradient {
-        LinearGradient(
-            colors: [
-                tint.opacity(Theme.Sizes.verticalGaugeFillTopOpacity),
-                tint.opacity(Theme.Sizes.verticalGaugeFillBottomOpacity)
             ],
             startPoint: .top,
             endPoint: .bottom
@@ -2042,28 +1748,6 @@ struct ThemePalette: Equatable, Sendable {
             startPoint: .top,
             endPoint: .bottom
         )
-    }
-
-    func biologyArcGradient(for deltaYears: Double) -> LinearGradient {
-        if deltaYears < -0.25 {
-            return LinearGradient(
-                colors: [biologyYoungStart, biologyYoungEnd],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        } else if deltaYears > 0.25 {
-            return LinearGradient(
-                colors: [biologyOlderStart, biologyOlderEnd],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        } else {
-            return LinearGradient(
-                colors: [biologyAlignedStart, biologyAlignedEnd],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
-        }
     }
 
     /// Gradiente angular multi-stop rico ao longo do arco escultórico de 270° da tela Biology.
@@ -2270,7 +1954,10 @@ enum Theme {
             case mono                 // horários tabulares / URLs
         }
 
-        static func font(_ role: AdaptiveRole, for mode: AppThemeMode) -> Font {
+        /// Teto do Dynamic Type nas fontes de tamanho fixo: anéis, colunas e medidores têm largura limitada.
+        static let maxTypeScale: CGFloat = 1.35
+
+        static func font(_ role: AdaptiveRole, for mode: AppThemeMode, scale: CGFloat = 1) -> Font {
             let isPixel = (mode == .eightBit)
             let isPitWall = (mode == .pitWall)
             let isSolarpunk = (mode == .solarpunk)
@@ -2286,10 +1973,10 @@ enum Theme {
                 return largeTitle
             case .screenGreeting:
                 if isPixel { return PixelFont.font(size: 21, bold: true, relativeTo: .largeTitle) }
-                if isPitWall { return Font.system(size: 27, weight: .bold, design: .default) }
-                if isSolarpunk { return Font.system(size: 29, weight: .bold, design: .serif) }
-                if isArtDeco { return Font.system(size: 28, weight: .semibold, design: .serif) }
-                return Font.system(size: 30, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 27 * scale, weight: .bold, design: .default) }
+                if isSolarpunk { return Font.system(size: 29 * scale, weight: .bold, design: .serif) }
+                if isArtDeco { return Font.system(size: 28 * scale, weight: .semibold, design: .serif) }
+                return Font.system(size: 30 * scale, weight: .bold, design: .rounded)
             case .sectionTitle:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
                 if isPitWall { return Font.system(.title3, design: .monospaced, weight: .bold) }
@@ -2299,58 +1986,58 @@ enum Theme {
                 return title
             case .sectionHeader:
                 if isPixel { return PixelFont.font(size: 14, bold: false, relativeTo: .headline) }
-                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .monospaced) }
+                if isPitWall { return Font.system(size: 14.5 * scale, weight: .bold, design: .monospaced) }
                 if isSolarpunk { return Font.system(.headline, design: .serif, weight: .semibold) }
-                if isArtDeco { return Font.system(size: 15, weight: .semibold, design: .serif) }
+                if isArtDeco { return Font.system(size: 15 * scale, weight: .semibold, design: .serif) }
                 return headline
             case .cardTitle:
                 if isPixel { return PixelFont.font(size: 13.5, bold: false, relativeTo: .headline) }
-                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .default) }
-                if isSolarpunk { return Font.system(size: 15, weight: .semibold, design: .rounded) }
-                if isArtDeco { return Font.system(size: 15, weight: .semibold, design: .serif) }
-                return Font.system(size: 15, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 14.5 * scale, weight: .bold, design: .default) }
+                if isSolarpunk { return Font.system(size: 15 * scale, weight: .semibold, design: .rounded) }
+                if isArtDeco { return Font.system(size: 15 * scale, weight: .semibold, design: .serif) }
+                return Font.system(size: 15 * scale, weight: .bold, design: .rounded)
             case .dateHeader:
                 if isPixel { return PixelFont.font(size: 16, bold: false, relativeTo: .title3) }
-                if isPitWall { return Font.system(size: 19, weight: .bold, design: .monospaced) }
-                if isSolarpunk { return Font.system(size: 20, weight: .bold, design: .serif) }
-                if isArtDeco { return Font.system(size: 19, weight: .semibold, design: .serif) }
-                return Font.system(size: 20, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 19 * scale, weight: .bold, design: .monospaced) }
+                if isSolarpunk { return Font.system(size: 20 * scale, weight: .bold, design: .serif) }
+                if isArtDeco { return Font.system(size: 19 * scale, weight: .semibold, design: .serif) }
+                return Font.system(size: 20 * scale, weight: .bold, design: .rounded)
             case .heroGiantNumber:
                 if isPixel { return PixelFont.font(size: 44, bold: false, relativeTo: .largeTitle) }
-                if isPitWall { return Font.system(size: 54, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 54, weight: .bold, design: .serif) }
-                if isCaliforniaSurf { return Font.system(size: 58, weight: .bold, design: .rounded).monospacedDigit() }
-                return Font.system(size: 58, weight: .heavy, design: .rounded)
+                if isPitWall { return Font.system(size: 54 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 54 * scale, weight: .bold, design: .serif) }
+                if isCaliforniaSurf { return Font.system(size: 58 * scale, weight: .bold, design: .rounded).monospacedDigit() }
+                return Font.system(size: 58 * scale, weight: .heavy, design: .rounded)
             case .metricHero:
                 if isPixel { return PixelFont.font(size: 24, bold: false, relativeTo: .title) }
-                if isPitWall { return Font.system(size: 27, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 28, weight: .semibold, design: .serif) }
-                if isCaliforniaSurf { return Font.system(size: 28, weight: .bold, design: .rounded).monospacedDigit() }
-                return Font.system(size: 28, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 27 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 28 * scale, weight: .semibold, design: .serif) }
+                if isCaliforniaSurf { return Font.system(size: 28 * scale, weight: .bold, design: .rounded).monospacedDigit() }
+                return Font.system(size: 28 * scale, weight: .bold, design: .rounded)
             case .metricValue:
                 if isPixel { return PixelFont.font(size: 18, bold: false, relativeTo: .title2) }
-                if isPitWall { return Font.system(size: 21, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 22, weight: .semibold, design: .default) }
-                return Font.system(size: 22, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 21 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 22 * scale, weight: .semibold, design: .default) }
+                return Font.system(size: 22 * scale, weight: .bold, design: .rounded)
             case .compactMetricValue:
                 if isPixel { return PixelFont.font(size: 13.5, bold: false, relativeTo: .headline) }
-                if isPitWall { return Font.system(size: 14.5, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 15, weight: .semibold, design: .default) }
-                return Font.system(size: 15, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 14.5 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 15 * scale, weight: .semibold, design: .default) }
+                return Font.system(size: 15 * scale, weight: .bold, design: .rounded)
             case .ringValue:
                 if isPixel { return PixelFont.font(size: 15, bold: false, relativeTo: .title3) }
-                if isPitWall { return Font.system(size: 19, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 20, weight: .semibold, design: .serif) }
-                return Font.system(size: 20, weight: .bold, design: .rounded)
+                if isPitWall { return Font.system(size: 19 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 20 * scale, weight: .semibold, design: .serif) }
+                return Font.system(size: 20 * scale, weight: .bold, design: .rounded)
             case .badge:
                 if isPixel { return PixelFont.font(size: 10.5, bold: false, relativeTo: .caption2) }
-                if isPitWall { return Font.system(size: 10.5, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 10.5, weight: .semibold, design: .serif) }
+                if isPitWall { return Font.system(size: 10.5 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 10.5 * scale, weight: .semibold, design: .serif) }
                 return captionBold
             case .segmentedControl:
                 if isPixel { return PixelFont.font(size: 11.5, bold: false, relativeTo: .caption) }
-                if isPitWall { return Font.system(size: 11.5, weight: .bold, design: .monospaced) }
-                if isArtDeco { return Font.system(size: 11.5, weight: .semibold, design: .serif) }
+                if isPitWall { return Font.system(size: 11.5 * scale, weight: .bold, design: .monospaced) }
+                if isArtDeco { return Font.system(size: 11.5 * scale, weight: .semibold, design: .serif) }
                 return captionBold
             case .subheadline:
                 return subheadline
@@ -2359,9 +2046,9 @@ enum Theme {
             case .caption:
                 return caption
             case .microLabel:
-                return Font.system(size: 11, weight: .medium, design: .rounded)
+                return Font.system(size: 11 * scale, weight: .medium, design: .rounded)
             case .microBold:
-                return Font.system(size: 12, weight: .semibold, design: .rounded)
+                return Font.system(size: 12 * scale, weight: .semibold, design: .rounded)
             case .mono:
                 return mono
             }
@@ -2373,7 +2060,7 @@ enum Theme {
         static let tight: CGFloat = 6
         static let xs: CGFloat = 8
         static let sm: CGFloat = 12
-        static let cardVertical: CGFloat = 12
+
         static let rowVertical: CGFloat = 13
         static let cardHorizontal: CGFloat = 14
         static let md: CGFloat = 16
@@ -2388,28 +2075,15 @@ enum Theme {
         static let card: CGFloat = 22
         static let note: CGFloat = 22
         static let grouped: CGFloat = 24
-        static let lg: CGFloat = VitalTheme.Radii.outerSection
         static let sheet: CGFloat = 32
-        static let pill: CGFloat = VitalTheme.Radii.pill
     }
 
     enum Sizes {
         static let borderWidth: CGFloat = 1
         static let softBorderWidth: CGFloat = 0.75
-        static let ringDiameter: CGFloat = 76
-        static let ringLineWidth: CGFloat = 7
-        static let compactRingDiameter: CGFloat = 46
-        static let compactRingLineWidth: CGFloat = 5
-        static let ringStartAngleDegrees: Double = -90
         static let ringSpringResponse: Double = 0.45
-        static let ringSpringDamping: Double = 0.8
         static let headerSideSlotWidth: CGFloat = 72
-        static let iconButtonDiameter: CGFloat = 38
         static let dateNavButtonSize: CGFloat = 34
-        static let dockIconHeight: CGFloat = 20
-        static let dockMinScaleFactor: CGFloat = 0.55
-        static let chartPlaceholderHeight: CGFloat = 152
-        static let vitalCardMinHeight: CGFloat = 112
         static let minGridColumnWidth: CGFloat = 152
         static let minCompactColumnWidth: CGFloat = 100
         static let minActionColumnWidth: CGFloat = 220
@@ -2424,39 +2098,23 @@ enum Theme {
         static let emptyStateIconCircleSize: CGFloat = 56
         static let buttonMinHeight: CGFloat = 44
         static let disabledOpacity: Double = 0.35
-        static let subtleFillOpacity: Double = 0.22
         static let mediumFillOpacity: Double = 0.65
         static let sportBadgeBackgroundOpacity: Double = 0.16
         static let badgeSoftBackgroundOpacity: Double = 0.16
         static let badgeBorderOpacity: Double = 0.38
-        static let barBaseHeight: CGFloat = 104
-        static let progressBarHeight: CGFloat = 6
         static let noteMinHeight: CGFloat = 88
         static let chartHeight: CGFloat = 224
         static let chartLineWidth: CGFloat = 2.5
         static let chartRuleLineWidth: CGFloat = 1.5
-        static let chartPointSymbolSize: CGFloat = 44
         static let chartLegendSwatchWidth: CGFloat = 14
         static let chartLegendSwatchHeight: CGFloat = 8
         static let chartLegendLineHeight: CGFloat = 3
         static let chartDashPattern: [CGFloat] = [4, 4]
-        static let mapPreviewHeight: CGFloat = 220
         static let mapRouteLineWidth: CGFloat = 4.5
-        static let mapPinSize: CGFloat = 24
-        static let mapPinBorderWidth: CGFloat = 2
-        static let mapRegionPaddingFactor: Double = 1.35
         static let mapMinimumSpanDelta: Double = 0.004
         static let zoneBarHeight: CGFloat = 10
-        static let zoneBarGlowRadius: CGFloat = 5
-        static let zoneBarGlowOpacity: Double = 0.35
         static let miniChartHeight: CGFloat = 160
-        static let minWorkoutStatColumnWidth: CGFloat = 104
         static let historyChartHeight: CGFloat = 228
-        static let historyPointSymbolSize: CGFloat = 28
-        static let historyDensePointSymbolSize: CGFloat = 14
-        static let historyStatMinColumnWidth: CGFloat = 136
-        static let historyHintIconSize: CGFloat = 12
-        static let historyChartXAxisEdgePadding: CGFloat = 6
         static let chartTrailingPlotPadding: CGFloat = 12
         static let hairlineDividerHeight: CGFloat = 0.75
 
@@ -2464,9 +2122,6 @@ enum Theme {
         static let arcAmbientGlowSize: CGFloat = 256
         static let arcGlowShadowRadius: CGFloat = 10
         static let arcGlowShadowOpacity: Double = 0.34
-        static let arcThumbRingWidth: CGFloat = 2
-        static let arcThumbHaloOpacity: Double = 0.28
-        static let arcThumbShadowRadius: CGFloat = 6
         static let arcThumbShadowOpacity: Double = 0.65
 
         // Workout Detail Hero & Modern Rounded Metric Cards (Rodada 5)
@@ -2498,31 +2153,8 @@ enum Theme {
         static let themeSwatchBarHeight: CGFloat = 4
         static let themeSwatchSelectedBorderWidth: CGFloat = 2
 
-        // Vertical baseline capsule gauge & compact Vitals cards
-        static let verticalGaugeWidth: CGFloat = 17
-        static let verticalGaugeHeight: CGFloat = 70
-        static let verticalGaugeFillWidth: CGFloat = 9
-        static let verticalGaugeMarkerSize: CGFloat = 10
-        static let verticalGaugeHaloSize: CGFloat = 18
-        static let verticalGaugeTickWidth: CGFloat = 8
-        static let verticalGaugeTickHeight: CGFloat = 1.5
-        static let verticalGaugeTickInset: CGFloat = 11
-        static let verticalGaugeFillInset: CGFloat = 3.5
-        static let verticalGaugeMinFillHeight: CGFloat = 10
-        static let verticalGaugeFillOpacity: Double = 0.36
-        static let verticalGaugeFillTopOpacity: Double = 0.48
-        static let verticalGaugeFillBottomOpacity: Double = 0.14
-        static let verticalGaugeHaloOpacity: Double = 0.30
-        static let verticalGaugeGlowRadius: CGFloat = 4.5
-        static let vitalMinimalCardMinHeight: CGFloat = 94
-        static let vitalGridColumnMinWidth: CGFloat = 156
-
         // Modern Journal grouped rows & streamlined modal controls
         static let goalRowRingDiameter: CGFloat = 30
-        static let goalRowRingLineWidth: CGFloat = 3.5
-        static let goalRingDiameter: CGFloat = 44
-        static let goalRingLineWidth: CGFloat = 5
-        static let goalCardMinHeight: CGFloat = 128
         static let chipHorizontalPadding: CGFloat = 14
         static let chipVerticalPadding: CGFloat = 10
         static let feelingScoreButtonSize: CGFloat = 34
@@ -2533,164 +2165,7 @@ enum Theme {
     }
 }
 
-// MARK: - Reactive Surface Modifiers (consuming @Environment(\.vitalTheme))
-
-/// Fundo de caixa RPG com sombra dura geométrica (`Rectangle().offset(x:y:)`) atrás do preenchimento sólido.
-/// Nunca usa `.shadow(...)` no container externo, eliminando 100% qualquer vazamento de sombra nos textos internos.
-struct PixelHardShadowBoxBackground: View {
-    let surface: Color
-    let shadowColor: Color
-    var tintOverlay: Color? = nil
-    var offsetX: CGFloat = 3
-    var offsetY: CGFloat = 3
-
-    var body: some View {
-        ZStack {
-            Rectangle()
-                .fill(shadowColor)
-                .offset(x: offsetX, y: offsetY)
-            Rectangle()
-                .fill(surface)
-            if let tintOverlay {
-                Rectangle()
-                    .fill(tintOverlay)
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// Moldura RPG 8-Bit (raio 0, contorno externo `#080A10` 2pt, borda interna `#3E4E78` 1.5pt
-/// e sombra dura geométrica `x: 3, y: 3` desenhada exclusivamente atrás da caixa) quando `theme.isEightBit == true`.
-/// Nos temas Claro, Escuro e Mega Escuro mantém o estilo arredondado original intacto.
-struct PixelCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let fillColor: Color?
-    let tintBorder: Color?
-    let horizontalPadding: CGFloat
-    let verticalPadding: CGFloat
-    let cornerRadius: CGFloat
-    let borderLineWidth: CGFloat
-
-    init(
-        fillColor: Color? = nil,
-        tintBorder: Color? = nil,
-        horizontalPadding: CGFloat = Theme.Spacing.md,
-        verticalPadding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.card,
-        borderLineWidth: CGFloat = Theme.Sizes.borderWidth
-    ) {
-        self.fillColor = fillColor
-        self.tintBorder = tintBorder
-        self.horizontalPadding = horizontalPadding
-        self.verticalPadding = verticalPadding
-        self.cornerRadius = cornerRadius
-        self.borderLineWidth = borderLineWidth
-    }
-
-    func body(content: Content) -> some View {
-        let surface = fillColor ?? theme.surface
-        let shadow = theme.cardShadow
-
-        if theme.isEightBit {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PixelHardShadowBoxBackground(
-                        surface: surface,
-                        shadowColor: shadow.color
-                    )
-                }
-                .overlay(
-                    Rectangle()
-                        .inset(by: 2)
-                        .strokeBorder(tintBorder ?? theme.pixelInnerHighlight, lineWidth: 1.5)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    Rectangle()
-                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                        .allowsHitTesting(false)
-                )
-        } else if theme.isPitWall {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PitWallCardBackground(
-                        surface: surface,
-                        borderColor: tintBorder ?? theme.border,
-                        cut: 10,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showCrosshairs: true,
-                        crosshairColor: theme.accent.opacity(0.30)
-                    )
-                }
-        } else if theme.isSolarpunk {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    SolarpunkCardBackground(
-                        surface: surface,
-                        borderColor: tintBorder ?? theme.border,
-                        cornerRadius: min(cornerRadius, 18),
-                        borderLineWidth: 1.2,
-                        shadowColor: shadow.color,
-                        showCornerOrnaments: true
-                    )
-                }
-        } else if theme.isArtDeco {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ArtDecoCardBackground(
-                        surface: surface,
-                        borderColor: tintBorder ?? theme.border,
-                        step: 7,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showTopDiamond: true,
-                        diamondColor: tintBorder ?? theme.artDecoGold
-                    )
-                }
-        } else if theme.isCaliforniaSurf {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    CaliforniaSurfCardBackground(
-                        surface: surface,
-                        borderColor: tintBorder ?? theme.border,
-                        cornerRadius: min(cornerRadius, 20),
-                        shadowColor: shadow.color
-                    )
-                }
-        } else {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(surface)
-                        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(tintBorder ?? theme.border, lineWidth: borderLineWidth)
-                )
-        }
-    }
-}
+// MARK: - Fundo de tela, tipografia e divisor
 
 /// Fundo de tela reativo ao tema: cor pura nos 3 temas base, scanline no `.eightBit`
 /// e micro-grade milimetrada + fibra de carbono ultrafina no `.pitWall`.
@@ -2728,10 +2203,12 @@ struct VitalScreenBackground: View {
 
 private struct VitalAdaptiveFontModifier: ViewModifier {
     @Environment(\.vitalTheme) private var theme
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
     let role: Theme.Typography.AdaptiveRole
 
     func body(content: Content) -> some View {
-        let base = content.font(Theme.Typography.font(role, for: theme.mode))
+        let scale = min(typeScale, Theme.Typography.maxTypeScale)
+        let base = content.font(Theme.Typography.font(role, for: theme.mode, scale: scale))
         if theme.isArtDeco {
             switch role {
             case .screenTitle, .sectionHeader:
@@ -2753,281 +2230,6 @@ private struct VitalAdaptiveFontModifier: ViewModifier {
     }
 }
 
-private struct VitalCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let horizontalPadding: CGFloat
-    let verticalPadding: CGFloat
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        content.modifier(
-            PixelCardModifier(
-                horizontalPadding: horizontalPadding,
-                verticalPadding: verticalPadding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-}
-
-private struct VitalTintedCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let tint: Color
-    let horizontalPadding: CGFloat
-    let verticalPadding: CGFloat
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        if theme.isEightBit {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PixelHardShadowBoxBackground(
-                        surface: theme.surface,
-                        shadowColor: shadow.color,
-                        tintOverlay: tint.opacity(0.10)
-                    )
-                }
-                .overlay(
-                    Rectangle()
-                        .inset(by: 2)
-                        .strokeBorder(tint.opacity(0.85), lineWidth: 1.5)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    Rectangle()
-                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                        .allowsHitTesting(false)
-                )
-        } else if theme.isPitWall {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PitWallCardBackground(
-                        surface: theme.surface,
-                        borderColor: tint.opacity(0.55),
-                        tintOverlay: tint.opacity(0.11),
-                        cut: 10,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showCrosshairs: true,
-                        crosshairColor: tint.opacity(0.45)
-                    )
-                }
-        } else if theme.isSolarpunk {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    SolarpunkCardBackground(
-                        surface: theme.surface,
-                        borderColor: tint.opacity(0.62),
-                        tintOverlay: tint.opacity(0.10),
-                        cornerRadius: min(cornerRadius, 18),
-                        borderLineWidth: 1.2,
-                        shadowColor: shadow.color,
-                        showCornerOrnaments: true,
-                        ornamentColor: tint.opacity(0.65)
-                    )
-                }
-        } else if theme.isArtDeco {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ArtDecoCardBackground(
-                        surface: theme.surface,
-                        borderColor: theme.artDecoGold.opacity(0.70),
-                        tintOverlay: tint.opacity(0.09),
-                        step: 7,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showTopDiamond: true,
-                        diamondColor: tint.opacity(0.90)
-                    )
-                }
-        } else if theme.isCaliforniaSurf {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    CaliforniaSurfCardBackground(
-                        surface: theme.surface,
-                        borderColor: tint.opacity(0.55),
-                        tintOverlay: tint.opacity(0.10),
-                        cornerRadius: min(cornerRadius, 20),
-                        shadowColor: shadow.color
-                    )
-                }
-        } else {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(theme.surface)
-                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(theme.tintedCardFill(for: tint))
-                    }
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(
-                            theme.tintedCardBorder(for: tint),
-                            lineWidth: Theme.Sizes.borderWidth
-                        )
-                )
-        }
-    }
-}
-
-private struct VitalSoftMetricCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let tint: Color
-    let horizontalPadding: CGFloat
-    let verticalPadding: CGFloat
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        let shadow = theme.cardShadow
-        if theme.isEightBit {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PixelHardShadowBoxBackground(
-                        surface: theme.surface,
-                        shadowColor: shadow.color,
-                        tintOverlay: tint.opacity(0.08)
-                    )
-                }
-                .overlay(
-                    Rectangle()
-                        .inset(by: 2)
-                        .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    Rectangle()
-                        .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                        .allowsHitTesting(false)
-                )
-        } else if theme.isPitWall {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    PitWallCardBackground(
-                        surface: theme.surface,
-                        borderColor: tint.opacity(0.42),
-                        tintOverlay: tint.opacity(0.09),
-                        cut: 10,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showCrosshairs: true,
-                        crosshairColor: tint.opacity(0.38)
-                    )
-                }
-        } else if theme.isSolarpunk {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    SolarpunkCardBackground(
-                        surface: theme.surface,
-                        borderColor: theme.solarpunkBrass.opacity(0.55),
-                        tintOverlay: tint.opacity(0.08),
-                        cornerRadius: min(cornerRadius, 18),
-                        borderLineWidth: 1.2,
-                        shadowColor: shadow.color,
-                        showCornerOrnaments: true
-                    )
-                }
-        } else if theme.isArtDeco {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ArtDecoCardBackground(
-                        surface: theme.surface,
-                        borderColor: theme.artDecoGold.opacity(0.64),
-                        tintOverlay: tint.opacity(0.08),
-                        step: 7,
-                        borderLineWidth: 1.0,
-                        shadowColor: shadow.color,
-                        showTopDiamond: true,
-                        diamondColor: theme.artDecoGold
-                    )
-                }
-        } else if theme.isCaliforniaSurf {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    CaliforniaSurfCardBackground(
-                        surface: theme.surface,
-                        borderColor: theme.border,
-                        tintOverlay: tint.opacity(0.08),
-                        cornerRadius: min(cornerRadius, 20),
-                        shadowColor: shadow.color
-                    )
-                }
-        } else {
-            content
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(theme.surface)
-                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .fill(theme.softMetricCardFill(for: tint))
-                    }
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(
-                            theme.softMetricCardBorder(for: tint),
-                            lineWidth: Theme.Sizes.softBorderWidth
-                        )
-                )
-        }
-    }
-}
-
-private struct VitalGroupedContainerModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let cornerRadius: CGFloat
-
-    func body(content: Content) -> some View {
-        content.modifier(
-            PixelCardModifier(
-                horizontalPadding: 0,
-                verticalPadding: 0,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-}
-
 struct VitalHairlineDivider: View {
     @Environment(\.vitalTheme) private var theme
     var leadingInset: CGFloat = 0
@@ -3042,113 +2244,6 @@ struct VitalHairlineDivider: View {
 }
 
 extension View {
-    func vitalCardStyle(
-        padding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.card
-    ) -> some View {
-        modifier(
-            VitalCardModifier(
-                horizontalPadding: padding,
-                verticalPadding: padding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-
-    func vitalCardStyle(
-        horizontalPadding: CGFloat,
-        verticalPadding: CGFloat,
-        cornerRadius: CGFloat = Theme.Radius.card
-    ) -> some View {
-        modifier(
-            VitalCardModifier(
-                horizontalPadding: horizontalPadding,
-                verticalPadding: verticalPadding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-
-    func vitalTintedCardStyle(
-        tint: Color,
-        padding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.card
-    ) -> some View {
-        modifier(
-            VitalTintedCardModifier(
-                tint: tint,
-                horizontalPadding: padding,
-                verticalPadding: padding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-
-    func vitalTintedCardStyle(
-        tint: Color,
-        horizontalPadding: CGFloat,
-        verticalPadding: CGFloat,
-        cornerRadius: CGFloat = Theme.Radius.card
-    ) -> some View {
-        modifier(
-            VitalTintedCardModifier(
-                tint: tint,
-                horizontalPadding: horizontalPadding,
-                verticalPadding: verticalPadding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-
-    func vitalSoftMetricCardStyle(
-        tint: Color,
-        horizontalPadding: CGFloat = Theme.Spacing.md,
-        verticalPadding: CGFloat = Theme.Spacing.cardHorizontal,
-        cornerRadius: CGFloat = Theme.Radius.grouped
-    ) -> some View {
-        modifier(
-            VitalSoftMetricCardModifier(
-                tint: tint,
-                horizontalPadding: horizontalPadding,
-                verticalPadding: verticalPadding,
-                cornerRadius: cornerRadius
-            )
-        )
-    }
-
-    func vitalGroupedContainer(
-        cornerRadius: CGFloat = Theme.Radius.grouped
-    ) -> some View {
-        modifier(VitalGroupedContainerModifier(cornerRadius: cornerRadius))
-    }
-
-    func vitalCard(
-        padding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.card
-    ) -> some View {
-        vitalCardStyle(padding: padding, cornerRadius: cornerRadius)
-    }
-
-    func pixelCardStyle(
-        fillColor: Color? = nil,
-        tintBorder: Color? = nil,
-        horizontalPadding: CGFloat = Theme.Spacing.md,
-        verticalPadding: CGFloat = Theme.Spacing.md,
-        cornerRadius: CGFloat = Theme.Radius.card,
-        borderLineWidth: CGFloat = Theme.Sizes.borderWidth
-    ) -> some View {
-        modifier(
-            PixelCardModifier(
-                fillColor: fillColor,
-                tintBorder: tintBorder,
-                horizontalPadding: horizontalPadding,
-                verticalPadding: verticalPadding,
-                cornerRadius: cornerRadius,
-                borderLineWidth: borderLineWidth
-            )
-        )
-    }
-
     func vitalFont(_ role: Theme.Typography.AdaptiveRole) -> some View {
         modifier(VitalAdaptiveFontModifier(role: role))
     }

@@ -25,15 +25,15 @@ struct PhenoAgeCalibrationSheetView: View {
         self.appState = appState
         self.chronologicalAgeYears = chronologicalAgeYears
         let existing = appState.phenoAgeLabInput
-        _albuminText = State(initialValue: Self.fmt(existing?.albuminGdL ?? 4.5, digits: 1))
-        _creatinineText = State(initialValue: Self.fmt(existing?.creatinineMgDL ?? 0.90, digits: 2))
-        _glucoseText = State(initialValue: Self.fmt(existing?.fastingGlucoseMgDL ?? 88.0, digits: 0))
-        _crpText = State(initialValue: Self.fmt(existing?.crpMgL ?? 1.0, digits: 1))
-        _lymphocyteText = State(initialValue: Self.fmt(existing?.lymphocytePercent ?? 32.0, digits: 1))
-        _mcvText = State(initialValue: Self.fmt(existing?.mcvFL ?? 89.0, digits: 1))
-        _rdwText = State(initialValue: Self.fmt(existing?.rdwPercent ?? 12.5, digits: 1))
-        _alpText = State(initialValue: Self.fmt(existing?.alkalinePhosphataseUL ?? 65.0, digits: 0))
-        _wbcText = State(initialValue: Self.fmt(existing?.wbcCellsPerMm3 ?? 6000.0, digits: 0))
+        _albuminText = State(initialValue: Self.fmt(existing?.albuminGdL, digits: 1))
+        _creatinineText = State(initialValue: Self.fmt(existing?.creatinineMgDL, digits: 2))
+        _glucoseText = State(initialValue: Self.fmt(existing?.fastingGlucoseMgDL, digits: 0))
+        _crpText = State(initialValue: Self.fmt(existing?.crpMgL, digits: 1))
+        _lymphocyteText = State(initialValue: Self.fmt(existing?.lymphocytePercent, digits: 1))
+        _mcvText = State(initialValue: Self.fmt(existing?.mcvFL, digits: 1))
+        _rdwText = State(initialValue: Self.fmt(existing?.rdwPercent, digits: 1))
+        _alpText = State(initialValue: Self.fmt(existing?.alkalinePhosphataseUL, digits: 0))
+        _wbcText = State(initialValue: Self.fmt(existing?.wbcCellsPerMm3, digits: 0))
         _examDate = State(initialValue: existing?.examDate ?? Date())
     }
 
@@ -108,9 +108,7 @@ struct PhenoAgeCalibrationSheetView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fechar") { dismiss() }
-                        .font(Theme.Typography.subheadline)
-                        .vitalGlassButtonStyle()
+                    SheetCloseButton { dismiss() }
                 }
             }
         }
@@ -127,7 +125,7 @@ struct PhenoAgeCalibrationSheetView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Levine PhenoAge (2018) — Opcional")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
                 Text("Insira seus 9 exames laboratoriais exatamente nas unidades padrão de laudos brasileiros. O VitalPulse converte automaticamente para as unidades científicas da equação.")
                     .font(Theme.Typography.caption)
@@ -146,14 +144,14 @@ struct PhenoAgeCalibrationSheetView: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("Disponível apenas a partir de 20 anos")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(theme.textPrimary)
-                Text("O modelo Levine PhenoAge foi calibrado em adultos com 20 anos ou mais. Sua idade configurada atual é \(String(format: "%.0f", chronologicalAgeYears)) anos.")
+                Text("O modelo Levine PhenoAge foi calibrado em adultos com 20 anos ou mais. Sua idade configurada atual é \(DecimalFormat.string(chronologicalAgeYears, digits: 0)) anos.")
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.textSecondary)
             }
         }
-        .vitalTintedCardStyle(tint: theme.warningForeground)
+        .vitalCard(.tinted(theme.warningForeground))
     }
 
     private func livePreviewCard(_ eval: PhenoAgeEvaluation) -> some View {
@@ -163,13 +161,12 @@ struct PhenoAgeCalibrationSheetView: View {
 
         return HStack(spacing: Theme.Spacing.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("PHENOAGE ESTIMADA")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .tracking(1.0)
+                Text("PhenoAge estimada")
+                    .vitalFont(.microBold)
                     .foregroundStyle(theme.textSecondary)
 
-                Text(String(format: "%.1f anos", ageVal))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                Text("\(DecimalFormat.string(ageVal, digits: 1)) anos")
+                    .vitalFont(.metricHero)
                     .foregroundStyle(accent)
                     .monospacedDigit()
             }
@@ -182,20 +179,20 @@ struct PhenoAgeCalibrationSheetView: View {
                     .foregroundStyle(theme.textSecondary)
 
                 let sign = delta > 0 ? "+" : ""
-                Text(String(format: "%@%.1f anos", sign, delta))
-                    .font(Theme.Typography.headline)
+                Text("\(sign)\(DecimalFormat.string(delta, digits: 1)) anos")
+                    .vitalFont(.sectionHeader)
                     .foregroundStyle(accent)
                     .monospacedDigit()
             }
         }
-        .vitalTintedCardStyle(tint: accent)
+        .vitalCard(.tinted(accent))
     }
 
     private func acuteCRPWarningBanner(crpMgL: Double) -> some View {
         HStack(alignment: .top, spacing: Theme.Spacing.xs) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(theme.warningForeground)
-            Text(String(format: "Atenção: PCR-us em %.1f mg/L (> 10 mg/L) costuma refletir infecção ou inflamação aguda recente. Recomendamos aguardar nova coleta em repouso antes de interpretar a PhenoAge.", crpMgL))
+            Text("Atenção: PCR-us em \(DecimalFormat.string(crpMgL, digits: 1)) mg/L (> 10 mg/L) costuma refletir infecção ou inflamação aguda recente. Recomendamos aguardar nova coleta em repouso antes de interpretar a PhenoAge.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.warningForeground)
                 .fixedSize(horizontal: false, vertical: true)
@@ -208,31 +205,31 @@ struct PhenoAgeCalibrationSheetView: View {
     private var labInputsCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             Text("Exames de Rotina (Laudo Brasileiro)")
-                .font(Theme.Typography.headline)
+                .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
             labRow(
                 title: "Albumina",
                 unit: "g/dL",
-                conversionHint: parseDouble(albuminText).map { String(format: "→ %.1f g/L", $0 * 10.0) },
+                conversionHint: parseDouble(albuminText).map { "→ \(DecimalFormat.string($0 * 10.0, digits: 1)) g/L" },
                 text: $albuminText
             )
             labRow(
                 title: "Creatinina",
                 unit: "mg/dL",
-                conversionHint: parseDouble(creatinineText).map { String(format: "→ %.1f µmol/L", $0 * 88.4) },
+                conversionHint: parseDouble(creatinineText).map { "→ \(DecimalFormat.string($0 * 88.4, digits: 1)) µmol/L" },
                 text: $creatinineText
             )
             labRow(
                 title: "Glicose (jejum)",
                 unit: "mg/dL",
-                conversionHint: parseDouble(glucoseText).map { String(format: "→ %.2f mmol/L", $0 / 18.018) },
+                conversionHint: parseDouble(glucoseText).map { "→ \(DecimalFormat.string($0 / 18.018, digits: 2)) mmol/L" },
                 text: $glucoseText
             )
             labRow(
                 title: "PCR-us",
                 unit: "mg/L",
-                conversionHint: parseDouble(crpText).map { String(format: "→ %.3f mg/dL", $0 / 10.0) },
+                conversionHint: parseDouble(crpText).map { "→ \(DecimalFormat.string($0 / 10.0, digits: 3)) mg/dL" },
                 text: $crpText
             )
             labRow(title: "Linfócitos", unit: "%", conversionHint: nil, text: $lymphocyteText)
@@ -242,7 +239,7 @@ struct PhenoAgeCalibrationSheetView: View {
             labRow(
                 title: "Leucócitos",
                 unit: "cél/mm³",
-                conversionHint: parseDouble(wbcText).map { String(format: "→ %.2f ×10³/µL", $0 / 1000.0) },
+                conversionHint: parseDouble(wbcText).map { "→ \(DecimalFormat.string($0 / 1000.0, digits: 2)) ×10³/µL" },
                 text: $wbcText
             )
 
@@ -276,21 +273,16 @@ struct PhenoAgeCalibrationSheetView: View {
             Spacer(minLength: Theme.Spacing.xs)
 
             HStack(spacing: 6) {
-                TextField("0", text: text)
+                TextField("--", text: text)
                     .keyboardType(.decimalPad)
                     .multilineTextAlignment(.trailing)
                     .font(Theme.Typography.subheadline)
                     .fontWeight(.semibold)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
-                    .frame(width: 76)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(theme.surfaceElevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                    )
+                    .frame(width: 72)
+                    .vitalInsetRow(bordered: true)
+                    .accessibilityLabel("\(title), em \(unit)")
 
                 Text(unit)
                     .font(Theme.Typography.caption)
@@ -309,13 +301,19 @@ struct PhenoAgeCalibrationSheetView: View {
                 }
             } label: {
                 Text("Salvar Calibração PhenoAge")
-                    .font(Theme.Typography.headline)
+                    .vitalFont(.sectionHeader)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Spacing.xs)
             }
             .vitalGlassButtonStyle(prominent: true)
             .tint(theme.accent)
             .disabled(parsedInput == nil)
+
+            if parsedInput == nil {
+                Text("Preencha os 9 exames com valores plausíveis para calcular.")
+                    .font(Theme.Typography.caption)
+                    .foregroundStyle(theme.textSecondary)
+            }
 
             if appState.phenoAgeLabInput != nil {
                 Button(role: .destructive) {
@@ -339,7 +337,9 @@ struct PhenoAgeCalibrationSheetView: View {
         return Double(normalized)
     }
 
-    private static func fmt(_ val: Double, digits: Int) -> String {
-        String(format: "%.\(digits)f", val)
+    /// Sem exame salvo o campo começa vazio: um valor de exemplo viraria "o seu exame" ao tocar em Salvar.
+    private static func fmt(_ val: Double?, digits: Int) -> String {
+        guard let val else { return "" }
+        return String(format: "%.\(digits)f", val).replacingOccurrences(of: ".", with: ",")
     }
 }

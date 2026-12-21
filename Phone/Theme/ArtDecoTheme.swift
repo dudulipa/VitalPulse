@@ -4,7 +4,6 @@ import SwiftUI
 
 enum ArtDecoPaletteTokens {
     static let background = Color(.sRGB, red: 0x09 / 255.0, green: 0x09 / 255.0, blue: 0x0C / 255.0, opacity: 1.0)
-    static let outerSection = Color(.sRGB, red: 0x0E / 255.0, green: 0x0F / 255.0, blue: 0x14 / 255.0, opacity: 1.0)
     static let surface = Color(.sRGB, red: 0x12 / 255.0, green: 0x13 / 255.0, blue: 0x19 / 255.0, opacity: 1.0)
     static let surfaceElevated = Color(.sRGB, red: 0x1A / 255.0, green: 0x1C / 255.0, blue: 0x25 / 255.0, opacity: 1.0)
 
@@ -12,7 +11,6 @@ enum ArtDecoPaletteTokens {
     static let goldHighlight = Color(.sRGB, red: 0xF3 / 255.0, green: 0xDE / 255.0, blue: 0x8A / 255.0, opacity: 1.0)
     static let emeraldDeep = Color(.sRGB, red: 0x0D / 255.0, green: 0x94 / 255.0, blue: 0x88 / 255.0, opacity: 1.0)
     static let emeraldBright = Color(.sRGB, red: 0x2D / 255.0, green: 0xD4 / 255.0, blue: 0xBF / 255.0, opacity: 1.0)
-    static let sapphire = Color(.sRGB, red: 0x3B / 255.0, green: 0x82 / 255.0, blue: 0xF6 / 255.0, opacity: 1.0)
     static let sapphireBright = Color(.sRGB, red: 0x60 / 255.0, green: 0xA5 / 255.0, blue: 0xFA / 255.0, opacity: 1.0)
     static let amberGold = Color(.sRGB, red: 0xF5 / 255.0, green: 0x9E / 255.0, blue: 0x0B / 255.0, opacity: 1.0)
     static let crimson = Color(.sRGB, red: 0xD6 / 255.0, green: 0x45 / 255.0, blue: 0x50 / 255.0, opacity: 1.0)
@@ -184,36 +182,6 @@ struct ArtDecoTopDiamondOrnament: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// ViewModifier dedicado para cards Art Déco 1920 com `ArtDecoSteppedRectangle` e filete duplo dourado.
-struct ArtDecoCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    var fillColor: Color? = nil
-    var tintBorder: Color? = nil
-    var horizontalPadding: CGFloat = Theme.Spacing.md
-    var verticalPadding: CGFloat = Theme.Spacing.md
-    var step: CGFloat = 7
-
-    func body(content: Content) -> some View {
-        let surface = fillColor ?? theme.surface
-        let resolvedBorder = tintBorder ?? ArtDecoPaletteTokens.champagneGold.opacity(0.66)
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                ArtDecoCardBackground(
-                    surface: surface,
-                    borderColor: resolvedBorder,
-                    step: step,
-                    borderLineWidth: 1.0,
-                    shadowColor: theme.cardShadow.color,
-                    showTopDiamond: true,
-                    diamondColor: tintBorder ?? ArtDecoPaletteTokens.champagneGold
-                )
-            }
     }
 }
 

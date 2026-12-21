@@ -97,10 +97,10 @@ struct OpenAICompatibleAgentProvider: VitalAgentProvider {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
+        // Só HTTPS: a chave e os dados de saúde nunca saem em texto aberto.
         guard !trimmed.isEmpty,
               let base = URL(string: trimmed),
-              let scheme = base.scheme?.lowercased(),
-              (scheme == "https" || scheme == "http"),
+              base.scheme?.lowercased() == "https",
               base.host != nil else {
             throw AgentProviderError.invalidBaseURL(rawBaseURL)
         }
@@ -119,15 +119,11 @@ struct OpenAICompatibleAgentProvider: VitalAgentProvider {
 
         do {
             (data, response) = try await urlSession.data(for: request)
-        } catch let urlError as URLError {
-            if urlError.code == .timedOut {
-                throw AgentProviderError.timeout
-            }
-            if FallbackAgentRouter.shouldTriggerOfflineFallback(for: urlError) {
-                throw AgentProviderError.networkUnavailable(urlError.localizedDescription)
-            }
-            throw AgentProviderError.networkUnavailable(urlError.localizedDescription)
         } catch {
+            let code = (error as? URLError)?.code
+            // Resposta interrompida pela pessoa não é falta de internet: não pode acionar o modelo local.
+            if Task.isCancelled || code == .cancelled { throw CancellationError() }
+            if code == .timedOut { throw AgentProviderError.timeout }
             throw AgentProviderError.networkUnavailable(error.localizedDescription)
         }
 

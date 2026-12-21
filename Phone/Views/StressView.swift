@@ -1,18 +1,13 @@
 import Charts
 import SwiftUI
 
-/// Aba `Stress` — Reformulação Editorial Premium + Pixel Art 8-Bits:
-/// - Atmosfera dinâmica de topo (RadialGradient + LinearGradient) tingida pela cor exata da zona atual, sem caixa pesada
-/// - Palco Hero centralizado com 1 bonequinho 8-bits dinâmico (`.interpolation(.none)`), aura em 2 camadas e título 8-bits
-/// - Fonte única de verdade (`StressAnalyticsEngine.classify(score:)`) unificando Hero, card `Atual`, Matriz e Donut
-/// - Matriz de blocos de 2h com as 3 carinhas pixeladas interativas + legenda 8-bits
-/// - Card `Distribuição de Níveis` com donut escultórico + 3 itens empilhados com carinhas, labels 8-bits e micro-barra
+/// Aba Stress: palco com o personagem da zona atual, mínimo/atual/pico, matriz de blocos de 2 h,
+/// distribuição de níveis e curva de 24 h. Todas as zonas vêm de `StressAnalyticsEngine.classify(score:)`.
 struct StressView: View {
     @Bindable var appState: AppState
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.vitalTheme) private var theme
-    @Namespace private var rangeNamespace
 
     @State private var selectedHour: Double?
     @State private var showDetailed24hChart: Bool = false
@@ -54,12 +49,11 @@ struct StressView: View {
                         headerSection
                         patternRangePicker
 
-                        if let summary = appState.computedSummary, let raw = appState.rawMetrics {
+                        if let summary = appState.computedSummary, let series24h = appState.stressSeries {
                             let pattern = appState.buildStressPatternSummary()
                             let latest = StressAnalyticsEngine.latestMeasurement(from: summary.stress)
                             let currentScore = latest?.score ?? summary.stress.current
                             let currentClassification = classifyHero(score: currentScore)
-                            let series24h = ChartSeriesBuilder.buildStress(stress: summary.stress, rawMetrics: raw)
 
                             if series24h.segments.isEmpty && series24h.workoutBands.isEmpty && pattern.totalMeasuredPeriods == 0 {
                                 VitalEmptyStateView(
@@ -143,8 +137,7 @@ struct StressView: View {
         }
         .sheet(isPresented: $isScaleGuidePresented) {
             StressScaleGuideSheet(activeMood: heroClassification?.mood)
-                .environment(\.vitalTheme, appState.themePalette)
-                .preferredColorScheme(appState.selectedTheme.preferredColorScheme)
+                .vitalAppearance(appState.selectedTheme)
         }
     }
 
@@ -165,42 +158,13 @@ struct StressView: View {
     // MARK: - Atmosfera Ambiente Dinâmica de Topo
 
     private func stressTopAtmosphere(color: Color) -> some View {
-        let topLinearOpacity: Double = switch theme.mode {
-        case .light: 0.14
-        case .darkGray: 0.19
-        case .megaDark: 0.22
-        case .eightBit: 0.12
-        case .pitWall: 0.14
-        case .solarpunk: 0.16
-        case .artDeco: 0.15
-        case .californiaSurf: 0.15
-        }
-        let radialCoreOpacity: Double = switch theme.mode {
-        case .light: 0.20
-        case .darkGray: 0.27
-        case .megaDark: 0.32
-        case .eightBit: 0.16
-        case .pitWall: 0.20
-        case .solarpunk: 0.22
-        case .artDeco: 0.20
-        case .californiaSurf: 0.20
-        }
-        let radialMidOpacity: Double = switch theme.mode {
-        case .light: 0.07
-        case .darkGray: 0.10
-        case .megaDark: 0.13
-        case .eightBit: 0.06
-        case .pitWall: 0.08
-        case .solarpunk: 0.09
-        case .artDeco: 0.08
-        case .californiaSurf: 0.08
-        }
+        let opacity = theme.stressAtmosphereOpacity
 
         return ZStack(alignment: .top) {
             LinearGradient(
                 stops: [
-                    .init(color: color.opacity(topLinearOpacity), location: 0.0),
-                    .init(color: color.opacity(topLinearOpacity * 0.38), location: 0.42),
+                    .init(color: color.opacity(opacity * 0.7), location: 0.0),
+                    .init(color: color.opacity(opacity * 0.27), location: 0.42),
                     .init(color: theme.background.opacity(0.0), location: 1.0)
                 ],
                 startPoint: .top,
@@ -210,8 +174,8 @@ struct StressView: View {
 
             RadialGradient(
                 stops: [
-                    .init(color: color.opacity(radialCoreOpacity), location: 0.0),
-                    .init(color: color.opacity(radialMidOpacity), location: 0.46),
+                    .init(color: color.opacity(opacity), location: 0.0),
+                    .init(color: color.opacity(opacity * 0.38), location: 0.46),
                     .init(color: color.opacity(0.0), location: 1.0)
                 ],
                 center: UnitPoint(x: 0.5, y: 0.42),
@@ -268,40 +232,13 @@ struct StressView: View {
     }
 
     private var patternRangePicker: some View {
-        VitalGlassContainer {
-            HStack(spacing: Theme.Spacing.xxs) {
-                ForEach(StressPatternRange.allCases) { option in
-                    let isSelected = (option == appState.selectedStressPatternRange)
-                    Button {
-                        appState.playEightBitSound(.tap)
-                        withAnimation(theme.standardAnimation(reduceMotion: reduceMotion)) {
-                            appState.selectedStressPatternRange = option
-                        }
-                    } label: {
-                        Text(option.rawValue)
-                            .vitalFont(.segmentedControl)
-                            .foregroundStyle(
-                                isSelected
-                                    ? (theme.isEightBit ? theme.onAccent : theme.textPrimary)
-                                    : (theme.isEightBit ? theme.textPrimary.opacity(0.86) : theme.textSecondary)
-                            )
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, Theme.Spacing.xs)
-                            .background {
-                                if isSelected {
-                                    RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
-                                        .fill(theme.isEightBit ? theme.accent : theme.segmentedActivePillFill)
-                                        .matchedGeometryEffect(id: "stressRangePill", in: rangeNamespace)
-                                }
-                            }
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-            .padding(Theme.Spacing.xxs)
-            .vitalGlassCapsule(interactive: true)
+        PeriodPicker(
+            options: StressPatternRange.allCases,
+            selection: appState.selectedStressPatternRange,
+            title: \.rawValue
+        ) { option in
+            appState.playEightBitSound(.tap)
+            appState.selectedStressPatternRange = option
         }
     }
 
@@ -312,43 +249,30 @@ struct StressView: View {
         series: StressSeriesData,
         currentClassification: StressZoneClassification?
     ) -> some View {
-        let lowestLevel = StressAnalyticsEngine.classify(score: stress.lowest)?.matrixLevel
-        let highestLevel = StressAnalyticsEngine.classify(score: stress.highest)?.matrixLevel
-        let currentMood = currentClassification?.mood
-        let currentColor = currentMood.map { theme.moodColor(for: $0) } ?? theme.textSecondary
-        let barFill: Color = switch theme.mode {
-        case .light: Color.white.opacity(0.84)
-        case .darkGray: theme.surface.opacity(0.88)
-        case .megaDark: theme.surface.opacity(0.92)
-        case .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf: theme.surface
-        }
+        let lowest = extremeColumn(title: "Mínimo", score: stress.lowest, time: series.lowestTime, metric: .stressDailyLowest, inputs: stress.inputsBreakdown)
+        let highest = extremeColumn(title: "Pico", score: stress.highest, time: series.highestTime, metric: .stressDailyPeak, inputs: stress.inputsBreakdown)
+        let current = currentColumn(stress: stress, classification: currentClassification)
 
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: 0) {
-                    minMetricColumn(stress: stress, series: series, faceLevel: lowestLevel)
+                    lowest
                     VitalHairlineDivider()
-                    currentMetricColumn(stress: stress, classification: currentClassification, color: currentColor)
+                    current
                     VitalHairlineDivider()
-                    peakMetricColumn(stress: stress, series: series, faceLevel: highestLevel)
+                    highest
                 }
             } else {
                 HStack(spacing: 0) {
-                    minMetricColumn(stress: stress, series: series, faceLevel: lowestLevel)
+                    lowest
                     verticalMetricDivider
-                    currentMetricColumn(stress: stress, classification: currentClassification, color: currentColor)
+                    current
                     verticalMetricDivider
-                    peakMetricColumn(stress: stress, series: series, faceLevel: highestLevel)
+                    highest
                 }
             }
         }
-        .pixelCardStyle(
-            fillColor: barFill,
-            horizontalPadding: 0,
-            verticalPadding: 0,
-            cornerRadius: 24,
-            borderLineWidth: 0.75
-        )
+        .vitalGroupedContainer()
     }
 
     private var verticalMetricDivider: some View {
@@ -359,166 +283,85 @@ struct StressView: View {
             .accessibilityHidden(true)
     }
 
-    private func minMetricColumn(
-        stress: StressDayResult,
-        series: StressSeriesData,
-        faceLevel: StressMatrixLevel?
+    private func extremeColumn(
+        title: String,
+        score: Int?,
+        time: Date?,
+        metric: HistoryMetricKind,
+        inputs: [MetricInputItem]
     ) -> some View {
-        let timeLabel = series.lowestTime.map(Self.formatTime) ?? "Sem leitura"
-        let valueStr = stress.lowest.map(String.init) ?? "--"
-        return Button {
-            appState.openHistory(for: .stressDailyLowest, inputs: stress.inputsBreakdown)
-        } label: {
-            VStack(spacing: 5) {
-                Text("Mínimo")
-                    .font(Theme.Typography.captionBold)
+        let timeLabel = time.map(DateFormat.time.string) ?? "Sem leitura"
+        return metricColumn(title: title, value: score, detail: timeLabel, metric: metric, inputs: inputs) {
+            HStack(spacing: 4) {
+                if let level = StressAnalyticsEngine.classify(score: score)?.matrixLevel {
+                    StressPixelFaceView(level: level, size: 15)
+                }
+                Text(timeLabel)
+                    .vitalFont(.microLabel)
                     .foregroundStyle(theme.textSecondary)
-
-                Text(valueStr)
-                    .vitalFont(.metricValue)
-                    .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
-                    .contentTransition(reduceMotion ? .identity : .numericText())
-
-                HStack(spacing: 4) {
-                    if let faceLevel {
-                        StressPixelFaceView(level: faceLevel, size: 15)
-                    }
-                    Text(timeLabel)
-                        .vitalFont(.microLabel)
-                        .foregroundStyle(theme.textSecondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Stress Mínimo")
-        .accessibilityValue("\(valueStr), \(timeLabel)")
-        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
-    private func currentMetricColumn(
-        stress: StressDayResult,
-        classification: StressZoneClassification?,
-        color: Color
-    ) -> some View {
-        let valueStr = classification.map { String($0.score) } ?? stress.current.map(String.init) ?? "--"
-        let zoneText = classification.map { theme.assetResolver.stressZoneSubtitle(for: $0.mood) } ?? "SEM LEITURA"
-        return Button {
-            appState.openHistory(for: .stressDailyAverage, inputs: stress.inputsBreakdown)
-        } label: {
-            VStack(spacing: 5) {
-                Text("Atual")
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(theme.textSecondary)
-
-                Text(valueStr)
-                    .vitalFont(.metricValue)
-                    .foregroundStyle(color)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .contentTransition(reduceMotion ? .identity : .numericText())
-
-                if theme.isPitWall {
-                    Text(zoneText)
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                } else if theme.isSolarpunk || theme.isCaliforniaSurf {
-                    Text(zoneText)
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                        .tracking(0.6)
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.62)
-                } else if theme.isArtDeco {
-                    Text(zoneText)
-                        .font(.system(size: 9.5, weight: .semibold, design: .serif))
-                        .tracking(1.1)
-                        .foregroundStyle(theme.artDecoGold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.62)
-                } else {
-                    PixelLabel(
-                        text: zoneText,
-                        size: 10,
-                        color: color,
-                        bold: !theme.isEightBit,
-                        tracking: 0.7,
-                        lineLimit: 1,
-                        relativeTo: .caption2
-                    )
-                }
-            }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity)
-            .background(color.opacity(theme.mode == .light ? 0.06 : 0.09))
-            .contentShape(Rectangle())
+    private func currentColumn(stress: StressDayResult, classification: StressZoneClassification?) -> some View {
+        let color = classification.map { theme.moodColor(for: $0.mood) } ?? theme.textSecondary
+        return metricColumn(
+            title: "Atual",
+            value: classification?.score ?? stress.current,
+            tint: color,
+            detail: classification?.mood.title ?? "Sem leitura",
+            metric: .stressDailyAverage,
+            inputs: stress.inputsBreakdown
+        ) {
+            ZoneLabel(
+                text: classification.map { theme.assetResolver.stressZoneShortTitle(for: $0.mood) } ?? "SEM LEITURA",
+                size: 11,
+                color: color
+            )
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Stress Atual")
-        .accessibilityValue("\(valueStr), \(classification?.mood.title ?? "Sem leitura")")
-        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
-    private func peakMetricColumn(
-        stress: StressDayResult,
-        series: StressSeriesData,
-        faceLevel: StressMatrixLevel?
+    private func metricColumn<Footer: View>(
+        title: String,
+        value: Int?,
+        tint: Color? = nil,
+        detail: String,
+        metric: HistoryMetricKind,
+        inputs: [MetricInputItem],
+        @ViewBuilder footer: () -> Footer
     ) -> some View {
-        let timeLabel = series.highestTime.map(Self.formatTime) ?? "Sem leitura"
-        let valueStr = stress.highest.map(String.init) ?? "--"
+        let text = value.map(String.init) ?? "--"
         return Button {
-            appState.openHistory(for: .stressDailyPeak, inputs: stress.inputsBreakdown)
+            appState.openHistory(for: metric, inputs: inputs)
         } label: {
             VStack(spacing: 5) {
-                Text("Pico")
+                Text(title)
                     .font(Theme.Typography.captionBold)
                     .foregroundStyle(theme.textSecondary)
 
-                Text(valueStr)
+                Text(text)
                     .vitalFont(.metricValue)
-                    .foregroundStyle(theme.textPrimary)
+                    .foregroundStyle(tint ?? theme.textPrimary)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .contentTransition(reduceMotion ? .identity : .numericText())
 
-                HStack(spacing: 4) {
-                    if let faceLevel {
-                        StressPixelFaceView(level: faceLevel, size: 15)
-                    }
-                    Text(timeLabel)
-                        .vitalFont(.microLabel)
-                        .foregroundStyle(theme.textSecondary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
+                footer()
             }
             .padding(.vertical, 14)
             .padding(.horizontal, 8)
             .frame(maxWidth: .infinity)
+            .background((tint ?? .clear).opacity(theme.mode == .light ? 0.06 : 0.09))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Stress Pico")
-        .accessibilityValue("\(valueStr), \(timeLabel)")
+        .accessibilityLabel("Stress \(title)")
+        .accessibilityValue("\(text), \(detail)")
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
@@ -555,18 +398,10 @@ struct StressView: View {
                                 .foregroundStyle(theme.chartWorkoutBandFill)
                             }
 
-                            if theme.isSolarpunk {
-                                RuleMark(y: .value("BaseLatão", 0))
-                                    .lineStyle(StrokeStyle(lineWidth: 1.0))
-                                    .foregroundStyle(theme.solarpunkBrass.opacity(0.60))
-                            } else if theme.isArtDeco {
-                                RuleMark(y: .value("BaseOuro", 0))
+                            if theme.mode.isIllustrated {
+                                RuleMark(y: .value("Base", 0))
                                     .lineStyle(StrokeStyle(lineWidth: 1.15))
-                                    .foregroundStyle(theme.artDecoGold.opacity(0.80))
-                            } else if theme.isCaliforniaSurf {
-                                RuleMark(y: .value("BaseMostarda", 0))
-                                    .lineStyle(StrokeStyle(lineWidth: 1.15))
-                                    .foregroundStyle(theme.californiaSurfMustard.opacity(0.72))
+                                    .foregroundStyle(theme.controlBorder)
                             }
 
                             ForEach(series.segments) { segment in
@@ -578,7 +413,7 @@ struct StressView: View {
                                             yEnd: .value("Stress", point.value),
                                             series: .value("Segmento", segment.segmentID)
                                         )
-                                        .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
+                                        .interpolationMethod(theme.chartInterpolation)
                                         .foregroundStyle(theme.stressAreaGradient())
                                     }
 
@@ -587,20 +422,8 @@ struct StressView: View {
                                         y: .value("Stress", point.value),
                                         series: .value("Segmento", segment.segmentID)
                                     )
-                                    .interpolationMethod(theme.isEightBit ? .stepCenter : (theme.isPitWall ? .linear : ((theme.isSolarpunk || theme.isCaliforniaSurf) ? .catmullRom : .monotone)))
-                                    .lineStyle(
-                                        segment.isInterpolated
-                                            ? StrokeStyle(
-                                                lineWidth: Theme.Sizes.chartLineWidth,
-                                                lineCap: theme.isEightBit ? .square : .round,
-                                                dash: Theme.Sizes.chartDashPattern
-                                            )
-                                            : StrokeStyle(
-                                                lineWidth: Theme.Sizes.chartLineWidth,
-                                                lineCap: theme.isEightBit ? .square : .round,
-                                                lineJoin: theme.isEightBit ? .miter : .round
-                                            )
-                                    )
+                                    .interpolationMethod(theme.chartInterpolation)
+                                    .lineStyle(theme.chartLineStyle(dash: segment.isInterpolated ? Theme.Sizes.chartDashPattern : []))
                                     .foregroundStyle(
                                         segment.isInterpolated
                                             ? AnyShapeStyle(theme.mockBadgeForeground)
@@ -622,65 +445,11 @@ struct StressView: View {
 
                                 if let val = slot.value,
                                    let classification = StressAnalyticsEngine.classify(score: val) {
-                                    if theme.isEightBit {
-                                        PointMark(
-                                            x: .value("Selecionado", centerHour),
-                                            y: .value("Stress", val)
-                                        )
-                                        .symbol {
-                                            Rectangle()
-                                                .fill(theme.moodColor(for: classification.mood))
-                                                .frame(width: 9, height: 9)
-                                                .overlay(Rectangle().strokeBorder(theme.pixelOuterBorder, lineWidth: 1.25))
-                                        }
-                                    } else if theme.isSolarpunk {
-                                        PointMark(
-                                            x: .value("Selecionado", centerHour),
-                                            y: .value("Stress", val)
-                                        )
-                                        .symbol {
-                                            Circle()
-                                                .fill(
-                                                    RadialGradient(
-                                                        colors: [SolarpunkPaletteTokens.creamInk, theme.moodColor(for: classification.mood)],
-                                                        center: UnitPoint(x: 0.35, y: 0.30),
-                                                        startRadius: 0.5,
-                                                        endRadius: 5.5
-                                                    )
-                                                )
-                                                .frame(width: 10, height: 10)
-                                                .overlay(Circle().strokeBorder(theme.solarpunkBrass, lineWidth: 1.25))
-                                        }
-                                    } else if theme.isArtDeco {
-                                        PointMark(
-                                            x: .value("Selecionado", centerHour),
-                                            y: .value("Stress", val)
-                                        )
-                                        .symbol {
-                                            ArtDecoDiamondShape()
-                                                .fill(ArtDecoPaletteTokens.goldHighlight)
-                                                .frame(width: 11, height: 11)
-                                                .overlay(
-                                                    ArtDecoDiamondShape()
-                                                        .strokeBorder(ArtDecoPaletteTokens.obsidianInk, lineWidth: 1.25)
-                                                )
-                                        }
-                                    } else if theme.isCaliforniaSurf {
-                                        PointMark(
-                                            x: .value("Selecionado", centerHour),
-                                            y: .value("Stress", val)
-                                        )
-                                        .symbol {
-                                            CaliforniaSurfSunMarker(size: 16, core: theme.moodColor(for: classification.mood))
-                                        }
-                                    } else {
-                                        PointMark(
-                                            x: .value("Selecionado", centerHour),
-                                            y: .value("Stress", val)
-                                        )
-                                        .symbolSize(Theme.Sizes.chartPointSymbolSize)
-                                        .foregroundStyle(theme.moodColor(for: classification.mood))
-                                    }
+                                    PointMark(
+                                        x: .value("Selecionado", centerHour),
+                                        y: .value("Stress", val)
+                                    )
+                                    .symbol { ThemedChartMarker(color: theme.moodColor(for: classification.mood)) }
                                 }
                             }
                         }
@@ -689,12 +458,7 @@ struct StressView: View {
                         .chartXSelection(value: $selectedHour)
                         .chartXAxis {
                             AxisMarks(values: [0, 6, 12, 18, 24]) { value in
-                                AxisGridLine(
-                                    stroke: StrokeStyle(
-                                        lineWidth: Theme.Sizes.borderWidth,
-                                        dash: theme.isEightBit ? [2, 3] : []
-                                    )
-                                )
+                                AxisGridLine(stroke: theme.chartGridStyle())
                                     .foregroundStyle(theme.chartGridLine)
                                 if let hour = value.as(Int.self) {
                                     AxisValueLabel {
@@ -706,13 +470,8 @@ struct StressView: View {
                             }
                         }
                         .chartYAxis {
-                            AxisMarks(position: .leading, values: [0, 33, 66, 100]) { value in
-                                AxisGridLine(
-                                    stroke: StrokeStyle(
-                                        lineWidth: Theme.Sizes.borderWidth,
-                                        dash: theme.isEightBit ? [2, 3] : []
-                                    )
-                                )
+                            AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { value in
+                                AxisGridLine(stroke: theme.chartGridStyle())
                                     .foregroundStyle(theme.chartGridLine)
                                 if let level = value.as(Int.self) {
                                     AxisValueLabel {
@@ -736,8 +495,8 @@ struct StressView: View {
                 .padding(.top, Theme.Spacing.xs)
             } label: {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Label("Curva 24h Detalhada (Hoje)", vitalSymbol: "waveform.path.ecg")
-                        .font(Theme.Typography.headline)
+                    Label("Curva de 24h", vitalSymbol: "waveform.path.ecg")
+                        .vitalFont(.sectionHeader)
                         .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     Text("VFC (SDNN)")
@@ -747,14 +506,14 @@ struct StressView: View {
             }
             .tint(theme.accent)
         }
-        .stressElevatedCard()
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
     }
 
     private func inspectionCard(for slot: StressInspectionSlot) -> some View {
         let classification = StressAnalyticsEngine.classify(score: slot.value)
         return VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             HStack(spacing: Theme.Spacing.xs) {
-                Text("\(Self.formatTime(slot.startDate))–\(Self.formatTime(slot.endDate))")
+                Text("\(DateFormat.time.string(from: slot.startDate))–\(DateFormat.time.string(from: slot.endDate))")
                     .font(Theme.Typography.mono)
                     .foregroundStyle(theme.textSecondary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -762,15 +521,13 @@ struct StressView: View {
                     HStack(spacing: 6) {
                         StressPixelFaceView(level: classification.matrixLevel, size: 16)
                         Text("\(classification.score)")
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .vitalFont(.compactMetricValue)
                             .foregroundStyle(theme.moodColor(for: classification.mood))
                             .monospacedDigit()
-                        PixelLabel(
-                            text: classification.mood.pixelTitle,
+                        ZoneLabel(
+                            text: theme.assetResolver.stressZoneShortTitle(for: classification.mood),
                             size: 10,
-                            color: theme.moodColor(for: classification.mood),
-                            bold: true,
-                            tracking: 0.7
+                            color: theme.moodColor(for: classification.mood)
                         )
                     }
                 } else {
@@ -786,7 +543,7 @@ struct StressView: View {
                         .monospacedDigit()
                 }
                 if let hrv = slot.hrvSdnnMs {
-                    Text("VFC (SDNN): \(String(format: "%.1f", hrv)) ms")
+                    Text("VFC (SDNN): \(DecimalFormat.string(hrv, digits: 1)) ms")
                         .monospacedDigit()
                 }
             }
@@ -796,51 +553,7 @@ struct StressView: View {
         .padding(Theme.Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.surfaceElevated)
-        .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.nestedTile, style: .continuous))
-    }
-
-    private static func formatTime(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened))
-    }
-}
-
-// MARK: - Modificador de Cartão Elevado Refinado (`cornerRadius: 24`, sem borda grossa)
-
-private struct StressElevatedCardModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    let padding: CGFloat
-
-    func body(content: Content) -> some View {
-        if theme.isEightBit || theme.isPitWall || theme.isSolarpunk || theme.isArtDeco || theme.isCaliforniaSurf {
-            content.pixelCardStyle(
-                horizontalPadding: padding,
-                verticalPadding: padding,
-                cornerRadius: 24
-            )
-        } else {
-            let shadow = theme.cardShadow
-            let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
-            content
-                .padding(padding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    shape
-                        .fill(theme.surface)
-                        .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                }
-                .overlay(
-                    shape.strokeBorder(
-                        theme.border.opacity(theme.mode == .light ? 0.65 : 0.75),
-                        lineWidth: 0.75
-                    )
-                )
-        }
-    }
-}
-
-private extension View {
-    func stressElevatedCard(padding: CGFloat = 16) -> some View {
-        modifier(StressElevatedCardModifier(padding: padding))
+        .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(Theme.Radius.sm, for: theme.mode), style: .continuous))
     }
 }
 
@@ -924,7 +637,7 @@ struct StressPatternMatrixView: View {
                         ZStack {
                             Rectangle()
                                 .fill(theme.matrixConnectorLine)
-                                .frame(height: VitalTheme.Layout.matrixRowConnectorHeight)
+                                .frame(height: 1)
 
                             HStack(spacing: 2) {
                                 ForEach(row.cells) { cell in
@@ -945,31 +658,11 @@ struct StressPatternMatrixView: View {
                 ForEach(StressMatrixLevel.allCases) { level in
                     HStack(spacing: 6) {
                         StressPixelFaceView(level: level, size: 18)
-                        if theme.isPitWall {
-                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
-                                .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                .tracking(0.9)
-                                .foregroundStyle(theme.matrixColor(for: level))
-                        } else if theme.isSolarpunk || theme.isCaliforniaSurf {
-                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
-                                .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                .tracking(0.8)
-                                .foregroundStyle(theme.matrixColor(for: level))
-                        } else if theme.isArtDeco {
-                            Text(theme.assetResolver.stressMatrixSubtitle(for: level))
-                                .font(.system(size: 10.2, weight: .semibold, design: .serif))
-                                .tracking(1.1)
-                                .foregroundStyle(theme.matrixColor(for: level))
-                        } else {
-                            PixelLabel(
-                                text: level.pixelTitle,
-                                size: 10.5,
-                                color: theme.matrixColor(for: level),
-                                bold: !theme.isEightBit,
-                                tracking: 0.9,
-                                relativeTo: .caption2
-                            )
-                        }
+                        ZoneLabel(
+                            text: theme.assetResolver.stressMatrixSubtitle(for: level),
+                            size: 10.5,
+                            color: theme.matrixColor(for: level)
+                        )
                     }
                     if level != StressMatrixLevel.allCases.last {
                         Spacer(minLength: 4)
@@ -980,7 +673,7 @@ struct StressPatternMatrixView: View {
             .padding(.horizontal, 4)
             .padding(.top, 2)
         }
-        .stressElevatedCard()
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
         .sensoryFeedback(.impact(weight: .light), trigger: selectedBlock?.cellID)
         .onChange(of: pattern.dateRangeLabel) { _, _ in
             selectedBlock = nil
@@ -1004,14 +697,7 @@ struct StressPatternMatrixView: View {
 
             Spacer(minLength: 4)
 
-            PixelLabel(
-                text: block.level.pixelTitle,
-                size: 10,
-                color: color,
-                bold: true,
-                tracking: 0.8,
-                relativeTo: .caption2
-            )
+            ZoneLabel(text: theme.assetResolver.stressMatrixSubtitle(for: block.level), size: 10, color: color)
 
             Button {
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
@@ -1116,7 +802,7 @@ struct StressLevelsDonutView: View {
                     .padding(.vertical, 4)
                     .background(
                         theme.surfaceElevated,
-                        in: RoundedRectangle(cornerRadius: VitalTheme.Radii.pill(for: theme.mode), style: .continuous)
+                        in: theme.pillShape
                     )
             }
 
@@ -1132,9 +818,14 @@ struct StressLevelsDonutView: View {
                 }
             }
         }
-        .stressElevatedCard()
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Distribuição de períodos de estresse por nível")
+        .accessibilityValue(
+            levelCounts
+                .map { "\($0.level.title): \(Int($0.percentage.rounded()))%, \($0.periodCount) períodos" }
+                .joined(separator: "; ")
+        )
     }
 
     private var donutChart: some View {
@@ -1152,12 +843,6 @@ struct StressLevelsDonutView: View {
                 }
                 .chartLegend(.hidden)
                 .frame(width: size, height: size)
-                .shadow(
-                    color: theme.matrixNormal.opacity(theme.mode == .light ? 0.14 : 0.24),
-                    radius: 12,
-                    x: 0,
-                    y: 2
-                )
             } else {
                 Circle()
                     .stroke(theme.ringTrack, lineWidth: 20)
@@ -1191,35 +876,12 @@ struct StressLevelsDonutView: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                if theme.isPitWall {
-                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
-                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                                        .tracking(0.85)
-                                        .foregroundStyle(color)
-                                        .lineLimit(1)
-                                } else if theme.isSolarpunk || theme.isCaliforniaSurf {
-                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
-                                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                                        .tracking(0.75)
-                                        .foregroundStyle(color)
-                                        .lineLimit(1)
-                                } else if theme.isArtDeco {
-                                    Text(theme.assetResolver.stressMatrixSubtitle(for: item.level))
-                                        .font(.system(size: 10.2, weight: .semibold, design: .serif))
-                                        .tracking(1.0)
-                                        .foregroundStyle(color)
-                                        .lineLimit(1)
-                                } else {
-                                    PixelLabel(
-                                        text: item.level.pixelTitle,
-                                        size: 10.5,
-                                        color: color,
-                                        bold: !theme.isEightBit,
-                                        tracking: 0.85,
-                                        alignment: .leading,
-                                        relativeTo: .caption2
-                                    )
-                                }
+                                ZoneLabel(
+                                    text: theme.assetResolver.stressMatrixSubtitle(for: item.level),
+                                    size: 10.5,
+                                    color: color,
+                                    alignment: .leading
+                                )
                                 Spacer(minLength: 4)
                                 Text("\(pctInt)%")
                                     .vitalFont(.microBold)
@@ -1241,72 +903,22 @@ struct StressLevelsDonutView: View {
                         }
                     }
 
-                    // Micro-barra proporcional na base de cada nível (blocos HP no .eightBit / setores no .pitWall)
-                    if theme.isEightBit {
-                        PixelLinearHPBarView(
-                            progress: fraction,
-                            tint: color,
-                            segmentCount: 10,
-                            height: 5
-                        )
-                    } else if theme.isPitWall {
-                        PitWallSectorProgressBarView(
-                            progress: fraction,
-                            tint: color,
-                            sectors: 3,
-                            height: 4.5
-                        )
-                    } else if theme.isSolarpunk {
-                        SolarpunkOrganicProgressBarView(
-                            progress: fraction,
-                            tint: color,
-                            endTint: theme.solarpunkPollen,
-                            height: 4.5
-                        )
-                    } else if theme.isArtDeco {
-                        ArtDecoSteppedProgressBarView(
-                            progress: fraction,
-                            tint: color,
-                            endTint: theme.artDecoGold,
-                            height: 4.5
-                        )
-                    } else if theme.isCaliforniaSurf {
-                        CaliforniaSurfStripedProgressBarView(
-                            progress: fraction,
-                            tint: color,
-                            endTint: theme.californiaSurfMustard,
-                            height: 4.5
-                        )
-                    } else {
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(theme.ringTrack.opacity(0.65))
-                                Capsule()
-                                    .fill(color)
-                                    .frame(width: max(fraction > 0 ? 6 : 0, geo.size.width * fraction))
-                            }
-                        }
-                        .frame(height: 4)
-                    }
+                    ThemedProgressBar(progress: fraction, tint: color, endTint: theme.signatureSecondary, height: 5)
                 }
                 .padding(.horizontal, 11)
                 .padding(.vertical, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
+                .background {
                     ZStack {
-                        theme.surfaceElevated.opacity(theme.mode == .light ? 0.88 : (theme.isEightBit ? 1.0 : 0.82))
-                        color.opacity(theme.mode == .light ? 0.05 : 0.07)
+                        theme.surfaceElevated
+                        color.opacity(0.06)
                     }
-                )
-                .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(16, for: theme.mode), style: .continuous))
-                .overlay(
+                    .clipShape(RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(16, for: theme.mode), style: .continuous))
+                }
+                .overlay {
                     RoundedRectangle(cornerRadius: VitalTheme.Radii.adaptive(16, for: theme.mode), style: .continuous)
-                        .strokeBorder(
-                            theme.isEightBit ? theme.pixelInnerHighlight : theme.border.opacity(0.75),
-                            lineWidth: theme.isEightBit ? 1.5 : 0.75
-                        )
-                )
+                        .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : theme.border, lineWidth: theme.isEightBit ? 1.5 : 0.75)
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -1341,7 +953,7 @@ struct MostStressfulHoursView: View {
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .stressElevatedCard()
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
         .accessibilityElement(children: .combine)
     }
 }

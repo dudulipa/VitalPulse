@@ -1,7 +1,7 @@
 import SwiftUI
 import WatchKit
 
-/// Página 4 — Check-in rápido no pulso: Tags em cápsulas 2 colunas + Índice de Hooper (1–7)
+/// Check-in rápido no pulso (aberto pela Página 5): Tags em cápsulas 2 colunas + Índice de Hooper (1–7)
 /// com micro-barra de progresso e botão principal vibrante "Salvar no Diário".
 struct WatchQuickCheckInPageView: View {
     @EnvironmentObject private var sync: WatchSyncManager

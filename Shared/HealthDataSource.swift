@@ -21,7 +21,11 @@ protocol HealthDataSource: Sendable {
     func fetchTodaySteps() async -> StepsReadResult
     func fetchRawMetrics(for date: Date) async -> RawDayMetrics
     func fetchBaselineHistory(endingAt date: Date, days: Int) async -> [DailyBaselineSample]
-    func fetchWorkouts(for period: ActivityPeriodFilter, referenceDate: Date) async -> [RawWorkoutSummary]
+    /// `error` separa "não deu para ler" de "não treinou no período".
+    func fetchWorkouts(
+        for period: ActivityPeriodFilter,
+        referenceDate: Date
+    ) async -> (workouts: [RawWorkoutSummary], error: String?)
     func fetchWorkoutDetail(
         for workout: RawWorkoutSummary,
         allLoadedWorkouts: [RawWorkoutSummary],
@@ -31,10 +35,6 @@ protocol HealthDataSource: Sendable {
         sleepStart: Date,
         sleepEnd: Date
     ) async -> (lnRMSSD: Double?, rmssdMs: Double?)
-    func fetchNightRMSSDAnalysis(
-        sleepStart: Date,
-        sleepEnd: Date
-    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool)
 }
 
 extension HealthDataSource {
@@ -43,13 +43,5 @@ extension HealthDataSource {
         sleepEnd: Date
     ) async -> (lnRMSSD: Double?, rmssdMs: Double?) {
         (nil, nil)
-    }
-
-    func fetchNightRMSSDAnalysis(
-        sleepStart: Date,
-        sleepEnd: Date
-    ) async -> (lnRMSSD: Double?, rmssdMs: Double?, artifactRatio: Double?, isHighAnomalyFlagged: Bool) {
-        let base = await fetchNightRMSSD(sleepStart: sleepStart, sleepEnd: sleepEnd)
-        return (base.lnRMSSD, base.rmssdMs, nil, false)
     }
 }

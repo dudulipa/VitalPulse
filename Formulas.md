@@ -8,7 +8,8 @@ Todas as durações seguem o padrão **`Xh YYm`** e a variabilidade cardíaca é
 
 ## Visão Geral das 5 Camadas
 
-1. **Camada 1 — Ingestão & Desduplicação (`HealthKitDataSource` / `MockDataSource`):** leitura somente leitura do HealthKit priorizando Apple Watch no sono (mesclando intervalos sobrepostos e descartando `inBed`), blocos de 5 minutos (`HKStatisticsCollectionQuery`), amostras `HKHeartbeatSeriesSample` e perfil biométrico (sexo biológico, idade, `FC máx`).
+1. **Camada 1 — Ingestão & Desduplicação (`HealthKitDataSource` / `MockDataSource`):** leitura somente leitura do HealthKit priorizando Apple Watch no sono (mesclando intervalos sobrepostos e descartando `inBed`), blocos de 5 minutos (`HKStatisticsCollectionQuery`), amostras `HKHeartbeatSeriesSample` e perfil biométrico (sexo biológico, idade, `FC máx`). Leituras impossíveis são descartadas na entrada (`VitalPlausibility`): FC fora de `25–240 bpm`, VFC `<= 0` ou `> 300 ms`, SpO2 fora de `50–100%`, respiração fora de `4–60 rpm`, temperatura fora de `30–43 °C` e treinos com duração `<= 0` ou energia negativa. O mesmo treino gravado por dois apps conta uma vez.
+   - **`FC máx`:** Tanaka et al. (2001), $208 - 0{,}7 \cdot \text{idade}$, elevada pelo maior pico plausível observado no Saúde; o valor escolhido em Metas vence. Uma fórmula só em treinos, zonas, Stress, Bateria e Biology.
 2. **Camada 2 — Qualidade de Sinal & Filtro Lipponen-Tarvainen (`RMSSDEngine`):** classificação e correção de batimentos ectópicos, omitidos e extras em séries R-R, com suspensão automática em anomalias elevadas (`artifactRatio > 25%`).
 3. **Camada 3 — Baselines 7d/60d + Arranque Bayesiano Lifelines (`BaselineEngine`):** contração empírica de Bayes (`k = 4`) nos primeiros 29 dias usando normas demográficas da coorte Lifelines (Tegegne et al., 2020), transição suave para janela móvel pura de 60 dias (`n >= 30`), SWC individual, CV semanal (`> 8%`) e detecção de saturação parassimpática.
 4. **Camada 4 — Núcleo Fisiológico:**
@@ -107,7 +108,7 @@ Opera nativamente sobre os blocos de **5 minutos** (`FiveMinuteActivityBlock` co
    - Modulado pela leitura de `VFC (SDNN)` mais próxima dentro de **$\pm 90\text{ min}$**: VFC acima do baseline reduz $S(t)$ em até `-10`, abaixo eleva em até `+10`, e o efeito cai em linha reta até zero aos 90 min da leitura:
      $$\Delta_{\text{VFC}} = \text{clamp}\big(-25 \cdot \tfrac{\text{SDNN} - \overline{\text{SDNN}}}{\max(15,\, \overline{\text{SDNN}})},\; -10,\; 10\big) \cdot \big(1 - \tfrac{|\Delta t|}{90\text{ min}}\big)$$
    - **Faixas (uma escala só em todo o app e no Watch):** `0–25` Great / baixo, `26–50` Normal, `51–75` Atenção, `76–100` Sobrecarga. Carinhas, matriz e pílulas do Watch usam as mesmas fronteiras (`0–25`, `26–50`, `51–100`).
-   - Blocos `.workout` permanecem separados como esforço físico intencional.
+   - Blocos `.workout` permanecem separados como esforço físico intencional. Uma meia hora só vira treino quando ele ocupa pelo menos metade dela (ou quando não sobra leitura fora do treino).
    - **Lacunas sem FC:** interpola apenas lacunas curtas de até **`15 min` (`<= 3` blocos de 5 min)**; lacunas maiores permanecem `.noData` (**`"Sem dados"`**) sem criar pontes artificiais.
    - Também calcula o stress nos blocos de sono (`isSleep == true`) para acionar o freio de dominância simpática na Bateria Corporal.
 
@@ -116,6 +117,12 @@ Opera nativamente sobre os blocos de **5 minutos** (`FiveMinuteActivityBlock` co
 ## 4. Camada 4B: Bateria Corporal Híbrida Stock-and-Flow 5 min (`BodyBatteryEngine`)
 
 Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{ h}$) na escala estrita **`[5, 100]`** com fonte única de verdade (`left == timeline.last?.level`).
+
+### De Onde Parte e Como Fecha a Conta
+- **Saldo ao dormir:** a bateria com que o dia anterior terminou. Se ontem não está salvo, ontem e anteontem são recalculados pelo motor completo (`BatteryCarryOverResolver`). Dia sem sono nem FC não vira saldo.
+- **Primeiro dia, sem saldo conhecido:** parte de `50` e a recarga do sono principal vai no máximo até $55 + 0{,}30 \cdot \text{Sleep Score}$ (`55–85`), nunca `99%`.
+- **Fechamento exato:** `ao dormir + ganho − gasto = agora`. As parcelas inteiras (`Sono`, `Cochilos`, `Repouso`; `Treino`, `Movimento`, `Stress`, `Basal`) são repartidas pelo maior resto e somam exatamente o ganho e o gasto.
+- **Sono que já é da noite seguinte** (deitar às 23:00) não recarrega o dia que termina: a recarga conta uma vez, no dia seguinte.
 
 ### Constantes Calibradas
 | Constante | Valor | Papel Fisiológico |
@@ -145,8 +152,8 @@ Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{
    - $\Delta B = +k_{\text{sleep}} \cdot m_{\text{stage}} \cdot M_{\text{ANS}} \cdot \text{sat}_{\text{charge}} \cdot (1 - S/70) \cdot \Delta t$
 2. **Sono sob Dominância Simpática (`isSleep == true` e $S \ge 35$, ex.: álcool, estresse agudo noturno):**
    - Paralisa recarga e aplica desgaste suave: $\Delta B = -2{,}0 \cdot ((S - 35)/65) \cdot \text{sat}_{\text{drain}} \cdot \Delta t$.
-3. **Exercício Físico (`isWorkout == true` ou `steps > 300`):**
-   - TRIMP de Banister do bloco de 5 min + componente neuromuscular se modalidade de força/HIIT/Core (fallback seguro via passos sem FC).
+3. **Exercício Físico (`isWorkout == true`) e Movimento (`steps > 300` fora de treino, em parcela própria):**
+   - TRIMP de Banister do bloco de 5 min + componente neuromuscular se modalidade de força/HIIT/Core (fallback seguro via passos sem FC). O Stress não gasta bateria nesses blocos: o mesmo intervalo nunca é cobrado duas vezes.
    - $\Delta B = -(k_{\text{basal}}\Delta t + k_{\text{ex}}\cdot \text{fitnessScale}\cdot \text{TRIMP}_{5m}) \cdot \text{sat}_{\text{drain}}$.
 4. **Vigília em Repouso Profundo Sustentado ($S \le 25$ e `steps < 20` por $\ge 4$ blocos seguidos = `20 min`):**
    - `allowAwakeMicroRecharge == true`: $\Delta B = +k_{\text{rest}} \cdot ((25 - S)/25) \cdot M_{\text{ANS}} \cdot \text{sat}_{\text{charge}} \cdot \Delta t$.
@@ -159,7 +166,7 @@ Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{
    - Lacunas noturnas `> 25%` sem FC/sono: atenua recarga e sinaliza `confidenceLevel = .low`.
 
 ### Saída Explicável
-- `sleepGain` ($\Delta B_{\text{sleep}}$), `napGain`, `workoutDrain`, `stressDrain`, `basalDrain`.
+- `sleepGain` ($\Delta B_{\text{sleep}}$), `napGain`, `restGain`, `workoutDrain`, `movementDrain`, `stressDrain`, `basalDrain`.
 - `confidenceLevel`: `.high`, `.medium`, `.low` ou `.calibrating(days, target)`.
 - `topContributors`: os 3 maiores fatores do dia (ex.: `Sono +62`, `Treino -24`, `Stress -16`).
 - `divergenceHighlight`: alerta neutro de divergência (ex.: sono longo com VFC abaixo da faixa, stress noturno alto, saturação parassimpática ou artefatos R-R elevados).
@@ -169,7 +176,7 @@ Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{
 ## 5. Sleep Score — 5 Pilares Calibrados (`SleepScoreEngine`, `0–100`)
 
 1. **Duração vs. Meta (`35%`):** razão `totalAsleepMinutes / sleepTargetMinutes` (`100` entre `100%–115%` da meta).
-2. **Eficiência Real do Apple Watch (`15%`):** estritamente `asleep / (asleep + awake)` (JAMAIS usa `inBed`; fallback `0,85` sem registro de `awake`).
+2. **Eficiência Real do Apple Watch (`15%`):** estritamente `asleep / (asleep + awake)` (JAMAIS usa `inBed`). Com estágios e nenhum minuto acordado vale `100%`; sem estágios e sem registro de despertares não há o que medir e o peso é redistribuído.
 3. **Arquitetura de Estágios (`15%`):** alvo combinado `REM + Profundo` ajustado para **`30%–45%`** (compensando a subestimação conhecida do pulso em sono profundo).
 4. **Índice de Recuperação — `Recovery Index` (`20%`):** calcula quantas horas de sono restaram **após o instante do mínimo suavizado da FC noturna** (`hoursAfterMinHR`). $\ge 6\text{h}$ = `100`; mínimo tardio (1–2h antes de acordar, típico de refeição pesada ou álcool) reduz proporcionalmente a nota até o piso `15`.
 5. **Regularidade Circadiana (`15%`):** desvio absoluto do horário de dormir (`bedtimeStart`, com envolvimento circular na meia-noite) frente à mediana dos últimos 14 dias: $\le 30\text{ min}$ = `100`; `30–90 min` = `100 → 60`; $> 90\text{ min}$ = penalização acentuada. Redistribuído automaticamente se houver `< 4` noites válidas.
@@ -182,6 +189,7 @@ Integrador sequencial em blocos de **5 minutos** ($\Delta t = \frac{1}{12}\text{
   $$\text{HR}_r = \text{clip}\!\left(\frac{\text{FC} - \text{RHR}}{\max(\text{FC}_{\max} - \text{RHR},\; 20)},\; 0,\; 1\right)$$
   $$\text{TRIMP}_{\Delta t} = \begin{cases} \Delta t \cdot \text{HR}_r \cdot 0{,}86 \cdot e^{1{,}67\,\text{HR}_r} & \text{feminino} \\ \Delta t \cdot \text{HR}_r \cdot 0{,}64 \cdot e^{1{,}92\,\text{HR}_r} & \text{masculino / não informado} \end{cases}$$
   A integração por segmento preserva a convexidade exponencial (evitando a subestimação de ~13–15% em treinos intervalados causada por usar apenas a FC média da sessão).
+- **Rotina fora dos treinos:** $\min\big(25,\; \max(\text{kcal}_r / 15,\; 20 \cdot \text{kcal}_r / \text{kcal}_{\text{base}})\big)$, com $\text{kcal}_r$ = calorias ativas menos as dos treinos. Dia sem treino e com passos reais fica em esforço leve, e registrar um treino nunca baixa o Esforço.
 - **Modulador Neuromuscular para Força / Anaeróbico:** em Musculação (`0,55 u.a./min`), Treino Funcional (`0,45`), HIIT (`0,40`) e Core (`0,35`), soma carga neuromuscular escalada opcionalmente por `sRPE` (`sRPE / 6`).
 - **EWMA de Carga:** $\alpha_{\text{ATL}} = 2/(7+1) = 0{,}25$ e $\alpha_{\text{CTL}} = 2/(28+1) \approx 0{,}06897$. A razão **ATL/CTL** é exibida exclusivamente como **contexto de progressão de carga** (nunca como promessa de previsão de lesão).
 
@@ -204,5 +212,6 @@ Monitora 4 biomarcadores noturnos independentes contra seus baselines de 60 dias
 
 - **Índice de Hooper (`HooperCheckIn`, 1–7):** 4 itens opcionais (`Fadiga`, `Estresse`, `Dor muscular`, `Qualidade do sono`, soma `4–28`), armazenados de forma retrocompatível no `DailyJournalEntry` e enviados de forma anonimizada ao Assistente de IA.
 - **Zonas Cardíacas (`Z1–Z5`):** faixas de `50–60%`, `60–70%`, `70–80%`, `80–90%`, `90–100%+` da `FC máx` com limite de `60 s` por intervalo entre amostras.
+- **Ganho de Elevação:** altitude suavizada em ±10 s e histerese de 3 m, para o ruído do GPS não virar subida.
 - **Baseline por Esporte (`90d`, mínimo 3 sessões) e Recuperação Cardíaca (1 min pós-treino):** mantidos intactos em `ActivityEngine`.
 - **Históricos 7/30/90 dias (`HistoryEngine`):** dias sem leitura permanecem `nil` (`"Sem dados"`) sem preenchimento falso com zero.

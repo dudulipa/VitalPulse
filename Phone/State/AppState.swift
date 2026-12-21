@@ -36,23 +36,6 @@ enum BiologySection: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
-enum VitalsLayoutMode: String, Sendable {
-    case grid
-    case compact
-
-    var next: VitalsLayoutMode {
-        self == .grid ? .compact : .grid
-    }
-
-    var toggleIconName: String {
-        self == .grid ? "list.bullet" : "square.grid.2x2"
-    }
-
-    var toggleAccessibilityLabel: String {
-        self == .grid ? "Alternar para modo compacto" : "Alternar para modo grade"
-    }
-}
-
 struct HistoryModalRequest: Identifiable, Equatable {
     let id: String
     let metric: HistoryMetricKind
@@ -65,10 +48,54 @@ struct HistoryModalRequest: Identifiable, Equatable {
     }
 }
 
+/// Tudo o que define o resultado de um dia: se um item muda, o cálculo guardado não vale mais.
+struct DaySelection: Equatable, Sendable {
+    let date: Date
+    let isMock: Bool
+    let sleepTargetMinutes: Int
+    let allowAwakeMicroRecharge: Bool
+    /// FC máx escolhida no Perfil, ou nil para estimar pela idade e pelos treinos.
+    let customMaxHeartRateBpm: Int?
+}
+
+/// Leitura do Saúde e cálculo do mesmo dia. Entram na tela juntos, com as séries dos gráficos já prontas.
+struct LoadedDay: Sendable {
+    let selection: DaySelection
+    let raw: RawDayMetrics
+    let summary: ComputedDaySummary
+    let sample: DailyBaselineSample
+    let timelineSeries: TimelineSeriesData
+    let stressSeries: StressSeriesData
+    /// `false` = faltou ler algo (iPhone bloqueado, Saúde fora do ar): não vai para o disco e é refeito na próxima chance.
+    let isReliable: Bool
+
+    init(selection: DaySelection, raw: RawDayMetrics, summary: ComputedDaySummary, isReliable: Bool, calendar: Calendar) {
+        self.selection = selection
+        self.raw = raw
+        self.summary = summary
+        self.sample = DailyBaselineSample.make(from: raw, summary: summary, calendar: calendar)
+        self.timelineSeries = ChartSeriesBuilder.buildTimeline(summary: summary, rawMetrics: raw, calendar: calendar)
+        self.stressSeries = ChartSeriesBuilder.buildStress(stress: summary.stress, rawMetrics: raw, calendar: calendar)
+        self.isReliable = isReliable
+    }
+}
+
+/// Último resultado de uma conta pedida pelas telas: redesenhar (arrastar o dedo no gráfico, abrir um card) só refaz
+/// a conta quando a entrada muda. Comparar entradas iguais é barato: arrays e dicionários iguais dividem a memória.
+struct Memo<Input: Equatable, Output> {
+    private var last: (input: Input, output: Output)?
+
+    mutating func value(for input: Input, compute: (Input) -> Output) -> Output {
+        if let last, last.input == input { return last.output }
+        let output = compute(input)
+        last = (input, output)
+        return output
+    }
+}
+
 @Observable
 @MainActor
 final class AppState {
-    private static let layoutModeKey = "vitalpulse.ui.vitalsLayoutMode"
     static let themeModeDefaultsKey = "vitalpulse.ui.themeMode"
     static let allowAwakeMicroRechargeDefaultsKey = "vitalpulse.battery.allowAwakeMicroRecharge"
 
@@ -76,7 +103,6 @@ final class AppState {
     var selectedDate: Date
     var isMockMode: Bool
     var isProfileSheetPresented: Bool = false
-    var isReadinessSheetPresented: Bool = false
     var isAssistantSheetPresented: Bool = false
     var isActivityStatusSheetPresented: Bool = false
     var isBodyBatteryDetailPresented: Bool = false
@@ -90,7 +116,6 @@ final class AppState {
     var shouldScrollActivityToList: Bool = false
     /// Contexto semanal do Coach a ser injetado no chat quando o usuário toca no balão da aba Activity.
     var pendingCoachChatSeed: CoachChatSeed?
-    var shouldShowMockChatPreview: Bool = false
     var selectedStressPatternRange: StressPatternRange = .days7
     var selectedActivityPeriod: ActivityPeriodFilter = .days7
     var selectedWorkoutForDetail: RawWorkoutSummary?
@@ -121,11 +146,6 @@ final class AppState {
             }
         }
     }
-    var vitalsLayoutMode: VitalsLayoutMode {
-        didSet {
-            defaults.set(vitalsLayoutMode.rawValue, forKey: Self.layoutModeKey)
-        }
-    }
     var selectedTheme: AppThemeMode {
         didSet {
             defaults.set(selectedTheme.rawValue, forKey: Self.themeModeDefaultsKey)
@@ -150,11 +170,7 @@ final class AppState {
         didSet {
             defaults.set(allowAwakeMicroRecharge, forKey: Self.allowAwakeMicroRechargeDefaultsKey)
             if oldValue != allowAwakeMicroRecharge {
-                summaryCache.clearAll()
-                computedSummary = nil
-                loadedDayKey = nil
-                triggerManualReload()
-                triggerDayLoad(force: true)
+                invalidateComputedDays()
             }
         }
     }
@@ -165,29 +181,38 @@ final class AppState {
 
     private(set) var authResult: HealthAuthResult?
     private(set) var stepsResult: StepsReadResult?
-    private(set) var rawMetrics: RawDayMetrics?
-    private(set) var computedSummary: ComputedDaySummary?
+    private var loadedDay: LoadedDay?
+    /// Erro da última leitura do dia aberto. Fica à parte dos dados porque um refresh que falha não apaga os números bons.
+    private(set) var dayReadErrorMessage: String?
     private(set) var persistenceSnapshot: PersistenceSnapshot
-    private(set) var userGoals: UserGoals
+    private(set) var userGoals: UserGoals = .default
     private(set) var journalRevision: Int = 0
-    private(set) var journalLastModifiedAt: Date?
+    /// O diário não pôde ser lido ou salvo (nil = tudo certo).
+    private(set) var journalFileError: String?
     private(set) var isBusy: Bool = false
     private(set) var isLoadingRawMetrics: Bool = false
     private(set) var manualReloadNonce: Int = 0
     private(set) var lastCacheClearDate: Date?
-    private(set) var activityWorkouts: [RawWorkoutSummary] = []
-    private(set) var isLoadingActivityWorkouts: Bool = false
+    private(set) var activityWorkouts: [RawWorkoutSummary] = [] {
+        didSet { activityTotals = WorkoutTotals(activityWorkouts) }
+    }
+    private(set) var activityTotals = WorkoutTotals([])
+    /// Período a que `activityWorkouts` pertence: enquanto outro período carrega, os totais seguem com o rótulo certo.
+    private(set) var activityWorkoutsPeriod: ActivityPeriodFilter = .days7
+    private(set) var activityWorkoutsError: String?
     private(set) var activeWorkoutDetail: WorkoutDetailData?
-    private(set) var isLoadingWorkoutDetail: Bool = false
     private(set) var historyBaselineSamples: [DailyBaselineSample] = []
-    private(set) var historyDailySummaries: [String: ComputedDaySummary] = [:]
-    private(set) var isLoadingHistory: Bool = false
+    private var historyDailySummaries: [String: ComputedDaySummary] = [:]
+    // Contadores, não Bool: uma carga cancelada termina depois que a seguinte começou e apagaria o indicador dela.
+    private var activityLoadsInFlight = 0
+    private var historyLoadsInFlight = 0
+    var isLoadingActivityWorkouts: Bool { activityLoadsInFlight > 0 }
+    var isLoadingHistory: Bool { historyLoadsInFlight > 0 }
 
     /// `true` somente quando o processo foi lançado com `-useMockData` (CI/screenshots).
     /// Alternar para Mock dentro do app nunca publica dados sintéticos no Apple Watch.
     private let launchedWithMockData: Bool
     private var shouldAutoOpenFirstWorkoutDetail: Bool
-    private var shouldAutoOpenReadinessSheet: Bool
     private var shouldAutoOpenActivityStatusSheet: Bool
     private var shouldAutoOpenBatteryDetail: Bool
     private var shouldAutoOpenAIChat: Bool
@@ -203,7 +228,13 @@ final class AppState {
     private let mockScenario: MockDataScenario
     private let summaryCache: DailySummaryCache
     private let realJournalStore: JournalStore
-    private let mockJournalStore: JournalStore
+    /// Só existe quando o modo de demonstração é usado.
+    @ObservationIgnored private lazy var mockJournalStore: JournalStore = mockScenario == .empty
+        ? JournalStore(
+            baseURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent("VitalPulseMockEmptyJournal-\(UUID().uuidString)", isDirectory: true)
+        )
+        : JournalStore.makeMockDemoStore(for: Date(), calendar: calendar)
     private let defaults: UserDefaults
     private let calendar: Calendar
 
@@ -217,38 +248,22 @@ final class AppState {
     private var isSceneActive = false
     private var stopHeartObservers: (() -> Void)?
     private var observerRefreshTask: Task<Void, Never>?
-    private var loadedDayKey: String?
-    private var loadedDayMockMode: Bool?
-    private var loadedDaySleepTarget: Int?
-    private var loadedDayMicroRecharge: Bool?
-    private var loadedDayMaxHR: Int?
+    private var rmssdBackfillTask: Task<Void, Never>?
+    /// Noites cujo RMSSD já foi procurado nesta sessão (sem série batimento a batimento, não adianta repetir).
+    private var rmssdCheckedNights: Set<String> = []
     private var loadedActivityKey: String?
+    private var loadedActivityAt = Date.distantPast
+    private var requestedWorkoutDetailID: UUID?
 
-    private static let ptBRDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "d MMM"
-        return formatter
-    }()
-
-    private static let ptBRFullLongDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "d 'de' MMMM 'de' yyyy"
-        return formatter
-    }()
-
-    private static let ptBRWeekdayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "pt_BR")
-        formatter.dateFormat = "EEEE"
-        return formatter
-    }()
+    @ObservationIgnored private var biologyMemo = Memo<BiologyInputs, BiologicalAgeResult>()
+    @ObservationIgnored private var biologyTrendMemo = Memo<BiologyInputs, [BiologyTrendPoint]>()
+    @ObservationIgnored private var historyMemo = Memo<HistoryInputs, MetricHistorySeries>()
+    @ObservationIgnored private var stressPatternMemo = Memo<StressPatternInputs, StressPatternSummary>()
 
     init(
         persistence: AppPersistence,
         summaryCache: DailySummaryCache = DailySummaryCache(),
-        journalStore: JournalStore = JournalStore(),
+        journalStore: JournalStore = JournalStore(deferLoad: true),
         defaults: UserDefaults = .standard,
         arguments: [String] = ProcessInfo.processInfo.arguments,
         calendar: Calendar = .current,
@@ -263,12 +278,6 @@ final class AppState {
         self.mockSource = mockDataSource ?? MockDataSource(scenario: parsedScenario)
         self.summaryCache = summaryCache
         self.realJournalStore = journalStore
-        self.mockJournalStore = parsedScenario == .empty
-            ? JournalStore(
-                baseURL: FileManager.default.temporaryDirectory
-                    .appendingPathComponent("VitalPulseMockEmptyJournal-\(UUID().uuidString)", isDirectory: true)
-            )
-            : JournalStore.makeMockDemoStore(for: Date(), calendar: calendar)
         self.defaults = defaults
         self.calendar = calendar
 
@@ -279,12 +288,10 @@ final class AppState {
         self.launchedWithMockData = mockEnabled
         self.selectedTab = Self.parseInitialTab(from: arguments) ?? .home
         self.shouldAutoOpenFirstWorkoutDetail = arguments.contains("-openFirstWorkoutDetail")
-        self.shouldAutoOpenReadinessSheet = arguments.contains("-openReadinessSheet")
         self.shouldAutoOpenActivityStatusSheet = arguments.contains("-openActivityStatusSheet")
         self.shouldAutoOpenBatteryDetail = arguments.contains("-openBatteryDetail")
         self.shouldAutoOpenAIChat = arguments.contains("-openAIChat")
         self.shouldAutoOpenDatePickerSheet = arguments.contains("-openDatePickerSheet")
-        self.shouldShowMockChatPreview = mockEnabled && arguments.contains("-openAIChat")
         self.pendingLaunchHistoryMetric = Self.parseOpenHistoryMetric(from: arguments)
         let parsedBioArg = Self.parseBiologySection(from: arguments)
         self.selectedBiologySection = parsedBioArg.section
@@ -297,13 +304,6 @@ final class AppState {
         self.localProfile = mockEnabled ? .default : BiologyLocalProfile.load(from: defaults)
         self.phenoAgeLabInput = mockEnabled ? nil : PhenoAgeLabInput.load(from: defaults)
         self.persistenceSnapshot = persistence.snapshot()
-
-        if let rawLayout = defaults.string(forKey: Self.layoutModeKey),
-           let parsedLayout = VitalsLayoutMode(rawValue: rawLayout) {
-            self.vitalsLayoutMode = parsedLayout
-        } else {
-            self.vitalsLayoutMode = .grid
-        }
 
         if let argTheme = Self.parseAppTheme(from: arguments) {
             self.selectedTheme = argTheme
@@ -318,11 +318,14 @@ final class AppState {
         let initialEightBitSound = defaults.bool(forKey: ChiptuneSoundEngine.defaultsKey)
         self.eightBitSoundEnabled = initialEightBitSound
 
-        let initialJournal = mockEnabled ? self.mockJournalStore : self.realJournalStore
-        self.userGoals = initialJournal.goals
-        self.journalLastModifiedAt = initialJournal.lastModifiedAt
-
         ChiptuneSoundEngine.shared.isEnabled = initialEightBitSound
+
+        summaryCache.onFileError = { AppLog.storage.error("\($0, privacy: .public)") }
+        journalStore.onFileStatus = { [weak self] error in
+            if let error { AppLog.storage.error("\(error, privacy: .public)") }
+            Task { @MainActor in self?.updateJournalFileError(error) }
+        }
+        syncJournalState()
     }
 
     private var activeSource: any HealthDataSource {
@@ -339,6 +342,36 @@ final class AppState {
 
     private var shouldUseDiskCache: Bool {
         !(isMockMode && mockScenario != .normal)
+    }
+
+    private var currentSelection: DaySelection {
+        DaySelection(
+            date: selectedDate,
+            isMock: isMockMode,
+            sleepTargetMinutes: userGoals.sleepTargetMinutes,
+            allowAwakeMicroRecharge: allowAwakeMicroRecharge,
+            customMaxHeartRateBpm: userGoals.customMaxHeartRateBpm
+        )
+    }
+
+    /// Só vale para o dia escolhido: ao trocar de dia (ou na virada da meia-noite) as telas mostram "carregando",
+    /// nunca os números de um dia com o rótulo de outro.
+    private var visibleDay: LoadedDay? {
+        guard let loadedDay, loadedDay.selection.date == selectedDate, loadedDay.selection.isMock == isMockMode else {
+            return nil
+        }
+        return loadedDay
+    }
+
+    var rawMetrics: RawDayMetrics? { visibleDay?.raw }
+    var computedSummary: ComputedDaySummary? { visibleDay?.summary }
+    var timelineSeries: TimelineSeriesData? { visibleDay?.timelineSeries }
+    var stressSeries: StressSeriesData? { visibleDay?.stressSeries }
+
+    /// FC máxima que os motores usam: a escolhida no Perfil ou a estimada pela idade e pelos treinos.
+    var effectiveMaxHeartRateBpm: Int {
+        (rawMetrics?.biometricProfile ?? .default)
+            .effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: userGoals.customMaxHeartRateBpm)
     }
 
     var currentDayHasBiometricData: Bool {
@@ -368,16 +401,15 @@ final class AppState {
         if calendar.isDateInYesterday(selectedDate) {
             return "Ontem"
         }
-        return Self.ptBRWeekdayFormatter.string(from: selectedDate).capitalized
+        return DateFormat.weekday.string(from: selectedDate).capitalized
     }
 
     var formattedHeaderDayMonth: String {
-        Self.ptBRDateFormatter.string(from: selectedDate)
-            .replacingOccurrences(of: ".", with: "")
+        DateFormat.dayMonth.string(from: selectedDate)
     }
 
     var formattedFullLongDate: String {
-        Self.ptBRFullLongDateFormatter.string(from: selectedDate)
+        DateFormat.longDate.string(from: selectedDate)
     }
 
     func dynamicGreeting(now: Date = Date()) -> String {
@@ -421,13 +453,6 @@ final class AppState {
         calendar.isDateInToday(selectedDate)
     }
 
-    var daysOffsetFromToday: Int {
-        let todayStart = calendar.startOfDay(for: Date())
-        let selectedStart = calendar.startOfDay(for: selectedDate)
-        let components = calendar.dateComponents([.day], from: selectedStart, to: todayStart)
-        return max(0, components.day ?? 0)
-    }
-
     var formattedSelectedDate: String {
         if calendar.isDateInToday(selectedDate) {
             return "Hoje"
@@ -435,43 +460,17 @@ final class AppState {
         if calendar.isDateInYesterday(selectedDate) {
             return "Ontem"
         }
-        return Self.ptBRDateFormatter.string(from: selectedDate)
-            .replacingOccurrences(of: ".", with: "")
-    }
-
-    var batteryPreviewValue: Int? {
-        guard currentDayHasBiometricData else { return nil }
-        return computedSummary?.bodyBattery.left
-    }
-
-    var batteryProgress: Double {
-        guard let value = batteryPreviewValue else { return 0 }
-        return min(max(Double(value) / 100.0, 0), 1)
-    }
-
-    var batteryDisplayText: String {
-        batteryPreviewValue.map(String.init) ?? "--"
-    }
-
-    func toggleVitalsLayoutMode() {
-        vitalsLayoutMode = vitalsLayoutMode.next
+        return DateFormat.dayMonth.string(from: selectedDate)
     }
 
     func goToPreviousDay() {
-        guard let previous = calendar.date(byAdding: .day, value: -1, to: selectedDate) else {
-            return
-        }
-        selectedDate = calendar.startOfDay(for: previous)
+        selectedDate = calendar.startOfDay(for: calendar.addingDays(-1, to: selectedDate))
     }
 
     func goToNextDay() {
         guard !isToday else { return }
-        guard let next = calendar.date(byAdding: .day, value: 1, to: selectedDate) else {
-            return
-        }
-        let todayStart = calendar.startOfDay(for: Date())
-        let candidate = calendar.startOfDay(for: next)
-        selectedDate = min(candidate, todayStart)
+        let next = calendar.startOfDay(for: calendar.addingDays(1, to: selectedDate))
+        selectedDate = min(next, calendar.startOfDay(for: Date()))
     }
 
     func triggerManualReload() {
@@ -480,51 +479,69 @@ final class AppState {
 
     // MARK: - Journal & Goals Actions
 
-    func updateGoals(_ newGoals: UserGoals) {
-        let previousSleepTarget = userGoals.sleepTargetMinutes
-        let previousMaxHR = userGoals.customMaxHeartRateBpm
-        activeJournalStore.updateGoals(newGoals)
-        userGoals = activeJournalStore.goals
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
+    /// Traz para a tela o que está no diário ativo (metas e registros).
+    private func syncJournalState() {
+        let goals = activeJournalStore.goals
+        if userGoals != goals { userGoals = goals }
         journalRevision += 1
+    }
 
-        if userGoals.sleepTargetMinutes != previousSleepTarget || userGoals.customMaxHeartRateBpm != previousMaxHR {
-            summaryCache.clearAll()
-            computedSummary = nil
-            loadedDayKey = nil
-            triggerManualReload()
-        }
+    private func updateJournalFileError(_ error: String?) {
+        if journalFileError != error { journalFileError = error }
+    }
+
+    /// As metas entram na conta do dia: sem o diário lido, o cálculo sairia com as metas padrão.
+    private func loadJournalIfNeeded() async {
+        let store = activeJournalStore
+        guard !store.isLoaded else { return }
+        await store.loadInBackground()
+        syncJournalState()
+        if store.isLoaded { PhoneWatchSyncManager.shared.retryBufferedCheckIns() }
+    }
+
+    /// Uma preferência que entra na conta mudou: os dias guardados foram feitos com a antiga.
+    private func invalidateComputedDays() {
+        cancelDayLoad()
+        summaryCache.clearAll()
+        loadedDay = nil
+        // Muda o `reloadKey`, e a tela pede a carga de novo.
+        triggerManualReload()
+    }
+
+    func updateGoals(_ newGoals: UserGoals) {
+        let previous = currentSelection
+        activeJournalStore.updateGoals(newGoals)
+        syncJournalState()
+        if currentSelection != previous { invalidateComputedDays() }
     }
 
     func toggleJournalTag(_ tagID: String) {
         activeJournalStore.toggleTag(tagID, for: selectedDayKey)
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        syncJournalState()
         publishWatchJournalIfEligible()
     }
 
     func updateJournalNote(_ note: String) {
-        let current = activeJournalStore.entry(for: selectedDayKey)
-        guard current.note != note else { return }
+        guard activeJournalStore.entry(for: selectedDayKey).note != note else { return }
         activeJournalStore.updateNote(note, for: selectedDayKey)
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        syncJournalState()
+    }
+
+    /// Tocar na nota já escolhida desmarca.
+    private static func toggled(_ current: Int?, _ tapped: Int?) -> Int? {
+        current == tapped ? nil : tapped
     }
 
     func updateMorningFeeling(_ score: Int?) {
-        let current = activeJournalStore.entry(for: selectedDayKey)
-        let target = (current.morningFeelingScore == score) ? nil : score
-        activeJournalStore.updateMorningFeeling(target, for: selectedDayKey)
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        let current = activeJournalStore.entry(for: selectedDayKey).morningFeelingScore
+        activeJournalStore.updateMorningFeeling(Self.toggled(current, score), for: selectedDayKey)
+        syncJournalState()
     }
 
     func updateEveningFeeling(_ score: Int?) {
-        let current = activeJournalStore.entry(for: selectedDayKey)
-        let target = (current.eveningFeelingScore == score) ? nil : score
-        activeJournalStore.updateEveningFeeling(target, for: selectedDayKey)
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        let current = activeJournalStore.entry(for: selectedDayKey).eveningFeelingScore
+        activeJournalStore.updateEveningFeeling(Self.toggled(current, score), for: selectedDayKey)
+        syncJournalState()
     }
 
     func updateHooperField(
@@ -533,23 +550,13 @@ final class AppState {
         soreness: Int? = nil,
         sleepQuality: Int? = nil
     ) {
-        let current = activeJournalStore.entry(for: selectedDayKey)
-        var hooper = current.hooperCheckIn ?? HooperCheckIn()
-        if let fatigue {
-            hooper.fatigue = (hooper.fatigue == fatigue) ? nil : fatigue
-        }
-        if let stress {
-            hooper.stress = (hooper.stress == stress) ? nil : stress
-        }
-        if let soreness {
-            hooper.soreness = (hooper.soreness == soreness) ? nil : soreness
-        }
-        if let sleepQuality {
-            hooper.sleepQuality = (hooper.sleepQuality == sleepQuality) ? nil : sleepQuality
-        }
-        activeJournalStore.updateHooperCheckIn(hooper.isEmpty ? nil : hooper, for: selectedDayKey)
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        var hooper = activeJournalStore.entry(for: selectedDayKey).hooperCheckIn ?? HooperCheckIn()
+        if let fatigue { hooper.fatigue = Self.toggled(hooper.fatigue, fatigue) }
+        if let stress { hooper.stress = Self.toggled(hooper.stress, stress) }
+        if let soreness { hooper.soreness = Self.toggled(hooper.soreness, soreness) }
+        if let sleepQuality { hooper.sleepQuality = Self.toggled(hooper.sleepQuality, sleepQuality) }
+        activeJournalStore.updateHooperCheckIn(hooper, for: selectedDayKey)
+        syncJournalState()
         publishWatchJournalIfEligible()
     }
 
@@ -561,18 +568,11 @@ final class AppState {
         _ data: Data,
         strategy: JournalImportStrategy
     ) throws -> JournalImportReport {
-        let previousSleepTarget = userGoals.sleepTargetMinutes
+        let previous = currentSelection
         let report = try activeJournalStore.importJSONData(data, strategy: strategy)
-        userGoals = activeJournalStore.goals
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+        syncJournalState()
         publishWatchJournalIfEligible()
-
-        if userGoals.sleepTargetMinutes != previousSleepTarget {
-            summaryCache.clearAll()
-            computedSummary = nil
-            triggerManualReload()
-        }
+        if currentSelection != previous { invalidateComputedDays() }
         return report
     }
 
@@ -584,44 +584,42 @@ final class AppState {
     nonisolated static let heartObserverDebounce: Duration = .milliseconds(2500)
     /// Amostra nova logo após um cálculo de Hoje espera o próximo aviso (ou o TTL) em vez de refazer tudo.
     nonisolated static let heartObserverMinInterval: TimeInterval = 20
+    /// Dias anteriores que formam as baselines (7 e 60 dias) da Bateria, do Stress e do Monitor de Saúde.
+    private static let baselineHistoryDays = 60
 
-    /// Ponto único de recarga do dia selecionado.
-    /// - `force`: puxar-para-atualizar — ignora também os caches em disco.
+    /// Ponto único de recarga automática do dia selecionado (puxar para atualizar usa `refreshCurrentTab`).
     /// - `maxAge`: idade máxima aceitável do resultado de Hoje em memória (0 = recalcular agora).
-    func triggerDayLoad(force: Bool = false, maxAge: TimeInterval = AppState.todayTTL) {
+    func triggerDayLoad(maxAge: TimeInterval = AppState.todayTTL) {
         let key = reloadKey
-        if !force {
-            if hasFreshLoadedDay(maxAge: maxAge) {
-                // Uma carga de outro dia/modo que ainda roda ficou obsoleta.
-                if inFlightDayLoad?.key != key { loadDayTask?.cancel() }
-                return
-            }
-            // Carga equivalente já começou dentro de `maxAge` (ex.: .task + scenePhase no boot): não reinicia.
-            if let inFlight = inFlightDayLoad, inFlight.key == key,
-               Date().timeIntervalSince(inFlight.startedAt) < maxAge {
-                return
-            }
+        if hasFreshLoadedDay(maxAge: maxAge) {
+            // Uma carga de outro dia/modo que ainda roda ficou obsoleta.
+            if inFlightDayLoad?.key != key { cancelDayLoad() }
+            return
+        }
+        // Carga equivalente já começou dentro de `maxAge` (ex.: .task + scenePhase no boot): não reinicia.
+        if let inFlight = inFlightDayLoad, inFlight.key == key,
+           Date().timeIntervalSince(inFlight.startedAt) < maxAge {
+            return
         }
 
-        loadDayTask?.cancel()
+        cancelDayLoad()
         loadDayTask = Task { [weak self] in
             guard let self else { return }
-            await self.loadRawMetrics(force: force, maxAge: maxAge)
+            await self.loadRawMetrics(maxAge: maxAge)
         }
     }
 
-    /// Resultado em memória reaproveitável para a seleção atual.
+    /// Esquece também a "carga em andamento": senão, voltar ao dia da carga cancelada não começaria outra.
+    private func cancelDayLoad() {
+        loadDayTask?.cancel()
+        inFlightDayLoad = nil
+    }
+
+    /// Resultado em memória reaproveitável para a seleção atual. Leitura incompleta nunca é "fresca".
     func hasFreshLoadedDay(maxAge: TimeInterval, now: Date = Date()) -> Bool {
-        guard loadedDayKey == selectedDayKey,
-              loadedDayMockMode == isMockMode,
-              loadedDaySleepTarget == userGoals.sleepTargetMinutes,
-              loadedDayMicroRecharge == allowAwakeMicroRecharge,
-              loadedDayMaxHR == userGoals.customMaxHeartRateBpm,
-              rawMetrics != nil,
-              let summary = computedSummary else {
-            return false
-        }
-        return !calendar.isDate(selectedDate, inSameDayAs: now) || now.timeIntervalSince(summary.computedAt) < maxAge
+        guard let loadedDay, loadedDay.isReliable, loadedDay.selection == currentSelection else { return false }
+        return !calendar.isDate(selectedDate, inSameDayAs: now)
+            || now.timeIntervalSince(loadedDay.summary.computedAt) < maxAge
     }
 
     // MARK: - Coordenador de atualização automática de Hoje
@@ -632,11 +630,16 @@ final class AppState {
         handleDayChange()
         triggerDayLoad()
         updateHeartObservers()
+        // A lista de treinos só recarrega ao entrar na aba; quem voltou ao app já nela também quer o treino novo.
+        if selectedTab == .activity {
+            Task { await loadActivityWorkouts() }
+        }
     }
 
     func sceneDidLeaveActive() {
         isSceneActive = false
         updateHeartObservers()
+        PhoneWatchSyncManager.shared.pushPendingContext()
     }
 
     /// Troca de aba: Home/Biology/Stress/Activity leem o mesmo resumo; Hoje defasado é recalculado uma vez.
@@ -687,33 +690,30 @@ final class AppState {
     }
 
     func refreshCurrentTab() async {
-        loadDayTask?.cancel()
-        loadedDayKey = nil
-        loadedHistoryAnchorKey = nil
-        loadedHistoryDays = 0
+        cancelDayLoad()
         await loadRawMetrics(force: true)
+        if loadedHistoryDays > 0 {
+            let days = loadedHistoryDays
+            loadedHistoryAnchorKey = nil
+            loadedHistoryDays = 0
+            await ensureHistoryLoaded(days: days)
+        }
         if selectedTab == .activity {
-            loadedActivityKey = nil
             await loadActivityWorkouts(force: true)
-        } else if selectedTab == .biology {
-            await ensureHistoryLoaded(days: 180)
         }
     }
 
-    func loadRawMetrics(force: Bool = false, maxAge: TimeInterval = AppState.todayTTL) async {
-        let targetDate = selectedDate
-        let targetDayKey = DayKey.string(for: targetDate, calendar: calendar)
-        let targetMock = isMockMode
-        let targetSleep = userGoals.sleepTargetMinutes
-        let targetMicroRecharge = allowAwakeMicroRecharge
-        // FC máx escolhida no Perfil (ou nil = estimar pela idade e pelos treinos)
-        let targetMaxHR = userGoals.customMaxHeartRateBpm
-        let useDiskCache = shouldUseDiskCache
-        let source = activeSource
-        let cache = summaryCache
-        let cal = calendar
-        let now = Date()
+    private func isCurrent(_ selection: DaySelection) -> Bool {
+        !Task.isCancelled && selection == currentSelection
+    }
 
+    /// - `force`: busca tudo de novo no Saúde, sem aceitar o dia nem o histórico guardados.
+    func loadRawMetrics(force: Bool = false, maxAge: TimeInterval = AppState.todayTTL) async {
+        await loadJournalIfNeeded()
+        guard !Task.isCancelled else { return }
+
+        let selection = currentSelection
+        let now = Date()
         if !force && hasFreshLoadedDay(maxAge: maxAge, now: now) {
             return
         }
@@ -723,6 +723,7 @@ final class AppState {
         let generation = dayLoadGeneration
         inFlightDayLoad = (reloadKey, now)
         isLoadingRawMetrics = true
+        rmssdBackfillTask?.cancel()
         defer {
             // Só a carga mais recente encerra o indicador (antes, D-1 cancelado ao voltar para Hoje o deixava preso).
             if generation == dayLoadGeneration {
@@ -731,249 +732,205 @@ final class AppState {
             }
         }
 
+        let source = activeSource
+        let cache: DailySummaryCache? = shouldUseDiskCache ? summaryCache : nil
+        let cal = calendar
+
         // Sem a permissão pedida, toda query falha com "autorização não determinada" e o dia sai vazio.
         // Se o usuário já respondeu, o iOS devolve na hora sem mostrar nada.
-        if !targetMock && authResult?.requestSucceeded != true {
+        if !selection.isMock && authResult?.requestSucceeded != true {
             authResult = await source.requestAuthorization()
             updateHeartObservers()
-            guard !Task.isCancelled else { return }
-            guard selectedDate == targetDate && isMockMode == targetMock else { return }
+            guard isCurrent(selection) else { return }
         }
 
-        let fetchedRaw = await source.fetchRawMetrics(for: targetDate)
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+        // O dia e o contexto dele (60 dias + véspera) não dependem um do outro: correm em paralelo.
+        async let dayRead = source.fetchRawMetrics(for: selection.date)
 
-        rawMetrics = fetchedRaw
-        if fetchedRaw.hasCoreDataAccessErrors {
-            let failing = fetchedRaw.metricErrors.keys.sorted().joined(separator: ", ")
-            AppLog.healthKit.error("Leitura degradada de \(targetDayKey, privacy: .private): \(failing, privacy: .public)")
-        }
-
-        if cal.isDateInToday(targetDate), let steps = fetchedRaw.steps {
-            stepsResult = StepsReadResult(
-                steps: steps,
-                startDate: cal.startOfDay(for: targetDate),
-                endDate: fetchedRaw.fetchedAt,
-                errorDescription: fetchedRaw.metricErrors["Passos"],
-                sourceLabel: targetMock ? "Mock (dados sintéticos)" : "HealthKit (.cumulativeSum)"
-            )
-        }
-
-        if useDiskCache && !force {
-            let cachedSummary: ComputedDaySummary? = await Task.detached(priority: .userInitiated) {
-                cache.loadComputedSummary(
-                    for: targetDate,
-                    isMock: targetMock,
-                    referenceNow: now,
-                    calendar: cal
-                )
+        var storedSummary: ComputedDaySummary?
+        if let cache, !force {
+            storedSummary = await Task.detached(priority: .userInitiated) {
+                cache.loadComputedSummary(for: selection.date, isMock: selection.isMock, referenceNow: now, calendar: cal)
             }.value
-            guard !Task.isCancelled else { return }
-            guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-            if let cachedSummary,
-               cachedSummary.sleepScore.targetSleepMinutes == targetSleep,
-               cachedSummary.bodyBattery.allowAwakeMicroRecharge == targetMicroRecharge {
-                computedSummary = cachedSummary
-                loadedDayKey = targetDayKey
-                loadedDayMockMode = targetMock
-                loadedDaySleepTarget = targetSleep
-                loadedDayMicroRecharge = targetMicroRecharge
-                loadedDayMaxHR = targetMaxHR
-                publishWatchSnapshotIfEligible()
-                await maybeOpenPendingLaunchHistory()
-                return
+            if storedSummary?.sleepScore.targetSleepMinutes != selection.sleepTargetMinutes
+                || storedSummary?.bodyBattery.allowAwakeMicroRecharge != selection.allowAwakeMicroRecharge {
+                storedSummary = nil
             }
         }
-
-        // Bateria Corporal v2 requer histórico de 60 dias para baselines 7d + 60d isolados
-        let historyDays = 60
-        let targetDayStart = cal.startOfDay(for: targetDate)
-        let expectedKeys: [String] = stride(from: historyDays, through: 1, by: -1).compactMap { offset in
-            guard let d = cal.date(byAdding: .day, value: -offset, to: targetDayStart) else {
-                return nil
-            }
-            return DayKey.string(for: d, calendar: cal)
+        var context: DayContext?
+        if storedSummary == nil {
+            context = await loadDayContext(selection, source: source, cache: cache, force: force, now: now)
         }
+        let raw = await dayRead
+        guard isCurrent(selection) else { return }
 
-        let cachedBaselines: [String: DailyBaselineSample]
-        if useDiskCache && !force {
-            cachedBaselines = await Task.detached(priority: .userInitiated) {
-                cache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
-            }.value
-        } else {
-            cachedBaselines = [:]
-        }
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-        var mergedByKey = cachedBaselines
-        var fetchedCount = 0
-
-        // Ontem e o dia de aquecimento são refeitos pelo resolver de carry-over logo abaixo: faltar só
-        // eles não exige rebuscar 60 dias (antes, todo dia novo refazia o lote inteiro de queries).
-        let warmUpKeys = Set(expectedKeys.suffix(BatteryCarryOverResolver.warmUpDays))
-        let needsHistoryFetch = expectedKeys.contains { mergedByKey[$0] == nil && !warmUpKeys.contains($0) }
-
-        if needsHistoryFetch {
-            let fetchedHistory = await source.fetchBaselineHistory(endingAt: targetDayStart, days: historyDays)
-            guard !Task.isCancelled else { return }
-            guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-            var newlyFetched: [DailyBaselineSample] = []
-            for sample in fetchedHistory {
-                if mergedByKey[sample.dayKey] == nil {
-                    mergedByKey[sample.dayKey] = sample
-                    newlyFetched.append(sample)
-                }
-            }
-
-            // Fase 3 RMSSD incremental: enriquece no máximo 3 noites recentes ainda não cacheadas
-            // (jamais roda 60-90 queries pesadas de batimento-a-batimento na abertura do app).
-            if !targetMock && !newlyFetched.isEmpty {
-                let recentCandidates = newlyFetched
-                    .filter { $0.totalSleepMinutes > 0 && $0.nightLnRMSSD == nil }
-                    .sorted { $0.date > $1.date }
-                    .prefix(3)
-
-                for candidate in recentCandidates {
-                    guard !Task.isCancelled else { return }
-                    let (sleepWinStart, sleepWinEnd) = Self.nightRMSSDWindow(for: candidate, calendar: cal)
-
-                    let rmssd = await source.fetchNightRMSSD(sleepStart: sleepWinStart, sleepEnd: sleepWinEnd)
-                    if let lnRMSSD = rmssd.lnRMSSD {
-                        let enriched = DailyBaselineSample(
-                            dayKey: candidate.dayKey,
-                            date: candidate.date,
-                            totalSleepMinutes: candidate.totalSleepMinutes,
-                            remMinutes: candidate.remMinutes,
-                            deepMinutes: candidate.deepMinutes,
-                            restingHeartRateBpm: candidate.restingHeartRateBpm,
-                            sleepHeartRateAvgBpm: candidate.sleepHeartRateAvgBpm,
-                            hrvSdnAvgMs: candidate.hrvSdnAvgMs,
-                            respiratoryRateAvg: candidate.respiratoryRateAvg,
-                            wristTemperatureCelsius: candidate.wristTemperatureCelsius,
-                            activeEnergyKcal: candidate.activeEnergyKcal,
-                            dailyTrainingLoad: candidate.dailyTrainingLoad,
-                            steps: candidate.steps,
-                            workoutMinutes: candidate.workoutMinutes,
-                            workoutCount: candidate.workoutCount,
-                            workoutActiveCaloriesKcal: candidate.workoutActiveCaloriesKcal,
-                            bodyBatteryLeft: candidate.bodyBatteryLeft,
-                            bodyBatteryCharged: candidate.bodyBatteryCharged,
-                            bodyBatteryDrained: candidate.bodyBatteryDrained,
-                            fatigueATL: candidate.fatigueATL,
-                            stressAverage: candidate.stressAverage,
-                            stressLowest: candidate.stressLowest,
-                            stressHighest: candidate.stressHighest,
-                            nightLnSDNN: candidate.nightLnSDNN,
-                            nightLnRMSSD: lnRMSSD,
-                            nightLowest30mHRBpm: candidate.nightLowest30mHRBpm,
-                            sleepEfficiency: candidate.sleepEfficiency,
-                            batteryEndOfDay: candidate.batteryEndOfDay,
-                            bedtimeOffsetMinutes: candidate.bedtimeOffsetMinutes,
-                            wakeHourLocal: candidate.wakeHourLocal,
-                            oxygenSaturationPercent: candidate.oxygenSaturationPercent,
-                            vo2MaxMlKgMin: candidate.vo2MaxMlKgMin,
-                            leanBodyMassKg: candidate.leanBodyMassKg,
-                            appleExerciseMinutes: candidate.appleExerciseMinutes,
-                            strengthWorkoutMinutes: candidate.strengthWorkoutMinutes,
-                            napMinutes: candidate.napMinutes,
-                            sleepScore: candidate.sleepScore
-                        )
-                        mergedByKey[candidate.dayKey] = enriched
-                        if let idx = newlyFetched.firstIndex(where: { $0.dayKey == candidate.dayKey }) {
-                            newlyFetched[idx] = enriched
-                        }
-                    }
-                }
-            }
-
-            fetchedCount = newlyFetched.count
-            if useDiskCache && !newlyFetched.isEmpty {
-                let toSave = newlyFetched
-                await Task.detached(priority: .utility) {
-                    cache.saveBaselineSamples(
-                        toSave,
-                        isMock: targetMock,
-                        referenceNow: now,
-                        calendar: cal
-                    )
-                }.value
-            }
-        }
-
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-        // Carry-over real: ontem (+1 dia de aquecimento) pelo motor completo, nunca a estimativa grosseira.
-        let carryOver = await BatteryCarryOverResolver(
-            source: source,
-            cache: useDiskCache ? cache : nil,
-            isMock: targetMock,
-            targetSleepMinutes: targetSleep,
-            allowAwakeMicroRecharge: targetMicroRecharge,
-            userGoalsMaxHeartRateBpm: targetMaxHR,
-            now: now,
-            calendar: cal
-        ).resolve(before: targetDayStart, history: mergedByKey)
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
-        for sample in carryOver.recomputedSamples {
-            mergedByKey[sample.dayKey] = sample
-        }
-        let previousBattery = carryOver.endingLevel
-        if previousBattery == nil {
-            AppLog.battery.notice("Sem carry-over confiável para \(targetDayKey, privacy: .private): parte do nível padrão")
-        }
-
-        let orderedHistory = expectedKeys.compactMap { mergedByKey[$0] }
-        if targetDayKey == todayDayKey {
-            watchSyncHistorySamples = orderedHistory
-        }
-
-        let cachedCountSnapshot = cachedBaselines.count
-        let fetchedCountSnapshot = fetchedCount
-        let summary: ComputedDaySummary = await Task.detached(priority: .userInitiated) {
-            BiometricPipeline.compute(
-                rawMetrics: fetchedRaw,
-                history: orderedHistory,
-                previousDayEndingBattery: previousBattery,
-                isMock: targetMock,
-                targetSleepMinutes: targetSleep,
-                allowAwakeMicroRecharge: targetMicroRecharge,
-                userGoalsMaxHeartRateBpm: targetMaxHR,
-                cachedHistoryDaysCount: cachedCountSnapshot,
-                fetchedHistoryDaysCount: fetchedCountSnapshot,
+        let isReliable = !raw.hasCoreDataAccessErrors && context?.carryOver.isReliable != false
+        let day = await Task.detached(priority: .userInitiated) { [storedSummary, context] in
+            let summary = storedSummary ?? BiometricPipeline.compute(
+                rawMetrics: raw,
+                history: context?.history ?? [],
+                previousDayEndingBattery: context?.carryOver.endingLevel,
+                isMock: selection.isMock,
+                targetSleepMinutes: selection.sleepTargetMinutes,
+                allowAwakeMicroRecharge: selection.allowAwakeMicroRecharge,
+                userGoalsMaxHeartRateBpm: selection.customMaxHeartRateBpm,
+                cachedHistoryDaysCount: context?.cachedDays ?? 0,
+                fetchedHistoryDaysCount: context?.fetchedDays ?? 0,
                 now: now,
                 calendar: cal
             )
+            return LoadedDay(selection: selection, raw: raw, summary: summary, isReliable: isReliable, calendar: cal)
         }.value
+        guard isCurrent(selection) else { return }
 
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
+        publish(day, history: context?.history)
 
-        computedSummary = summary
-        loadedDayKey = targetDayKey
-        loadedDayMockMode = targetMock
-        loadedDaySleepTarget = targetSleep
-        loadedDayMicroRecharge = targetMicroRecharge
-        loadedDayMaxHR = targetMaxHR
-
-        // Leitura degradada (Saúde inacessível) aparece na tela, mas nunca vira cache "fechado".
-        if useDiskCache && !fetchedRaw.hasCoreDataAccessErrors {
-            let baselineSnapshot = DailyBaselineSample.make(from: fetchedRaw, summary: summary, calendar: cal)
-            Task.detached(priority: .utility) {
-                cache.saveComputedSummary(summary, referenceNow: now, calendar: cal)
-                cache.saveBaselineSamples([baselineSnapshot], isMock: targetMock, referenceNow: now, calendar: cal)
+        // Leitura incompleta aparece na tela, mas nunca vira cache de dia fechado.
+        if let cache, isReliable, let context {
+            cache.saveComputedSummary(day.summary, referenceNow: now, calendar: cal)
+            cache.saveBaselineSamples([day.sample], isMock: selection.isMock, referenceNow: now, calendar: cal)
+            if !selection.isMock {
+                backfillNightRMSSD(in: context.history, source: source, cache: cache)
             }
         }
         AppLog.performance.debug(
-            "Dia \(targetDayKey, privacy: .private) calculado em \(String(describing: ContinuousClock.now - loadStartedAt), privacy: .public) (\(fetchedCount) dias de histórico buscados)"
+            "Dia \(day.summary.dayKey, privacy: .private) pronto em \(String(describing: ContinuousClock.now - loadStartedAt), privacy: .public) (\(context?.fetchedDays ?? 0) dias de histórico buscados)"
         )
-        publishWatchSnapshotIfEligible()
         await maybeOpenPendingLaunchHistory()
+    }
+
+    /// Troca o dia da tela de uma vez (leitura, cálculo e gráficos) e avisa o Watch.
+    private func publish(_ day: LoadedDay, history: [DailyBaselineSample]?) {
+        if day.raw.hasCoreDataAccessErrors {
+            let failing = day.raw.metricErrors.keys.sorted().joined(separator: ", ")
+            AppLog.healthKit.error("Leitura degradada de \(day.summary.dayKey, privacy: .private): \(failing, privacy: .public)")
+        }
+        dayReadErrorMessage = day.raw.metricErrors.values.sorted().first
+
+        // Refresh que falhou (ex.: iPhone bloqueado) não troca números bons por uma tela vazia: só o aviso aparece.
+        if !day.isReliable, let shown = visibleDay, shown.isReliable, shown.selection == day.selection { return }
+
+        loadedDay = day
+        if day.summary.dayKey == todayDayKey {
+            if let history { watchSyncHistorySamples = history }
+            if let steps = day.raw.steps {
+                stepsResult = StepsReadResult(
+                    steps: steps,
+                    startDate: day.selection.date,
+                    endDate: day.raw.fetchedAt,
+                    errorDescription: day.raw.metricErrors["Passos"],
+                    sourceLabel: day.selection.isMock ? "Mock (dados sintéticos)" : "HealthKit (.cumulativeSum)"
+                )
+            }
+        }
+        publishWatchSnapshotIfEligible()
+    }
+
+    /// Chaves dos `count` dias anteriores a `dayStart`, do mais antigo ao mais recente.
+    private func previousDayKeys(_ count: Int, before dayStart: Date) -> [String] {
+        stride(from: count, through: 1, by: -1).map {
+            DayKey.string(for: calendar.addingDays(-$0, to: dayStart), calendar: calendar)
+        }
+    }
+
+    private struct DayContext: Sendable {
+        let history: [DailyBaselineSample]
+        let cachedDays: Int
+        let fetchedDays: Int
+        let carryOver: BatteryCarryOverResolver.Resolution
+    }
+
+    /// Os 60 dias anteriores e a Bateria com que a véspera terminou, sempre pelo motor completo.
+    private func loadDayContext(
+        _ selection: DaySelection,
+        source: any HealthDataSource,
+        cache: DailySummaryCache?,
+        force: Bool,
+        now: Date
+    ) async -> DayContext {
+        let dayStart = calendar.startOfDay(for: selection.date)
+        let expectedKeys = previousDayKeys(Self.baselineHistoryDays, before: dayStart)
+        // Ontem e o dia de aquecimento são refeitos (e gravados) pelo resolver logo abaixo: faltar só eles não
+        // exige rebuscar 60 dias, e a versão resumida da busca em lote não pode ir para o disco no lugar deles.
+        let warmUpKeys = Set(expectedKeys.suffix(BatteryCarryOverResolver.warmUpDays))
+
+        var byKey: [String: DailyBaselineSample] = [:]
+        if let cache {
+            byKey = await Task.detached(priority: .userInitiated) {
+                cache.loadBaselineSamples(for: expectedKeys, isMock: selection.isMock)
+            }.value
+        }
+        let cachedDays = byKey.count
+
+        var fetched: [DailyBaselineSample] = []
+        let needsFetch = force || expectedKeys.contains { byKey[$0] == nil && !warmUpKeys.contains($0) }
+        if needsFetch {
+            fetched = await source.fetchBaselineHistory(endingAt: dayStart, days: Self.baselineHistoryDays)
+            let updated = fetched
+                .filter { force || byKey[$0.dayKey] == nil }
+                .map { $0.fillingComputedGaps(from: byKey[$0.dayKey]) }
+            for sample in updated { byKey[sample.dayKey] = sample }
+            if !Task.isCancelled {
+                cache?.saveBaselineSamples(
+                    updated.filter { !warmUpKeys.contains($0.dayKey) },
+                    isMock: selection.isMock,
+                    referenceNow: now,
+                    calendar: calendar
+                )
+            }
+        }
+
+        let carryOver = await BatteryCarryOverResolver(
+            source: source,
+            cache: cache,
+            isMock: selection.isMock,
+            targetSleepMinutes: selection.sleepTargetMinutes,
+            allowAwakeMicroRecharge: selection.allowAwakeMicroRecharge,
+            userGoalsMaxHeartRateBpm: selection.customMaxHeartRateBpm,
+            now: now,
+            calendar: calendar,
+            // Lista vazia é falha de leitura: a fonte devolve um registro por dia, mesmo sem dados.
+            historyIsComplete: !needsFetch || !fetched.isEmpty
+        ).resolve(before: dayStart, history: byKey)
+        for sample in carryOver.recomputedSamples {
+            byKey[sample.dayKey] = sample
+        }
+        if !carryOver.isReliable, !Task.isCancelled {
+            AppLog.battery.notice("Véspera ou histórico ilegível: o dia aparece, mas não vai para o cache")
+        }
+
+        return DayContext(
+            history: expectedKeys.compactMap { byKey[$0] },
+            cachedDays: cachedDays,
+            fetchedDays: fetched.count,
+            carryOver: carryOver
+        )
+    }
+
+    /// Completa o RMSSD das noites antigas aos poucos (até 3 por carga, com a tela já pronta): sem isso a baseline de
+    /// VFC batimento a batimento só amadureceria abrindo dia por dia, e 60 noites de uma vez são consultas demais.
+    private func backfillNightRMSSD(
+        in history: [DailyBaselineSample],
+        source: any HealthDataSource,
+        cache: DailySummaryCache
+    ) {
+        let pending = history
+            .filter { $0.nightLnRMSSD == nil && $0.nightLnSDNN != nil && !rmssdCheckedNights.contains($0.dayKey) }
+            .suffix(3)
+        guard !pending.isEmpty else { return }
+        let cal = calendar
+        rmssdBackfillTask = Task { [weak self] in
+            for sample in pending.reversed() {
+                let (start, end) = Self.nightRMSSDWindow(for: sample, calendar: cal)
+                let night = await source.fetchNightRMSSD(sleepStart: start, sleepEnd: end)
+                guard !Task.isCancelled else { return }
+                self?.rmssdCheckedNights.insert(sample.dayKey)
+                guard let lnRMSSD = night.lnRMSSD else { continue }
+                var enriched = sample
+                enriched.nightLnRMSSD = lnRMSSD
+                cache.saveBaselineSamples([enriched], isMock: false, calendar: cal)
+            }
+        }
     }
 
     /// Janela da noite para o RMSSD: o sono real gravado (30 min de folga em cada ponta) quando existe;
@@ -985,8 +942,8 @@ final class AppState {
             let end = dayStart.addingTimeInterval((wakeHour * 60 + 30) * 60)
             if end > start { return (start, end) }
         }
-        let prevDay = cal.date(byAdding: .day, value: -1, to: dayStart) ?? dayStart.addingTimeInterval(-86_400)
-        let start = cal.date(bySettingHour: 21, minute: 0, second: 0, of: prevDay) ?? dayStart.addingTimeInterval(-3 * 3600)
+        let start = cal.date(bySettingHour: 21, minute: 0, second: 0, of: cal.addingDays(-1, to: dayStart))
+            ?? dayStart.addingTimeInterval(-3 * 3600)
         let end = cal.date(bySettingHour: 11, minute: 0, second: 0, of: dayStart) ?? dayStart.addingTimeInterval(11 * 3600)
         return (start, end)
     }
@@ -1000,26 +957,24 @@ final class AppState {
             self?.handleWatchRefreshRequest()
         }
         manager.onCheckInReceived = { [weak self] payload in
-            self?.applyWatchCheckIn(payload) ?? false
+            self?.applyWatchCheckIn(payload) ?? .journalUnavailable
         }
         manager.activate()
     }
 
     /// Fase B2 — check-in vindo do Watch: merge não destrutivo no diário e republicação do snapshot.
     /// Vai sempre ao diário real (o Watch é real), exceto quando o app foi lançado com `-useMockData`.
-    @discardableResult
-    func applyWatchCheckIn(_ payload: WatchCheckInPayload) -> Bool {
+    private func applyWatchCheckIn(_ payload: WatchCheckInPayload) -> WatchCheckInOutcome {
         let store = launchedWithMockData ? mockJournalStore : realJournalStore
-        guard store.applyWatchCheckIn(payload) else { return false }
-        if store === activeJournalStore {
-            journalLastModifiedAt = store.lastModifiedAt
-            journalRevision += 1
+        guard store.applyWatchCheckIn(payload) else {
+            return store.isLoaded ? .ignoredOlder : .journalUnavailable
         }
+        if store === activeJournalStore { syncJournalState() }
         PhoneWatchSyncManager.shared.publishJournalUpdate(
             dayKey: payload.dayKey,
             entry: store.entries[payload.dayKey]
         )
-        return true
+        return .applied
     }
 
     /// Dados reais sempre; mock apenas quando lançado com `-useMockData` (nunca sobrescreve o Watch com mock).
@@ -1041,28 +996,11 @@ final class AppState {
         let manager = PhoneWatchSyncManager.shared
         // iPhone bloqueado / Saúde inacessível: nunca troca um snapshot bom do dia por um vazio.
         if !currentDayHasBiometricData,
-           let last = manager.lastSnapshot,
+           let last = manager.currentSnapshot,
            last.dayKey == summary.dayKey,
            last.hasBiometricData,
            last.isMock == summary.isMock {
             return
-        }
-        let historyForWatch: [DailyBaselineSample]
-        if !watchSyncHistorySamples.isEmpty {
-            historyForWatch = watchSyncHistorySamples
-        } else if !historyBaselineSamples.isEmpty {
-            historyForWatch = historyBaselineSamples
-        } else {
-            let dayStart = calendar.startOfDay(for: summary.date)
-            let keys: [String] = stride(from: 60, through: 1, by: -1).compactMap { offset in
-                guard let d = calendar.date(byAdding: .day, value: -offset, to: dayStart) else { return nil }
-                return DayKey.string(for: d, calendar: calendar)
-            }
-            let cached = summaryCache.loadBaselineSamples(for: keys, isMock: summary.isMock)
-            historyForWatch = keys.compactMap { cached[$0] }
-            if !historyForWatch.isEmpty {
-                watchSyncHistorySamples = historyForWatch
-            }
         }
         manager.publishSnapshot(
             summary: summary,
@@ -1070,7 +1008,7 @@ final class AppState {
             journalEntry: activeJournalStore.entry(for: summary.dayKey),
             hasBiometricData: currentDayHasBiometricData,
             themeAccentModeRaw: selectedTheme.rawValue,
-            historySamples: historyForWatch,
+            historySamples: watchSyncHistorySamples,
             generatedAt: Date(),
             calendar: calendar
         )
@@ -1116,96 +1054,152 @@ final class AppState {
     func ensureHistoryLoaded(days: Int = HistoryRange.days90.rawValue) async {
         let targetDate = selectedDate
         let targetMock = isMockMode
-        let useDiskCache = shouldUseDiskCache
-        let cache = summaryCache
-        let cal = calendar
-        let anchorKey = "\(DayKey.string(for: targetDate, calendar: cal))-\(targetMock)-\(manualReloadNonce)"
-        if loadedHistoryAnchorKey == anchorKey && loadedHistoryDays >= days && (!historyBaselineSamples.isEmpty || !useDiskCache) {
+        let cache: DailySummaryCache? = shouldUseDiskCache ? summaryCache : nil
+        let anchorKey = "\(selectedDayKey)-\(targetMock)-\(manualReloadNonce)"
+        func isStillCurrent() -> Bool {
+            !Task.isCancelled && selectedDate == targetDate && isMockMode == targetMock
+        }
+        if loadedHistoryAnchorKey == anchorKey && loadedHistoryDays >= days {
             return
         }
 
-        isLoadingHistory = true
-        defer { isLoadingHistory = false }
+        historyLoadsInFlight += 1
+        defer { historyLoadsInFlight -= 1 }
 
-        let targetDayStart = cal.startOfDay(for: targetDate)
-        let now = Date()
-        let expectedKeys: [String] = stride(from: days, through: 1, by: -1).compactMap { offset in
-            guard let d = cal.date(byAdding: .day, value: -offset, to: targetDayStart) else {
-                return nil
-            }
-            return DayKey.string(for: d, calendar: cal)
-        }
-
-        let cachedBaselines: [String: DailyBaselineSample]
-        if useDiskCache {
-            cachedBaselines = await Task.detached(priority: .userInitiated) {
+        let dayStart = calendar.startOfDay(for: targetDate)
+        let expectedKeys = previousDayKeys(days, before: dayStart)
+        var byKey: [String: DailyBaselineSample] = [:]
+        if let cache {
+            byKey = await Task.detached(priority: .userInitiated) {
                 cache.loadBaselineSamples(for: expectedKeys, isMock: targetMock)
             }.value
-        } else {
-            cachedBaselines = [:]
-        }
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-        var mergedByKey = cachedBaselines
-
-        if cachedBaselines.count < expectedKeys.count {
-            let source = activeSource
-            let fetched = await source.fetchBaselineHistory(endingAt: targetDayStart, days: days)
-            guard !Task.isCancelled else { return }
-            guard selectedDate == targetDate && isMockMode == targetMock else { return }
-
-            var newlyFetched: [DailyBaselineSample] = []
-            for sample in fetched {
-                if mergedByKey[sample.dayKey] == nil {
-                    mergedByKey[sample.dayKey] = sample
-                    newlyFetched.append(sample)
-                }
-            }
-            if useDiskCache && !newlyFetched.isEmpty {
-                let toSave = newlyFetched
-                await Task.detached(priority: .utility) {
-                    cache.saveBaselineSamples(
-                        toSave,
-                        isMock: targetMock,
-                        referenceNow: now,
-                        calendar: cal
-                    )
-                }.value
-            }
+            guard isStillCurrent() else { return }
         }
 
-        let cachedSummaries: [String: ComputedDaySummary]
-        if useDiskCache {
-            cachedSummaries = await Task.detached(priority: .userInitiated) {
+        var isComplete = true
+        if byKey.count < expectedKeys.count {
+            let fetched = await activeSource.fetchBaselineHistory(endingAt: dayStart, days: days)
+            guard isStillCurrent() else { return }
+            // A fonte devolve um registro por dia: lista vazia é falha, e a próxima visita tenta de novo.
+            isComplete = !fetched.isEmpty
+            let missing = fetched.filter { byKey[$0.dayKey] == nil }
+            for sample in missing { byKey[sample.dayKey] = sample }
+            // Véspera e antevéspera quem grava é a carga do dia, pelo motor completo.
+            let warmUpKeys = Set(expectedKeys.suffix(BatteryCarryOverResolver.warmUpDays))
+            cache?.saveBaselineSamples(
+                missing.filter { !warmUpKeys.contains($0.dayKey) },
+                isMock: targetMock,
+                calendar: calendar
+            )
+        }
+
+        var summaries: [String: ComputedDaySummary] = [:]
+        if let cache {
+            summaries = await Task.detached(priority: .userInitiated) {
                 cache.loadComputedSummaries(for: expectedKeys, isMock: targetMock)
             }.value
-        } else {
-            cachedSummaries = [:]
+            guard isStillCurrent() else { return }
         }
-        guard !Task.isCancelled else { return }
-        guard selectedDate == targetDate && isMockMode == targetMock else { return }
 
-        historyBaselineSamples = expectedKeys.compactMap { mergedByKey[$0] }
-        historyDailySummaries = cachedSummaries
-        loadedHistoryAnchorKey = anchorKey
-        loadedHistoryDays = days
-        if DayKey.string(for: targetDate, calendar: cal) == todayDayKey {
+        // Um período maior do mesmo dia terminou de carregar antes: não encolhe o que já está na tela.
+        guard loadedHistoryAnchorKey != anchorKey || loadedHistoryDays <= days else { return }
+
+        historyBaselineSamples = expectedKeys.compactMap { byKey[$0] }
+        historyDailySummaries = summaries
+        loadedHistoryAnchorKey = isComplete ? anchorKey : nil
+        loadedHistoryDays = isComplete ? days : 0
+        if selectedDayKey == todayDayKey {
             watchSyncHistorySamples = historyBaselineSamples
             publishWatchSnapshotIfEligible()
         }
     }
 
-    func buildBiologicalAgeResult() -> BiologicalAgeResult {
-        let baseHistory = historyBaselineSamples.isEmpty ? watchSyncHistorySamples : historyBaselineSamples
-        return BiologicalAgeEngine.compute(
-            rawMetrics: rawMetrics,
-            summary: computedSummary,
-            history: baseHistory,
-            localProfile: localProfile,
-            phenoAgeInput: phenoAgeLabInput,
-            calendar: calendar
+    // MARK: - Contas pedidas pelas telas (guardadas em `Memo`)
+
+    private struct BiologyInputs: Equatable {
+        let raw: RawDayMetrics?
+        let summary: ComputedDaySummary?
+        let history: [DailyBaselineSample]
+        let profile: BiologyLocalProfile
+        let labs: PhenoAgeLabInput?
+    }
+
+    /// Histórico carregado e o dia aberto, que ainda não está nele.
+    private struct HistoryWithSelectedDay: Equatable {
+        let samples: [DailyBaselineSample]
+        let summaries: [String: ComputedDaySummary]
+        let daySample: DailyBaselineSample?
+        let daySummary: ComputedDaySummary?
+
+        func merged() -> (samples: [DailyBaselineSample], summaries: [String: ComputedDaySummary]) {
+            guard let daySample, let daySummary else { return (samples, summaries) }
+            return (
+                samples.filter { $0.dayKey != daySample.dayKey } + [daySample],
+                summaries.merging([daySummary.dayKey: daySummary]) { _, selected in selected }
+            )
+        }
+    }
+
+    private struct HistoryInputs: Equatable {
+        let metric: HistoryMetricKind
+        let range: HistoryRange
+        let date: Date
+        let history: HistoryWithSelectedDay
+        let journal: [String: DailyJournalEntry]
+        let goals: UserGoals
+    }
+
+    private struct StressPatternInputs: Equatable {
+        let range: StressPatternRange
+        let date: Date
+        let history: HistoryWithSelectedDay
+    }
+
+    private var historyWithSelectedDay: HistoryWithSelectedDay {
+        HistoryWithSelectedDay(
+            samples: historyBaselineSamples,
+            summaries: historyDailySummaries,
+            daySample: visibleDay?.sample,
+            daySummary: visibleDay?.summary
         )
+    }
+
+    private var biologyInputs: BiologyInputs {
+        BiologyInputs(
+            raw: rawMetrics,
+            summary: computedSummary,
+            history: historyBaselineSamples.isEmpty ? watchSyncHistorySamples : historyBaselineSamples,
+            profile: localProfile,
+            labs: phenoAgeLabInput
+        )
+    }
+
+    func buildBiologicalAgeResult() -> BiologicalAgeResult {
+        biologyMemo.value(for: biologyInputs) {
+            BiologicalAgeEngine.compute(
+                rawMetrics: $0.raw,
+                summary: $0.summary,
+                history: $0.history,
+                localProfile: $0.profile,
+                phenoAgeInput: $0.labs,
+                calendar: calendar
+            )
+        }
+    }
+
+    func buildBiologicalAgeTrend() -> [BiologyTrendPoint] {
+        let current = buildBiologicalAgeResult()
+        return biologyTrendMemo.value(for: biologyInputs) {
+            BiologicalAgeEngine.trend(
+                history: $0.history,
+                current: current,
+                lastDay: $0.raw?.date ?? selectedDate,
+                // Mesma idade, sexo e cintura do ponto "Hoje", para os pontos antigos serem comparáveis.
+                localProfile: $0.profile.fillingMissing(from: $0.raw),
+                phenoAgeInput: $0.labs,
+                calendar: calendar
+            )
+        }
     }
 
     func buildHistorySeries(
@@ -1213,53 +1207,48 @@ final class AppState {
         range: HistoryRange
     ) -> MetricHistorySeries {
         _ = journalRevision
-        var combinedHistory = historyBaselineSamples
-        var combinedSummaries = historyDailySummaries
-
-        if let summary = computedSummary {
-            combinedSummaries[summary.dayKey] = summary
-        }
-        if let raw = rawMetrics {
-            let currentSample = DailyBaselineSample.make(from: raw, summary: computedSummary, calendar: calendar)
-            combinedHistory.removeAll { $0.dayKey == currentSample.dayKey }
-            combinedHistory.append(currentSample)
-        }
-
-        return HistoryEngine.buildSeries(
+        let inputs = HistoryInputs(
             metric: metric,
             range: range,
-            referenceDate: selectedDate,
-            baselineHistory: combinedHistory,
-            dailySummaries: combinedSummaries,
-            journalEntries: activeJournalStore.entries,
-            goals: userGoals,
-            baselines: computedSummary?.baselines,
-            calendar: calendar
+            date: selectedDate,
+            history: historyWithSelectedDay,
+            journal: activeJournalStore.entries,
+            goals: userGoals
         )
+        return historyMemo.value(for: inputs) { inputs in
+            let history = inputs.history.merged()
+            return HistoryEngine.buildSeries(
+                metric: inputs.metric,
+                range: inputs.range,
+                referenceDate: inputs.date,
+                baselineHistory: history.samples,
+                dailySummaries: history.summaries,
+                journalEntries: inputs.journal,
+                goals: inputs.goals,
+                baselines: inputs.history.daySummary?.baselines,
+                calendar: calendar
+            )
+        }
     }
 
     func buildStressPatternSummary() -> StressPatternSummary {
-        var combinedHistory = historyBaselineSamples
-        var combinedSummaries = historyDailySummaries
-
-        if let summary = computedSummary {
-            combinedSummaries[summary.dayKey] = summary
-        }
-        if let raw = rawMetrics {
-            let currentSample = DailyBaselineSample.make(from: raw, summary: computedSummary, calendar: calendar)
-            combinedHistory.removeAll { $0.dayKey == currentSample.dayKey }
-            combinedHistory.append(currentSample)
-        }
-
-        return StressAnalyticsEngine.buildPatternSummary(
+        let inputs = StressPatternInputs(
             range: selectedStressPatternRange,
-            referenceDate: selectedDate,
-            todayStress: computedSummary?.stress,
-            baselineHistory: combinedHistory,
-            dailySummaries: combinedSummaries,
-            now: Date(),
-            calendar: calendar
+            date: selectedDate,
+            history: historyWithSelectedDay
         )
+        return stressPatternMemo.value(for: inputs) { inputs in
+            let history = inputs.history.merged()
+            return StressAnalyticsEngine.buildPatternSummary(
+                range: inputs.range,
+                referenceDate: inputs.date,
+                todayStress: inputs.history.daySummary?.stress,
+                baselineHistory: history.samples,
+                dailySummaries: history.summaries,
+                now: Date(),
+                calendar: calendar
+            )
+        }
     }
 
     // MARK: - Assistente de IA local (Fase A10)
@@ -1315,11 +1304,7 @@ final class AppState {
             isDatePickerSheetPresented = true
             return
         }
-        if shouldAutoOpenReadinessSheet {
-            shouldAutoOpenReadinessSheet = false
-            isReadinessSheetPresented = true
-            return
-        }
+
         guard let metric = pendingLaunchHistoryMetric else { return }
         pendingLaunchHistoryMetric = nil
         let defaultInputs: [MetricInputItem]
@@ -1356,48 +1341,46 @@ final class AppState {
         let targetPeriod = selectedActivityPeriod
         let targetMock = isMockMode
         let key = activityReloadKey
-        if !force && loadedActivityKey == key && !activityWorkouts.isEmpty {
+        if !force && loadedActivityKey == key && Date().timeIntervalSince(loadedActivityAt) < Self.todayTTL {
             return
         }
-        let source = activeSource
 
-        isLoadingActivityWorkouts = true
-        defer { isLoadingActivityWorkouts = false }
+        activityLoadsInFlight += 1
+        defer { activityLoadsInFlight -= 1 }
 
-        let fetched = await source.fetchWorkouts(for: targetPeriod, referenceDate: Date())
+        let result = await activeSource.fetchWorkouts(for: targetPeriod, referenceDate: Date())
         guard !Task.isCancelled else { return }
         guard selectedActivityPeriod == targetPeriod && isMockMode == targetMock else { return }
 
-        activityWorkouts = fetched
-        loadedActivityKey = key
+        activityWorkoutsError = result.error
+        if result.error != nil, loadedActivityKey == key {
+            return // refresh que falhou: a lista deste mesmo período continua na tela, com o aviso
+        }
+        if activityWorkouts != result.workouts { activityWorkouts = result.workouts }
+        activityWorkoutsPeriod = targetPeriod
+        loadedActivityKey = result.error == nil ? key : nil
+        loadedActivityAt = Date()
 
-        if shouldAutoOpenFirstWorkoutDetail, let first = fetched.first {
+        if shouldAutoOpenFirstWorkoutDetail, let first = result.workouts.first {
             shouldAutoOpenFirstWorkoutDetail = false
             selectedWorkoutForDetail = first
-            await loadWorkoutDetail(for: first)
         }
     }
 
     func loadWorkoutDetail(for workout: RawWorkoutSummary) async {
         let targetMock = isMockMode
-        let targetMaxHR = userGoals.maxHeartRateBpm
-        let loadedHistory = activityWorkouts
-        let source = activeSource
-
+        requestedWorkoutDetailID = workout.id
         if activeWorkoutDetail?.summary.id != workout.id {
             activeWorkoutDetail = nil
         }
-        isLoadingWorkoutDetail = true
-        defer { isLoadingWorkoutDetail = false }
 
-        let detail = await source.fetchWorkoutDetail(
+        let detail = await activeSource.fetchWorkoutDetail(
             for: workout,
-            allLoadedWorkouts: loadedHistory,
-            maxHeartRateBpm: targetMaxHR
+            allLoadedWorkouts: activityWorkouts,
+            maxHeartRateBpm: effectiveMaxHeartRateBpm
         )
-        guard !Task.isCancelled else { return }
-        guard isMockMode == targetMock else { return }
-
+        // Outro treino foi aberto enquanto este carregava: o resultado não é mais o da tela.
+        guard !Task.isCancelled, isMockMode == targetMock, requestedWorkoutDetailID == workout.id else { return }
         activeWorkoutDetail = detail
     }
 
@@ -1412,7 +1395,7 @@ final class AppState {
 
     func requestAuthorizationAndReload() async {
         await requestAuthorization()
-        await loadRawMetrics()
+        await loadRawMetrics(force: true)
     }
 
     func fetchTodaySteps() async {
@@ -1424,43 +1407,39 @@ final class AppState {
         stepsResult = await source.fetchTodaySteps()
     }
 
-    func toggleMode() {
-        loadDayTask?.cancel()
-        isMockMode.toggle()
-        authResult = nil
-        stepsResult = nil
-        rawMetrics = nil
-        computedSummary = nil
-        activityWorkouts = []
-        activeWorkoutDetail = nil
-        selectedWorkoutForDetail = nil
-        activeHistoryRequest = nil
+    /// Esvazia o que veio do Saúde ou do cache. Quem chama muda o `reloadKey`, e a tela carrega de novo.
+    private func discardLoadedData() {
+        cancelDayLoad()
+        rmssdBackfillTask?.cancel()
+        loadedDay = nil
+        dayReadErrorMessage = nil
         historyBaselineSamples = []
         historyDailySummaries = [:]
         watchSyncHistorySamples = []
         loadedHistoryAnchorKey = nil
         loadedHistoryDays = 0
-        loadedDayKey = nil
-        loadedDayMockMode = nil
         loadedActivityKey = nil
-        userGoals = activeJournalStore.goals
-        journalLastModifiedAt = activeJournalStore.lastModifiedAt
-        journalRevision += 1
+    }
+
+    func toggleMode() {
+        discardLoadedData()
+        isMockMode.toggle()
+        authResult = nil
+        stepsResult = nil
+        activityWorkouts = []
+        activityWorkoutsError = nil
+        activeWorkoutDetail = nil
+        selectedWorkoutForDetail = nil
+        activeHistoryRequest = nil
+        syncJournalState()
         updateHeartObservers()
     }
 
     func clearAllCache() {
-        loadDayTask?.cancel()
+        discardLoadedData()
         summaryCache.clearAll()
+        rmssdCheckedNights = []
         lastCacheClearDate = Date()
-        computedSummary = nil
-        historyBaselineSamples = []
-        historyDailySummaries = [:]
-        watchSyncHistorySamples = []
-        loadedHistoryAnchorKey = nil
-        loadedHistoryDays = 0
-        loadedDayKey = nil
-        loadedActivityKey = nil
         triggerManualReload()
     }
 

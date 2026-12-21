@@ -78,8 +78,8 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .bodyBatteryLeft: return "Bateria Corporal (Saldo)"
-        case .bodyBatteryCharged: return "Bateria — Recarga (Charged)"
-        case .bodyBatteryDrained: return "Bateria — Drenagem (Drained)"
+        case .bodyBatteryCharged: return "Bateria — Ganho"
+        case .bodyBatteryDrained: return "Bateria — Gasto"
         case .sleepDuration: return "Sono"
         case .fatigueATL: return "Fatigue (ATL)"
         case .hrvSdnn: return "VFC (SDNN)"
@@ -101,9 +101,9 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
 
     var subtitle: String {
         switch self {
-        case .bodyBatteryLeft: return "Saldo final estimado (0–100)"
-        case .bodyBatteryCharged: return "Pontos recuperados por sono e repouso"
-        case .bodyBatteryDrained: return "Pontos drenados por treinos e stress"
+        case .bodyBatteryLeft: return "Fechamento do dia (5–100)"
+        case .bodyBatteryCharged: return "Pontos ganhos com sono, cochilos e repouso"
+        case .bodyBatteryDrained: return "Pontos gastos com treino, movimento, stress e vigília"
         case .sleepDuration: return "Tempo total dormindo (Xh YYm)"
         case .fatigueATL: return "Carga aguda de treino (EMA 7 dias)"
         case .hrvSdnn: return "Variabilidade da frequência cardíaca (SDNN)"

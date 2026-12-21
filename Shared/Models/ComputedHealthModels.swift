@@ -78,6 +78,17 @@ struct MetricBaseline: Sendable, Codable, Equatable, Identifiable {
     let status: MetricStatus
 }
 
+/// Posição de uma leitura na barrinha da faixa pessoal, igual no iPhone e no Watch: a faixa ocupa `zone`.
+enum PersonalRangeBar {
+    static let zone = 0.3...0.7
+
+    static func position(of value: Double?, low: Double, high: Double) -> Double? {
+        guard let value, value.isFinite, high > low else { return nil }
+        let raw = zone.lowerBound + (zone.upperBound - zone.lowerBound) * (value - low) / (high - low)
+        return min(max(raw, 0.06), 0.94)
+    }
+}
+
 struct BaselineReport: Sendable, Codable, Equatable {
     let calibrationStatus: CalibrationStatus
     let validHistoryDays: Int
@@ -424,9 +435,8 @@ struct BatteryPoint: Sendable, Codable, Identifiable, Equatable {
     }
 }
 
-typealias BodyBatterySummary = BodyBatteryResult
-
 struct BodyBatteryResult: Sendable, Codable, Equatable {
+    /// Saldo de ontem ao dormir. `startLevel + charged − drained == left`, sempre.
     let startLevel: Int
     let charged: Int
     let drained: Int
@@ -447,9 +457,13 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
     let isCalibrating: Bool
     let allowAwakeMicroRecharge: Bool
 
+    /// Sono + cochilo + repouso == `charged`.
     let sleepGain: Int
     let napGain: Int
+    let restGain: Int
+    /// Treino + movimento + stress + basal == `drained`.
     let workoutDrain: Int
+    let movementDrain: Int
     let stressDrain: Int
     let basalDrain: Int
     let autonomicMultiplierMANS: Double
@@ -476,12 +490,14 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         dailyTRIMP: Double = 0.0,
         stressMinutes: Int = 0,
         calibrationValidNights: Int = 0,
-        calibrationTargetNights: Int = 14,
+        calibrationTargetNights: Int = BodyBatteryEngine.calibrationRequiredNights,
         isCalibrating: Bool = false,
         allowAwakeMicroRecharge: Bool = false,
         sleepGain: Int = 0,
         napGain: Int = 0,
+        restGain: Int = 0,
         workoutDrain: Int = 0,
+        movementDrain: Int = 0,
         stressDrain: Int = 0,
         basalDrain: Int = 0,
         autonomicMultiplierMANS: Double = 1.0,
@@ -512,7 +528,9 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         self.allowAwakeMicroRecharge = allowAwakeMicroRecharge
         self.sleepGain = sleepGain
         self.napGain = napGain
+        self.restGain = restGain
         self.workoutDrain = workoutDrain
+        self.movementDrain = movementDrain
         self.stressDrain = stressDrain
         self.basalDrain = basalDrain
         self.autonomicMultiplierMANS = autonomicMultiplierMANS
@@ -524,6 +542,9 @@ struct BodyBatteryResult: Sendable, Codable, Equatable {
         self.naps = naps
         self.workoutDrainsByID = workoutDrainsByID
     }
+
+    /// "45 + 57 − 54 = 48%".
+    var balanceEquation: String { "\(startLevel) + \(charged) − \(drained) = \(left)%" }
 }
 
 struct ComputedDaySummary: Sendable, Codable, Equatable {
@@ -572,5 +593,10 @@ struct ComputedDaySummary: Sendable, Codable, Equatable {
         self.computedAt = computedAt
         self.cachedHistoryDaysCount = cachedHistoryDaysCount
         self.fetchedHistoryDaysCount = fetchedHistoryDaysCount
+    }
+
+    /// Houve sono ou FC no dia. Sem isso a Bateria é só o nível padrão descendo, e não serve de "saldo de ontem".
+    var hasBatterySignal: Bool {
+        sleepScore.totalAsleepMinutes > 0 || stress.measuredBlockCount > 0 || stress.workoutBlockCount > 0
     }
 }

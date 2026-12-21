@@ -708,7 +708,7 @@ final class BiometricEnginesV3Tests: XCTestCase {
 
         let entry = store2.entry(for: dayKey)
         XCTAssertEqual(entry.hooperCheckIn?.totalScore, 12)
-        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 7)
+        XCTAssertEqual(DailySummaryCache.currentSchemaVersion, 8)
 
         let history = makeHistory(days: 35, sdnnMs: 60, rmssdMs: 65, rhrNight: 55)
         let blocks = makeDayBlocks { idx, _, _ in
@@ -863,11 +863,11 @@ extension BiometricEnginesV3Tests {
         XCTAssertNotEqual(StressAnalyticsEngine.moodLevel(for: Int(seated.rounded())), .payAttention)
     }
 
-    /// Escolher 190 no Perfil agora vale (antes era confundido com "não escolhido" e virava 201 aos 16 anos).
+    /// Escolher 190 no Perfil agora vale (antes era confundido com "não escolhido" e virava a estimativa por idade).
     func testStressReviewCustomMaxHeartRateOf190IsHonored() throws {
         let teen = BiometricProfile(biologicalSex: .male, ageYears: 16, observedWorkoutMaxHR30dBpm: 172)
         XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: 190), 190)
-        XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: nil), 201)
+        XCTAssertEqual(teen.effectiveMaxHeartRate(userGoalsMaxHeartRateBpm: nil), 197)
 
         XCTAssertFalse(UserGoals.default.maxHeartRateIsCustom)
         XCTAssertNil(UserGoals.default.customMaxHeartRateBpm)

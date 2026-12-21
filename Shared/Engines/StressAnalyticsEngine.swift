@@ -67,8 +67,7 @@ enum StressAnalyticsEngine {
     ) -> StressPatternSummary {
         let endDayStart = calendar.startOfDay(for: referenceDate)
         let totalDays = range.dayCount
-        let startDayStart = calendar.date(byAdding: .day, value: -(totalDays - 1), to: endDayStart)
-            ?? endDayStart
+        let startDayStart = calendar.addingDays(1 - totalDays, to: endDayStart)
 
         let referenceKey = DayKey.string(for: endDayStart, calendar: calendar)
         let nowDayStart = calendar.startOfDay(for: now)
@@ -92,10 +91,7 @@ enum StressAnalyticsEngine {
         var scoreCountByHour: [Int: Int] = [:]
 
         for offset in stride(from: totalDays - 1, through: 0, by: -1) {
-            guard let dayDate = calendar.date(byAdding: .day, value: -offset, to: endDayStart) else {
-                continue
-            }
-            let dayStart = calendar.startOfDay(for: dayDate)
+            let dayStart = calendar.startOfDay(for: calendar.addingDays(-offset, to: endDayStart))
             let key = DayKey.string(for: dayStart, calendar: calendar)
             let isCurrentCalendarToday = (dayStart == nowDayStart)
 
@@ -245,7 +241,7 @@ enum StressAnalyticsEngine {
             insightMessage = "O estresse elevado se repete com mais frequência por volta de \(formattedHours) fora de treinos. Considere pausas breves de respiração ou descanso nessas janelas."
         }
 
-        let rangeLabel = "\(formatShortDayMonth(startDayStart)) – \(formatShortDayMonth(endDayStart))"
+        let rangeLabel = "\(DateFormat.dayMonth.string(from: startDayStart)) – \(DateFormat.dayMonth.string(from: endDayStart))"
 
         return StressPatternSummary(
             range: range,
@@ -269,16 +265,17 @@ enum StressAnalyticsEngine {
         let candidates = highCountByHour.filter { $0.value > 0 }
         guard !candidates.isEmpty else { return [] }
 
+        func averageScore(_ hour: Int) -> Double {
+            guard let count = scoreCountByHour[hour], count > 0 else { return 0.0 }
+            return (scoreSumByHour[hour] ?? 0.0) / Double(count)
+        }
+
         let sorted = candidates.sorted { lhs, rhs in
             if lhs.value != rhs.value {
                 return lhs.value > rhs.value
             }
-            let lhsAvg = (scoreCountByHour[lhs.key] ?? 0) > 0
-                ? (scoreSumByHour[lhs.key] ?? 0.0) / Double(scoreCountByHour[lhs.key]!)
-                : 0.0
-            let rhsAvg = (scoreCountByHour[rhs.key] ?? 0) > 0
-                ? (scoreSumByHour[rhs.key] ?? 0.0) / Double(scoreCountByHour[rhs.key]!)
-                : 0.0
+            let lhsAvg = averageScore(lhs.key)
+            let rhsAvg = averageScore(rhs.key)
             if abs(lhsAvg - rhsAvg) > 0.01 {
                 return lhsAvg > rhsAvg
             }
@@ -325,19 +322,5 @@ enum StressAnalyticsEngine {
         case 7: return "Sáb"
         default: return "---"
         }
-    }
-
-    private static let shortDayMonthFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "pt_BR")
-        f.dateFormat = "dd MMM"
-        return f
-    }()
-
-    private static func formatShortDayMonth(_ date: Date) -> String {
-        shortDayMonthFormatter
-            .string(from: date)
-            .replacingOccurrences(of: ".", with: "")
-            .capitalized
     }
 }
