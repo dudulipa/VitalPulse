@@ -31,6 +31,7 @@ Fases concluídas, na ordem em que foram entregues, e próximos passos propostos
 | **Tema 8-Bit** | 12/12/2026 | Primeira Signature Skin, em 2 partes: paleta Dark RPG, fonte Silkscreen, cards com sombra dura, blocos de HP, gráficos em degrau, sons chiptune opcionais e versão para o Watch de 42 mm. |
 | **Temas Pit Wall F1, Solarpunk e Art Déco 1920** | 12 e 13/12/2026 | `ThemeAssetResolver` para escolher as imagens de cada tema, personagens próprios nas abas Stress e Activity, visual do Watch de 42 mm e galeria de temas em Perfil > Aparência. |
 | **Tema Califórnia Surf 70** | 13/12/2026 | Oitavo tema, com paleta de pôr do sol de 1970 e versão para o Watch de 42 mm. Também em 13/12: desfoque dos cenários de fundo ajustado em todos os temas e arco da Idade Biológica com o mesmo tamanho nos 8 temas. |
+| **Revisão Master** | 21/12/2026 | Auditoria dos 7 motores, HealthKit, cache, concorrência, Design System e Watch: saldo da Bateria que fecha parcela por parcela, zonas de Stress únicas em todas as telas, treinos repetidos contados uma vez, diário protegido contra arquivo corrompido e 25 testes novos. |
 
 ### Fase B: Apple Watch
 

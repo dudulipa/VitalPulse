@@ -3,7 +3,7 @@ import Foundation
 /// Dias passados já calculados, um JSON por dia. Tudo passa por uma fila própria: gravar não segura quem chama,
 /// e quem lê depois enxerga as gravações (e a limpeza) pedidas antes.
 final class DailySummaryCache: @unchecked Sendable {
-    private static let ioQueue = DispatchQueue(label: "vitalpulse.cache.io", qos: .userInitiated)
+    static let ioQueue = DispatchQueue(label: "vitalpulse.cache.io", qos: .userInitiated)
 
     /// Suba este número sempre que uma fórmula dos motores mudar (Bateria, Stress, Sono, Fadiga,
     /// baselines): os dias passados guardados foram calculados com a conta antiga e precisam ser refeitos.

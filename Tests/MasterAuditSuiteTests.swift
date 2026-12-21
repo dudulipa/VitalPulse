@@ -22,6 +22,8 @@ final class MasterAuditSuiteTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // O diário grava em fila própria: apagar a pasta com gravação no meio falha.
+        JournalStore.ioQueue.sync {}
         try FileManager.default.removeItem(at: tempDir)
         try super.tearDownWithError()
     }

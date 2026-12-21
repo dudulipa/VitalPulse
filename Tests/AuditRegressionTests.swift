@@ -15,6 +15,9 @@ final class AuditRegressionTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        // Diário e cache gravam em fila própria: apagar a pasta com gravação no meio falha.
+        JournalStore.ioQueue.sync {}
+        DailySummaryCache.ioQueue.sync {}
         if let tempDir, FileManager.default.fileExists(atPath: tempDir.path) {
             try FileManager.default.removeItem(at: tempDir)
         }

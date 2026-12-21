@@ -3,7 +3,7 @@ import Foundation
 /// Diário e metas num único JSON. Leitura e gravação ficam numa fila própria, fora da main thread.
 final class JournalStore: @unchecked Sendable {
     /// Uma fila para todas as instâncias: quem abre o mesmo arquivo lê depois das gravações pendentes.
-    private static let ioQueue = DispatchQueue(label: "vitalpulse.journal.io", qos: .userInitiated)
+    static let ioQueue = DispatchQueue(label: "vitalpulse.journal.io", qos: .userInitiated)
 
     private enum FileContents: Sendable {
         case missing
