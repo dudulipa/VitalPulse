@@ -130,12 +130,14 @@ struct WeeklyActivityDigest: Equatable, Sendable {
     }
 
     private func sportPhrase(treinos: String) -> String {
-        guard let top = sportCounts.first else { return treinos }
-        if sportCounts.count == 1 {
-            return "\(treinos) de \(top.name.lowercased())"
+        let names = sportCounts.map { $0.name.lowercased() }
+        switch names.count {
+        case 0: return treinos
+        case 1: return "\(treinos) de \(names[0])"
+        case 2: return "\(treinos) (\(names[0]) e \(names[1]))"
+        case 3: return "\(treinos) (\(names[0]), \(names[1]) e \(names[2]))"
+        default: return "\(treinos) (\(names[0]), \(names[1]) e outras)"
         }
-        let second = sportCounts[1]
-        return "\(treinos) (\(top.name.lowercased()) e \(second.name.lowercased()))"
     }
 
     /// Corta em até 220 caracteres, preferindo terminar numa frase completa.

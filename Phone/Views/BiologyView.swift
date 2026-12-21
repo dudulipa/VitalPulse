@@ -52,6 +52,7 @@ struct BiologyView: View {
                     .padding(.top, Theme.Spacing.xs)
                     .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
                 }
+                .statusBarFade()
                 .refreshable {
                     await appState.refreshCurrentTab()
                 }

@@ -50,14 +50,14 @@ struct VitalsCalculationsView: View {
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Theme.Spacing.xs) {
-                    Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
+                    Label("Calibração & Cache (60 dias)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(theme.textPrimary)
                     Spacer(minLength: Theme.Spacing.xs)
                     calibrationBadge(status)
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Label("Calibração & Cache (30d)", vitalSymbol: "gauge.with.dots.needle.33percent")
+                    Label("Calibração & Cache (60 dias)", vitalSymbol: "gauge.with.dots.needle.33percent")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(theme.textPrimary)
                     calibrationBadge(status)
@@ -74,7 +74,7 @@ struct VitalsCalculationsView: View {
                     .font(Theme.Typography.caption)
                     .foregroundStyle(theme.accent)
                 Text(
-                    "Histórico 30d: \(summary.cachedHistoryDaysCount) dias do cache • \(summary.fetchedHistoryDaysCount) consultados (\(summary.isMock ? "Mock" : "HealthKit"))"
+                    "Histórico de 60 dias: \(summary.cachedHistoryDaysCount) dias do cache • \(summary.fetchedHistoryDaysCount) consultados (\(summary.isMock ? "Mock" : "HealthKit"))"
                 )
                 .font(Theme.Typography.captionBold)
                 .foregroundStyle(theme.textSecondary)
@@ -133,17 +133,17 @@ struct VitalsCalculationsView: View {
 
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
                 statPill(
-                    label: "Charged",
+                    label: "Ganho",
                     value: "+\(battery.charged)",
                     accent: theme.batteryHigh
                 )
                 statPill(
-                    label: "Drained",
+                    label: "Gasto",
                     value: "-\(battery.drained)",
                     accent: theme.batteryLow
                 )
                 statPill(
-                    label: "Left",
+                    label: "Saldo",
                     value: "\(battery.left)%",
                     accent: theme.batteryColor(for: battery.left)
                 )
@@ -168,7 +168,7 @@ struct VitalsCalculationsView: View {
     private func sleepScoreCard(_ sleep: SleepScoreResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Sleep Score", vitalSymbol: "bed.double.fill")
+                Label("Nota do sono", vitalSymbol: "bed.double.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -208,7 +208,7 @@ struct VitalsCalculationsView: View {
                 statPill(
                     label: "Eficiência (15%)",
                     value: sleep.efficiencyScore.map { "\($0)/100" } ?? "--",
-                    accent: theme.stressCalm
+                    accent: theme.metricSleep
                 )
                 statPill(
                     label: "Estágios (15%)",
@@ -236,7 +236,7 @@ struct VitalsCalculationsView: View {
     private func fatigueCard(_ fatigue: FatigueResult) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             HStack {
-                Label("Fatigue (ATL)", vitalSymbol: "flame.fill")
+                Label("Fadiga (ATL)", vitalSymbol: "flame.fill")
                     .font(Theme.Typography.headline)
                     .foregroundStyle(theme.textPrimary)
                 Spacer(minLength: Theme.Spacing.xs)
@@ -306,19 +306,19 @@ struct VitalsCalculationsView: View {
 
             LazyVGrid(columns: threeColumns, spacing: Theme.Spacing.xs) {
                 statPill(
-                    label: "Lowest",
+                    label: "Mínimo",
                     value: stress.lowest.map(String.init) ?? "--",
-                    accent: theme.stressCalm
+                    accent: stressColor(stress.lowest)
                 )
                 statPill(
                     label: "Atual",
                     value: stress.current.map(String.init) ?? "--",
-                    accent: theme.stressModerate
+                    accent: stressColor(stress.current)
                 )
                 statPill(
-                    label: "Highest",
+                    label: "Pico",
                     value: stress.highest.map(String.init) ?? "--",
-                    accent: theme.stressHigh
+                    accent: stressColor(stress.highest)
                 )
             }
 
@@ -373,6 +373,10 @@ struct VitalsCalculationsView: View {
         .vitalCard()
     }
 
+    private func stressColor(_ score: Int?) -> Color {
+        StressAnalyticsEngine.moodLevel(for: score).map { theme.moodColor(for: $0) } ?? theme.textSecondary
+    }
+
     private func stressBlockColor(_ block: StressBlock) -> Color {
         switch block.state {
         case .workout:
@@ -382,10 +386,7 @@ struct VitalsCalculationsView: View {
         case .interpolated:
             return theme.mockBadgeForeground
         case .measured:
-            guard let val = block.value else { return theme.textSecondary }
-            if val >= 60 { return theme.stressHigh }
-            if val >= 35 { return theme.stressModerate }
-            return theme.stressCalm
+            return stressColor(block.value)
         }
     }
 

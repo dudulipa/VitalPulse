@@ -249,8 +249,13 @@ struct StressView: View {
         series: StressSeriesData,
         currentClassification: StressZoneClassification?
     ) -> some View {
-        let lowest = extremeColumn(title: "Mínimo", score: stress.lowest, time: series.lowestTime, metric: .stressDailyLowest, inputs: stress.inputsBreakdown)
-        let highest = extremeColumn(title: "Pico", score: stress.highest, time: series.highestTime, metric: .stressDailyPeak, inputs: stress.inputsBreakdown)
+        // `-stressMockZone` força o Atual; os extremos acompanham para a captura manter Mínimo ≤ Atual ≤ Pico.
+        let forced = appState.stressMockZoneOverride?.mockRepresentativeScore
+        let forcedTime = StressAnalyticsEngine.latestMeasurement(from: stress)?.date
+        let isForcedLowest = forced.map { $0 < stress.lowest ?? 100 } ?? false
+        let isForcedPeak = forced.map { $0 > stress.highest ?? 0 } ?? false
+        let lowest = extremeColumn(title: "Mínimo", score: isForcedLowest ? forced : stress.lowest, time: isForcedLowest ? forcedTime : series.lowestTime, metric: .stressDailyLowest, inputs: stress.inputsBreakdown)
+        let highest = extremeColumn(title: "Pico", score: isForcedPeak ? forced : stress.highest, time: isForcedPeak ? forcedTime : series.highestTime, metric: .stressDailyPeak, inputs: stress.inputsBreakdown)
         let current = currentColumn(stress: stress, classification: currentClassification)
 
         return Group {

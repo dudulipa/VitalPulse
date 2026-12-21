@@ -180,9 +180,6 @@ struct ThemePalette: Equatable, Sendable {
     let arcThumbRing: Color
 
     // Stress & Mood
-    let stressCalm: Color
-    let stressModerate: Color
-    let stressHigh: Color
     let moodGreat: Color
     let moodNormal: Color
     let moodPayAttention: Color
@@ -413,9 +410,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xD97706),
         batteryLow: hex(0xE11D48),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
-        stressCalm: hex(0x0E7490),
-        stressModerate: hex(0xB45309),
-        stressHigh: hex(0xDC2626),
         moodGreat: hex(0x14B86A),
         moodNormal: hex(0x5576F2),
         moodPayAttention: hex(0xDF7A1C),
@@ -544,9 +538,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xFF9F0A),
         batteryLow: hex(0xFF453A),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.94),
-        stressCalm: hex(0x22D3EE),
-        stressModerate: hex(0xFBBF24),
-        stressHigh: hex(0xFF453A),
         moodGreat: hex(0x2EE58B),
         moodNormal: hex(0x7C9BFF),
         moodPayAttention: hex(0xFF9F43),
@@ -675,9 +666,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xFF9F0A),
         batteryLow: hex(0xFF453A),
         arcThumbRing: hex(0xFFFFFF, alpha: 0.92),
-        stressCalm: hex(0x22D3EE),
-        stressModerate: hex(0xFBBF24),
-        stressHigh: hex(0xFF453A),
         moodGreat: hex(0x2EE58B),
         moodNormal: hex(0x7C9BFF),
         moodPayAttention: hex(0xFF9F43),
@@ -806,9 +794,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xFFCC33),
         batteryLow: hex(0xFF4D5E),
         arcThumbRing: hex(0xF5F7FF),
-        stressCalm: hex(0x48B8FF),
-        stressModerate: hex(0xFFCC33),
-        stressHigh: hex(0xFF4D5E),
         moodGreat: hex(0x38E57C),
         moodNormal: hex(0x48B8FF),
         moodPayAttention: hex(0xFFCC33),
@@ -937,9 +922,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xFFD12E),
         batteryLow: hex(0xFF4D2E),
         arcThumbRing: hex(0xF3F6FA),
-        stressCalm: hex(0x00E5FF),
-        stressModerate: hex(0xFFD12E),
-        stressHigh: hex(0xFF4D2E),
         moodGreat: hex(0x22E584),
         moodNormal: hex(0x00E5FF),
         moodPayAttention: hex(0xFFD12E),
@@ -1068,9 +1050,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xFBBF24),
         batteryLow: hex(0xE86A4A),
         arcThumbRing: hex(0xF3F7F2),
-        stressCalm: hex(0x38BDF8),
-        stressModerate: hex(0xFBBF24),
-        stressHigh: hex(0xE86A4A),
         moodGreat: hex(0x34D399),
         moodNormal: hex(0x38BDF8),
         moodPayAttention: hex(0xFBBF24),
@@ -1199,9 +1178,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xF59E0B),
         batteryLow: hex(0xD64550),
         arcThumbRing: hex(0xD4AF37),
-        stressCalm: hex(0x2DD4BF),
-        stressModerate: hex(0xF59E0B),
-        stressHigh: hex(0xD64550),
         moodGreat: hex(0x2DD4BF),
         moodNormal: hex(0x60A5FA),
         moodPayAttention: hex(0xF59E0B),
@@ -1330,9 +1306,6 @@ struct ThemePalette: Equatable, Sendable {
         batteryMedium: hex(0xF7B538),
         batteryLow: hex(0xFF5A36),
         arcThumbRing: hex(0xFF6B35),
-        stressCalm: hex(0x34D399),
-        stressModerate: hex(0xF7B538),
-        stressHigh: hex(0xFF5A36),
         moodGreat: hex(0x34D399),
         moodNormal: hex(0x2EC4B6),
         moodPayAttention: hex(0xF7B538),
@@ -2143,6 +2116,47 @@ struct VitalScreenBackground: View {
             }
         }
     }
+}
+
+/// Home e Biology não têm barra no topo: ao rolar, o conteúdo se dissolve antes do relógio em vez de colidir com ele.
+private struct StatusBarFadeModifier: ViewModifier {
+    @Environment(\.vitalTheme) private var theme
+    @State private var isScrolled = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 4
+                } action: { _, scrolled in
+                    isScrolled = scrolled
+                }
+                .overlay(alignment: .top) {
+                    LinearGradient(
+                        stops: [
+                            .init(color: theme.background, location: 0),
+                            .init(color: theme.background.opacity(0.94), location: 0.7),
+                            .init(color: theme.background.opacity(0), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .ignoresSafeArea(edges: .top)
+                    .frame(height: Theme.Spacing.sm)
+                    .opacity(isScrolled ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: isScrolled)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Aplicar direto no `ScrollView`.
+    func statusBarFade() -> some View { modifier(StatusBarFadeModifier()) }
 }
 
 private struct VitalAdaptiveFontModifier: ViewModifier {

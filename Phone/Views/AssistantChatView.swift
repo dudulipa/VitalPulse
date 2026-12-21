@@ -914,7 +914,7 @@ struct AssistantChatView: View {
 
                 Você começou o dia com boa base após \(sleepDur) de sono principal e uma VFC (SDNN) média de \(hrvText), dentro da sua faixa de 60 dias.
 
-                O treino matinal drenou parte natural da sua reserva, mas o cochilo de \(napDur) à tarde recuperou +\(napGain) pontos e elevou sua Bateria Corporal para \(battery)%.
+                O treino matinal drenou parte natural da sua reserva, mas o cochilo de \(napDur) à tarde devolveu +\(napGain) pontos. Agora sua Bateria Corporal está em \(battery)%.
 
                 Para encerrar bem o dia, priorize desacelerar 1 hora antes de deitar e manter a hidratação em dia.
                 """,

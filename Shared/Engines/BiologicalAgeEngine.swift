@@ -842,7 +842,7 @@ enum BiologicalAgeEngine {
             let combinedHR = clamp(hrDuration * hrQuality, min: 0.90, max: 1.24)
             let rawDelta = gompertzDeltaYears(hazardRatio: combinedHR)
             let durText = DurationFormatter.formatHoursMinutes(totalMinutes: Int(mins.rounded()))
-            let scoreSuffix = avgSleepScore.map { " • Score médio \(Int($0.rounded()))%" } ?? ""
+            let scoreSuffix = avgSleepScore.map { " • Nota média \(Int($0.rounded()))%" } ?? ""
             let explanation = rawDelta > 0.04
                 ? "Sua média de sono (\(durText)\(scoreSuffix)) está fora da meta de \(goals.sleepRangeText) para a sua idade. Priorizar um horário fixo para deitar ajuda a reduzir esse impacto."
                 : "Sua média de sono (\(durText)\(scoreSuffix)) está dentro da faixa saudável de \(goals.sleepRangeText) para a sua idade, favorecendo a recuperação celular e autonômica."
@@ -1228,7 +1228,7 @@ enum BiologicalAgeEngine {
                     id: "overview_sleep",
                     title: "Sono Médio",
                     valueText: dur,
-                    subtitle: eval.avgSleepScore.map { "Sleep Score médio: \(Int($0.rounded()))%" }
+                    subtitle: eval.avgSleepScore.map { "Nota média do sono: \(Int($0.rounded()))%" }
                         ?? "Meta saudável \(goals.sleepRangeText)",
                     rating: rating,
                     symbolName: "bed.double.fill"

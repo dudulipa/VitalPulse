@@ -47,8 +47,7 @@ final class EightBitThemePart2Tests: XCTestCase {
         )
     }
 
-    func testEightBitTypographyWeightsAndSteppedChartFlags() {
-        let eightBit = ThemePalette.forMode(.eightBit)
+    func testEightBitTypographyWeights() {
         let megaDark = ThemePalette.forMode(.megaDark)
 
         // Apenas títulos grandes usam Bold; números/badges/seletores usam Regular; corpo fica na fonte padrão

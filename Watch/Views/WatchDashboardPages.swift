@@ -490,18 +490,18 @@ struct WatchVitalRow: Identifiable, Equatable {
 
         // Mesma FC do card "FC Repouso" do iPhone (repouso da Apple; sem ela, FC média no sono).
         let hr = s.restingHRBpm ?? s.nocturnalLowestHRBpm
-        let tempDisplay: String? = s.wristTempCelsius.map { String(format: "%.1f", $0) }
-            ?? s.wristTempDeltaCelsius.map { String(format: "%+.1f", $0) }
+        let tempDisplay: String? = s.wristTempCelsius.map { DecimalFormat.string($0, digits: 1) }
+            ?? s.wristTempDeltaCelsius.map { DecimalFormat.signed($0, digits: 1) }
         let hasSleep = s.sleepScore != nil || (s.formattedSleepDuration != "0h 00m" && !s.formattedSleepDuration.isEmpty)
 
         return [
             make(.respiration, "Respiração", historyID: WatchMetricHistory.respiratoryRateID,
-                 value: s.respiratoryRateBrpm, display: s.respiratoryRateBrpm.map { String(format: "%.1f", $0) },
+                 value: s.respiratoryRateBrpm, display: s.respiratoryRateBrpm.map { DecimalFormat.string($0, digits: 1) },
                  unit: "rpm", fallback: 12...20),
             make(.nocturnalHR, "FC Repouso", historyID: WatchMetricHistory.restingHRID,
-                 value: hr, display: hr.map { String(format: "%.1f", $0) }, unit: "bpm", fallback: 40...60),
+                 value: hr, display: hr.map { DecimalFormat.string($0, digits: 1) }, unit: "bpm", fallback: 40...60),
             make(.hrv, s.hrvLabel, historyID: WatchMetricHistory.hrvID,
-                 value: s.hrvValueMs, display: s.hrvValueMs.map { String(format: "%.1f", $0) }, unit: "ms", fallback: 30...80),
+                 value: s.hrvValueMs, display: s.hrvValueMs.map { DecimalFormat.string($0, digits: 1) }, unit: "ms", fallback: 30...80),
             make(.wristTemp, "Temp. Pulso", historyID: WatchMetricHistory.wristTempID,
                  value: s.wristTempCelsius ?? s.wristTempDeltaCelsius, display: tempDisplay, unit: "°C",
                  fallback: s.wristTempCelsius != nil ? 35.5...36.5 : -0.5...0.5),

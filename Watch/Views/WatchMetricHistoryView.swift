@@ -225,7 +225,7 @@ struct WatchMetricHistoryView: View {
                 metricID: metricID,
                 title: s.hrvLabel,
                 unit: "ms",
-                currentDisplayValue: s.hrvValueMs.map { String(format: "%.1f ms", $0) } ?? "--",
+                currentDisplayValue: s.hrvValueMs.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "--",
                 statusText: s.hrvStatusLabel,
                 statusToneRaw: s.hrvValueMs != nil ? WatchMetricHistory.toneNormal : WatchMetricHistory.toneNeutral,
                 recentPoints: []
@@ -236,7 +236,7 @@ struct WatchMetricHistoryView: View {
                 metricID: metricID,
                 title: "FC Repouso",
                 unit: "bpm",
-                currentDisplayValue: hr.map { String(format: "%.1f bpm", $0) } ?? "--",
+                currentDisplayValue: hr.map { "\(DecimalFormat.string($0, digits: 1)) bpm" } ?? "--",
                 statusText: hr != nil ? "Na faixa" : "Sem leitura",
                 statusToneRaw: hr != nil ? WatchMetricHistory.toneNormal : WatchMetricHistory.toneNeutral,
                 recentPoints: []
@@ -246,15 +246,15 @@ struct WatchMetricHistoryView: View {
                 metricID: metricID,
                 title: "Resp.",
                 unit: "rpm",
-                currentDisplayValue: s.respiratoryRateBrpm.map { String(format: "%.1f rpm", $0) } ?? "--",
+                currentDisplayValue: s.respiratoryRateBrpm.map { "\(DecimalFormat.string($0, digits: 1)) rpm" } ?? "--",
                 statusText: s.respiratoryRateBrpm != nil ? "Na faixa" : "Sem leitura",
                 statusToneRaw: s.respiratoryRateBrpm != nil ? WatchMetricHistory.toneNormal : WatchMetricHistory.toneNeutral,
                 recentPoints: []
             )
         case WatchMetricHistory.wristTempID:
             let display: String = {
-                if let t = s.wristTempCelsius { return String(format: "%.1f °C", t) }
-                if let d = s.wristTempDeltaCelsius { return String(format: "%+.1f °C", d) }
+                if let t = s.wristTempCelsius { return "\(DecimalFormat.string(t, digits: 1)) °C" }
+                if let d = s.wristTempDeltaCelsius { return "\(DecimalFormat.signed(d, digits: 1)) °C" }
                 return "--"
             }()
             return WatchMetricHistory(

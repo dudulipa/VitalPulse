@@ -393,6 +393,7 @@ final class BiometricEnginesAuditTests: XCTestCase {
         XCTAssertEqual(battery.sleepGain + battery.napGain + battery.restGain, battery.charged)
         XCTAssertEqual(battery.workoutDrain + battery.movementDrain + battery.stressDrain + battery.basalDrain, battery.drained)
         XCTAssertGreaterThan(battery.workoutDrain, 0)
+        XCTAssertEqual(battery.topContributors.reduce(0) { $0 + $1.pointsDelta }, battery.charged - battery.drained)
         XCTAssertEqual(battery.balanceEquation, "34 + \(battery.charged) − \(battery.drained) = \(battery.left)%")
     }
 

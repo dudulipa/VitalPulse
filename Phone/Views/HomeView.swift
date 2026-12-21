@@ -366,7 +366,7 @@ struct HomeView: View {
             body = "Com o status Doente ativo e Bateria em \(battery)%, o foco de hoje é sono reparador, hidratação e pausas leves. Evite esforço intenso até sua energia estabilizar."
         case .injured:
             title = "Recuperação protegida para sua lesão"
-            body = "Seu sono somou \(sleepDur) (score \(sleepScore)%) e sua Bateria está em \(battery)%. Mantenha a rotina leve, proteja a região lesionada e acompanhe sua evolução com calma."
+            body = "Seu sono somou \(sleepDur) (nota \(sleepScore)%) e sua Bateria está em \(battery)%. Mantenha a rotina leve, proteja a região lesionada e acompanhe sua evolução com calma."
         case .onABreak:
             title = "Pausa ativa com recarga consistente"
             body = "Durante sua pausa dos treinos, o sono de \(sleepDur) sustentou sua Bateria em \(battery)%. Aproveite para consolidar horários regulares e manter a VFC estável."
@@ -374,16 +374,16 @@ struct HomeView: View {
             if napMinutes > 0 && napGain > 0 {
                 let napFormatted = DurationFormatter.formatHoursMinutes(totalMinutes: napMinutes)
                 title = "Cochilo recuperou +\(napGain) na sua energia"
-                body = "Após \(sleepDur) de sono principal (score \(sleepScore)%) e \(strain)% de esforço hoje, seu cochilo de \(napFormatted) recarregou a Bateria Corporal para \(battery)%. Excelente ritmo para fechar o dia equilibrado."
+                body = "Após \(sleepDur) de sono principal (nota \(sleepScore)%) e \(strain)% de esforço hoje, seu cochilo de \(napFormatted) devolveu +\(napGain) à Bateria Corporal, agora em \(battery)%. Excelente ritmo para fechar o dia equilibrado."
             } else if battery >= 75 && sleepScore >= 75 {
                 title = "Boa reserva de energia para o dia"
-                body = "Você dormiu \(sleepDur) (score \(sleepScore)%) e mantém Bateria Corporal em \(battery)% com esforço de \(strain)%. Um cenário favorável para atividades moderadas a intensas respeitando pausas."
+                body = "Você dormiu \(sleepDur) (nota \(sleepScore)%) e mantém Bateria Corporal em \(battery)% com esforço de \(strain)%. Um cenário favorável para atividades moderadas a intensas respeitando pausas."
             } else if battery < 45 {
                 title = "Energia mais baixa: reduza o ritmo"
                 body = "Com Bateria em \(battery)% e esforço acumulado de \(strain)%, vale priorizar refeições leves, desacelerar à noite e buscar um horário consistente para dormir."
             } else {
                 title = "Equilíbrio estável entre esforço e carga"
-                body = "Seu sono somou \(sleepDur) (score \(sleepScore)%), sustentando Bateria em \(battery)% frente a \(strain)% de esforço hoje. Toque para explorar detalhes com o VitalPulse IA."
+                body = "Seu sono somou \(sleepDur) (nota \(sleepScore)%), sustentando Bateria em \(battery)% frente a \(strain)% de esforço hoje. Toque para explorar detalhes com o VitalPulse IA."
             }
         }
 

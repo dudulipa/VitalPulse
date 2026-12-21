@@ -805,7 +805,7 @@ extension WatchSyncSnapshot {
         // Faixa = mesma do iPhone (o SWC ±0,5σ é limiar de mudança, não faixa normal: marcava ~60% dos dias).
         let hrvMin = hrvBand.lowerBound
         let hrvMax = hrvBand.upperBound
-        let hrvRangeText = rangeText(min: hrvMin, max: hrvMax, format: "%.0f", unit: " ms")
+        let hrvRangeText = rangeText(min: hrvMin, max: hrvMax, digits: 0, unit: " ms")
         let hrvTone: String = {
             guard hrvValue != nil else { return WatchMetricHistory.toneNeutral }
             let low = hrvStatus.lowercased()
@@ -818,7 +818,7 @@ extension WatchSyncSnapshot {
             metricID: WatchMetricHistory.hrvID,
             title: hrvLabel,
             unit: "ms",
-            currentDisplayValue: hrvValue.map { String(format: "%.1f ms", $0) } ?? "--",
+            currentDisplayValue: hrvValue.map { "\(DecimalFormat.string($0, digits: 1)) ms" } ?? "--",
             statusText: hrvStatus,
             statusToneRaw: hrvTone,
             recentPoints: hrvRecent,
@@ -854,19 +854,19 @@ extension WatchSyncSnapshot {
             metricID: WatchMetricHistory.restingHRID,
             title: "FC Repouso",
             unit: "bpm",
-            currentDisplayValue: restingHR.map { String(format: "%.1f bpm", $0) } ?? "--",
+            currentDisplayValue: restingHR.map { "\(DecimalFormat.string($0, digits: 1)) bpm" } ?? "--",
             statusText: hrStatus,
             statusToneRaw: hrTone,
             recentPoints: hrRecent,
             baselineMin: hrMin,
             baselineMax: hrMax,
-            rangeDisplayText: rangeText(min: hrMin, max: hrMax, format: "%.0f", unit: " bpm"),
+            rangeDisplayText: rangeText(min: hrMin, max: hrMax, digits: 0, unit: " bpm"),
             trends: computeTrends(
                 todayValue: restingHR,
                 past60Values: hrPast60,
                 flatThreshold: 0.8,
                 higherIsBetter: false,
-                formatDelta: { String(format: "%+.1f bpm", $0) }
+                formatDelta: { "\(DecimalFormat.signed($0, digits: 1)) bpm" }
             )
         )
 
@@ -886,19 +886,19 @@ extension WatchSyncSnapshot {
             metricID: WatchMetricHistory.respiratoryRateID,
             title: "Resp.",
             unit: "rpm",
-            currentDisplayValue: respiratory.map { String(format: "%.1f rpm", $0) } ?? "--",
+            currentDisplayValue: respiratory.map { "\(DecimalFormat.string($0, digits: 1)) rpm" } ?? "--",
             statusText: respStatus,
             statusToneRaw: respTone,
             recentPoints: respRecent,
             baselineMin: respMin,
             baselineMax: respMax,
-            rangeDisplayText: rangeText(min: respMin, max: respMax, format: "%.1f", unit: ""),
+            rangeDisplayText: rangeText(min: respMin, max: respMax, digits: 1, unit: ""),
             trends: computeTrends(
                 todayValue: respiratory,
                 past60Values: respPast60,
                 flatThreshold: 0.15,
                 higherIsBetter: nil,
-                formatDelta: { String(format: "%+.1f rpm", $0) }
+                formatDelta: { "\(DecimalFormat.signed($0, digits: 1)) rpm" }
             )
         )
 
@@ -908,8 +908,8 @@ extension WatchSyncSnapshot {
         let tempMin = baselines.wristTemperatureCelsius.lowerBound
         let tempMax = baselines.wristTemperatureCelsius.upperBound
         let tempDisplay: String = {
-            if let absTemp = wristTempAbs { return String(format: "%.1f °C", absTemp) }
-            if let delta = wristDelta { return String(format: "%+.1f °C", delta) }
+            if let absTemp = wristTempAbs { return "\(DecimalFormat.string(absTemp, digits: 1)) °C" }
+            if let delta = wristDelta { return "\(DecimalFormat.signed(delta, digits: 1)) °C" }
             return "--"
         }()
         let (tempStatus, tempTone) = statusDisplay(
@@ -929,13 +929,13 @@ extension WatchSyncSnapshot {
             recentPoints: tempRecent,
             baselineMin: tempMin,
             baselineMax: tempMax,
-            rangeDisplayText: rangeText(min: tempMin, max: tempMax, format: "%.1f", unit: ""),
+            rangeDisplayText: rangeText(min: tempMin, max: tempMax, digits: 1, unit: ""),
             trends: computeTrends(
                 todayValue: wristTempAbs,
                 past60Values: tempPast60,
                 flatThreshold: 0.08,
                 higherIsBetter: nil,
-                formatDelta: { String(format: "%+.1f°C", $0) }
+                formatDelta: { "\(DecimalFormat.signed($0, digits: 1))°C" }
             )
         )
 
@@ -1078,9 +1078,9 @@ extension WatchSyncSnapshot {
         return "\(sign)\(formatDuration(minutes: absMins))"
     }
 
-    private static func rangeText(min lo: Double?, max hi: Double?, format: String, unit: String) -> String? {
+    private static func rangeText(min lo: Double?, max hi: Double?, digits: Int, unit: String) -> String? {
         guard let lo, let hi, lo.isFinite, hi.isFinite else { return nil }
-        return "\(String(format: format, lo))–\(String(format: format, hi))\(unit)"
+        return "\(DecimalFormat.string(lo, digits: digits))–\(DecimalFormat.string(hi, digits: digits))\(unit)"
     }
 
     private static func statusDisplay(
@@ -1143,14 +1143,14 @@ extension WatchSyncSnapshot {
             WatchRadarCell(
                 id: WatchRadarCell.respiratoryID,
                 title: "Respiração",
-                valueText: respiratoryRate.map { String(format: "%.1f rpm", $0) } ?? "--",
+                valueText: respiratoryRate.map { "\(DecimalFormat.string($0, digits: 1)) rpm" } ?? "--",
                 isDeviating: deviatingMarkers.contains("Frequência Respiratória"),
                 hasData: respiratoryRate != nil
             ),
             WatchRadarCell(
                 id: WatchRadarCell.wristTemperatureID,
                 title: "Temp. Pulso",
-                valueText: wristTempDelta.map { String(format: "%+.1f °C", $0) } ?? "--",
+                valueText: wristTempDelta.map { "\(DecimalFormat.signed($0, digits: 1)) °C" } ?? "--",
                 isDeviating: deviatingMarkers.contains("Temperatura do Pulso"),
                 hasData: wristTempDelta != nil
             )
@@ -1425,7 +1425,7 @@ extension WatchSyncSnapshot {
                 metricID: WatchMetricHistory.hrvID,
                 title: rmssdLabel,
                 unit: "ms",
-                currentDisplayValue: "52.4 ms",
+                currentDisplayValue: "52,4 ms",
                 statusText: "Na faixa",
                 statusToneRaw: WatchMetricHistory.toneNormal,
                 recentPoints: [46.2, 49.0, 51.5, 44.8, 48.3, 54.0, 50.2, 47.6, 53.1, 51.0, 49.5, 50.8, 51.4, 52.4],
@@ -1444,7 +1444,7 @@ extension WatchSyncSnapshot {
                 metricID: WatchMetricHistory.restingHRID,
                 title: "FC Repouso",
                 unit: "bpm",
-                currentDisplayValue: "54.0 bpm",
+                currentDisplayValue: "54,0 bpm",
                 statusText: "Na faixa",
                 statusToneRaw: WatchMetricHistory.toneNormal,
                 recentPoints: [57, 56, 55, 58, 56, 54, 55, 56, 54, 55, 56, 55, 54.5, 54.0],
@@ -1452,49 +1452,49 @@ extension WatchSyncSnapshot {
                 baselineMax: 58.0,
                 rangeDisplayText: "52–58 bpm",
                 trends: [
-                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "-1.2 bpm", directionRaw: "down", isPositive: true),
-                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-1.0 bpm", directionRaw: "down", isPositive: true),
-                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "-1.5 bpm", directionRaw: "down", isPositive: true),
-                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0.8 bpm", directionRaw: "down", isPositive: true),
-                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0.0 bpm", directionRaw: "flat", isPositive: nil)
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "-1,2 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-1,0 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "-1,5 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0,8 bpm", directionRaw: "down", isPositive: true),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0,0 bpm", directionRaw: "flat", isPositive: nil)
                 ]
             ),
             WatchMetricHistory(
                 metricID: WatchMetricHistory.respiratoryRateID,
                 title: "Resp.",
                 unit: "rpm",
-                currentDisplayValue: "14.2 rpm",
+                currentDisplayValue: "14,2 rpm",
                 statusText: "Na faixa",
                 statusToneRaw: WatchMetricHistory.toneNormal,
                 recentPoints: [14.1, 14.3, 14.0, 14.5, 14.2, 13.9, 14.1, 14.4, 14.2, 14.0, 14.3, 14.1, 14.2, 14.2],
                 baselineMin: 13.8,
                 baselineMax: 14.6,
-                rangeDisplayText: "13.8–14.6",
+                rangeDisplayText: "13,8–14,6",
                 trends: [
-                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "0.0 rpm", directionRaw: "flat", isPositive: nil),
-                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-0.1 rpm", directionRaw: "flat", isPositive: nil),
-                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0.1 rpm", directionRaw: "flat", isPositive: nil),
-                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0.2 rpm", directionRaw: "down", isPositive: nil),
-                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0.0 rpm", directionRaw: "flat", isPositive: nil)
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "0,0 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "-0,1 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0,1 rpm", directionRaw: "flat", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "-0,2 rpm", directionRaw: "down", isPositive: nil),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "0,0 rpm", directionRaw: "flat", isPositive: nil)
                 ]
             ),
             WatchMetricHistory(
                 metricID: WatchMetricHistory.wristTempID,
                 title: "Temp.",
                 unit: "°C",
-                currentDisplayValue: "36.1 °C",
+                currentDisplayValue: "36,1 °C",
                 statusText: "Acima do normal",
                 statusToneRaw: WatchMetricHistory.toneWarning,
                 recentPoints: [35.7, 35.8, 35.7, 35.9, 35.8, 35.7, 35.8, 35.8, 35.7, 35.9, 35.8, 35.9, 36.0, 36.1],
                 baselineMin: 35.6,
                 baselineMax: 36.0,
-                rangeDisplayText: "35.6–36.0",
+                rangeDisplayText: "35,6–36,0",
                 trends: [
-                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+0.2°C", directionRaw: "up", isPositive: false),
-                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+0.3°C", directionRaw: "up", isPositive: false),
-                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0.3°C", directionRaw: "up", isPositive: false),
-                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+0.2°C", directionRaw: "up", isPositive: false),
-                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "+0.4°C", directionRaw: "up", isPositive: false)
+                    WatchMetricTrendDelta(windowLabel: "3 dias", deltaText: "+0,2°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "7 dias", deltaText: "+0,3°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "14 dias", deltaText: "+0,3°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "30 dias", deltaText: "+0,2°C", directionRaw: "up", isPositive: false),
+                    WatchMetricTrendDelta(windowLabel: "60 dias", deltaText: "+0,4°C", directionRaw: "up", isPositive: false)
                 ]
             ),
             WatchMetricHistory(

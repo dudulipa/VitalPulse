@@ -81,7 +81,7 @@ enum HistoryMetricKind: Hashable, Identifiable, Sendable {
         case .bodyBatteryCharged: return "Bateria — Ganho"
         case .bodyBatteryDrained: return "Bateria — Gasto"
         case .sleepDuration: return "Sono"
-        case .fatigueATL: return "Fatigue (ATL)"
+        case .fatigueATL: return "Fadiga (ATL)"
         case .hrvSdnn: return "VFC (SDNN)"
         case .sleepHeartRate: return "FC no Sono / Repouso"
         case .respiratoryRate: return "Frequência Respiratória"

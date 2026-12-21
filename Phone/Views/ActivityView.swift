@@ -218,10 +218,9 @@ struct ActivityView: View {
             days = max(7, Calendar.current.dateComponents([.day], from: oldest, to: Date()).day ?? 7)
         }
         let perWeek = Double(appState.activityTotals.count) * 7 / Double(days)
-        let text = perWeek >= 10
-            ? "\(Int(perWeek.rounded()))"
-            : DecimalFormat.string(perWeek, digits: 1)
-        return "~\(text)/sem"
+        let oneDecimal = (perWeek * 10).rounded() / 10
+        let digits = perWeek >= 10 || oneDecimal == oneDecimal.rounded() ? 0 : 1
+        return "~\(DecimalFormat.string(perWeek, digits: digits))/sem"
     }
 
     // MARK: - Treinos Recentes

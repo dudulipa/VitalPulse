@@ -157,7 +157,7 @@ final class ActivityCoachSummaryTests: XCTestCase {
         XCTAssertEqual(digest.longestStreakDays, 4)
         XCTAssertEqual(digest.sportCounts.map(\.name), ["Corrida", "Ciclismo", "Musculação"])
         let text = digest.deterministicSummary
-        XCTAssertTrue(text.contains("5 treinos (corrida e ciclismo)"), text)
+        XCTAssertTrue(text.contains("5 treinos (corrida, ciclismo e musculação)"), text)
         XCTAssertTrue(text.contains("4 dias seguidos"), text)
         XCTAssertTrue(digest.detailLines.contains("Modalidades: 3x Corrida, 1x Ciclismo, 1x Musculação"))
         XCTAssertTrue(digest.aiPrompt.contains("220 caracteres"))

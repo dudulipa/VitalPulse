@@ -241,6 +241,7 @@ final class MasterAuditSuiteTests: XCTestCase {
         XCTAssertEqual(DateFormat.numericDayMonth.string(from: afternoon), "05/12")
         XCTAssertEqual(DecimalFormat.string(1.5, digits: 1), "1,5")
         XCTAssertEqual(DecimalFormat.string(12_345), "12.345")
+        XCTAssertEqual([0.24, -0.24, -0.04].map { DecimalFormat.signed($0, digits: 1) }, ["+0,2", "-0,2", "0,0"])
         XCTAssertEqual(DurationFormatter.formatHoursMinutes(totalMinutes: 645), "10h 45m")
         XCTAssertEqual(DurationFormatter.formatHoursMinutes(totalMinutes: 425), "7h 05m")
     }

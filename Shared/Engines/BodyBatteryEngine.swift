@@ -632,7 +632,7 @@ struct BodyBatteryEngine: Sendable {
         }()
         let recoveryFactorQ = clamp((mANS - 0.25) / (1.35 - 0.25), min: 0.0, max: 1.0)
 
-        // MARK: - 5. Confiança do Sinal, Top 3 Fatores e Destaque de Divergência
+        // MARK: - 5. Confiança do Sinal, Fatores do Dia e Destaque de Divergência
 
         // Janela honesta: [00:00, min(24:00, agora)] — nunca o dia inteiro quando ainda é manhã.
         let dayEnd = calendar.addingDays(1, to: dayStart)
@@ -1133,13 +1133,13 @@ struct BodyBatteryEngine: Sendable {
             )
         }
 
-        let sorted = candidates.sorted { lhs, rhs in
+        // Todas as parcelas: a lista do iPhone soma exatamente o fechamento do dia (o Watch corta nas 3 maiores).
+        return candidates.sorted { lhs, rhs in
             if abs(lhs.pointsDelta) != abs(rhs.pointsDelta) {
                 return abs(lhs.pointsDelta) > abs(rhs.pointsDelta)
             }
             return lhs.id < rhs.id
         }
-        return Array(sorted.prefix(3))
     }
 
     private static func buildDivergenceHighlight(

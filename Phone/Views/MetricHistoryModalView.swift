@@ -286,7 +286,7 @@ struct MetricHistoryModalView: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
+            AxisMarks(position: .leading, values: yAxisValues(upperBound: yBounds.upperBound)) { value in
                 AxisGridLine(stroke: theme.chartGridStyle())
                     .foregroundStyle(theme.chartGridLine)
                 if let num
@@ -695,6 +695,12 @@ struct MetricHistoryModalView: View {
         let pad = span * 0.18
         let lower = request.metric == .wristTemperature ? (minV - pad) : max(0.0, minV - pad)
         return lower...(maxV + pad)
+    }
+
+    /// Durações em passos de relógio: o automático cortava em 200 min ("3h 20m", "6h 40m").
+    private func yAxisValues(upperBound: Double) -> AxisMarkValues {
+        guard request.metric.isDurationMinutes else { return .automatic(desiredCount: 4) }
+        return .stride(by: [15.0, 30, 60, 120].first { upperBound / $0 <= 5 } ?? 240)
     }
 
     private func formatYAxisTick(_ value: Double) -> String {

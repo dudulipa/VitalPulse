@@ -63,6 +63,14 @@ enum DecimalFormat {
     static func string(_ value: Int) -> String {
         string(Double(value), digits: 0)
     }
+
+    /// Com sinal ("+0,2", "-0,2", "0,0").
+    static func signed(_ value: Double, digits: Int) -> String {
+        let text = string(value, digits: digits)
+        let isZero = !text.contains { ("1"..."9").contains($0) }
+        if isZero { return string(0, digits: digits) }
+        return value > 0 ? "+\(text)" : text
+    }
 }
 
 enum HistoryEngine {

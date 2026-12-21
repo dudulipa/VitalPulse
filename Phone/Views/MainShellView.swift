@@ -182,6 +182,7 @@ struct MainShellView: View {
                     .padding(.bottom, Theme.Sizes.nativeTabScrollBottomPadding)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .statusBarFade()
             .background { VitalScreenBackground() }
             .refreshable {
                 await appState.refreshCurrentTab()

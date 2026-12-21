@@ -470,7 +470,7 @@ struct ProfileSheetView: View {
                 .vitalFont(.sectionHeader)
                 .foregroundStyle(theme.textPrimary)
 
-            Text("Alterar a meta de sono recalcula imediatamente o Sleep Score e a Bateria Corporal.")
+            Text("Alterar a meta de sono recalcula imediatamente a nota do sono e a Bateria Corporal.")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

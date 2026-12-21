@@ -44,7 +44,7 @@ enum ReadinessEngine {
             : "Sem dados"
         let sleepDetail: String
         if let s = sleepScore {
-            sleepDetail = "Sleep Score \(s)/100 • Meta \(DurationFormatter.formatHoursMinutes(totalMinutes: summary.sleepScore.targetSleepMinutes))"
+            sleepDetail = "Nota do sono \(s)/100 • Meta \(DurationFormatter.formatHoursMinutes(totalMinutes: summary.sleepScore.targetSleepMinutes))"
         } else {
             sleepDetail = "Nenhum sono registrado na janela noturna"
         }
