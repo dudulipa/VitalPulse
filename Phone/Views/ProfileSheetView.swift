@@ -1070,7 +1070,7 @@ struct ProfileSheetView: View {
                 .navigationBarTitleDisplayMode(.inline)
             } label: {
                 auditNavRow(
-                    title: "Auditoria de Cálculos (Fase A3)",
+                    title: "Como os números foram calculados",
                     subtitle: "Entradas usadas, fórmulas, Stress 30 min e Baselines",
                     icon: "function"
                 )
@@ -1087,7 +1087,7 @@ struct ProfileSheetView: View {
                 .navigationBarTitleDisplayMode(.inline)
             } label: {
                 auditNavRow(
-                    title: "Conferência de Brutos (Fase A2)",
+                    title: "Dados brutos do app Saúde",
                     subtitle: "Leitura direta dos 12 tipos do HealthKit",
                     icon: "list.bullet.clipboard"
                 )
@@ -1104,7 +1104,7 @@ struct ProfileSheetView: View {
                 .navigationBarTitleDisplayMode(.inline)
             } label: {
                 auditNavRow(
-                    title: "Painel de Diagnóstico (Fase A0)",
+                    title: "Diagnóstico",
                     subtitle: "Permissões, Bundle ID, UserDefaults e erros",
                     icon: "stethoscope"
                 )

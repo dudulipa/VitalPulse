@@ -41,7 +41,7 @@ struct RawMetricsAuditView: View {
     private var headerSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text("Vitals")
+                Text("Dados brutos")
                     .font(Theme.Typography.largeTitle)
                     .foregroundStyle(theme.textPrimary)
 
@@ -65,9 +65,9 @@ struct RawMetricsAuditView: View {
     private var headerSubtitle: String {
         if let fetchedAt = appState.rawMetrics?.fetchedAt {
             let timeText = DateFormat.time.string(from: fetchedAt)
-            return "Conferência Bruta (Fase A2) • \(appState.formattedSelectedDate) • \(timeText)"
+            return "\(appState.formattedSelectedDate) • \(timeText)"
         }
-        return "Conferência Bruta (Fase A2) • \(appState.formattedSelectedDate)"
+        return "\(appState.formattedSelectedDate)"
     }
 
     private var modePill: some View {

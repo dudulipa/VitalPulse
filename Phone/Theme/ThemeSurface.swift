@@ -24,6 +24,8 @@ private struct CardPaint {
     /// Miras do Pit Wall, cantoneiras do Solarpunk e losango do Art Déco.
     let ornament: Color
     let lineWidth: CGFloat
+    /// Véu e borda em degradê dos temas clássicos, no lugar de `veil` e `border`.
+    let gradients: (veil: LinearGradient, border: LinearGradient)?
 
     init(_ style: CardStyle, theme: ThemePalette) {
         switch style {
@@ -32,6 +34,7 @@ private struct CardPaint {
             border = custom ?? (theme.isEightBit ? theme.pixelInnerHighlight : theme.border)
             veil = nil
             lineWidth = width
+            gradients = nil
             switch theme.mode {
             case .solarpunk: ornament = theme.solarpunkBrass.opacity(0.68)
             case .artDeco: ornament = custom ?? theme.artDecoGold
@@ -41,9 +44,10 @@ private struct CardPaint {
         case .tinted(let tint):
             surface = theme.surface
             lineWidth = Theme.Sizes.borderWidth
+            gradients = (theme.tintedCardFill(for: tint), theme.tintedCardBorder(for: tint))
             switch theme.mode {
             case .light, .darkGray, .megaDark:
-                (veil, border, ornament) = (theme.tintedCardFill(for: tint), theme.tintedCardBorder(for: tint), tint)
+                (veil, border, ornament) = (nil, theme.border, tint)
             case .eightBit:
                 (veil, border, ornament) = (tint.opacity(0.10), tint.opacity(0.85), tint)
             case .pitWall:
@@ -59,9 +63,10 @@ private struct CardPaint {
         case .soft(let tint):
             surface = theme.surface
             lineWidth = Theme.Sizes.softBorderWidth
+            gradients = (theme.softMetricCardFill(for: tint), theme.softMetricCardBorder(for: tint))
             switch theme.mode {
             case .light, .darkGray, .megaDark:
-                (veil, border, ornament) = (theme.softMetricCardFill(for: tint), theme.softMetricCardBorder(for: tint), tint)
+                (veil, border, ornament) = (nil, theme.border, tint)
             case .eightBit:
                 (veil, border, ornament) = (tint.opacity(0.08), theme.pixelInnerHighlight, tint)
             case .pitWall:
@@ -106,8 +111,8 @@ private struct CardSurfaceModifier: ViewModifier {
                 shape
                     .fill(paint.surface)
                     .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-                if let veil = paint.veil {
-                    shape.fill(veil)
+                if let gradients = paint.gradients {
+                    shape.fill(gradients.veil)
                 }
             }
         case .eightBit:
@@ -158,7 +163,10 @@ private struct CardSurfaceModifier: ViewModifier {
         switch theme.mode {
         case .light, .darkGray, .megaDark:
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(paint.border, lineWidth: paint.lineWidth)
+                .strokeBorder(
+                    paint.gradients.map { AnyShapeStyle($0.border) } ?? AnyShapeStyle(paint.border),
+                    lineWidth: paint.lineWidth
+                )
                 .allowsHitTesting(false)
         case .eightBit:
             PixelFrame(highlight: paint.border)

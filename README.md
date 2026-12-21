@@ -14,8 +14,8 @@ O app (Mobile v4) tem 4 abas na barra nativa do iOS 26, com Liquid Glass, que se
 |-----|--------------|
 | **Home** | Seletor de data, saudação, 3 anéis (Esforço, Bateria e Sono), card de insight da IA, **Metas Diárias** (Sono, Passos, Calorias Ativas e Treino) e o **Monitor de Saúde**: grade 2x3 com VFC, FC de repouso, Frequência Respiratória, SpO2, Temperatura do pulso e Sono, cada um com uma barra vertical da sua faixa pessoal de 60 dias. Quando o Radar Fisiológico dispara, aparece um aviso discreto e recolhível. |
 | **Biology** | **Idade Biológica** estimada no aparelho, com velocímetro do Ritmo de Envelhecimento (*Pace of Aging*), fatores que aumentam ou diminuem a idade e uma visão geral com tendência e 3 pilares (Sono, Cardiorrespiratório e Atividade/Força). A calibração com exames de sangue (PhenoAge) é opcional. |
-| **Stress** | Palco em pixel art no topo: um personagem e um cenário que mudam conforme a zona do momento (Great 0–25, Normal 26–50, Pay Attention 51–75 e Overload 76–100), com transição suave entre zonas. Abaixo, barra com Mínimo, Atual e Pico, matriz semanal 7×12 em blocos de 2 horas com carinhas, gráfico de rosca da distribuição de níveis, os horários mais estressantes e a curva detalhada de 24h. |
-| **Activity** | Palco do **Coach** em pixel art, numa academia, com um balão que traz o resumo dos últimos 7 dias escrito pela IA ativa (local ou nuvem); tocar no balão abre o chat já com esse contexto. Depois, filtro de período (7, 30, 90 dias, Tudo) com indicador animado, 3 cards de resumo e a lista de treinos. O detalhe de treino tem mapa GPS em destaque (MapKit), zonas cardíacas Z1–Z5, TRIMP, baseline por esporte e recuperação cardíaca de 1 minuto. |
+| **Stress** | Palco ilustrado no topo (em pixel art só no tema 8-Bit): um personagem e um cenário que mudam conforme a zona do momento (Great 0–25, Normal 26–50, Pay Attention 51–75 e Overload 76–100), com transição suave entre zonas. Abaixo, barra com Mínimo, Atual e Pico, matriz semanal 7×12 em blocos de 2 horas com carinhas, gráfico de rosca da distribuição de níveis, os horários mais estressantes e a curva detalhada de 24h. |
+| **Activity** | Palco do **Coach** numa academia, com um balão que traz o resumo dos últimos 7 dias escrito pela IA ativa (local ou nuvem); tocar no balão abre o chat já com esse contexto. Depois, filtro de período (7, 30, 90 dias, Tudo) com indicador animado, 3 cards de resumo e a lista de treinos. O detalhe de treino tem mapa GPS em destaque (MapKit), zonas cardíacas Z1–Z5, TRIMP, baseline por esporte e recuperação cardíaca de 1 minuto. |
 
 Também no app:
 
@@ -52,12 +52,12 @@ O `BiologicalAgeEngine` estima a idade biológica como indicador de bem-estar, s
 
 ### Apple Watch (VitalPulseWatch)
 
-App nativo de watchOS 11+, embutido no app do iPhone, com fundo OLED e otimizado para a caixa de 42 mm. É uma tela única que rola, com:
+App nativo de watchOS 11+, embutido no app do iPhone, com fundo OLED e otimizado para a caixa de 42 mm. São 5 páginas verticais, uma por giro da Digital Crown:
 
-1. Botões de Sincronizar e Check-in rápido no topo.
-2. Trio de anéis: Stress, Bateria Corporal e Sono.
-3. Cartão "Stress & Energia", com medidor de estresse e barra de energia.
-4. **Monitor de Saúde**: grade de métricas em que cada card abre o histórico de 14 dias. O estresse de 24h, a Bateria e o Radar 2x2 também têm telas de detalhe.
+1. **Energia**: arco grande da Bateria Corporal.
+2. **Stress**: personagem e cenário da zona do momento.
+3. **Saúde 1/2** e, na página seguinte, **Saúde 2/2**: 3 cards cada, e cada card abre o histórico de 14 dias.
+4. **Tendência de 24h**, com os botões Atualizar e Check-in. O Stress e a Bateria têm tela de detalhe.
 
 O check-in rápido envia tags e o Índice de Hooper (1–7) para o Journal do iPhone. O selo "Calibrando X/14d" aparece enquanto os baselines se formam. O Watch segue o tema escolhido no iPhone, inclusive as Signature Skins.
 
@@ -143,8 +143,8 @@ Para testar sem dados reais, adicione `-useMockData` nos argumentos de execuçã
 - `-mockScenario <normal|empty|calibrating>`: cenário dos dados de exemplo (dia normal, sem dados ou baselines ainda calibrando).
 - `-appTheme <light|darkGray|megaDark|eightBit|pitWall|solarpunk|artDeco|californiaSurf>`: tema inicial.
 - `-stressMockZone <great|normal|payAttention|overload>`: força a zona do palco da aba Stress.
-- `-initialTab <home|biology|stress|activity>`, `-biologySection <seção>`, `-openHistoryMetric <métrica>`, `-openBatteryDetail`, `-openReadinessSheet`, `-openAIChat`, `-openActivityStatusSheet`, `-openDatePickerSheet`, `-openFirstWorkoutDetail`, `-homeScrollToMonitor`, `-stressScrollToMatrix` e `-activityScrollToList`.
-- No Watch (com `-useMockData`): `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
+- `-initialTab <home|biology|stress|activity>`, `-biologySection <seção>`, `-openHistoryMetric <métrica>`, `-openBatteryDetail`, `-openAIChat`, `-openActivityStatusSheet`, `-openDatePickerSheet`, `-openFirstWorkoutDetail`, `-homeScrollToMonitor`, `-stressScrollToMatrix` e `-activityScrollToList`.
+- No Watch (com `-useMockData`): `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0–4>`, `-watchMockBattery <0–100>`, `-watchMockStress <0–100>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
 
 Para rodar os testes:
 

@@ -1603,38 +1603,18 @@ struct ThemePalette: Equatable, Sendable {
         )
     }
 
+    // Degradês dos cards nos três temas clássicos; os Signature usam a superfície própria de cada um.
+
     func tintedCardFill(for tint: Color) -> LinearGradient {
-        if mode == .eightBit {
-            return LinearGradient(
-                colors: [tint.opacity(0.10), tint.opacity(0.10)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        let topAlpha: Double = switch mode {
-        case .light: 0.06
-        case .darkGray: 0.10
-        case .megaDark: 0.11
-        case .eightBit: 0.10
-        case .pitWall: 0.12
-        case .solarpunk: 0.11
-        case .artDeco: 0.10
-        case .californiaSurf: 0.10
-        }
-        let midAlpha: Double = switch mode {
-        case .light: 0.015
-        case .darkGray: 0.025
-        case .megaDark: 0.03
-        case .eightBit: 0.10
-        case .pitWall: 0.04
-        case .solarpunk: 0.035
-        case .artDeco: 0.03
-        case .californiaSurf: 0.03
+        let (top, middle): (Double, Double) = switch mode {
+        case .light: (0.06, 0.015)
+        case .darkGray: (0.10, 0.025)
+        default: (0.11, 0.03)
         }
         return LinearGradient(
             stops: [
-                .init(color: tint.opacity(topAlpha), location: 0.0),
-                .init(color: tint.opacity(midAlpha), location: 0.45),
+                .init(color: tint.opacity(top), location: 0.0),
+                .init(color: tint.opacity(middle), location: 0.45),
                 .init(color: tint.opacity(0.0), location: 1.0)
             ],
             startPoint: .topLeading,
@@ -1643,26 +1623,14 @@ struct ThemePalette: Equatable, Sendable {
     }
 
     func tintedCardBorder(for tint: Color) -> LinearGradient {
-        if mode == .eightBit {
-            return LinearGradient(
-                colors: [tint, tint],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        let topAlpha: Double = switch mode {
+        let top: Double = switch mode {
         case .light: 0.24
         case .darkGray: 0.30
-        case .megaDark: 0.34
-        case .eightBit: 0.85
-        case .pitWall: 0.55
-        case .solarpunk: 0.55
-        case .artDeco: 0.68
-        case .californiaSurf: 0.68
+        default: 0.34
         }
         return LinearGradient(
             stops: [
-                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: tint.opacity(top), location: 0.0),
                 .init(color: border, location: 0.55),
                 .init(color: border, location: 1.0)
             ],
@@ -1671,28 +1639,16 @@ struct ThemePalette: Equatable, Sendable {
         )
     }
 
-    /// Brilho muito suave para os cards modernos individuais de Detalhes do Treino (sem bordas duras).
+    /// Brilho muito suave para os cards de métrica (sem bordas duras).
     func softMetricCardFill(for tint: Color) -> LinearGradient {
-        if mode == .eightBit {
-            return LinearGradient(
-                colors: [tint.opacity(0.08), tint.opacity(0.08)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        let topAlpha: Double = switch mode {
+        let top: Double = switch mode {
         case .light: 0.055
         case .darkGray: 0.09
-        case .megaDark: 0.10
-        case .eightBit: 0.08
-        case .pitWall: 0.10
-        case .solarpunk: 0.10
-        case .artDeco: 0.09
-        case .californiaSurf: 0.09
+        default: 0.10
         }
         return LinearGradient(
             stops: [
-                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: tint.opacity(top), location: 0.0),
                 .init(color: tint.opacity(0.0), location: 0.65)
             ],
             startPoint: .topLeading,
@@ -1701,26 +1657,14 @@ struct ThemePalette: Equatable, Sendable {
     }
 
     func softMetricCardBorder(for tint: Color) -> LinearGradient {
-        if mode == .eightBit {
-            return LinearGradient(
-                colors: [pixelInnerHighlight, pixelInnerHighlight],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        }
-        let topAlpha: Double = switch mode {
+        let top: Double = switch mode {
         case .light: 0.18
         case .darkGray: 0.22
-        case .megaDark: 0.24
-        case .eightBit: 0.70
-        case .pitWall: 0.45
-        case .solarpunk: 0.48
-        case .artDeco: 0.62
-        case .californiaSurf: 0.62
+        default: 0.24
         }
         return LinearGradient(
             stops: [
-                .init(color: tint.opacity(topAlpha), location: 0.0),
+                .init(color: tint.opacity(top), location: 0.0),
                 .init(color: border.opacity(0.55), location: 1.0)
             ],
             startPoint: .topLeading,
