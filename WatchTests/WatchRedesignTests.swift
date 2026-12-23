@@ -3,13 +3,13 @@ import UIKit
 import XCTest
 @testable import VitalPulseWatch
 
-/// Watch 42mm UI v3 (5 páginas): resolver de assets temáticos, sprites/cenários no bundle do relógio e Monitor de Saúde.
+/// Watch 42mm UI v4 (3 páginas): resolver de assets temáticos, sprites/cenários no bundle do relógio e Sinais.
 final class WatchRedesignTests: XCTestCase {
     private let allThemes = ["light", "darkGray", "megaDark", "eightBit", "pitWall", "solarpunk", "artDeco", "californiaSurf"]
     private var appBundle: Bundle { Bundle(for: WatchSyncManager.self) }
 
     func testResolverReturnsBundledMascotForEveryThemeAndZone() {
-        XCTAssertEqual(WatchThemeAssetResolver.allSpriteNames.count, 64)
+        XCTAssertEqual(WatchThemeAssetResolver.allSpriteNames.count, 70)
         var mascots = Set<String>()
         for theme in allThemes {
             let resolver = WatchThemeAssetResolver(themeAccentModeRaw: theme)
@@ -60,15 +60,6 @@ final class WatchRedesignTests: XCTestCase {
         XCTAssertEqual(WatchVitalRow.normalCount(in: rows), 5)
     }
 
-    func testTrendButtonsUseDistinctThemeTokens() {
-        let themes: [WatchVisualTheme] = [.classic, .eightBit, .pitWall, .solarpunk, .artDeco, .californiaSurf]
-        for theme in themes {
-            XCTAssertNotEqual(theme.refreshButtonColor, theme.checkInButtonColor, "\(theme)")
-        }
-        let pairs = Set(themes.map { "\($0.refreshButtonColor)|\($0.checkInButtonColor)" })
-        XCTAssertEqual(pairs.count, themes.count, "cada tema tem seu par de botões")
-    }
-
     func testRangePlacementCentersIdealZone() {
         XCTAssertEqual(WatchVitalRow.placement(value: 50, low: 40, high: 60).position ?? 0, 0.5, accuracy: 0.0001)
         XCTAssertEqual(WatchVitalRow.placement(value: 40, low: 40, high: 60).position ?? 0, WatchVitalRow.zoneStart, accuracy: 0.0001)
@@ -79,8 +70,8 @@ final class WatchRedesignTests: XCTestCase {
 
     func testInitialPageLaunchArgument() {
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "2"]), 2)
-        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "4"]), 4)
-        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "9"]), 4)
+        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "1"]), 1)
+        XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "9"]), 2)
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: ["-watchInitialPage", "x"]), 0)
         XCTAssertEqual(WatchSyncManager.parseInitialPage(from: []), 0)
     }
@@ -91,16 +82,14 @@ final class WatchRedesignTests: XCTestCase {
         XCTAssertNil(try WatchSyncSnapshot.decode(from: Data("{}".utf8)).oxygenSaturationPercent)
     }
 
-    // MARK: - Cenários de Stress (Página 2), 5 páginas e Monitor de Saúde em 3 + 3 cards
+    // MARK: - Cenários de Stress (Página 2), 3 páginas e Sinais
 
     func testStressBackgroundsResolveForEveryThemeAndZone() {
         var scenes = Set<String>()
         for theme in allThemes {
             let resolver = WatchThemeAssetResolver(themeAccentModeRaw: theme)
             for zone in StressZone.allCases {
-                guard let name = resolver.stressBackgroundAsset(for: zone) else {
-                    return XCTFail("\(theme)/\(zone) sem cenário")
-                }
+                let name = resolver.stressBackgroundAsset(for: zone)
                 scenes.insert(name)
                 XCTAssertNotNil(UIImage(named: name, in: appBundle, with: nil), "\(theme)/\(zone): \(name) fora do bundle do Watch")
             }
@@ -118,18 +107,29 @@ final class WatchRedesignTests: XCTestCase {
     }
 
     @MainActor
-    func testDashboardHasFivePagesWithSplitHealthMonitor() {
-        let mock = WatchSyncSnapshot.mockSample(for: Date())
-        XCTAssertEqual(WatchRootDashboardView.pageCount, 5)
-        let titles = (0..<WatchRootDashboardView.pageCount).map {
-            WatchRootDashboardView.title(for: $0, snapshot: mock, theme: .californiaSurf)
+    func testEnergyCoachAndSceneAreBundledForEveryTheme() {
+        for theme in allThemes {
+            let resolver = WatchThemeAssetResolver(themeAccentModeRaw: theme)
+            for name in [resolver.coachAsset, resolver.energyBackgroundAsset] {
+                XCTAssertNotNil(UIImage(named: name, in: appBundle, with: nil), "\(theme): \(name) fora do bundle do Watch")
+            }
         }
-        XCTAssertTrue(titles[0].hasPrefix("Surf · "), titles[0])
-        XCTAssertEqual(Array(titles.dropFirst()), ["Stress", "Saúde 1/2 · 5/6", "Saúde 2/2", "24h"])
+        XCTAssertEqual(WatchEnergyHeroPage.compactDuration("7h 32m"), "7h32")
+    }
 
-        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 0).map(\.key), [.respiration, .nocturnalHR, .hrv])
-        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 1).map(\.key), [.wristTemp, .sleep, .spo2])
-        XCTAssertEqual(WatchVitalRow.rows(for: mock, page: 1).last?.value, "97%")
+    func testVitalsHeadlineAndStatusFollowRange() {
+        func row(_ key: BiomarkerKey, _ position: Double?, _ inRange: Bool?) -> WatchVitalRow {
+            WatchVitalRow(key: key, title: key.rawValue, value: "1", unit: nil, historyID: nil, position: position, inRange: inRange)
+        }
+        let ok = row(.hrv, 0.5, true)
+        let high = row(.sleep, 0.9, false)
+        let low = row(.spo2, 0.1, false)
+        let none = row(.effort, nil, nil)
+        XCTAssertEqual(WatchVitalRow.headline(for: [none]), "Sem leituras")
+        XCTAssertEqual(WatchVitalRow.headline(for: [ok, none]), "Tudo na faixa")
+        XCTAssertEqual(WatchVitalRow.headline(for: [ok, high]), "sleep fora da faixa")
+        XCTAssertEqual(WatchVitalRow.headline(for: [low, high]), "2 sinais fora da faixa")
+        XCTAssertEqual([ok, high, low, none].map(\.statusText), ["Na faixa", "Acima", "Abaixo", "Sem leitura"])
     }
 
     @MainActor

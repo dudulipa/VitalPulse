@@ -52,12 +52,13 @@ O `BiologicalAgeEngine` estima a idade biológica como indicador de bem-estar, s
 
 ### Apple Watch (VitalPulseWatch)
 
-App nativo de watchOS 11+, embutido no app do iPhone, com fundo OLED e otimizado para a caixa de 42 mm. São 5 páginas verticais, uma por giro da Digital Crown:
+App nativo de watchOS 11+, embutido no app do iPhone, com fundo OLED e otimizado para a caixa de 42 mm. São 3 páginas verticais, uma por giro da Digital Crown:
 
-1. **Energia**: arco grande da Bateria Corporal.
-2. **Stress**: personagem e cenário da zona do momento.
-3. **Saúde 1/2** e, na página seguinte, **Saúde 2/2**: 3 cards cada, e cada card abre o histórico de 14 dias.
-4. **Tendência de 24h**, com os botões Atualizar e Check-in. O Stress e a Bateria têm tela de detalhe.
+1. **Energia**: o treinador do tema no cenário dele, a Bateria Corporal, o Esforço e o Sono.
+2. **Stress**: o mascote no cenário da zona do momento, com média e pico do dia.
+3. **Sinais**: os 6 sinais num só gráfico, sobre a sua faixa pessoal. Tocar numa coluna mostra o valor, e tocar no card abre o histórico de 14 dias.
+
+O "+" no topo abre o Check-in. A Bateria (com a curva do dia e o botão de sincronizar) e o Stress têm tela de detalhe.
 
 O check-in rápido envia tags e o Índice de Hooper (1–7) para o Journal do iPhone. O selo "Calibrando X/14d" aparece enquanto os baselines se formam. O Watch segue o tema escolhido no iPhone, inclusive as Signature Skins.
 
@@ -144,7 +145,7 @@ Para testar sem dados reais, adicione `-useMockData` nos argumentos de execuçã
 - `-appTheme <light|darkGray|megaDark|eightBit|pitWall|solarpunk|artDeco|californiaSurf>`: tema inicial.
 - `-stressMockZone <great|normal|payAttention|overload>`: força a zona do palco da aba Stress.
 - `-initialTab <home|biology|stress|activity>`, `-biologySection <seção>`, `-openHistoryMetric <métrica>`, `-openBatteryDetail`, `-openAIChat`, `-openActivityStatusSheet`, `-openDatePickerSheet`, `-openFirstWorkoutDetail`, `-homeScrollToMonitor`, `-stressScrollToMatrix` e `-activityScrollToList`.
-- No Watch (com `-useMockData`): `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0–4>`, `-watchMockBattery <0–100>`, `-watchMockStress <0–100>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
+- No Watch (com `-useMockData`): `-watchScreen <dashboard|monitor|history_sleep|stress_detail|checkin|battery_detail>`, `-watchInitialPage <0–2>`, `-watchMockBattery <0–100>`, `-watchMockStress <0–100>`, `-watchMockEdgeState <calibrating|disconnected|waiting>`, `-watchScrollTo <seção>` e `-watchDynamicType <tamanho>`.
 
 Para rodar os testes:
 

@@ -8,10 +8,9 @@ enum WatchDestination: Hashable {
     case quickCheckIn
 }
 
-/// Tela inicial do VitalPulseWatch: 5 páginas full-screen na Digital Crown (`.verticalPage`).
-/// 1. Hero de Energia (Bateria + Esforço + Sono) · 2. Palco do Mascote de Stress (com cenário do tema) ·
-/// 3–4. Monitor de Saúde (3 + 3 cards com mini-barras) · 5. Tendência 24h + Atualizar / Check-in.
-/// Sem botões flutuantes no topo: só a hora do sistema e o título curto da página.
+/// Tela inicial do VitalPulseWatch: 3 páginas full-screen na Digital Crown (`.verticalPage`).
+/// 1. Energia (treinador do tema, Bateria, Esforço e Sono) · 2. Stress (mascote no cenário da zona) · 3. Sinais.
+/// O "+" no topo abre o Check-in em qualquer página.
 struct WatchRootDashboardView: View {
     @EnvironmentObject private var sync: WatchSyncManager
     @Environment(\.watchVisualTheme) private var theme
@@ -37,32 +36,54 @@ struct WatchRootDashboardView: View {
     }
 
     var body: some View {
+        let resolver = WatchThemeAssetResolver(visualTheme: theme)
         NavigationStack(path: $navPath) {
             Group {
                 if let snapshot = sync.snapshot {
                     TabView(selection: $page) {
                         WatchEnergyHeroPage(snapshot: snapshot)
                             .tag(0)
-                            .containerBackground(for: .tabView) { pageBackground(snapshot, accent: batteryAccent(snapshot)) }
+                            .containerBackground(for: .tabView) {
+                                WatchCompanionBackdrop(
+                                    scene: resolver.energyBackgroundAsset,
+                                    character: resolver.coachAsset,
+                                    pixel: false,
+                                    accent: batteryAccent(snapshot),
+                                    framing: .bust,
+                                    isActive: page == 0 && navPath.isEmpty
+                                )
+                            }
                         WatchStressStagePage(snapshot: snapshot)
                             .tag(1)
                             .containerBackground(for: .tabView) {
-                                ZStack {
-                                    pageBackground(snapshot, accent: WatchTheme.stressAmbientColor(for: snapshot.currentStress))
-                                    WatchStressSceneBackdrop(zone: WatchStressStagePage.zone(snapshot))
-                                }
+                                let zone = WatchStressStagePage.zone(snapshot)
+                                WatchCompanionBackdrop(
+                                    scene: resolver.stressBackgroundAsset(for: zone),
+                                    character: resolver.stressCharacterAsset(for: zone),
+                                    pixel: resolver.usesPixelInterpolation,
+                                    accent: WatchTheme.stressColor(for: WatchStressStagePage.reading(snapshot)),
+                                    framing: .full,
+                                    isActive: page == 1 && navPath.isEmpty
+                                )
                             }
-                        ForEach(0..<2, id: \.self) { part in
-                            WatchVitalsPage(snapshot: snapshot, part: part)
-                                .tag(2 + part)
-                                .containerBackground(for: .tabView) { pageBackground(snapshot, accent: WatchTheme.vitalsIndigo) }
-                        }
-                        WatchTrendActionsPage(snapshot: snapshot)
-                            .tag(4)
-                            .containerBackground(for: .tabView) { pageBackground(snapshot, accent: batteryAccent(snapshot)) }
+                        WatchVitalsPage(snapshot: snapshot)
+                            .tag(2)
+                            .containerBackground(for: .tabView) {
+                                WatchAmbientBackground(accent: WatchTheme.vitalsIndigo, secondary: WatchTheme.hrv, topOpacity: 0.75)
+                            }
                     }
                     .tabViewStyle(.verticalPage)
-                    .navigationTitle(Self.title(for: page, snapshot: snapshot, theme: theme))
+                    .navigationTitle("")
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink(value: WatchDestination.quickCheckIn) {
+                                Image(systemName: "plus")
+                                    .foregroundStyle(theme.checkInButtonColor)
+                            }
+                            .accessibilityLabel("Check-in")
+                            .accessibilityIdentifier("watch.button.checkin")
+                        }
+                    }
                 } else {
                     ScrollView {
                         WatchWaitingForPhoneView()
@@ -70,7 +91,7 @@ struct WatchRootDashboardView: View {
                     }
                     .navigationTitle("VitalPulse")
                     .containerBackground(for: .navigation) {
-                        WatchAmbientBackground(accent: WatchTheme.sleep, topOpacity: 0.20)
+                        WatchAmbientBackground(accent: WatchTheme.sleep, topOpacity: 0.45)
                     }
                 }
             }
@@ -91,26 +112,8 @@ struct WatchRootDashboardView: View {
         s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: theme) : WatchTheme.sleep
     }
 
-    private func pageBackground(_ s: WatchSyncSnapshot, accent: Color) -> some View {
-        WatchAmbientBackground(accent: accent, topOpacity: 0.20)
-    }
-
-    /// Hero · Stress · Saúde 1/2 · Saúde 2/2 · 24h.
-    static let pageCount = 5
-
-    /// Micro-rótulo do topo (ao lado da hora do sistema): tema/dia na Página 1, nome curto nas demais.
-    /// "Saúde 1/2 · 5/6" cabe sem reticências no 42mm; "… 5/6 Normal" passaria da largura do título.
-    static func title(for page: Int, snapshot: WatchSyncSnapshot, theme: WatchVisualTheme) -> String {
-        switch page {
-        case 1: return "Stress"
-        case 2: return "Saúde 1/2 · \(WatchVitalRow.normalCount(in: WatchVitalRow.rows(for: snapshot)))/6"
-        case 3: return "Saúde 2/2"
-        case 4: return "24h"
-        default:
-            let day = Self.dayLabel(for: snapshot)
-            return theme.shortName.isEmpty ? day : "\(theme.shortName) · \(day)"
-        }
-    }
+    /// Energia · Stress · Sinais.
+    static let pageCount = 3
 
     /// "Hoje" só quando o snapshot é mesmo de hoje; dado de ontem aparece com a data dele.
     static func dayLabel(for snapshot: WatchSyncSnapshot) -> String {
@@ -207,6 +210,7 @@ struct WatchSegmentedStressGauge: View {
 
 struct WatchOfflineMicroBadge: View {
     @EnvironmentObject private var sync: WatchSyncManager
+    var iconOnly = false
 
     var body: some View {
         if showsOfflineBadge {
@@ -214,9 +218,11 @@ struct WatchOfflineMicroBadge: View {
                 Image(systemName: "iphone.slash")
                     .font(.system(size: 9, weight: .semibold))
                     .symbolRenderingMode(.hierarchical)
-                Text("Offline")
-                    .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(1)
+                if !iconOnly {
+                    Text("Offline")
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(WatchTheme.drain)
             .padding(.horizontal, 6)

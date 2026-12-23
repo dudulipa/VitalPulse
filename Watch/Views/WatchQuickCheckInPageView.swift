@@ -1,11 +1,12 @@
 import SwiftUI
 import WatchKit
 
-/// Check-in rápido no pulso (aberto pela Página 5): Tags em cápsulas 2 colunas + Índice de Hooper (1–7)
+/// Check-in rápido no pulso (aberto pelo "+" do topo): Tags em cápsulas 2 colunas + Índice de Hooper (1–7)
 /// com micro-barra de progresso e botão principal vibrante "Salvar no Diário".
 struct WatchQuickCheckInPageView: View {
     @EnvironmentObject private var sync: WatchSyncManager
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.watchVisualTheme) private var theme
 
     @State private var selectedTags: [String] = []
     @State private var hooper = HooperCheckIn()
@@ -58,7 +59,7 @@ struct WatchQuickCheckInPageView: View {
         .navigationTitle("Check-in")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
-            WatchAmbientBackground(accent: WatchTheme.checkIn, topOpacity: 0.22)
+            WatchAmbientBackground(accent: WatchTheme.checkIn, topOpacity: 0.50)
         }
         .accessibilityIdentifier("watch.page.checkin")
         .onChange(of: sync.snapshot?.journalUpdatedAt) { _, _ in
@@ -226,9 +227,20 @@ struct WatchQuickCheckInPageView: View {
         }
     }
 
+    /// O mascote do tema reage à nota (1 ótimo → 7 péssimo).
+    static func mood(for value: Int) -> StressZone {
+        switch value {
+        case ...2: return .great
+        case 3...4: return .normal
+        case 5...6: return .payAttention
+        default: return .overload
+        }
+    }
+
     private func hooperRow(_ axis: HooperAxis) -> some View {
         let value = hooper[keyPath: axis.keyPath]
         let color = WatchTheme.hooperColor(for: value)
+        let resolver = WatchThemeAssetResolver(visualTheme: theme)
         let fraction = value.map { CGFloat($0) / CGFloat(HooperCheckIn.maxValue) } ?? 0
 
         return WatchCard(cornerRadius: WatchTheme.Radius.card) {
@@ -256,13 +268,19 @@ struct WatchQuickCheckInPageView: View {
                         delta: -1,
                         enabled: (value ?? 0) > HooperCheckIn.minValue
                     )
-                    Text(value.map(String.init) ?? "–")
-                        .font(.system(.title3, design: .rounded).weight(.bold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .foregroundStyle(value == nil ? WatchTheme.textTertiary : color)
-                        .fixedSize()
-                        .frame(maxWidth: .infinity)
+                    HStack(spacing: WatchTheme.Spacing.xs) {
+                        if let zone = value.map({ Self.mood(for: $0) }) {
+                            WatchThemedSprite(name: resolver.stressCharacterAsset(for: zone), pixel: resolver.usesPixelInterpolation)
+                                .frame(width: 34, height: 38)
+                        }
+                        Text(value.map(String.init) ?? "–")
+                            .font(.system(.title3, design: .rounded).weight(.bold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(value == nil ? WatchTheme.textTertiary : color)
+                            .fixedSize()
+                    }
+                    .frame(maxWidth: .infinity)
                     stepButton(
                         systemImage: "plus",
                         axis: axis,

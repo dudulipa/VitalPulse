@@ -3,7 +3,7 @@ import SwiftUI
 /// Zona de estresse (mesma fonte de verdade do iPhone: `StressAnalyticsEngine.classify`).
 typealias StressZone = StressMoodLevel
 
-/// Biomarcadores com ícone temático no relógio (Monitor de Saúde + pílulas da Página 1).
+/// Biomarcadores com ícone temático no relógio (Sinais + mini-medidores da Energia).
 enum BiomarkerKey: String, CaseIterable, Sendable {
     case respiration = "respiration"
     case nocturnalHR = "nocturnal_hr"
@@ -63,11 +63,15 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
         "wt_stress_\(prefix)_\(Self.zoneSuffix(zone))"
     }
 
-    /// Cenário 360x260 de `Watch/Assets.xcassets/WatchThemeBackgrounds/` (mesmo lote do iPhone, crop central).
+    /// Cenário 500x360 de `Watch/Assets.xcassets/WatchThemeBackgrounds/` (mesmo lote do iPhone, crop central).
     /// Temas base usam os cenários modernos `default_stress_bg_*`; o 8-Bit usa os `stress_bg_*` originais, como no iPhone.
-    func stressBackgroundAsset(for zone: StressZone) -> String? {
+    func stressBackgroundAsset(for zone: StressZone) -> String {
         "wt_stress_bg_\(prefix)_\(Self.zoneSuffix(zone))"
     }
+
+    /// Treinador e cenário da página Energia (mesma arte da aba Atividade do iPhone).
+    var coachAsset: String { "wt_coach_\(prefix)" }
+    var energyBackgroundAsset: String { "wt_energy_bg_\(prefix)" }
 
     private static func zoneSuffix(_ zone: StressZone) -> String {
         switch zone {
@@ -87,6 +91,7 @@ struct WatchThemeAssetResolver: Equatable, Sendable {
         var names = Set<String>()
         for theme in WatchVisualTheme.allCases {
             let resolver = WatchThemeAssetResolver(visualTheme: theme)
+            names.insert(resolver.coachAsset)
             StressZone.allCases.forEach { names.insert(resolver.stressCharacterAsset(for: $0)) }
             BiomarkerKey.allCases.forEach { if let name = resolver.iconAsset(for: $0) { names.insert(name) } }
         }

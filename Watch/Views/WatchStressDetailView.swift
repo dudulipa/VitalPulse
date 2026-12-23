@@ -27,7 +27,7 @@ struct WatchStressDetailView: View {
         .navigationTitle("Stress")
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
-            WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
+            WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.50)
         }
         .accessibilityIdentifier("watch.screen.stressDetail")
     }

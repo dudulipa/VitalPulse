@@ -56,7 +56,7 @@ struct WatchMetricHistoryView: View {
         .navigationTitle(history?.title ?? fallbackTitle)
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
-            WatchAmbientBackground(accent: accent, topOpacity: 0.22)
+            WatchAmbientBackground(accent: accent, topOpacity: 0.50)
         }
         .accessibilityIdentifier("watch.screen.history.\(metricID)")
     }

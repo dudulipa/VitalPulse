@@ -436,14 +436,17 @@ struct WatchAmbientBackground: View {
 
     var body: some View {
         if visualTheme == .eightBit {
-            WatchTheme.eightBitBackground
-                .ignoresSafeArea()
+            ZStack {
+                WatchTheme.eightBitBackground
+                LinearGradient(colors: [accent.opacity(topOpacity * 0.7), .clear], startPoint: .top, endPoint: .bottom)
+            }
+            .ignoresSafeArea()
         } else if visualTheme == .pitWall {
             ZStack {
                 WatchTheme.pitWallBackground
                 LinearGradient(
                     stops: [
-                        .init(color: WatchTheme.pitWallCyan.opacity(0.14), location: 0.0),
+                        .init(color: WatchTheme.pitWallCyan.opacity(0.32), location: 0.0),
                         .init(color: WatchTheme.pitWallBackground, location: 0.55)
                     ],
                     startPoint: .top,
@@ -456,8 +459,8 @@ struct WatchAmbientBackground: View {
                 WatchTheme.solarpunkBackground
                 LinearGradient(
                     stops: [
-                        .init(color: WatchTheme.solarpunkChlorophyll.opacity(0.16), location: 0.0),
-                        .init(color: WatchTheme.solarpunkBrass.opacity(0.06), location: 0.35),
+                        .init(color: WatchTheme.solarpunkChlorophyll.opacity(0.36), location: 0.0),
+                        .init(color: WatchTheme.solarpunkBrass.opacity(0.14), location: 0.35),
                         .init(color: WatchTheme.solarpunkBackground, location: 0.72)
                     ],
                     startPoint: .top,
@@ -470,8 +473,8 @@ struct WatchAmbientBackground: View {
                 WatchTheme.artDecoBackground
                 LinearGradient(
                     stops: [
-                        .init(color: WatchTheme.artDecoGold.opacity(0.14), location: 0.0),
-                        .init(color: WatchTheme.artDecoEmerald.opacity(0.05), location: 0.36),
+                        .init(color: WatchTheme.artDecoGold.opacity(0.32), location: 0.0),
+                        .init(color: WatchTheme.artDecoEmerald.opacity(0.16), location: 0.36),
                         .init(color: WatchTheme.artDecoBackground, location: 0.72)
                     ],
                     startPoint: .top,
@@ -484,8 +487,8 @@ struct WatchAmbientBackground: View {
                 WatchTheme.californiaSurfBackground
                 LinearGradient(
                     stops: [
-                        .init(color: WatchTheme.californiaSurfOrange.opacity(0.22), location: 0.0),
-                        .init(color: WatchTheme.californiaSurfMustard.opacity(0.07), location: 0.34),
+                        .init(color: WatchTheme.californiaSurfOrange.opacity(0.44), location: 0.0),
+                        .init(color: WatchTheme.californiaSurfMustard.opacity(0.18), location: 0.34),
                         .init(color: WatchTheme.californiaSurfBackground, location: 0.72)
                     ],
                     startPoint: .top,

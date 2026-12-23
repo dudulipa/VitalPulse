@@ -105,7 +105,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     let isMockMode: Bool
     let initialScreen: WatchScreen
-    /// `-watchInitialPage <0...4>`: página inicial da Digital Crown (Hero, Stress, Saúde 1/2, Saúde 2/2, 24h).
+    /// `-watchInitialPage <0...2>`: página inicial da Digital Crown (Energia, Stress, Sinais).
     let initialPage: Int
     let mockEdgeState: WatchMockEdgeState
     /// `-watchDynamicType <tamanho>` (apenas `-useMockData`): Dynamic Type determinístico no CI.
@@ -213,7 +213,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         guard let flagIndex = arguments.firstIndex(of: "-watchInitialPage") else { return 0 }
         let valueIndex = arguments.index(after: flagIndex)
         guard valueIndex < arguments.endIndex, let page = Int(arguments[valueIndex]) else { return 0 }
-        return min(max(page, 0), 4)
+        return min(max(page, 0), 2)
     }
 
     nonisolated static func parseMockInt(_ flag: String, from arguments: [String]) -> Int? {

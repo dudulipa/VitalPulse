@@ -34,7 +34,7 @@ struct WatchBatteryDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .containerBackground(for: .navigation) {
-            WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.24)
+            WatchAmbientBackground(accent: ambientAccent, topOpacity: 0.50)
         }
         .accessibilityIdentifier("watch.screen.batteryDetail")
     }
@@ -56,6 +56,16 @@ struct WatchBatteryDetailView: View {
             .padding(.top, -6)
 
         VStack(alignment: .leading, spacing: 10) {
+            if !s.compactBatterySeries.isEmpty {
+                WatchBatterySparkline(points: s.compactBatterySeries, tint: accent)
+                    .frame(height: 74)
+                    .padding(8)
+                    .watchGlassCard(tint: accent, cornerRadius: 14, retroStripe: true)
+                    .accessibilityElement()
+                    .accessibilityLabel("Curva da Bateria Corporal no dia")
+                    .accessibilityIdentifier("watch.battery.dayCurve")
+            }
+
             if s.isCalibrating {
                 calibrationDetailCard(s)
             } else {

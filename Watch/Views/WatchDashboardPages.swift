@@ -1,20 +1,8 @@
 import SwiftUI
 
-// MARK: - Tokens do tema ativo usados pelas 5 páginas
+// MARK: - Tokens do tema ativo usados pelas páginas
 
 extension WatchVisualTheme {
-    /// Micro-rótulo do tema exibido ao lado da hora (vazio nos temas base: OLED limpo).
-    var shortName: String {
-        switch self {
-        case .classic: return ""
-        case .eightBit: return "8-Bit"
-        case .pitWall: return "F1"
-        case .solarpunk: return "Bio-Lab"
-        case .artDeco: return "Déco"
-        case .californiaSurf: return "Surf"
-        }
-    }
-
     var primaryText: Color {
         switch self {
         case .artDeco: return WatchTheme.artDecoIvory
@@ -58,18 +46,7 @@ extension WatchVisualTheme {
         }
     }
 
-    /// Par semântico dos botões da Página 5 (Atualizar · Check-in) em cada tema.
-    var refreshButtonColor: Color {
-        switch self {
-        case .classic: return WatchTheme.sleep
-        case .eightBit: return Color(hex: WatchTheme.Hex.eightBitGreenHP)
-        case .pitWall: return WatchTheme.pitWallCyan
-        case .solarpunk: return WatchTheme.solarpunkChlorophyll
-        case .artDeco: return WatchTheme.artDecoGoldHighlight
-        case .californiaSurf: return WatchTheme.californiaSurfTurquoise
-        }
-    }
-
+    /// Botão "+" (Check-in) no topo das páginas.
     var checkInButtonColor: Color {
         switch self {
         case .classic: return WatchTheme.checkIn
@@ -120,7 +97,119 @@ extension StressMoodLevel {
     }
 }
 
-// MARK: - Página 1 — Hero de Energia (Esforço · Bateria · Sono)
+// MARK: - Cenário + personagem (fundo das páginas Energia e Stress)
+
+/// Cenário do tema em tela cheia, dissolvendo na cor do estado, com o personagem grande por cima.
+/// O personagem "respira" só na página visível; para com o pulso abaixado ou com Reduzir Movimento.
+struct WatchCompanionBackdrop: View {
+    enum Framing { case bust, full }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    let scene: String
+    let character: String
+    let pixel: Bool
+    let accent: Color
+    let framing: Framing
+    let isActive: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack(alignment: .top) {
+                Color.black
+                LinearGradient(colors: [accent.opacity(0.55), accent.opacity(0.30)], startPoint: .top, endPoint: .bottom)
+
+                Image(scene)
+                    .resizable()
+                    .interpolation(pixel ? .none : .high)
+                    .scaledToFill()
+                    .frame(width: w, height: h * 0.76)
+                    .clipped()
+                    .overlay {
+                        LinearGradient(
+                            stops: [
+                                .init(color: .black.opacity(0.55), location: 0),
+                                .init(color: .black.opacity(0.08), location: 0.30),
+                                .init(color: .clear, location: 1)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+                    .mask {
+                        LinearGradient(
+                            stops: [.init(color: .black, location: 0.60), .init(color: .clear, location: 1)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    }
+
+                RadialGradient(colors: [accent.opacity(0.55), .clear], center: .center, startRadius: 10, endRadius: w * 0.48)
+                    .frame(width: w, height: w * 0.96)
+                    .offset(y: h * 0.06)
+
+                characterView(width: w, height: h)
+
+                // Véu na base: número e barra sempre legíveis sobre qualquer cenário.
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.52),
+                        .init(color: .black.opacity(0.62), location: 0.76),
+                        .init(color: .black.opacity(0.50), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .frame(width: w, height: h)
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func characterView(width: CGFloat, height: CGFloat) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !isActive || reduceMotion || isLuminanceReduced)) { context in
+            let phase = sin(context.date.timeIntervalSinceReferenceDate * 1.9)
+            sprite(width: width, height: height)
+                .scaleEffect(x: 1, y: 1 + 0.012 * phase, anchor: .bottom)
+                .offset(y: -1.6 * phase)
+        }
+    }
+
+    @ViewBuilder
+    private func sprite(width: CGFloat, height: CGFloat) -> some View {
+        switch framing {
+        case .bust:
+            WatchThemedSprite(name: character, pixel: pixel)
+                .frame(height: height * 0.86)
+                .mask {
+                    LinearGradient(
+                        stops: [.init(color: .black, location: 0.50), .init(color: .clear, location: 0.66)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .frame(width: width)
+                .padding(.top, height * 0.13)
+        case .full:
+            WatchThemedSprite(name: character, pixel: pixel)
+                .frame(width: width * 0.86, height: height * 0.52, alignment: .bottom)
+                .background(alignment: .bottom) {
+                    Ellipse()
+                        .fill(Color.black.opacity(0.5))
+                        .frame(width: width * 0.42, height: 12)
+                        .blur(radius: 4)
+                        .offset(y: 5)
+                }
+                .padding(.top, height * 0.13)
+        }
+    }
+}
+
+// MARK: - Página 1 — Energia
 
 struct WatchEnergyHeroPage: View {
     @Environment(\.watchVisualTheme) private var theme
@@ -128,33 +217,31 @@ struct WatchEnergyHeroPage: View {
 
     var body: some View {
         let s = snapshot
+        let accent = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: theme) : WatchTheme.textSecondary
+        let status = s.hasBiometricData ? WatchTheme.batteryStatusLabel(for: s.batteryLevel) : "Sem dados"
+        let caption = (s.isCalibrating ? s.calibrationProgressText : nil) ?? WatchRootDashboardView.dayLabel(for: s)
         let hasSleep = s.sleepScore != nil || (s.formattedSleepDuration != "0h 00m" && !s.formattedSleepDuration.isEmpty)
 
-        VStack(spacing: 8) {
-            NavigationLink(value: WatchDestination.batteryDetail) {
-                // 100pt: o estado ("Recarregar") desceu para baixo da abertura da ferradura.
-                WatchBatteryHeroGauge(snapshot: s, diameter: 100, lineWidth: 11, heroNumberSize: 38)
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("watch.hero.battery")
-
-            HStack(spacing: 6) {
-                WatchMetricPill(
+        VStack(spacing: 0) {
+            HStack {
+                WatchCornerGauge(
                     key: .effort,
                     title: "Esforço",
-                    value: s.dailyStrainPercent.map { "\($0)%" } ?? "--",
+                    value: s.dailyStrainPercent.map(String.init) ?? "--",
+                    spokenValue: s.dailyStrainPercent.map { "\($0)%" } ?? "Sem dados",
                     progress: Double(s.dailyStrainPercent ?? 0) / 100.0,
                     tint: theme.effortColor
                 )
                 .accessibilityIdentifier("watch.pill.effort")
 
+                Spacer()
+
                 NavigationLink(value: WatchDestination.metricHistory(WatchMetricHistory.sleepID)) {
-                    WatchMetricPill(
+                    WatchCornerGauge(
                         key: .sleep,
                         title: "Sono",
-                        value: hasSleep ? s.formattedSleepDuration : "--",
+                        value: hasSleep ? Self.compactDuration(s.formattedSleepDuration) : "--",
+                        spokenValue: hasSleep ? s.formattedSleepDuration : "Sem dados",
                         progress: Double(s.sleepScore ?? 0) / 100.0,
                         tint: theme.sleepColor
                     )
@@ -162,52 +249,117 @@ struct WatchEnergyHeroPage: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("watch.pill.sleep")
             }
+            .padding(.top, 14)
+
+            Spacer(minLength: 0)
+
+            NavigationLink(value: WatchDestination.batteryDetail) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
+                            .font(theme.numberFont(48))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(theme.primaryText)
+                            .lineLimit(1)
+                            .fixedSize()
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(theme.label(status))
+                                .font(theme.labelFont(18).weight(.bold))
+                                .foregroundStyle(accent)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            HStack(spacing: 4) {
+                                Text(caption)
+                                    .font(theme.labelFont(12))
+                                    .foregroundStyle(theme.primaryText.opacity(0.85))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                                WatchOfflineMicroBadge(iconOnly: true)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    WatchBatteryBar(level: s.hasBiometricData ? s.batteryLevel : 0, tint: accent)
+                        .frame(height: 12)
+                }
+                .contentShape(Rectangle())
+                .animation(.spring(response: 0.6, dampingFraction: 0.85), value: s.batteryLevel)
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Bateria Corporal")
+            .accessibilityValue(s.hasBiometricData ? "\(s.batteryLevel) de 100, \(status), \(caption)" : "Sem dados")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("watch.hero.battery")
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("watch.page.hero")
     }
+
+    /// "7h 32m" → "7h32", para caber dentro do mini-anel.
+    static func compactDuration(_ text: String) -> String {
+        text.replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "m", with: "")
+    }
 }
 
-/// Pílula compacta: mini-anel temático com ícone + valor + rótulo.
-struct WatchMetricPill: View {
+/// Mini-medidor redondo dos cantos: anel do tema com ícone e valor.
+struct WatchCornerGauge: View {
     @Environment(\.watchVisualTheme) private var theme
     let key: BiomarkerKey
     let title: String
     let value: String
+    let spokenValue: String
     let progress: Double
     let tint: Color
 
     var body: some View {
-        HStack(spacing: 5) {
-            ZStack {
-                WatchMiniRing(progress: progress, tint: tint, thickness: 2.4)
-                WatchBiomarkerIcon(key: key, size: 11, tint: tint)
-            }
-            .frame(width: 22, height: 22)
-
-            VStack(alignment: .leading, spacing: 0) {
+        ZStack {
+            Circle().fill(Color.black.opacity(0.62))
+            WatchMiniRing(progress: progress, tint: tint, thickness: 4)
+            VStack(spacing: -1) {
+                WatchBiomarkerIcon(key: key, size: 13, tint: tint)
                 Text(value)
-                    .font(theme.numberFont(13))
+                    .font(theme.numberFont(12.5))
                     .monospacedDigit()
                     .foregroundStyle(theme.primaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                Text(theme.label(title))
-                    .font(theme.labelFont(9.5))
-                    .foregroundStyle(tint)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.7)
+                    .frame(width: 31)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity)
-        .watchGlassCard(tint: tint, cornerRadius: 13)
-        .accessibilityElement(children: .combine)
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(spokenValue)
+    }
+}
+
+/// Barra grossa da bateria: cápsula, blocos HP (8-Bit) ou faixa reta (F1).
+struct WatchBatteryBar: View {
+    @Environment(\.watchVisualTheme) private var theme
+    let level: Int
+    let tint: Color
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: theme == .eightBit || theme == .pitWall ? 1 : 6, style: .continuous)
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                shape.fill(Color.white.opacity(0.22))
+                shape
+                    .fill(LinearGradient(colors: [tint.opacity(0.72), tint], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: level > 0 ? max(12, geo.size.width * CGFloat(min(level, 100)) / 100) : 0)
+            }
+            .mask {
+                HStack(spacing: theme == .eightBit ? 2 : 0) {
+                    ForEach(0..<(theme == .eightBit ? 12 : 1), id: \.self) { _ in Rectangle() }
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -260,180 +412,88 @@ struct WatchStressStagePage: View {
     var body: some View {
         let s = snapshot
         let current = Self.reading(s)
-        let empty = current == nil
         let zone = Self.zone(s)
-        let tint = WatchTheme.stressColor(for: current)
-        let resolver = WatchThemeAssetResolver(visualTheme: theme)
+        let status = current == nil ? "Sem dado" : zone.watchLabel
 
-        VStack(spacing: 5) {
-            NavigationLink(value: WatchDestination.stressDetail) {
-                VStack(spacing: 1) {
-                    WatchThemedSprite(name: resolver.stressCharacterAsset(for: zone), pixel: resolver.usesPixelInterpolation)
-                        .frame(width: 74, height: 74)
-                        .background {
-                            // Sombra de contato + aura na cor da zona destacam o mascote do cenário
-                            // (ficam no background: nunca sombra no container).
-                            ZStack {
-                                Circle()
-                                    .fill(RadialGradient(
-                                        colors: [.black.opacity(0.5), .black.opacity(0.18), .clear],
-                                        center: .center,
-                                        startRadius: 8,
-                                        endRadius: 54
-                                    ))
-                                    .frame(width: 108, height: 108)
-                                Circle()
-                                    .fill(RadialGradient(
-                                        colors: [tint.opacity(0.42), tint.opacity(0.12), .clear],
-                                        center: .center,
-                                        startRadius: 2,
-                                        endRadius: 50
-                                    ))
-                                    .frame(width: 104, height: 104)
-                                Ellipse()
-                                    .fill(Color.black.opacity(0.55))
-                                    .frame(width: 58, height: 9)
-                                    .blur(radius: 3)
-                                    .offset(y: 35)
-                            }
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(current.map(String.init) ?? "--")
+                        .font(theme.numberFont(44))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(theme.primaryText)
+                        .lineLimit(1)
+                        .fixedSize()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(theme.label(status))
+                            .font(theme.labelFont(18).weight(.bold))
+                            .foregroundStyle(WatchTheme.stressColor(for: current))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        if current != nil {
+                            Text("Méd \(WatchFormat.integer(s.averageStress)) · Pico \(WatchFormat.integer(s.highestStress))")
+                                .font(theme.labelFont(12))
+                                .foregroundStyle(theme.primaryText.opacity(0.85))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
-                        .accessibilityHidden(true)
-
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(current.map(String.init) ?? "--")
-                            .font(theme.numberFont(30))
-                            .monospacedDigit()
-                            .foregroundStyle(theme.primaryText)
-                            .lineLimit(1)
-                        Text(empty ? "Sem dado" : zone.watchLabel)
-                            .font(theme.labelFont(14).weight(.semibold))
-                            .foregroundStyle(tint)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
                     }
+                    Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+                WatchStressZoneBar(value: current)
+                    .frame(height: 18)
             }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Stress \(current.map(String.init) ?? "sem leitura"), \(empty ? "" : zone.watchLabel)")
-            .accessibilityIdentifier("watch.stress.stage")
-
-            HStack(spacing: 6) {
-                microPill("Méd", empty ? nil : s.averageStress)
-                microPill("Pico", empty ? nil : s.highestStress)
-            }
-
-            WatchStressZoneBar(value: current)
-                .frame(height: 10)
-                .padding(.horizontal, 14)
-                .accessibilityHidden(true)
         }
-        .padding(.horizontal, 4)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Stress")
+        .accessibilityValue(current.map { "\($0) de 100, \(status)" } ?? "Sem leitura")
+        .modifier(WatchPageLink(destination: .stressDetail))
         .accessibilityIdentifier("watch.page.stress")
     }
+}
 
-    private func microPill(_ label: String, _ value: Int?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(theme.label(label))
-                .font(theme.labelFont(10))
-                .foregroundStyle(WatchTheme.textSecondary)
-                .lineLimit(1)
-            Text(value.map(String.init) ?? "--")
-                .font(theme.numberFont(13))
-                .monospacedDigit()
-                .foregroundStyle(theme.primaryText)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .watchGlassCard(cornerRadius: 9)
-        .accessibilityElement(children: .combine)
+/// Página inteira tocável (o personagem fica no fundo, mas o toque nele também abre o detalhe).
+private struct WatchPageLink: ViewModifier {
+    let destination: WatchDestination
+
+    func body(content: Content) -> some View {
+        NavigationLink(value: destination) { content }
+            .buttonStyle(.plain)
     }
 }
 
-/// Cenário temático da zona atrás do mascote (Página 2), em `.containerBackground`: blur 1.1 (preserva onda,
-/// garagem, estufa e terraço), fusão vertical na cor base do tema (sem linha de corte) e vinheta atrás da hora/título.
-struct WatchStressSceneBackdrop: View {
-    @Environment(\.watchVisualTheme) private var theme
-    let zone: StressZone
-
-    var body: some View {
-        let resolver = WatchThemeAssetResolver(visualTheme: theme)
-        if let name = resolver.stressBackgroundAsset(for: zone) {
-            GeometryReader { geo in
-                Image(name)
-                    .resizable()
-                    .interpolation(resolver.usesPixelInterpolation ? .none : .high)
-                    .scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height * 0.64)
-                    .blur(radius: 1.1, opaque: true)
-                    .clipped()
-                    .overlay {
-                        // Vinheta escura no topo (hora + "Stress") e leve véu geral para o mascote saltar.
-                        LinearGradient(
-                            stops: [
-                                // Faixa do título ("Stress" em cinza secundário) fica em ~25–35% da altura: precisa de véu forte.
-                                .init(color: .black.opacity(0.82), location: 0),
-                                .init(color: .black.opacity(0.66), location: 0.32),
-                                .init(color: .black.opacity(0.30), location: 0.46),
-                                .init(color: .black.opacity(0.18), location: 0.62),
-                                .init(color: .black.opacity(0.18), location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                    .mask {
-                        // Dissolve na cor base logo abaixo do personagem (região do "84 Alto", pílulas e barra).
-                        LinearGradient(
-                            stops: [
-                                .init(color: .black, location: 0),
-                                .init(color: .black, location: 0.56),
-                                .init(color: .black.opacity(0.45), location: 0.78),
-                                .init(color: .clear, location: 1)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-}
-
-/// Barra fina de zona autonômica (4 zonas 0–25–50–75–100) com marcador no valor atual.
+/// Barra grossa de zona autonômica (4 zonas 0–25–50–75–100) com marcador no valor atual.
 struct WatchStressZoneBar: View {
     @Environment(\.watchVisualTheme) private var theme
     let value: Int?
 
     var body: some View {
         Canvas(rendersAsynchronously: false) { context, size in
-            let trackH: CGFloat = 4
+            let trackH: CGFloat = 10
             let y = (size.height - trackH) / 2
-            let gap: CGFloat = 2
+            let gap: CGFloat = 3
             let segW = (size.width - gap * 3) / 4
             for (idx, band) in WatchTheme.StressBand.allCases.enumerated() {
                 let rect = CGRect(x: CGFloat(idx) * (segW + gap), y: y, width: segW, height: trackH)
                 let path = theme == .eightBit || theme == .pitWall
                     ? Path(rect)
                     : Path(roundedRect: rect, cornerRadius: trackH / 2)
-                context.fill(path, with: .color(band.color.opacity(0.78)))
+                context.fill(path, with: .color(band.color.opacity(value == nil ? 0.4 : 0.95)))
             }
             guard let value else { return }
-            let x = size.width * CGFloat(min(max(value, 0), 100)) / 100
-            WatchMarker.draw(context, at: CGPoint(x: x, y: size.height / 2), theme: theme, color: theme.markerColor, glow: WatchTheme.stressColor(for: value), size: 8)
+            let x = min(max(size.width * CGFloat(value) / 100, 8), size.width - 8)
+            WatchMarker.draw(context, at: CGPoint(x: x, y: size.height / 2), theme: theme, color: theme.markerColor, glow: WatchTheme.stressColor(for: value), size: 15)
         }
     }
 }
 
-// MARK: - Páginas 3 e 4 — Monitor de Saúde (cards individuais com mini-barras de faixa)
+// MARK: - Página 3 — Sinais
 
 /// Linha do Monitor de Saúde: valor de hoje + posição na faixa pessoal (zona ideal no centro).
 struct WatchVitalRow: Identifiable, Equatable {
@@ -458,13 +518,25 @@ struct WatchVitalRow: Identifiable, Equatable {
         return (position, value >= low && value <= high)
     }
 
-    /// 3 biomarcadores por página do Monitor de Saúde (0 = Saúde 1/2, 1 = Saúde 2/2).
-    static func rows(for s: WatchSyncSnapshot, page: Int) -> [WatchVitalRow] {
-        Array(rows(for: s).dropFirst(page * 3).prefix(3))
-    }
-
     static func normalCount(in rows: [WatchVitalRow]) -> Int {
         rows.filter { $0.inRange == true }.count
+    }
+
+    /// Frase do topo da página Sinais (só conta quem tem leitura).
+    static func headline(for rows: [WatchVitalRow]) -> String {
+        let out = rows.filter { $0.inRange == false }
+        if rows.allSatisfy({ $0.inRange == nil }) { return "Sem leituras" }
+        switch out.count {
+        case 0: return "Tudo na faixa"
+        case 1: return "\(out[0].title) fora da faixa"
+        default: return "\(out.count) sinais fora da faixa"
+        }
+    }
+
+    var statusText: String {
+        guard let inRange, let position else { return "Sem leitura" }
+        if inRange { return "Na faixa" }
+        return position > 0.5 ? "Acima" : "Abaixo"
     }
 
     static func rows(for s: WatchSyncSnapshot) -> [WatchVitalRow] {
@@ -514,85 +586,9 @@ struct WatchVitalRow: Identifiable, Equatable {
     }
 }
 
-/// Monitor de Saúde em 2 páginas (`Saúde 1/2`, `Saúde 2/2`): 3 cards independentes por página,
-/// sem ScrollView (a Digital Crown só troca de página) e sem a faixa retrô (fica no card `Bateria 24h`).
-struct WatchVitalsPage: View {
-    @Environment(\.watchVisualTheme) private var theme
-    let snapshot: WatchSyncSnapshot
-    /// 0 = Respiração · FC Repouso · VFC; 1 = Temp. Pulso · Sono · SpO2.
-    let part: Int
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ForEach(WatchVitalRow.rows(for: snapshot, page: part)) { row in
-                cardLink(row)
-            }
-        }
-        // Trailing maior: ~6.5pt livres até os pontinhos da paginação vertical (x≈179pt no 42mm).
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
-        .padding(.top, 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .accessibilityIdentifier("watch.page.vitals\(part + 1)")
-    }
-
-    @ViewBuilder
-    private func cardLink(_ row: WatchVitalRow) -> some View {
-        if let historyID = row.historyID {
-            NavigationLink(value: WatchDestination.metricHistory(historyID)) {
-                card(row)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("watch.vitals.\(row.id)")
-        } else {
-            card(row)
-                .accessibilityIdentifier("watch.vitals.\(row.id)")
-        }
-    }
-
-    private func card(_ row: WatchVitalRow) -> some View {
-        HStack(spacing: 6) {
-            WatchBiomarkerIcon(key: row.key, size: 19, tint: iconTint(row.key))
-
-            VStack(alignment: .leading, spacing: 0) {
-                Text(theme.label(row.title))
-                    .font(theme.labelFont(10.5))
-                    .foregroundStyle(WatchTheme.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
-                    Text(row.value)
-                        .font(theme.numberFont(16))
-                        .monospacedDigit()
-                        .foregroundStyle(theme.primaryText)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    if let unit = row.unit {
-                        Text(unit)
-                            .font(.system(size: 10, weight: .medium, design: .rounded))
-                            .foregroundStyle(WatchTheme.textSecondary)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                }
-            }
-            .layoutPriority(1)
-
-            Spacer(minLength: 4)
-
-            WatchRangeMiniBar(position: row.position, inRange: row.inRange)
-                .frame(width: 46, height: 12)
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 47)
-        .watchGlassCard(cornerRadius: 12)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(row.inRange == nil ? "Sem leitura" : (row.inRange == true ? "Na faixa" : "Fora da faixa"))
-    }
-
-    private func iconTint(_ key: BiomarkerKey) -> Color {
-        switch key {
+extension BiomarkerKey {
+    var tint: Color {
+        switch self {
         case .respiration: return WatchTheme.workout
         case .nocturnalHR: return WatchTheme.heart
         case .hrv: return WatchTheme.hrv
@@ -605,64 +601,156 @@ struct WatchVitalsPage: View {
     }
 }
 
-/// Mini-barra de faixa pessoal: extremidades de desvio, zona ideal no centro e marcador brilhante no valor.
-struct WatchRangeMiniBar: View {
+/// Os 6 sinais num só gráfico: cada coluna é um sinal, a faixa comum é o normal da pessoa.
+/// Tocar numa coluna mostra o valor no card; tocar no card abre o histórico de 14 dias.
+struct WatchVitalsPage: View {
     @Environment(\.watchVisualTheme) private var theme
-    let position: Double?
-    let inRange: Bool?
+    @State private var selected: BiomarkerKey?
+    let snapshot: WatchSyncSnapshot
 
     var body: some View {
-        Canvas(rendersAsynchronously: false) { context, size in
-            let trackH: CGFloat = 4
-            let y = (size.height - trackH) / 2
-            let zoneX0 = size.width * WatchVitalRow.zoneStart
-            let zoneX1 = size.width * WatchVitalRow.zoneEnd
-            let edge = theme.warningColor.opacity(0.42)
-            let zone = theme.inRangeColor.opacity(0.88)
+        let rows = WatchVitalRow.rows(for: snapshot)
+        let current = rows.first { $0.key == selected } ?? rows.first { $0.inRange == false } ?? rows[0]
 
-            if theme == .eightBit {
-                // Blocos HP: 9 blocos retos, os do centro acesos.
-                let count = 9
-                let gap: CGFloat = 1.2
-                let w = (size.width - gap * CGFloat(count - 1)) / CGFloat(count)
-                for idx in 0..<count {
-                    let x = CGFloat(idx) * (w + gap)
-                    let mid = x + w / 2
-                    let rect = CGRect(x: x, y: y - 0.5, width: w, height: trackH + 1)
-                    context.fill(Path(rect), with: .color(mid >= zoneX0 && mid <= zoneX1 ? zone : edge))
+        VStack(spacing: 6) {
+            header(rows)
+            chart(rows, current: current)
+            cardLink(current)
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 12)
+        .padding(.bottom, 4)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sensoryFeedback(.selection, trigger: selected)
+        .accessibilityIdentifier("watch.page.vitals")
+    }
+
+    private func header(_ rows: [WatchVitalRow]) -> some View {
+        let resolver = WatchThemeAssetResolver(visualTheme: theme)
+        let zone: StressZone = rows.contains { $0.inRange == false } ? .payAttention
+            : (WatchVitalRow.normalCount(in: rows) > 0 ? .great : .normal)
+        return HStack(spacing: 6) {
+            WatchThemedSprite(name: resolver.stressCharacterAsset(for: zone), pixel: resolver.usesPixelInterpolation)
+                .frame(width: 38, height: 40)
+                .accessibilityHidden(true)
+            Text(WatchVitalRow.headline(for: rows))
+                .font(theme.labelFont(15).weight(.bold))
+                .foregroundStyle(theme.primaryText)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func chart(_ rows: [WatchVitalRow], current: WatchVitalRow) -> some View {
+        HStack(spacing: 2) {
+            ForEach(rows) { row in
+                Button {
+                    selected = row.key
+                } label: {
+                    column(row, isSelected: row.key == current.key)
                 }
-            } else {
-                let square = theme == .pitWall
-                func bar(_ rect: CGRect) -> Path {
-                    square ? Path(rect) : Path(roundedRect: rect, cornerRadius: trackH / 2)
-                }
-                context.fill(bar(CGRect(x: 0, y: y, width: size.width, height: trackH)), with: .color(edge))
-                context.fill(bar(CGRect(x: zoneX0, y: y, width: zoneX1 - zoneX0, height: trackH)), with: .color(zone))
-                if theme == .pitWall {
-                    for x in [zoneX0, zoneX1] {
-                        var tick = Path()
-                        tick.move(to: CGPoint(x: x, y: y - 2))
-                        tick.addLine(to: CGPoint(x: x, y: y + trackH + 2))
-                        context.stroke(tick, with: .color(WatchTheme.pitWallCyan.opacity(0.7)), lineWidth: 0.8)
+                .buttonStyle(.plain)
+                .accessibilityLabel(row.title)
+                .accessibilityValue("\(row.value) \(row.unit ?? ""), \(row.statusText)")
+                .accessibilityAddTraits(row.key == current.key ? .isSelected : [])
+                .accessibilityIdentifier("watch.vitals.\(row.id)")
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func column(_ row: WatchVitalRow, isSelected: Bool) -> some View {
+        let markerColor = row.inRange == false ? theme.warningColor : row.key.tint
+        let square = theme == .eightBit || theme == .pitWall
+        return VStack(spacing: 3) {
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+                ZStack(alignment: .top) {
+                    // Faixa pessoal: emenda com a das colunas vizinhas.
+                    Rectangle()
+                        .fill(theme.inRangeColor.opacity(0.26))
+                        .frame(width: w + 2, height: h * (WatchVitalRow.zoneEnd - WatchVitalRow.zoneStart))
+                        .offset(y: h * (1 - WatchVitalRow.zoneEnd))
+                    RoundedRectangle(cornerRadius: square ? 0 : 4)
+                        .fill(row.key.tint.opacity(isSelected ? 0.62 : 0.34))
+                        .frame(width: 8, height: h)
+                    if let position = row.position {
+                        RoundedRectangle(cornerRadius: square ? 2 : 8)
+                            .fill(markerColor)
+                            .overlay(RoundedRectangle(cornerRadius: square ? 2 : 8).strokeBorder(Color.white, lineWidth: 2))
+                            .frame(width: 16, height: 16)
+                            .shadow(color: markerColor, radius: 5)
+                            .offset(y: min(max(h * (1 - position) - 8, 0), h - 16))
                     }
                 }
-                if theme == .artDeco {
-                    context.stroke(bar(CGRect(x: 0, y: y, width: size.width, height: trackH)), with: .color(WatchTheme.artDecoGold.opacity(0.55)), lineWidth: 0.6)
+                .frame(width: w, height: h)
+            }
+            WatchBiomarkerIcon(key: row.key, size: 17, tint: row.key.tint)
+        }
+        .padding(.vertical, 3)
+        .frame(maxWidth: .infinity)
+        .background {
+            RoundedRectangle(cornerRadius: square ? 2 : 9).fill(Color.white.opacity(isSelected ? 0.16 : 0))
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func cardLink(_ row: WatchVitalRow) -> some View {
+        if let historyID = row.historyID {
+            NavigationLink(value: WatchDestination.metricHistory(historyID)) {
+                card(row)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abre o histórico de 14 dias")
+        } else {
+            card(row)
+        }
+    }
+
+    private func card(_ row: WatchVitalRow) -> some View {
+        let tint = row.inRange == false ? theme.warningColor : row.key.tint
+        return HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(theme.label(row.title))
+                    .font(theme.labelFont(12))
+                    .foregroundStyle(theme.primaryText.opacity(0.8))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(row.value)
+                        .font(theme.numberFont(19))
+                        .monospacedDigit()
+                        .foregroundStyle(theme.primaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if let unit = row.unit {
+                        Text(unit)
+                            .font(theme.labelFont(12))
+                            .foregroundStyle(theme.primaryText.opacity(0.8))
+                            .fixedSize()
+                    }
                 }
             }
-
-            guard let position else { return }
-            let glow = inRange == false ? theme.lowColor : theme.inRangeColor
-            WatchMarker.draw(
-                context,
-                at: CGPoint(x: size.width * position, y: size.height / 2),
-                theme: theme,
-                color: inRange == false ? theme.warningColor : theme.markerColor,
-                glow: glow,
-                size: 7
-            )
+            Spacer(minLength: 2)
+            Text(theme.label(row.statusText))
+                .font(theme.labelFont(13).weight(.bold))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            if row.historyID != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(theme.primaryText.opacity(0.6))
+            }
         }
-        .accessibilityHidden(true)
+        .padding(.horizontal, 10)
+        .frame(height: 44)
+        .watchGlassCard(tint: tint, cornerRadius: 14, isSelected: true)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -715,139 +803,7 @@ enum WatchMarker {
     }
 }
 
-// MARK: - Página 5 — Tendência 24h & Ações Rápidas
-
-struct WatchTrendActionsPage: View {
-    @EnvironmentObject private var sync: WatchSyncManager
-    @Environment(\.watchVisualTheme) private var theme
-    let snapshot: WatchSyncSnapshot
-
-    var body: some View {
-        let s = snapshot
-        let lineColor = s.hasBiometricData ? WatchTheme.batteryColor(for: s.batteryLevel, visualTheme: theme) : WatchTheme.textSecondary
-
-        VStack(spacing: 6) {
-            NavigationLink(value: WatchDestination.batteryDetail) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 4) {
-                        Text(theme.label("Bateria 24h"))
-                            .font(theme.labelFont(10.5))
-                            .foregroundStyle(WatchTheme.textSecondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 2)
-                        WatchOfflineMicroBadge()
-                        Image(systemName: s.isCalibrating ? "hourglass" : "checkmark.seal.fill")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(WatchTheme.textSecondary)
-                        Text(s.hasBiometricData ? "\(s.batteryLevel)" : "--")
-                            .font(theme.numberFont(14))
-                            .monospacedDigit()
-                            .foregroundStyle(theme.primaryText)
-                    }
-                    WatchBatterySparkline(points: s.compactBatterySeries, tint: lineColor)
-                        .frame(height: 43)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .watchGlassCard(cornerRadius: 14, retroStripe: true)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Bateria Corporal nas últimas 24 horas, confiança \(confidenceText(s))")
-            .accessibilityIdentifier("watch.trend.sparkline")
-
-            HStack(spacing: 6) {
-                chip(symbol: "arrow.up.right", text: "+\(s.batteryCharged)", tint: theme.inRangeColor)
-                chip(symbol: "arrow.down.right", text: "-\(s.batteryDrained)", tint: theme.lowColor)
-            }
-
-            HStack(spacing: 6) {
-                Button {
-                    sync.requestSyncFromPhone()
-                } label: {
-                    actionLabel(
-                        symbol: "arrow.clockwise",
-                        text: refreshText,
-                        tint: theme.refreshButtonColor,
-                        busy: sync.syncState == .syncing
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(sync.syncState == .syncing)
-                .accessibilityLabel("Atualizar dados do iPhone")
-                .accessibilityIdentifier("watch.button.refresh")
-
-                NavigationLink(value: WatchDestination.quickCheckIn) {
-                    actionLabel(symbol: "list.clipboard", text: "Check-in", tint: theme.checkInButtonColor, busy: false)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("watch.button.checkin")
-            }
-        }
-        .padding(.leading, 8)
-        .padding(.trailing, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityIdentifier("watch.page.trend")
-    }
-
-    private var refreshText: String {
-        switch sync.syncState {
-        case .syncing: return "Sincron."
-        case .success: return "Pronto"
-        default: return "Atualizar"
-        }
-    }
-
-    private func confidenceText(_ s: WatchSyncSnapshot) -> String {
-        // Rótulo de acessibilidade do selo: só o essencial ("Alta", "3/7d").
-        var short = (s.isCalibrating ? s.calibrationProgressText : nil) ?? s.confidenceBadge
-        for prefix in ["Confiança ", "Calibrando ", "Provisório "] {
-            short = short.replacingOccurrences(of: prefix, with: "")
-        }
-        return short.isEmpty ? "--" : short
-    }
-
-    private func chip(symbol: String, text: String, tint: Color) -> some View {
-        HStack(spacing: 2) {
-            Image(systemName: symbol)
-                .font(.system(size: 8.5, weight: .bold))
-            Text(text)
-                .font(theme.numberFont(11.5))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-        }
-        .foregroundStyle(tint)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 3)
-        .frame(maxWidth: .infinity)
-        .watchGlassCard(tint: tint, cornerRadius: 9)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func actionLabel(symbol: String, text: String, tint: Color, busy: Bool) -> some View {
-        HStack(spacing: 4) {
-            if busy {
-                ProgressView()
-                    .scaleEffect(0.6)
-                    .frame(width: 14, height: 14)
-            } else {
-                Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            Text(theme.label(text))
-                .font(theme.labelFont(12.5).weight(.semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .foregroundStyle(theme.primaryText)
-        .padding(.horizontal, 6)
-        .frame(maxWidth: .infinity, minHeight: 40)
-        .watchGlassCard(tint: tint, cornerRadius: 20, isSelected: true)
-        .contentShape(Rectangle())
-    }
-}
+// MARK: - Curva da Bateria no dia
 
 /// Sparkline da Bateria Corporal (48 blocos de 30 min) no traço do tema:
 /// degrau (8-Bit), segmentos técnicos com grade (F1) ou curva suave (demais).
@@ -904,7 +860,7 @@ struct WatchBatterySparkline: View {
                 context.fill(
                     area,
                     with: .linearGradient(
-                        Gradient(colors: [tint.opacity(0.34), tint.opacity(0.0)]),
+                        Gradient(colors: [tint.opacity(0.60), tint.opacity(0.06)]),
                         startPoint: CGPoint(x: 0, y: 0),
                         endPoint: CGPoint(x: 0, y: size.height)
                     )
@@ -914,7 +870,7 @@ struct WatchBatterySparkline: View {
                     line,
                     with: .color(tint),
                     style: StrokeStyle(
-                        lineWidth: eightBit ? 2.4 : 1.8,
+                        lineWidth: eightBit ? 3 : 2.6,
                         lineCap: eightBit ? .square : .round,
                         lineJoin: eightBit ? .miter : .round
                     )
@@ -929,7 +885,7 @@ struct WatchBatterySparkline: View {
                 Spacer()
                 Text("24h")
             }
-            .font(.system(size: 8, weight: .medium, design: theme == .pitWall ? .monospaced : .rounded))
+            .font(.system(size: 11, weight: .medium, design: theme == .pitWall ? .monospaced : .rounded))
             .foregroundStyle(WatchTheme.textTertiary)
             .padding(.horizontal, 2)
         }
