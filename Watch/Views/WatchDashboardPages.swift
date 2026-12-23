@@ -97,6 +97,14 @@ extension StressMoodLevel {
     }
 }
 
+private extension View {
+    /// Usa a faixa vazia de baixo; 16 pt mantém barra e card fora da curva da tela.
+    func watchPageBottom() -> some View {
+        padding(.bottom, 16)
+            .ignoresSafeArea(.container, edges: .bottom)
+    }
+}
+
 // MARK: - Cenário + personagem (fundo das páginas Energia e Stress)
 
 /// Cenário do tema em tela cheia, dissolvendo na cor do estado, com o personagem grande por cima.
@@ -125,7 +133,7 @@ struct WatchCompanionBackdrop: View {
                     .resizable()
                     .interpolation(pixel ? .none : .high)
                     .scaledToFill()
-                    .frame(width: w, height: h * 0.76)
+                    .frame(width: w, height: h * 0.82)
                     .clipped()
                     .overlay {
                         LinearGradient(
@@ -155,8 +163,8 @@ struct WatchCompanionBackdrop: View {
                 // Véu na base: número e barra sempre legíveis sobre qualquer cenário.
                 LinearGradient(
                     stops: [
-                        .init(color: .clear, location: 0.52),
-                        .init(color: .black.opacity(0.62), location: 0.76),
+                        .init(color: .clear, location: 0.50),
+                        .init(color: .black.opacity(0.66), location: 0.70),
                         .init(color: .black.opacity(0.50), location: 1)
                     ],
                     startPoint: .top,
@@ -187,7 +195,7 @@ struct WatchCompanionBackdrop: View {
                 .frame(height: height * 0.86)
                 .mask {
                     LinearGradient(
-                        stops: [.init(color: .black, location: 0.50), .init(color: .clear, location: 0.66)],
+                        stops: [.init(color: .black, location: 0.54), .init(color: .clear, location: 0.70)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -196,7 +204,7 @@ struct WatchCompanionBackdrop: View {
                 .padding(.top, height * 0.13)
         case .full:
             WatchThemedSprite(name: character, pixel: pixel)
-                .frame(width: width * 0.86, height: height * 0.52, alignment: .bottom)
+                .frame(width: width * 0.86, height: height * 0.50, alignment: .bottom)
                 .background(alignment: .bottom) {
                     Ellipse()
                         .fill(Color.black.opacity(0.5))
@@ -267,6 +275,7 @@ struct WatchEnergyHeroPage: View {
                             Text(theme.label(status))
                                 .font(theme.labelFont(18).weight(.bold))
                                 .foregroundStyle(accent)
+                                .shadow(color: .black.opacity(0.8), radius: 3)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.7)
                             HStack(spacing: 4) {
@@ -294,8 +303,8 @@ struct WatchEnergyHeroPage: View {
             .accessibilityIdentifier("watch.hero.battery")
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .watchPageBottom()
         .accessibilityIdentifier("watch.page.hero")
     }
 
@@ -430,6 +439,7 @@ struct WatchStressStagePage: View {
                         Text(theme.label(status))
                             .font(theme.labelFont(18).weight(.bold))
                             .foregroundStyle(WatchTheme.stressColor(for: current))
+                            .shadow(color: .black.opacity(0.8), radius: 3)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if current != nil {
@@ -447,13 +457,13 @@ struct WatchStressStagePage: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Stress")
         .accessibilityValue(current.map { "\($0) de 100, \(status)" } ?? "Sem leitura")
         .modifier(WatchPageLink(destination: .stressDetail))
+        .watchPageBottom()
         .accessibilityIdentifier("watch.page.stress")
     }
 }
@@ -612,15 +622,15 @@ struct WatchVitalsPage: View {
         let rows = WatchVitalRow.rows(for: snapshot)
         let current = rows.first { $0.key == selected } ?? rows.first { $0.inRange == false } ?? rows[0]
 
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             header(rows)
             chart(rows, current: current)
             cardLink(current)
         }
         .padding(.leading, 8)
         .padding(.trailing, 12)
-        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .watchPageBottom()
         .sensoryFeedback(.selection, trigger: selected)
         .accessibilityIdentifier("watch.page.vitals")
     }
@@ -631,7 +641,7 @@ struct WatchVitalsPage: View {
             : (WatchVitalRow.normalCount(in: rows) > 0 ? .great : .normal)
         return HStack(spacing: 6) {
             WatchThemedSprite(name: resolver.stressCharacterAsset(for: zone), pixel: resolver.usesPixelInterpolation)
-                .frame(width: 38, height: 40)
+                .frame(width: 34, height: 34)
                 .accessibilityHidden(true)
             Text(WatchVitalRow.headline(for: rows))
                 .font(theme.labelFont(15).weight(.bold))
@@ -747,7 +757,7 @@ struct WatchVitalsPage: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 44)
+        .frame(height: 40)
         .watchGlassCard(tint: tint, cornerRadius: 14, isSelected: true)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
