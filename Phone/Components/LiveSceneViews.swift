@@ -254,9 +254,10 @@ struct LiveCoach: View {
     var body: some View {
         let spot = LiveCoachSpot.forMode(theme.mode)
         let (scale, shift, fade): (CGFloat, CGSize, ClosedRange<CGFloat>) = switch pose {
-        case .home: (1, .zero, 215...560)
-        case .activity: (1.34, CGSize(width: 28, height: 40), 250...600)
-        case .battery: (0.86, CGSize(width: 60, height: -44), 150...330)
+        // O fim do degradê nunca passa do palco: o personagem não pode cair sobre os cards.
+        case .home: (1, .zero, 215...500)
+        case .activity: (1.34, CGSize(width: 28, height: 40), 250...500)
+        case .battery: (0.86, CGSize(width: 60, height: -44), 110...226)
         }
         let height = spot.height * scale
         let width = height * spot.aspect
