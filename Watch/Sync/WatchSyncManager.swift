@@ -186,6 +186,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
                 ? nil
                 : now.addingTimeInterval(-Double(mockEdgeState.mockMinutesSinceSync) * 60)
             isReachable = mockEdgeState != .disconnected && mockEdgeState != .waiting
+            if let snapshot, let lastSyncedAt { WatchCardStore.save(WatchCardState(snapshot: snapshot, dataTime: lastSyncedAt)) }
             if mockEdgeState == .disconnected {
                 // Demonstra o selo de um check-in salvo offline aguardando o iPhone.
                 checkInDelivery = .queued

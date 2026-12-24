@@ -1,0 +1,34 @@
+name: TMP cartao da Pilha (apagado antes do merge)
+on:
+  push:
+    branches: [tmp/pilha-simulador]
+concurrency:
+  group: tmp-card
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  stack:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app && brew install xcodegen
+      - name: Generate
+        run: |
+          xcodegen generate --spec project-tmp.yml
+          mkdir -p build && python3 .github/scripts/create_simulators.py
+      - name: UI
+        run: |
+          xcodebuild test -project VitalPulse.xcodeproj -scheme TmpStackUI \
+            -skipMacroValidation -skipPackagePluginValidation \
+            -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual > build/t.log 2>&1 || true
+          grep -E "error:|Test Case|TEST" build/t.log | sort -u | head -40
+          grep -E "TREE|Button|Cell|StaticText" build/t.log | cut -c1-200 | head -150
+          xcrun simctl spawn "$WATCH_UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS[c] "VitalPulseSmartStackCard" OR eventMessage CONTAINS[c] "too large" OR eventMessage CONTAINS[c] "vitalpulse.watchkitapp.widget"' 2>/dev/null | cut -c1-330 | tail -60
+      - name: Shots
+        if: always()
+        run: |
+          tar -C /tmp -czf /tmp/s.tgz card-shots
+          echo "B64BEGIN"; base64 -i /tmp/s.tgz -b 3000; echo "B64END"

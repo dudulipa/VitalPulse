@@ -1,0 +1,31 @@
+include: [project.yml]
+targets:
+  VitalPulseWatch:
+    entitlements:
+      properties:
+        com.apple.security.application-groups: [group.com.r7x3n9b5w2.vitalpulse]
+  VitalPulseWatchWidget:
+    entitlements:
+      path: WatchWidgets/VitalPulseWatchWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.r7x3n9b5w2.vitalpulse]
+  TmpStackUI:
+    type: bundle.ui-testing
+    platform: watchOS
+    deploymentTarget: "11.0"
+    sources: [TmpStackUI]
+    dependencies:
+      - target: VitalPulseWatch
+    settings:
+      base:
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: VitalPulseWatch
+schemes:
+  TmpStackUI:
+    build:
+      targets:
+        VitalPulseWatch: all
+        TmpStackUI: [test]
+    test:
+      targets: [TmpStackUI]
