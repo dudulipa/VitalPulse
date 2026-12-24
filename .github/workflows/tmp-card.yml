@@ -20,6 +20,13 @@ jobs:
           mkdir -p build && python3 .github/scripts/create_simulators.py
       - name: UI
         run: |
+          export TEST_RUNNER_WATCH_CARD_SHOTS=/tmp/card-shots
+          xcodebuild test -project VitalPulse.xcodeproj -scheme VitalPulseWatch \
+            -only-testing:VitalPulseWatchTests/WatchSmartStackCardTests \
+            -skipMacroValidation -skipPackagePluginValidation \
+            -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual > build/c.log 2>&1 || true
+          grep -E "error:|TEST |Executed" build/c.log | sort -u | head
           xcodebuild test -project VitalPulse.xcodeproj -scheme TmpStackUI \
             -skipMacroValidation -skipPackagePluginValidation \
             -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
@@ -30,5 +37,5 @@ jobs:
       - name: Shots
         if: always()
         run: |
-          tar -C /tmp -czf /tmp/s.tgz card-shots
+          COPYFILE_DISABLE=1 tar -C /tmp -czf /tmp/s.tgz card-shots
           echo "B64BEGIN"; base64 -i /tmp/s.tgz -b 3000; echo "B64END"
