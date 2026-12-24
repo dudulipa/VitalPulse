@@ -159,6 +159,7 @@ final class BiologicalAgeEngineTests: XCTestCase {
         XCTAssertLessThanOrEqual(result40.paceOfAging, BiologicalAgeEngine.maxPaceOfAging)
         XCTAssertLessThan(result40.paceOfAging, 1.0, "Melhora nos últimos 30 dias deve gerar ritmo de envelhecimento < 1.0x")
         XCTAssertFalse(result40.decreasingDrivers.isEmpty)
+        XCTAssertEqual(result40.formattedChronologicalAge, "40,0 anos", "Decimal com vírgula, como no resto do app")
 
         // Caso B: Jovem adulto de 19 anos muito saudável -> biologicalAge < 18 exibe "Abaixo de 18" preservando delta negativo
         let result19 = BiologicalAgeEngine.compute(

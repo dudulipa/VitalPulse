@@ -14,6 +14,12 @@ struct TopNavigationBarView: View {
                 actionsCapsule
             }
         }
+        // Fora do contêiner de vidro, que desenharia o selo por baixo da cápsula.
+        .overlay(alignment: .bottomLeading) {
+            if appState.isMockMode {
+                mockBadge.offset(x: Theme.Spacing.lg, y: 8)
+            }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
     }
 
@@ -69,11 +75,6 @@ struct TopNavigationBarView: View {
         }
         .padding(.horizontal, Theme.Spacing.xxs)
         .vitalGlassCapsule(interactive: true)
-        .overlay(alignment: .bottom) {
-            if appState.isMockMode {
-                mockBadge.offset(y: 8)
-            }
-        }
     }
 
     private var isLoading: Bool {

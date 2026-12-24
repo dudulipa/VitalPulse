@@ -129,11 +129,11 @@ struct BiologicalAgeDriver: Sendable, Codable, Identifiable, Equatable {
         let absVal = abs(rounded)
         let unit = abs(absVal - 1.0) < 0.05 ? "ano" : "anos"
         if rounded > 0.04 {
-            return String(format: "+%.1f %@", rounded, unit)
+            return String(format: "+%.1f %@", locale: DecimalFormat.locale, rounded, unit)
         } else if rounded < -0.04 {
-            return String(format: "-%.1f %@", absVal, unit)
+            return String(format: "-%.1f %@", locale: DecimalFormat.locale, absVal, unit)
         }
-        return "0.0 anos"
+        return "0,0 anos"
     }
 
     var isIncreasingAge: Bool { impactYears > 0.04 }
@@ -208,30 +208,30 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
         if isUnder18Display {
             return "Abaixo de 18"
         }
-        return String(format: "%.1f anos", biologicalAgeYears)
+        return String(format: "%.1f anos", locale: DecimalFormat.locale, biologicalAgeYears)
     }
 
     var formattedChronologicalAge: String {
-        String(format: "%.1f anos", chronologicalAgeYears)
+        String(format: "%.1f anos", locale: DecimalFormat.locale, chronologicalAgeYears)
     }
 
     var formattedSignedDelta: String {
         let rounded = (deltaYears * 10.0).rounded() / 10.0
         if rounded > 0.04 {
-            return String(format: "+%.1f", rounded)
+            return String(format: "+%.1f", locale: DecimalFormat.locale, rounded)
         } else if rounded < -0.04 {
-            return String(format: "-%.1f", abs(rounded))
+            return String(format: "-%.1f", locale: DecimalFormat.locale, abs(rounded))
         }
-        return "0.0"
+        return "0,0"
     }
 
     var capsuleDeltaText: String {
         let rounded = (deltaYears * 10.0).rounded() / 10.0
         let unit = abs(abs(rounded) - 1.0) < 0.05 ? "Ano" : "Anos"
         if rounded < -0.04 {
-            return String(format: "-%.1f %@", abs(rounded), unit)
+            return String(format: "-%.1f %@", locale: DecimalFormat.locale, abs(rounded), unit)
         } else if rounded > 0.04 {
-            return String(format: "+%.1f %@", rounded, unit)
+            return String(format: "+%.1f %@", locale: DecimalFormat.locale, rounded, unit)
         }
         return "Alinhada"
     }
@@ -546,6 +546,7 @@ enum BiologicalAgeEngine {
             ? String(
                 format: "PCR-us elevada (%.1f mg/L > 10 mg/L) sugere inflamação ou infecção recente. " +
                     "A calibração PhenoAge foi sinalizada e não deve ser interpretada como envelhecimento basal até nova coleta em repouso.",
+                locale: DecimalFormat.locale,
                 input.crpMgL
             )
             : nil
@@ -671,10 +672,11 @@ enum BiologicalAgeEngine {
                     impactYears: clinicalAdjustment,
                     rawImpactYears: phenoDelta,
                     isInCardiorespiratoryCluster: false,
-                    observedAverageText: String(format: "PhenoAge %.1f anos", phenoAge),
-                    targetText: String(format: "Idade atual %.1f anos", resolvedAge),
+                    observedAverageText: String(format: "PhenoAge %.1f anos", locale: DecimalFormat.locale, phenoAge),
+                    targetText: String(format: "Idade atual %.1f anos", locale: DecimalFormat.locale, resolvedAge),
                     explanation: String(
                         format: "Seus 9 marcadores laboratoriais indicam PhenoAge de %.1f anos (Δ %+.1f anos), calibrando a estimativa comportamental.",
+                        locale: DecimalFormat.locale,
                         phenoAge,
                         phenoDelta
                     )
@@ -984,8 +986,8 @@ enum BiologicalAgeEngine {
             let hr = clamp(exp(-logDiff * 0.24), min: 0.84, max: 1.22)
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let explanation = rawDelta < -0.04
-                ? "Sua \(hrvLabel) média (\(String(format: "%.1f", hrvMs)) ms) está acima da referência etária (\(String(format: "%.0f", refMs)) ms), sinalizando boa resiliência autonômica."
-                : "Sua \(hrvLabel) média (\(String(format: "%.1f", hrvMs)) ms) está abaixo da referência etária (\(String(format: "%.0f", refMs)) ms). Sono regular e controle de estresse ajudam a elevá-la."
+                ? "Sua \(hrvLabel) média (\(String(format: "%.1f", locale: DecimalFormat.locale, hrvMs)) ms) está acima da referência etária (\(String(format: "%.0f", refMs)) ms), sinalizando boa resiliência autonômica."
+                : "Sua \(hrvLabel) média (\(String(format: "%.1f", locale: DecimalFormat.locale, hrvMs)) ms) está abaixo da referência etária (\(String(format: "%.0f", refMs)) ms). Sono regular e controle de estresse ajudam a elevá-la."
             specs.append(
                 RawDriverSpec(
                     id: "driver_hrv",
@@ -994,7 +996,7 @@ enum BiologicalAgeEngine {
                     symbolName: "waveform.path.ecg",
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: true,
-                    observedAverageText: String(format: "%.1f ms", hrvMs),
+                    observedAverageText: String(format: "%.1f ms", locale: DecimalFormat.locale, hrvMs),
                     targetText: String(format: "≥ %.0f ms", refMs),
                     explanation: explanation
                 )
@@ -1020,8 +1022,8 @@ enum BiologicalAgeEngine {
             }
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let explanation = rawDelta < -0.04
-                ? "FC de repouso média de \(String(format: "%.1f", rhr)) bpm, abaixo do alvo de \(Int(rhrTarget)) bpm — refletindo boa eficiência cardiovascular."
-                : "FC de repouso média de \(String(format: "%.1f", rhr)) bpm (alvo < \(Int(rhrTarget)) bpm). Treino aeróbio leve regular e recuperação adequada tendem a reduzi-la."
+                ? "FC de repouso média de \(String(format: "%.1f", locale: DecimalFormat.locale, rhr)) bpm, abaixo do alvo de \(Int(rhrTarget)) bpm — refletindo boa eficiência cardiovascular."
+                : "FC de repouso média de \(String(format: "%.1f", locale: DecimalFormat.locale, rhr)) bpm (alvo < \(Int(rhrTarget)) bpm). Treino aeróbio leve regular e recuperação adequada tendem a reduzi-la."
             specs.append(
                 RawDriverSpec(
                     id: "driver_rhr",
@@ -1030,7 +1032,7 @@ enum BiologicalAgeEngine {
                     symbolName: "heart.fill",
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: true,
-                    observedAverageText: String(format: "%.1f bpm", rhr),
+                    observedAverageText: String(format: "%.1f bpm", locale: DecimalFormat.locale, rhr),
                     targetText: "< \(Int(rhrTarget)) bpm",
                     explanation: explanation
                 )
@@ -1061,8 +1063,8 @@ enum BiologicalAgeEngine {
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let sourceTag = fitnessAge.usedDirectVO2Max ? "HealthKit" : "Estimativa NTNU/HUNT"
             let explanation = rawDelta < -0.04
-                ? "VO2max de \(String(format: "%.1f", fitnessAge.estimatedVO2Peak)) mL/kg/min (\(sourceTag)), acima da referência de \(String(format: "%.1f", fitnessAge.ageNormVO2Peak)) para sua idade."
-                : "VO2max de \(String(format: "%.1f", fitnessAge.estimatedVO2Peak)) mL/kg/min (\(sourceTag), referência \(String(format: "%.1f", fitnessAge.ageNormVO2Peak))). Intervalados leves e volume aeróbio elevam esse marcador."
+                ? "VO2max de \(String(format: "%.1f", locale: DecimalFormat.locale, fitnessAge.estimatedVO2Peak)) mL/kg/min (\(sourceTag)), acima da referência de \(String(format: "%.1f", locale: DecimalFormat.locale, fitnessAge.ageNormVO2Peak)) para sua idade."
+                : "VO2max de \(String(format: "%.1f", locale: DecimalFormat.locale, fitnessAge.estimatedVO2Peak)) mL/kg/min (\(sourceTag), referência \(String(format: "%.1f", locale: DecimalFormat.locale, fitnessAge.ageNormVO2Peak))). Intervalados leves e volume aeróbio elevam esse marcador."
             specs.append(
                 RawDriverSpec(
                     id: "driver_vo2max",
@@ -1071,8 +1073,8 @@ enum BiologicalAgeEngine {
                     symbolName: "lungs.fill",
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: true,
-                    observedAverageText: String(format: "%.1f mL/kg/min", fitnessAge.estimatedVO2Peak),
-                    targetText: String(format: "≥ %.1f", fitnessAge.ageNormVO2Peak),
+                    observedAverageText: String(format: "%.1f mL/kg/min", locale: DecimalFormat.locale, fitnessAge.estimatedVO2Peak),
+                    targetText: String(format: "≥ %.1f", locale: DecimalFormat.locale, fitnessAge.ageNormVO2Peak),
                     explanation: explanation
                 )
             )
@@ -1099,9 +1101,9 @@ enum BiologicalAgeEngine {
                     symbolName: "figure.strengthtraining.traditional",
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: false,
-                    observedAverageText: String(format: "%.1f kg", leanKg),
+                    observedAverageText: String(format: "%.1f kg", locale: DecimalFormat.locale, leanKg),
                     targetText: "Preservação muscular",
-                    explanation: "Massa magra registrada de \(String(format: "%.1f", leanKg)) kg. Manter musculação e ingestão proteica adequada preserva a reserva metabólica."
+                    explanation: "Massa magra registrada de \(String(format: "%.1f", locale: DecimalFormat.locale, leanKg)) kg. Manter musculação e ingestão proteica adequada preserva a reserva metabólica."
                 )
             )
         }
@@ -1164,11 +1166,11 @@ enum BiologicalAgeEngine {
             BiologyOverviewCard(
                 id: "overview_vo2",
                 title: "VO2max & Aptidão",
-                valueText: String(format: "%.1f", eval.fitnessAge.estimatedVO2Peak),
+                valueText: String(format: "%.1f", locale: DecimalFormat.locale, eval.fitnessAge.estimatedVO2Peak),
                 subtitle: resolvedAge < 18.0 && eval.fitnessAge.fitnessAgeYears <= 18.0
                     // A conta de idade de condicionamento (HUNT) só vai de 18 anos para cima.
                     ? "Idade de condicionamento: 18 anos ou menos"
-                    : String(format: "Idade de condicionamento: %.1f anos", eval.fitnessAge.fitnessAgeYears),
+                    : String(format: "Idade de condicionamento: %.1f anos", locale: DecimalFormat.locale, eval.fitnessAge.fitnessAgeYears),
                 rating: vo2Rating,
                 symbolName: "lungs.fill"
             )
@@ -1182,7 +1184,7 @@ enum BiologicalAgeEngine {
                 BiologyOverviewCard(
                     id: "overview_hrv",
                     title: eval.hrvLabel,
-                    valueText: String(format: "%.1f ms", hrv),
+                    valueText: String(format: "%.1f ms", locale: DecimalFormat.locale, hrv),
                     subtitle: "Média estendida vs. referência etária",
                     rating: rating,
                     symbolName: "waveform.path.ecg"
@@ -1198,7 +1200,7 @@ enum BiologicalAgeEngine {
                 BiologyOverviewCard(
                     id: "overview_rhr",
                     title: "FC de Repouso",
-                    valueText: String(format: "%.1f bpm", rhr),
+                    valueText: String(format: "%.1f bpm", locale: DecimalFormat.locale, rhr),
                     subtitle: "Tendência cardiovascular basal",
                     rating: rating,
                     symbolName: "heart.fill"
@@ -1251,7 +1253,7 @@ enum BiologicalAgeEngine {
                 BiologyOverviewCard(
                     id: "overview_phenoage",
                     title: "Levine PhenoAge",
-                    valueText: String(format: "%.1f anos", phenoAge),
+                    valueText: String(format: "%.1f anos", locale: DecimalFormat.locale, phenoAge),
                     subtitle: pheno.isAcuteInflammationWarning ? "PCR > 10 mg/L (inflamação aguda)" : "Calibração laboratorial ativa",
                     rating: rating,
                     symbolName: "cross.vial.fill"

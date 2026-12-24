@@ -404,7 +404,7 @@ jobs:
             capture_phone "screenshots/iphone_biology_hero.png" "biology" "light" -biologySection bioAge
             capture_phone "screenshots/iphone_stress_hero_light.png" "stress" "light"
             capture_phone "screenshots/iphone_activity_coach_light.png" "activity" "light"
-            capture_phone "screenshots/iphone_stress_scene_great_light.png" "stress" "light" -stressMockZone great
+            capture_phone "screenshots/iphone_stress_week_light.png" "stress" "light" -stressScrollToMatrix
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
@@ -412,19 +412,19 @@ jobs:
             capture_phone "screenshots/iphone_date_picker_sheet.png" "home" "darkGray" -openDatePickerSheet
             capture_phone "screenshots/iphone_home_monitor_mega_dark.png" "home" "megaDark" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_hero_mega_dark.png" "biology" "megaDark" -biologySection bioAge
-            capture_phone "screenshots/iphone_biology_dark.png" "biology" "darkGray" -biologySection bioAge
+            capture_phone "screenshots/iphone_biology_overview_light.png" "biology" "light" -biologySection overview
             capture_phone "screenshots/iphone_biology_drivers.png" "biology" "darkGray" -biologySection drivers
             capture_phone "screenshots/iphone_biology_overview_dark.png" "biology" "darkGray" -biologySection overview
             capture_phone "screenshots/iphone_stress_hero_dark.png" "stress" "megaDark"
             capture_phone "screenshots/iphone_stress_matrix_levels_dark.png" "stress" "megaDark" -stressScrollToMatrix
             capture_phone "screenshots/iphone_stress_hero_dark_gray.png" "stress" "darkGray"
-            capture_phone "screenshots/iphone_stress_scene_great_dark.png" "stress" "darkGray" -stressMockZone great
+            capture_phone "screenshots/iphone_stress_overload_8bit.png" "stress" "eightBit" -stressMockZone overload
             capture_phone "screenshots/iphone_stress_scene_normal_dark.png" "stress" "megaDark" -stressMockZone normal
             capture_phone "screenshots/iphone_stress_scene_pay_attention_dark.png" "stress" "darkGray" -stressMockZone payAttention
             capture_phone "screenshots/iphone_stress_scene_overload_dark.png" "stress" "megaDark" -stressMockZone overload
             capture_phone "screenshots/iphone_activity_coach_dark.png" "activity" "darkGray"
             capture_phone "screenshots/iphone_activity_list_dark.png" "activity" "megaDark" -activityScrollToList
-            capture_phone "screenshots/iphone_stress_dark_matrix_modern.png" "stress" "darkGray" -stressScrollToMatrix
+            capture_phone "screenshots/iphone_home_monitor_light.png" "home" "light" -homeScrollToMonitor
             capture_phone "screenshots/iphone_battery_detail_dark.png" "home" "darkGray" -openBatteryDetail
             capture_phone "screenshots/iphone_workout_detail_dark.png" "activity" "darkGray" -openFirstWorkoutDetail
             capture_phone "screenshots/iphone_history_sleep_dark.png" "home" "darkGray" -openHistoryMetric sleepDuration
@@ -445,7 +445,7 @@ jobs:
             capture_phone "screenshots/iphone_home_pitwall.png" "home" "pitWall"
             capture_phone "screenshots/iphone_home_monitor_pitwall.png" "home" "pitWall" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_pitwall.png" "biology" "pitWall" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_pitwall.png" "stress" "pitWall"
+            capture_phone "screenshots/iphone_stress_pitwall.png" "stress" "pitWall" -stressMockZone payAttention
             capture_phone "screenshots/iphone_activity_pitwall.png" "activity" "pitWall"
             capture_phone "screenshots/iphone_battery_detail_pitwall.png" "home" "pitWall" -openBatteryDetail
 
@@ -453,8 +453,8 @@ jobs:
             capture_phone "screenshots/iphone_home_solarpunk.png" "home" "solarpunk"
             capture_phone "screenshots/iphone_home_monitor_solarpunk.png" "home" "solarpunk" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_solarpunk.png" "biology" "solarpunk" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_solarpunk.png" "stress" "solarpunk"
-            capture_phone "screenshots/iphone_stress_great_solarpunk.png" "stress" "solarpunk" -stressMockZone great
+            capture_phone "screenshots/iphone_stress_solarpunk.png" "stress" "solarpunk" -stressMockZone normal
+            capture_phone "screenshots/iphone_stress_overload_solarpunk.png" "stress" "solarpunk" -stressMockZone overload
             capture_phone "screenshots/iphone_activity_solarpunk.png" "activity" "solarpunk"
             capture_phone "screenshots/iphone_battery_detail_solarpunk.png" "home" "solarpunk" -openBatteryDetail
 
@@ -462,7 +462,7 @@ jobs:
             capture_phone "screenshots/iphone_home_artdeco.png" "home" "artDeco"
             capture_phone "screenshots/iphone_home_monitor_artdeco.png" "home" "artDeco" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_artdeco.png" "biology" "artDeco" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_artdeco.png" "stress" "artDeco"
+            capture_phone "screenshots/iphone_stress_artdeco.png" "stress" "artDeco" -stressMockZone overload
             capture_phone "screenshots/iphone_activity_artdeco.png" "activity" "artDeco"
             capture_phone "screenshots/iphone_battery_detail_artdeco.png" "home" "artDeco" -openBatteryDetail
 
@@ -470,7 +470,7 @@ jobs:
             capture_phone "screenshots/iphone_home_californiasurf.png" "home" "californiaSurf"
             capture_phone "screenshots/iphone_home_monitor_californiasurf.png" "home" "californiaSurf" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_californiasurf.png" "biology" "californiaSurf" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_californiasurf.png" "stress" "californiaSurf"
+            capture_phone "screenshots/iphone_stress_californiasurf.png" "stress" "californiaSurf" -stressMockZone payAttention
             capture_phone "screenshots/iphone_activity_californiasurf.png" "activity" "californiaSurf"
             capture_phone "screenshots/iphone_battery_detail_californiasurf.png" "home" "californiaSurf" -openBatteryDetail
 

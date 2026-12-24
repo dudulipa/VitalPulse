@@ -105,9 +105,9 @@ struct BiologyView: View {
                 .accessibilityValue("\(deltaText(result.deltaYears)) \(deltaUnit(result.deltaYears)) \(deltaMeaning(result.deltaYears))")
 
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.sm) {
-                    ageLabel("Idade biológica", result.formattedBiologicalAge, color: theme.accent)
+                    ageLabel("Biológica", result.formattedBiologicalAge, color: theme.accent)
                     Spacer(minLength: 0)
-                    ageLabel("Idade atual", result.formattedChronologicalAge, color: theme.textPrimary)
+                    ageLabel("Atual", result.formattedChronologicalAge, color: theme.textPrimary)
                 }
             }
         }
@@ -120,7 +120,9 @@ struct BiologyView: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Idade \(title.lowercased())")
+        .accessibilityValue(value)
     }
 
     private func roundedDelta(_ years: Double) -> Double { (years * 10).rounded() / 10 }
@@ -238,7 +240,7 @@ struct BiologyView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     if let pheno = result.phenoAgeCalibration, let phenoAge = pheno.phenoAgeYears {
-                        Text(String(format: "PhenoAge calibrada: %.1f anos", phenoAge))
+                        Text(String(format: "PhenoAge calibrada: %.1f anos", locale: DecimalFormat.locale, phenoAge))
                             .vitalFont(.cardTitle)
                             .foregroundStyle(theme.textPrimary)
                             .monospacedDigit()
@@ -493,7 +495,7 @@ struct BiologyView: View {
                         .vitalFont(.compactMetricValue)
                         .foregroundStyle(accent)
                         .monospacedDigit()
-                    Text(String(format: "%.1fx ritmo", result.paceOfAging))
+                    Text(String(format: "%.1fx ritmo", locale: DecimalFormat.locale, result.paceOfAging))
                         .vitalFont(.microLabel)
                         .foregroundStyle(theme.textSecondary)
                         .monospacedDigit()
@@ -709,7 +711,7 @@ struct BiologyView: View {
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textSecondary)
                 Spacer()
-                Text(String(format: "%.1f anos", result.fitnessAge.fitnessAgeYears))
+                Text(String(format: "%.1f anos", locale: DecimalFormat.locale, result.fitnessAge.fitnessAgeYears))
                     .font(Theme.Typography.subheadline)
                     .fontWeight(.bold)
                     .foregroundStyle(theme.biologyYoungStart)
@@ -739,7 +741,7 @@ struct BiologyView: View {
                         Text("Desconto de Colinearidade & Janela Dupla")
                             .vitalFont(.sectionHeader)
                             .foregroundStyle(theme.textPrimary)
-                        Text("Métricas do mesmo sistema fisiológico (VO2max, FC de Repouso, VFC e Minutos de Exercício) recebem fator de desconto (\(String(format: "%.2f", result.cardiorespiratoryDiscountFactor))x) e teto realista de ±10 anos. A Idade Biológica usa histórico de 90–180 dias, enquanto o Ritmo de Envelhecimento compara os últimos 30 dias à sua base.")
+                        Text("Métricas do mesmo sistema fisiológico (VO2max, FC de Repouso, VFC e Minutos de Exercício) recebem fator de desconto (\(String(format: "%.2f", locale: DecimalFormat.locale, result.cardiorespiratoryDiscountFactor))x) e teto realista de ±10 anos. A Idade Biológica usa histórico de 90–180 dias, enquanto o Ritmo de Envelhecimento compara os últimos 30 dias à sua base.")
                             .font(Theme.Typography.caption)
                             .foregroundStyle(theme.textSecondary)
                     }
@@ -822,8 +824,8 @@ struct BiologyView: View {
             id: "pillar_cardio",
             title: "Cardiorrespiratório",
             symbolName: "heart.text.square.fill",
-            primaryValue: String(format: "%.1f VO2", result.fitnessAge.estimatedVO2Peak),
-            detail: String(format: "Idade aeróbia %.1f anos • VFC e FC de repouso", result.fitnessAge.fitnessAgeYears),
+            primaryValue: String(format: "%.1f VO2", locale: DecimalFormat.locale, result.fitnessAge.estimatedVO2Peak),
+            detail: String(format: "Idade aeróbia %.1f anos • VFC e FC de repouso", locale: DecimalFormat.locale, result.fitnessAge.fitnessAgeYears),
             rating: vo2Card?.rating ?? rating(fromImpact: cardioImpactSum),
             impactText: cardioImpactText
         )
@@ -853,11 +855,11 @@ struct BiologyView: View {
         let absVal = abs(rounded)
         let unit = abs(absVal - 1.0) < 0.05 ? "ano" : "anos"
         if rounded > 0.04 {
-            return String(format: "+%.1f %@", rounded, unit)
+            return String(format: "+%.1f %@", locale: DecimalFormat.locale, rounded, unit)
         } else if rounded < -0.04 {
-            return String(format: "-%.1f %@", absVal, unit)
+            return String(format: "-%.1f %@", locale: DecimalFormat.locale, absVal, unit)
         }
-        return "0.0 anos"
+        return "0,0 anos"
     }
 
     private func rating(fromImpact impact: Double?) -> BiologyMetricRating {
@@ -1054,8 +1056,8 @@ private struct PaceOfAgingSpeedometerCard: View {
 
                     Text(
                         theme.isPitWall
-                            ? String(format: "%.1fx • %@", paceOfAging, PitWallAeroBalanceBarView.aeroStatusLabel(for: paceOfAging))
-                            : String(format: "%.1fx • %@", paceOfAging, paceLabel)
+                            ? String(format: "%.1fx • %@", locale: DecimalFormat.locale, paceOfAging, PitWallAeroBalanceBarView.aeroStatusLabel(for: paceOfAging))
+                            : String(format: "%.1fx • %@", locale: DecimalFormat.locale, paceOfAging, paceLabel)
                     )
                         .vitalFont(theme.isPitWall ? .badge : .microBold)
                         .foregroundStyle(theme.isPitWall ? paceColor : theme.textPrimary)
@@ -1066,7 +1068,7 @@ private struct PaceOfAgingSpeedometerCard: View {
 
                 Spacer(minLength: 4)
 
-                Text(String(format: "±%.1f anos • %dd", uncertaintyYears, evaluatedHistoryDays))
+                Text(String(format: "±%.1f anos • %dd", locale: DecimalFormat.locale, uncertaintyYears, evaluatedHistoryDays))
                     .vitalFont(.microLabel)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
@@ -1156,11 +1158,11 @@ private struct PaceOfAgingSpeedometerCard: View {
             }
 
             HStack {
-                Text("0.0x Desacelerado")
+                Text("0,0x Desacelerado")
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text("1.0x Equilibrado")
+                Text("1,0x Equilibrado")
                     .frame(maxWidth: .infinity, alignment: .center)
-                Text("2.0x+ Acelerado")
+                Text("2,0x+ Acelerado")
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .vitalFont(.microLabel)

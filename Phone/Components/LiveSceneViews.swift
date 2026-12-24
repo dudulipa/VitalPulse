@@ -42,6 +42,7 @@ struct LiveScenePage<Header: View, Hero: View, Content: View>: View {
                     .padding(.vertical, Theme.Spacing.tight)
                     .background { headerFade }
             }
+            .overlay(alignment: .bottom) { tabBarFade }
             .background { scenery }
             .onGeometryChange(for: CGFloat.self) { proxy in
                 proxy.size.width
@@ -106,6 +107,29 @@ struct LiveScenePage<Header: View, Hero: View, Content: View>: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isScrolled)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    /// Os blocos coloridos escurecem atrás da barra de abas: no vidro sobre laranja o texto claro some.
+    @ViewBuilder
+    private var tabBarFade: some View {
+        if onRefresh != nil {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LinearGradient(
+                    stops: [
+                        .init(color: theme.background.opacity(0), location: 0),
+                        .init(color: theme.background.opacity(0.78), location: 0.4),
+                        .init(color: theme.background.opacity(0.94), location: 1)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(height: 112)
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     private var scenery: some View {
@@ -476,7 +500,7 @@ struct LiveTile: View {
                 Spacer(minLength: Theme.Spacing.xxs)
                 LiveIcon(symbol: isDone ? "checkmark" : symbol)
             }
-            Text(value).liveDisplay(25).monospacedDigit()
+            theme.liveValue(value, size: 25).liveDisplay(25).monospacedDigit()
             if let caption {
                 Text(caption).liveLabel(13, weight: .semibold)
             }
@@ -497,7 +521,7 @@ struct LiveTile: View {
 
     private var texts: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value)
+            theme.liveValue(value, size: 25)
                 .liveDisplay(25)
                 .monospacedDigit()
                 .contentTransition(reduceMotion ? .identity : .numericText())

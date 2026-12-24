@@ -74,6 +74,7 @@ struct BodyBatteryDetailView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.horizontal, Theme.Spacing.md)
+            .padding(.vertical, Theme.Spacing.xxs)
             .frame(minHeight: Theme.Sizes.buttonMinHeight)
             .vitalGlassCapsule(interactive: false)
             .accessibilityElement(children: .combine)
@@ -103,6 +104,12 @@ struct BodyBatteryDetailView: View {
             .accessibilityElement(children: .combine)
         } bottom: {
             EmptyView()
+        }
+        // Lava o cenário atrás do número, que aqui fica no alto, onde o véu é fraco.
+        .background {
+            LinearGradient(colors: [theme.background.opacity(0.8), theme.background.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .padding(.horizontal, -Theme.Spacing.md)
+                .padding(.top, -200)
         }
     }
 
@@ -263,7 +270,8 @@ struct BodyBatteryDetailView: View {
                             .vitalFont(.microLabel)
                             .foregroundStyle(theme.chartAxisLabel)
                             .monospacedDigit()
-                            .frame(width: 24, alignment: .trailing)
+                            .fixedSize()
+                            .frame(minWidth: 24, alignment: .trailing)
                     }
                 }
             }
@@ -373,10 +381,18 @@ struct BodyBatteryDetailView: View {
             // Espaçador invisível à direita para manter alinhamento exato com o eixo Y (0–100) do gráfico acima
             AxisMarks(position: .trailing, values: [0.5]) { _ in
                 AxisValueLabel {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(theme.chargeStripActive)
-                        .frame(width: 24, alignment: .trailing)
+                    // Um "100" oculto dá a mesma largura do eixo de cima em qualquer tamanho de letra.
+                    Text("100")
+                        .vitalFont(.microLabel)
+                        .monospacedDigit()
+                        .fixedSize()
+                        .frame(minWidth: 24, alignment: .trailing)
+                        .hidden()
+                        .overlay(alignment: .trailing) {
+                            Image(systemName: "bolt.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(theme.chargeStripActive)
+                        }
                 }
             }
         }

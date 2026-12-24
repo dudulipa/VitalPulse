@@ -49,7 +49,6 @@ struct StressView: View {
                             .id("stress_levels_section")
 
                         StressPatternMatrixView(pattern: pattern)
-                            .id("stress_matrix_section")
 
                         MostStressfulHoursView(pattern: pattern)
 
@@ -93,7 +92,7 @@ struct StressView: View {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             withAnimation(.easeInOut(duration: 0.25)) {
-                proxy.scrollTo("stress_matrix_section", anchor: .top)
+                proxy.scrollTo("stress_levels_section", anchor: .top)
             }
             appState.shouldScrollStressToMatrix = false
         }
@@ -128,19 +127,19 @@ struct StressView: View {
                 "Mínimo",
                 score: isForcedLowest ? forced : stress.lowest,
                 time: isForcedLowest ? forcedTime : series.lowestTime,
-                tint: .mint, metric: .stressDailyLowest, inputs: stress.inputsBreakdown
+                metric: .stressDailyLowest, inputs: stress.inputsBreakdown
             )
             metricTile(
                 "Atual",
                 score: current?.score ?? stress.current,
                 time: forcedTime,
-                tint: .gold, metric: .stressDailyAverage, inputs: stress.inputsBreakdown
+                metric: .stressDailyAverage, inputs: stress.inputsBreakdown
             )
             metricTile(
                 "Pico",
                 score: isForcedPeak ? forced : stress.highest,
                 time: isForcedPeak ? forcedTime : series.highestTime,
-                tint: .coral, metric: .stressDailyPeak, inputs: stress.inputsBreakdown
+                metric: .stressDailyPeak, inputs: stress.inputsBreakdown
             )
         }
     }
@@ -149,7 +148,6 @@ struct StressView: View {
         _ title: String,
         score: Int?,
         time: Date?,
-        tint: LiveTint,
         metric: HistoryMetricKind,
         inputs: [MetricInputItem]
     ) -> some View {
@@ -161,7 +159,8 @@ struct StressView: View {
             caption: timeLabel,
             symbol: "waveform.path.ecg",
             sprite: classification.map { theme.assetResolver.stressFaceAsset(for: $0.matrixLevel) },
-            tint: tint,
+            // A cor é a do nível, a mesma do cenário: 86 em "Atual" não pode ficar amarelo.
+            tint: LiveScene.stress(classification?.mood).tint,
             progress: score.map { Double($0) / 100 }
         ) {
             appState.openHistory(for: metric, inputs: inputs)
@@ -652,7 +651,7 @@ struct StressWeekView<Picker: View>: View {
         HStack(spacing: Theme.Spacing.xs) {
             StressPixelFaceView(level: item.level, size: 36)
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(Int(item.percentage.rounded()))%")
+                theme.liveValue("\(Int(item.percentage.rounded()))%", size: 20)
                     .liveDisplay(20)
                     .foregroundStyle(theme.textPrimary)
                     .monospacedDigit()

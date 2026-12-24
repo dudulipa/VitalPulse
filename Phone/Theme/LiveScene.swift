@@ -145,6 +145,13 @@ extension ThemePalette {
         case .eightBit: return .custom(PixelFont.boldPostScriptName, fixedSize: size * 0.78)
         }
     }
+
+    /// Valor de destaque. O "%" da Silkscreen parece um "Z": no 8-Bit ele vai na fonte arredondada.
+    func liveValue(_ value: String, size: CGFloat) -> Text {
+        guard isEightBit, value.hasSuffix("%") else { return Text(value) }
+        let percent = Text(verbatim: "%").font(.system(size: size * 0.75, weight: .heavy, design: .rounded))
+        return Text("\(Text(value.dropLast()))\(percent)")
+    }
 }
 
 /// Onde fica a cabeça de cada treinador no desenho e na tela da Home (iPhone de 402 pt de largura).
@@ -161,15 +168,15 @@ struct LiveCoachSpot {
         case .light, .darkGray, .megaDark:
             return LiveCoachSpot(head: UnitPoint(x: 0.548, y: 0.16), aspect: 0.8, height: 607, position: CGPoint(x: 294, y: 72))
         case .eightBit:
-            return LiveCoachSpot(head: UnitPoint(x: 0.45, y: 0.125), aspect: 413.0 / 857.0, height: 530, position: CGPoint(x: 262, y: 76))
+            return LiveCoachSpot(head: UnitPoint(x: 0.45, y: 0.125), aspect: 413.0 / 857.0, height: 530, position: CGPoint(x: 272, y: 76))
         case .pitWall:
             return LiveCoachSpot(head: UnitPoint(x: 0.51, y: 0.14), aspect: 0.8, height: 653, position: CGPoint(x: 284, y: 78))
         case .solarpunk:
-            return LiveCoachSpot(head: UnitPoint(x: 0.524, y: 0.13), aspect: 0.8, height: 642, position: CGPoint(x: 270, y: 80))
+            return LiveCoachSpot(head: UnitPoint(x: 0.524, y: 0.13), aspect: 0.8, height: 625, position: CGPoint(x: 284, y: 80))
         case .artDeco:
-            return LiveCoachSpot(head: UnitPoint(x: 0.54, y: 0.135), aspect: 0.8, height: 644, position: CGPoint(x: 274, y: 80))
+            return LiveCoachSpot(head: UnitPoint(x: 0.54, y: 0.135), aspect: 0.8, height: 644, position: CGPoint(x: 281, y: 80))
         case .californiaSurf:
-            return LiveCoachSpot(head: UnitPoint(x: 0.55, y: 0.19), aspect: 0.8, height: 533, position: CGPoint(x: 272, y: 100))
+            return LiveCoachSpot(head: UnitPoint(x: 0.55, y: 0.19), aspect: 0.8, height: 512, position: CGPoint(x: 290, y: 100))
         }
     }
 }

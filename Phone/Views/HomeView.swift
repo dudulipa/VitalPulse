@@ -464,6 +464,8 @@ struct HealthMonitorGridView: View {
         let icon: String
         let valueText: String
         let unitText: String
+        /// Unidade da coluna estreita, quando ela também diz qual é a métrica ("ms RMSSD").
+        var shortUnit: String?
         let statusLabel: String
         let statusSymbol: String
         let statusColor: Color
@@ -498,7 +500,7 @@ struct HealthMonitorGridView: View {
                 }
             }
 
-            Text("Faixa clara: o seu normal nos últimos 60 dias. \(summary.baselines.calibrationStatus.badgeText).")
+            Text("Normal é a sua própria faixa dos últimos 60 dias. \(summary.baselines.calibrationStatus.badgeText).")
                 .font(Theme.Typography.caption)
                 .foregroundStyle(theme.textSecondary)
                 .monospacedDigit()
@@ -527,14 +529,19 @@ struct HealthMonitorGridView: View {
                 .foregroundStyle(theme.liveText(tint(for: card)))
             VerticalRangeIndicatorView(normalizedPosition: card.normalizedPosition, tint: theme.liveText(tint(for: card)))
             VStack(spacing: 1) {
-                Text(card.valueText)
-                    .liveDisplay(theme.isEightBit ? 15 : 17)
-                    .foregroundStyle(theme.textPrimary)
-                    .monospacedDigit()
-                // O espaço mantém as seis colunas alinhadas quando a métrica não tem unidade.
-                Text(card.unitText.isEmpty ? " " : card.unitText)
-                    .liveLabel(11, weight: .semibold)
-                    .foregroundStyle(theme.textSecondary)
+                // O espaço por trás guarda a altura da linha: as seis colunas ficam alinhadas
+                // mesmo sem unidade ou com o valor encolhido ("7h 28m").
+                ZStack {
+                    Text(verbatim: " ")
+                    theme.liveValue(card.valueText, size: 15).foregroundStyle(theme.textPrimary)
+                }
+                .liveDisplay(theme.isEightBit ? 15 : 17)
+                .monospacedDigit()
+                ZStack {
+                    Text(verbatim: " ")
+                    Text(card.shortUnit ?? card.unitText).foregroundStyle(theme.textSecondary)
+                }
+                .liveLabel(11, weight: .semibold)
                 Text(card.shortTitle)
                     .liveLabel(12)
                     .foregroundStyle(theme.textPrimary)
@@ -640,10 +647,11 @@ struct HealthMonitorGridView: View {
         let hrvCard = MonitorCardItem(
             id: "hrv",
             title: hrvTitle,
-            shortTitle: hrvTitle,
+            shortTitle: "VFC",
             icon: "waveform.path.ecg",
             valueText: hrvVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: hrvVal != nil ? "ms" : "",
+            shortUnit: hrvTitle.contains("RMSSD") ? "ms RMSSD" : "ms SDNN",
             statusLabel: hrvBadge.label,
             statusSymbol: hrvBadge.symbol,
             statusColor: hrvBadge.color,
