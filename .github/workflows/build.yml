@@ -164,6 +164,10 @@ jobs:
             exit 1
           fi
           echo "OK: $WATCH_APP existe."
+          test -f "$WATCH_APP/PlugIns/VitalPulseWatchWidget.appex/VitalPulseWatchWidget" || {
+            echo "::error::Cartão da Pilha Inteligente (VitalPulseWatchWidget.appex) ausente no app do Watch."
+            exit 1
+          }
           ls -la "$WATCH_APP"
           # IA local (MLX/HuggingFace) jamais dentro do app do Watch.
           if find "$WATCH_APP" -iname '*mlx*' -o -iname '*huggingface*' -o -iname '*tokenizers*' | grep -q .; then
@@ -175,7 +179,7 @@ jobs:
             exit 1
           fi
 
-      - name: Inject entitlements with ldid -S (1º Watch, 2º iPhone)
+      - name: Inject entitlements with ldid -S (cartão, Watch, iPhone)
         run: |
           set -euo pipefail
           PHONE_APP="Payload/VitalPulse.app"
@@ -205,6 +209,8 @@ jobs:
             rm -rf "$tmp"
           }
 
+          echo "=== ldid -S no cartão da Pilha Inteligente (mesmo <dict/> limpo do Watch) ==="
+          sign_binary "$WATCH_APP/PlugIns/VitalPulseWatchWidget.appex/VitalPulseWatchWidget" "$PWD/Watch/VitalPulseWatch.entitlements"
           echo "=== 1º ldid -S no executável do Watch ==="
           sign_binary "$WATCH_EXEC" "$PWD/Watch/VitalPulseWatch.entitlements"
           echo "=== 2º ldid -S no executável do iPhone ==="
@@ -240,6 +246,11 @@ jobs:
           test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$WATCH_PLIST")" = "com.r7x3n9b5w2.vitalpulse"
           test "$(plutil -extract WKApplication raw "$WATCH_PLIST")" = "true"
           test "$(plutil -extract WKRunsIndependentlyOfCompanionApp raw "$WATCH_PLIST")" = "true"
+
+          CARD_PLIST="$WATCH_APP/PlugIns/VitalPulseWatchWidget.appex/Info.plist"
+          plutil -p "$CARD_PLIST"
+          test "$(plutil -extract CFBundleIdentifier raw "$CARD_PLIST")" = "com.r7x3n9b5w2.vitalpulse.watchkitapp.widget"
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$CARD_PLIST")" = "com.apple.widgetkit-extension"
 
           echo "=== [4/4] plutil -p iPhone Info.plist ==="
           PHONE_PLIST="$PHONE_APP/Info.plist"

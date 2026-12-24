@@ -62,6 +62,8 @@ O "+" no topo abre o Check-in. A Bateria (com a curva do dia e o botão de sincr
 
 O check-in rápido envia tags e o Índice de Hooper (1–7) para o Journal do iPhone. O selo "Calibrando X/14d" aparece enquanto os baselines se formam. O Watch segue o tema escolhido no iPhone, inclusive as Signature Skins.
 
+O **cartão da Pilha Inteligente** (`WatchWidgets/`) mostra a Bateria Corporal, o stress e a hora do dado, com o personagem e o cenário mudando conforme a leitura e o tema. Tocar nele abre o app. Sem dado de hoje, ele vira um atalho com o treinador do tema.
+
 O Watch não lê o HealthKit nem calcula nada: o iPhone envia um resumo pronto (`WatchSyncSnapshot`) por WatchConnectivity, e o Watch guarda o último recebido. O check-in vai na hora quando o iPhone está ao alcance e, se não estiver, entra numa fila ("Na fila para o iPhone") e é mesclado no Journal sem apagar a nota nem as sensações do dia.
 
 ### Dados lidos do HealthKit
@@ -107,6 +109,7 @@ Phone/       Código exclusivo do iOS: Views, Components, Theme, State, Utils, S
 Watch/       App do Apple Watch: páginas, WatchTheme e WatchSyncManager
 Shared/      Camada pura: Models, Engines, Cache, Journal, Agent e fontes de dados (HealthKit e mock)
 Tests/       Suíte XCTest VitalPulseTests (iPhone)
+WatchWidgets/  Cartão da Pilha Inteligente (extensão WidgetKit do relógio)
 WatchTests/  Suíte XCTest VitalPulseWatchTests
 Design/      Fonte e gerador da biblioteca de ícones
 ```
@@ -164,7 +167,7 @@ xcodebuild test -project VitalPulse.xcodeproj -scheme VitalPulseWatch \
 O workflow [`build.yml`](.github/workflows/build.yml) roda a cada push na `main` em `macos-26` e tem 3 jobs:
 
 1. **`unit-tests`:** cria simuladores dedicados e roda a suíte `VitalPulseTests` no iPhone (incluindo os Motores v3, a Bateria Corporal e a sincronização com o Watch) e a `VitalPulseWatchTests` no Apple Watch. Em caso de falha, publica `unit-tests-logs`.
-2. **`build-ipa`:** gera o `.ipa` em Release sem assinatura, confere que o app do Watch está embutido, assina com `ldid` primeiro o Watch e depois o iPhone (com o entitlement `com.apple.developer.healthkit`), audita os entitlements e publica o artefato `VitalPulse-Watch`.
+2. **`build-ipa`:** gera o `.ipa` em Release sem assinatura, confere que o app do Watch está embutido, assina com `ldid` primeiro o cartão da Pilha, depois o Watch e o iPhone (com o entitlement `com.apple.developer.healthkit`), audita os entitlements e publica o artefato `VitalPulse-Watch`.
 3. **`simulator-screenshots`:** depois dos testes, captura as telas do iPhone (incluindo os cenários da aba Stress, o palco do Coach e os temas) e do Watch de 42 mm com dados de exemplo (artefato `VitalPulse-Watch-Screenshots`).
 
 ## Privacidade

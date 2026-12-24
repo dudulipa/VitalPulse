@@ -26,6 +26,9 @@ struct VitalPulseWatchApp: App {
                     }
                 }
         }
+        .backgroundTask(.watchConnectivity) {
+            await WatchSyncManager.shared.finishPendingDeliveries()
+        }
     }
 }
 

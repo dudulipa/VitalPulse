@@ -249,6 +249,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
             let envelope = try WatchSyncSnapshot.makeDecoder().decode(WatchSnapshotCacheEnvelope.self, from: data)
             snapshot = envelope.snapshot
             lastSyncedAt = envelope.receivedAt
+            WatchCardStore.save(WatchCardState(snapshot: envelope.snapshot, dataTime: envelope.receivedAt))
         } catch {
             WatchLog.sync.error("Cache do relógio ilegível: \(error.localizedDescription, privacy: .private)")
         }
@@ -269,6 +270,7 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
 
     private func persist(_ envelope: WatchSnapshotCacheEnvelope) {
         write(envelope, to: cacheURL)
+        WatchCardStore.save(WatchCardState(snapshot: envelope.snapshot, dataTime: envelope.receivedAt))
     }
 
     /// `nil` apaga o arquivo.
@@ -349,6 +351,18 @@ final class WatchSyncManager: NSObject, ObservableObject, WCSessionDelegate {
         } else {
             isReachable = session.isReachable
         }
+    }
+
+    /// O iPhone mandou dado novo com o app fechado: o sistema acorda o app por alguns segundos e só espera
+    /// enquanto isto não termina. É o que mantém o cartão da Pilha em dia sem abrir o app.
+    func finishPendingDeliveries() async {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        for _ in 0..<80 where session.activationState != .activated || session.hasContentPending {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        // O delegate aplica o snapshot numa Task do MainActor; dá tempo de ela rodar.
+        try? await Task.sleep(nanoseconds: 300_000_000)
     }
 
     /// Abertura/reconexão: snapshot de outro dia ou antigo pede atualização ao iPhone, sem háptico nem
