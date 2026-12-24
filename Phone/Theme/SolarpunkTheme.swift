@@ -12,9 +12,6 @@ enum SolarpunkPaletteTokens {
     static let dew = Color(.sRGB, red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0, opacity: 1.0)
     static let terracotta = Color(.sRGB, red: 0xE8 / 255.0, green: 0x6A / 255.0, blue: 0x4A / 255.0, opacity: 1.0)
     static let creamInk = Color(.sRGB, red: 0xF3 / 255.0, green: 0xF7 / 255.0, blue: 0xF2 / 255.0, opacity: 1.0)
-    static let greenhousePaper = Color(.sRGB, red: 0xF6 / 255.0, green: 0xF7 / 255.0, blue: 0xF1 / 255.0, opacity: 1.0)
-    static let botanicalInk = Color(.sRGB, red: 0x15 / 255.0, green: 0x28 / 255.0, blue: 0x1F / 255.0, opacity: 1.0)
-    static let antiqueBrassInk = Color(.sRGB, red: 0x8A / 255.0, green: 0x56 / 255.0, blue: 0x1B / 255.0, opacity: 1.0)
 }
 
 // MARK: - Camada de Fundo e Moldura Botânica Solarpunk (Sombra estritamente em .background)
@@ -124,51 +121,6 @@ struct SolarpunkTopCornerOrnaments: View {
     }
 }
 
-/// Textura orgânica de vidro/estufa e folhagem em baixíssima opacidade (`0.03`) sobre o fundo `#0B1712`.
-struct SolarpunkConservatoryBackground: View {
-    var body: some View {
-        Canvas(rendersAsynchronously: false) { context, size in
-            // 1. Arcos sutis de cúpula de vidro de estufa (opacidade 0.03)
-            var arches = Path()
-            let colWidth: CGFloat = max(84, size.width / 4.0)
-            var x: CGFloat = 0
-            while x <= size.width + colWidth {
-                arches.move(to: CGPoint(x: x, y: 0))
-                arches.addLine(to: CGPoint(x: x, y: size.height))
-                x += colWidth
-            }
-            var y: CGFloat = 96
-            while y < size.height + 160 {
-                arches.move(to: CGPoint(x: 0, y: y))
-                arches.addQuadCurve(
-                    to: CGPoint(x: size.width, y: y),
-                    control: CGPoint(x: size.width * 0.5, y: y - 54)
-                )
-                y += 148
-            }
-            context.stroke(arches, with: .color(SolarpunkPaletteTokens.brass.opacity(0.03)), lineWidth: 0.75)
-
-            // 2. Nervuras botânicas orgânicas ultrafinas (opacidade 0.028)
-            var veins = Path()
-            let spacing: CGFloat = 68
-            var offset: CGFloat = -size.height * 0.4
-            while offset < size.width + size.height * 0.4 {
-                veins.move(to: CGPoint(x: offset, y: 0))
-                veins.addCurve(
-                    to: CGPoint(x: offset + 110, y: size.height),
-                    control1: CGPoint(x: offset + 48, y: size.height * 0.34),
-                    control2: CGPoint(x: offset - 18, y: size.height * 0.68)
-                )
-                offset += spacing
-            }
-            context.stroke(veins, with: .color(SolarpunkPaletteTokens.chlorophyll.opacity(0.028)), lineWidth: 0.6)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Micro-badge botânico para cabeçalhos Solarpunk (latão fino + broto luminoso).
 struct SolarpunkBioBadge: View {
     let text: String
@@ -195,120 +147,6 @@ struct SolarpunkBioBadge: View {
                     Capsule(style: .continuous)
                         .strokeBorder(SolarpunkPaletteTokens.brass.opacity(0.55), lineWidth: 0.9)
                 )
-        }
-    }
-}
-
-// MARK: - 1. Home: Anéis de Crescimento Botânico (trilho de latão concêntrico + arco luminoso + gotícula na ponta)
-
-struct SolarpunkBotanicalRingView: View {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let progress: Double?
-    let gradientColors: [Color]
-    let displayValue: String
-
-    var body: some View {
-        let clamped = progress.map { min(max($0, 0.04), 1.0) } ?? 0.0
-        let hasValue = progress != nil
-        let startColor = gradientColors.first ?? SolarpunkPaletteTokens.chlorophyll
-        let endColor = gradientColors.last ?? startColor
-
-        ZStack {
-            // Medalhão circular em musgo escuro + borda latão + sombra estritamente no fundo
-            Circle()
-                .fill(theme.surface)
-                .shadow(color: theme.cardShadow.color, radius: 10, x: 0, y: 4)
-                .overlay(
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [endColor.opacity(0.10), Color.clear],
-                                center: .center,
-                                startRadius: 4,
-                                endRadius: 54
-                            )
-                        )
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(SolarpunkPaletteTokens.brass.opacity(0.55), lineWidth: 1.2)
-                )
-
-            // Anéis de crescimento botânico + trilho concêntrico fino de latão + arco orgânico + gotícula brilhante
-            Canvas(rendersAsynchronously: false) { context, size in
-                let side = min(size.width, size.height)
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let trackR = side * 0.38
-                let brassInnerR = side * 0.305
-                let brassOuterR = side * 0.44
-
-                // Anéis finos concêntricos de latão (estética anéis de crescimento / astrolábio botânico)
-                var innerBrass = Path()
-                innerBrass.addArc(center: center, radius: brassInnerR, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
-                context.stroke(innerBrass, with: .color(SolarpunkPaletteTokens.brass.opacity(0.42)), lineWidth: 1.0)
-
-                var outerHairline = Path()
-                outerHairline.addArc(center: center, radius: brassOuterR, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
-                context.stroke(outerHairline, with: .color(SolarpunkPaletteTokens.brass.opacity(0.22)), style: StrokeStyle(lineWidth: 0.75, dash: [2.5, 4.0]))
-
-                // Trilha translúcida do anel
-                var track = Path()
-                track.addArc(center: center, radius: trackR, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
-                context.stroke(track, with: .color(theme.ringTrack), style: StrokeStyle(lineWidth: 7.5, lineCap: .round))
-
-                // Arco orgânico luminoso + gotícula brilhante na ponta
-                if hasValue && clamped > 0 {
-                    let endDeg = -90.0 + 360.0 * clamped
-                    var active = Path()
-                    active.addArc(
-                        center: center,
-                        radius: trackR,
-                        startAngle: .degrees(-90),
-                        endAngle: .degrees(endDeg),
-                        clockwise: false
-                    )
-
-                    // Halo bio-luminescente suave atrás do arco
-                    context.stroke(
-                        active,
-                        with: .color(endColor.opacity(0.26)),
-                        style: StrokeStyle(lineWidth: 12.0, lineCap: .round)
-                    )
-
-                    context.stroke(
-                        active,
-                        with: .conicGradient(
-                            Gradient(colors: [startColor, endColor, startColor]),
-                            center: center,
-                            angle: .degrees(-90)
-                        ),
-                        style: StrokeStyle(lineWidth: 7.5, lineCap: .round)
-                    )
-
-                    // Gotícula brilhante na ponta do arco
-                    let tipRad = endDeg * .pi / 180.0
-                    let tip = CGPoint(x: center.x + cos(tipRad) * trackR, y: center.y + sin(tipRad) * trackR)
-                    let haloRect = CGRect(x: tip.x - 6.0, y: tip.y - 6.0, width: 12.0, height: 12.0)
-                    context.fill(Path(ellipseIn: haloRect), with: .color(endColor.opacity(0.45)))
-
-                    let dropRect = CGRect(x: tip.x - 3.6, y: tip.y - 3.6, width: 7.2, height: 7.2)
-                    context.fill(Path(ellipseIn: dropRect), with: .color(SolarpunkPaletteTokens.creamInk))
-                    context.stroke(Path(ellipseIn: dropRect), with: .color(endColor), lineWidth: 1.4)
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.82), value: clamped)
-
-            // Valor percentual central nítido
-            Text(displayValue)
-                .vitalFont(.ringValue)
-                .foregroundStyle(theme.textPrimary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .contentTransition(.numericText())
-                .padding(.horizontal, 14)
         }
     }
 }
@@ -528,8 +366,6 @@ struct SolarpunkBiologyArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
-    let formattedDelta: String
-    let subtitleUppercase: String
     var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
@@ -654,9 +490,6 @@ struct SolarpunkBiologyArcView: View {
                 reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.80),
                 value: indicatorAngle
             )
-
-            // Leitura central elegante em creme-marfim / clorofila
-            BiologicalAgeCenterLabel(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase)
         }
     }
 }
@@ -728,94 +561,5 @@ struct SolarpunkVitalityPaceBarView: View {
             .frame(height: dotSize)
         }
         .frame(height: 15)
-    }
-}
-
-// MARK: - 6. Activity: Balão Estufa de Vidro & Latão (`BIO-COACH • RESUMO DA SEMANA`)
-
-struct SolarpunkGreenhouseBubbleShape: Shape {
-    var cornerRadius: CGFloat = 18
-    var tailFraction: Double = 0.30
-    var tailHeight: CGFloat = 12
-    var tailWidth: CGFloat = 20
-
-    func path(in rect: CGRect) -> Path {
-        let bodyMaxY = rect.maxY - tailHeight
-        let r = min(cornerRadius, min(rect.width, bodyMaxY) * 0.32)
-        let clampedCenter = min(
-            max(rect.minX + rect.width * CGFloat(tailFraction), rect.minX + r + tailWidth),
-            rect.maxX - r - tailWidth
-        )
-        let tailLeft = clampedCenter - tailWidth * 0.46
-        let tailRight = clampedCenter + tailWidth * 0.54
-        let tailTipX = clampedCenter - tailWidth * 0.14
-
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY + r), control: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: bodyMaxY - r))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - r, y: bodyMaxY), control: CGPoint(x: rect.maxX, y: bodyMaxY))
-
-        // Ponta orgânica apontando para o Bio-Coach
-        path.addLine(to: CGPoint(x: tailRight, y: bodyMaxY))
-        path.addQuadCurve(
-            to: CGPoint(x: tailTipX, y: rect.maxY),
-            control: CGPoint(x: tailRight - 4, y: bodyMaxY + tailHeight * 0.72)
-        )
-        path.addQuadCurve(
-            to: CGPoint(x: tailLeft, y: bodyMaxY),
-            control: CGPoint(x: tailLeft + 2, y: bodyMaxY + tailHeight * 0.65)
-        )
-
-        path.addLine(to: CGPoint(x: rect.minX + r, y: bodyMaxY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX, y: bodyMaxY - r), control: CGPoint(x: rect.minX, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + r, y: rect.minY), control: CGPoint(x: rect.minX, y: rect.minY))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Balão Estufa de Vidro & Latão: interior creme-botânico `#F6F7F1`, borda dupla fina em latão `#C88A3E`,
-/// ponta apontando para o Bio-Coach e sombra estritamente na camada de fundo.
-struct SolarpunkGreenhouseBubbleView<Content: View>: View {
-    var tailFraction: Double = 0.30
-    @ViewBuilder var content: () -> Content
-
-    static func tailTipOffset(width: CGFloat, tailFraction: Double = 0.30) -> CGFloat {
-        let r: CGFloat = 18
-        let tailWidth: CGFloat = 20
-        let center = min(max(width * CGFloat(tailFraction), r + tailWidth), width - r - tailWidth)
-        return center - tailWidth * 0.14
-    }
-
-    var body: some View {
-        let shape = SolarpunkGreenhouseBubbleShape(cornerRadius: 18, tailFraction: tailFraction)
-        let innerShape = RoundedRectangle(cornerRadius: 14.5, style: .continuous)
-
-        content()
-            .padding(.horizontal, 16)
-            .padding(.top, 13)
-            .padding(.bottom, 25)
-            .background {
-                ZStack {
-                    shape
-                        .fill(SolarpunkPaletteTokens.greenhousePaper)
-                        .shadow(color: Color.black.opacity(0.42), radius: 12, x: 0, y: 5)
-
-                    // Borda externa fina em latão escovado `#C88A3E`
-                    shape
-                        .stroke(SolarpunkPaletteTokens.brass, lineWidth: 1.5)
-
-                    // Borda interna dupla fina em latão (estética placa botânica)
-                    innerShape
-                        .strokeBorder(SolarpunkPaletteTokens.brass.opacity(0.42), lineWidth: 0.8)
-                        .padding(.horizontal, 3.5)
-                        .padding(.top, 3.5)
-                        .padding(.bottom, 15.5)
-                }
-                .allowsHitTesting(false)
-            }
     }
 }

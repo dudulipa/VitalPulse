@@ -225,16 +225,6 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
         return "0.0"
     }
 
-    var deltaSubtitleUppercase: String {
-        let rounded = (deltaYears * 10.0).rounded() / 10.0
-        if rounded < -0.04 {
-            return abs(abs(rounded) - 1.0) < 0.05 ? "ANO MAIS JOVEM" : "ANOS MAIS JOVEM"
-        } else if rounded > 0.04 {
-            return abs(rounded - 1.0) < 0.05 ? "ANO MAIS VELHO" : "ANOS MAIS VELHO"
-        }
-        return "IDADE ALINHADA"
-    }
-
     var capsuleDeltaText: String {
         let rounded = (deltaYears * 10.0).rounded() / 10.0
         let unit = abs(abs(rounded) - 1.0) < 0.05 ? "Ano" : "Anos"

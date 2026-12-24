@@ -58,7 +58,8 @@ final class ActivityCoachSummaryTests: XCTestCase {
 
     func testCoachStageAssetsExistInCatalog() {
         let appBundle = Bundle(for: AppState.self)
-        for name in [ActivityCoachStageView.coachAssetName, ActivityCoachStageView.gymAssetName] {
+        let eightBit = ThemeAssetResolver(mode: .eightBit)
+        for name in [eightBit.activityCoachAsset, eightBit.activityBackgroundAsset] {
             let image = UIImage(named: name, in: appBundle, compatibleWith: nil)
                 ?? UIImage(named: name, in: .main, compatibleWith: nil)
             XCTAssertNotNil(image, "Asset '\(name)' ausente no Assets.xcassets")
@@ -67,8 +68,6 @@ final class ActivityCoachSummaryTests: XCTestCase {
                 XCTAssertGreaterThan(image.size.height, 0)
             }
         }
-        XCTAssertEqual(ActivityCoachStageView.coachAssetName, "activity_coach_avatar")
-        XCTAssertEqual(ActivityCoachStageView.gymAssetName, "activity_gym_bg")
 
         // Avatar com transparência real (cantos do canvas vazios) e retrato vertical.
         if let coach = UIImage(named: "activity_coach_avatar", in: appBundle, compatibleWith: nil),
@@ -219,29 +218,5 @@ final class ActivityCoachSummaryTests: XCTestCase {
         XCTAssertNotNil(seed)
         XCTAssertTrue(seed?.openingMessage.contains("1h 01m") ?? false)
         XCTAssertFalse(seed?.suggestedQuestion.isEmpty ?? true)
-    }
-
-    // MARK: - 4. Balão 8-bits (grade sem distorção)
-
-    func testPixelSpeechBubbleGridKeepsCornersAndTailFixed() {
-        for bodyRows in [14, 20, 28] {
-            let grid = PixelSpeechBubbleGrid(columns: 110, bodyRows: bodyRows)
-            XCTAssertEqual(grid.rows, bodyRows + grid.tailRows)
-            // Cantos em degraus idênticos, independente da altura do texto.
-            XCTAssertEqual(grid.cell(column: 0, row: 0), .empty)
-            XCTAssertEqual(grid.cell(column: 2, row: 0), .empty)
-            XCTAssertEqual(grid.cell(column: 3, row: 0), .outline)
-            XCTAssertEqual(grid.cell(column: 0, row: 3), .outline)
-            XCTAssertEqual(grid.cell(column: grid.columns - 1, row: bodyRows - 1), .empty)
-            // Faixa interna azul no topo, vermelha na direita.
-            XCTAssertEqual(grid.cell(column: 40, row: 1), .navy)
-            XCTAssertEqual(grid.cell(column: grid.columns - 2, row: bodyRows / 2), .red)
-            XCTAssertEqual(grid.cell(column: 40, row: bodyRows - 2), .red)
-            XCTAssertEqual(grid.cell(column: 40, row: bodyRows / 2), .fill)
-            // Cauda inferior esquerda: ponta preenchida na última linha.
-            XCTAssertLessThan(grid.tailStart, grid.columns / 2)
-            XCTAssertNotEqual(grid.cell(column: grid.tailTipColumn, row: grid.rows - 1), .empty)
-            XCTAssertEqual(grid.cell(column: grid.tailStart + grid.tailWidth, row: grid.rows - 1), .empty)
-        }
     }
 }

@@ -1,42 +1,44 @@
 import SwiftUI
 
+/// Aba Atividade: Coach com o resumo da semana, treinos do período (7, 30, 90 dias ou tudo) e a lista completa.
 struct ActivityView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.vitalTheme) private var theme
     @State private var coachService = WeeklyActivityCoachSummaryService()
     @State private var isReloadingCoach = false
 
     private static let summarySectionID = "activity_summary_section"
 
-    private var summaryColumns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: Theme.Spacing.xs)]
-        }
-        return Array(repeating: GridItem(.flexible(), spacing: Theme.Spacing.xs), count: 3)
-    }
-
     var body: some View {
         ScrollViewReader { proxy in
-            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                headerSection
-
-                ActivityCoachStageView(
-                    text: hasNoReadableWorkouts
-                        ? "Não consegui ler seus treinos no Saúde agora. Toque em atualizar para tentar de novo."
-                        : coachService.text,
-                    isPlaceholder: coachService.source == .placeholder && !hasNoReadableWorkouts,
-                    isGenerating: coachService.isGenerating || isReloadingCoach,
-                    onRefresh: {
-                        appState.playEightBitSound(.tap)
-                        Task { await reloadCoach() }
-                    },
-                    onOpenChat: openCoachChat
-                )
-                .padding(.horizontal, -Theme.Spacing.md)
-                .padding(.vertical, -Theme.Spacing.xs)
-
+            LiveScenePage(
+                backdrop: theme.assetResolver.activityBackgroundAsset,
+                onRefresh: { await appState.refreshCurrentTab() }
+            ) {
+                TopNavigationBarView(appState: appState)
+            } hero: {
+                LiveStage {
+                    LiveCoach(pose: .activity)
+                } top: {
+                    LiveSpeechColumn(width: 214) {
+                        ActivityCoachBubble(
+                            text: hasNoReadableWorkouts
+                                ? "Não consegui ler seus treinos no Saúde agora. Toque em atualizar para tentar de novo."
+                                : coachService.text,
+                            isPlaceholder: coachService.source == .placeholder && !hasNoReadableWorkouts,
+                            isGenerating: coachService.isGenerating || isReloadingCoach,
+                            onRefresh: {
+                                appState.playEightBitSound(.tap)
+                                Task { await reloadCoach() }
+                            },
+                            onOpenChat: openCoachChat
+                        )
+                    }
+                } bottom: {
+                    periodNumber
+                }
+            } content: {
                 PeriodPicker(
                     options: ActivityPeriodFilter.allCases,
                     selection: appState.selectedActivityPeriod,
@@ -45,10 +47,9 @@ struct ActivityView: View {
                     appState.playEightBitSound(.tap)
                     appState.selectedActivityPeriod = period
                 }
-                periodSummaryCard
+                periodTiles
                     .id(Self.summarySectionID)
                 workoutsListCard
-                    .padding(.bottom, 28)
             }
             .sensoryFeedback(.selection, trigger: appState.selectedActivityPeriod)
             .task(id: appState.activityReloadKey) {
@@ -65,7 +66,7 @@ struct ActivityView: View {
             }
             .sheet(item: $appState.selectedWorkoutForDetail) { workout in
                 WorkoutDetailView(appState: appState, workout: workout)
-                    .vitalAppearance(appState.selectedTheme)
+                    .vitalAppearance(appState.selectedTheme, scene: .activity)
             }
         }
     }
@@ -117,81 +118,67 @@ struct ActivityView: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Treinos do período
 
-    private var headerSection: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text("Activity")
-                    .vitalFont(.screenTitle)
-                    .foregroundStyle(theme.textPrimary)
-                Text("Treinos, baseline por esporte, GPS e zonas Z1–Z5")
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(theme.textSecondary)
-            }
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            if appState.isLoadingActivityWorkouts {
-                if theme.isEightBit {
-                    PixelSpriteView(.stateLoading, size: 22)
-                } else {
-                    ProgressView()
-                        .tint(theme.accent)
-                }
-            }
-        }
+    /// Primeira carga ou falha de leitura: "0 treinos" seria uma afirmação falsa.
+    private var hasPeriodTotals: Bool {
+        !hasNoReadableWorkouts && !(appState.isLoadingActivityWorkouts && appState.activityWorkouts.isEmpty)
     }
 
-    // MARK: - Resumo do Período (3 cards hero)
-
-    private var periodSummaryCard: some View {
+    private var periodNumber: some View {
         let totals = appState.activityTotals
+        let period = appState.activityWorkoutsPeriod
+        let window = period == .all ? "em todo o histórico" : "em \(period.rawValue)"
+        let time = DurationFormatter.formatHoursMinutes(totalMinutes: totals.minutes)
 
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-                Text("Resumo (\(appState.activityWorkoutsPeriod.rawValue))")
-                    .vitalFont(.sectionHeader)
-                    .foregroundStyle(theme.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                dataSourceIndicator
-            }
+        return LiveHeroNumber(
+            value: hasPeriodTotals ? "\(totals.count)" : "--",
+            word: totals.count == 1 ? "treino" : "treinos"
+        ) {
+            Text(totals.count == 0 ? window : "\(time) e \(DecimalFormat.string(totals.activeKcal)) kcal \(window)")
+                .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
 
-            LazyVGrid(columns: summaryColumns, spacing: Theme.Spacing.xs) {
-                ActivitySummaryHeroCard(
-                    title: "Treinos",
-                    value: "\(totals.count)",
-                    unit: nil,
-                    caption: totals.count == 0 ? "sem treinos" : weeklyAverageText,
-                    icon: "figure.run",
-                    pixelAsset: .iconDumbbell,
-                    tint: theme.metricDistance
-                ) {
-                    appState.openHistory(for: .workoutCount)
-                }
-                ActivitySummaryHeroCard(
-                    title: "Tempo",
-                    value: DurationFormatter.formatHoursMinutes(totalMinutes: totals.minutes),
-                    unit: nil,
-                    caption: totals.count == 0 ? "--" : "\(DurationFormatter.formatHoursMinutes(totalMinutes: totals.minutesPerSession))/sessão",
-                    icon: "clock.fill",
-                    pixelAsset: .iconTimer,
-                    tint: theme.metricTime
-                ) {
-                    appState.openHistory(for: .workoutDuration)
-                }
-                ActivitySummaryHeroCard(
-                    title: "Calorias",
-                    value: DecimalFormat.string(totals.activeKcal),
-                    unit: "kcal",
-                    caption: totals.kcalPerSession.map { "\(DecimalFormat.string($0)) kcal/sessão" } ?? "--",
-                    icon: "flame.fill",
-                    pixelAsset: .iconFlame,
-                    tint: theme.metricCalories
-                ) {
-                    appState.openHistory(for: .workoutActiveCalories)
-                }
+    private var periodTiles: some View {
+        let totals = appState.activityTotals
+        let isEmpty = totals.count == 0
+
+        return LiveTileRow {
+            LiveTile(
+                title: "Treinos",
+                value: hasPeriodTotals ? "\(totals.count)" : "--",
+                caption: isEmpty ? "sem treinos" : weeklyAverageText,
+                symbol: "figure.run",
+                tint: .orange,
+                gauge: .icon
+            ) {
+                appState.openHistory(for: .workoutCount)
             }
+            .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+            LiveTile(
+                title: "Tempo",
+                value: hasPeriodTotals ? DurationFormatter.formatHoursMinutes(totalMinutes: totals.minutes) : "--",
+                caption: isEmpty ? "--" : "\(DurationFormatter.formatHoursMinutes(totalMinutes: totals.minutesPerSession))/sessão",
+                symbol: "clock.fill",
+                tint: .sky,
+                gauge: .icon
+            ) {
+                appState.openHistory(for: .workoutDuration)
+            }
+            .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+            LiveTile(
+                title: "Calorias",
+                value: hasPeriodTotals ? DecimalFormat.string(totals.activeKcal) : "--",
+                caption: totals.kcalPerSession.map { "\(DecimalFormat.string($0)) kcal/sessão" } ?? "--",
+                symbol: "flame.fill",
+                tint: .mint,
+                gauge: .icon
+            ) {
+                appState.openHistory(for: .workoutActiveCalories)
+            }
+            .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
         }
     }
 
@@ -202,8 +189,8 @@ struct ActivityView: View {
                 .fill(isMock ? theme.activityDemoDot : theme.activityLiveDot)
                 .frame(width: 6, height: 6)
             Text(isMock ? "Demo" : "HealthKit")
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(theme.activityTertiaryText)
+                .liveLabel(12, weight: .semibold)
+                .foregroundStyle(theme.textSecondary)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(isMock ? "Fonte: dados de demonstração" : "Fonte: Apple Saúde")
@@ -227,16 +214,15 @@ struct ActivityView: View {
 
     private var workoutsListCard: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-                Text("Treinos Recentes")
-                    .vitalFont(.sectionHeader)
-                    .foregroundStyle(theme.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                let count = appState.activityWorkouts.count
-                Text(count == 1 ? "1 registro" : "\(count) registros")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(theme.activityTertiaryText)
-                    .monospacedDigit()
+            LiveSectionTitle(text: "Treinos recentes") {
+                VStack(alignment: .trailing, spacing: 2) {
+                    let count = appState.activityWorkouts.count
+                    Text(count == 1 ? "1 registro" : "\(count) registros")
+                        .liveLabel(13, weight: .semibold)
+                        .foregroundStyle(theme.textSecondary)
+                        .monospacedDigit()
+                    dataSourceIndicator
+                }
             }
 
             if let error = appState.activityWorkoutsError {
@@ -285,35 +271,28 @@ struct ActivityView: View {
     }
 
     private static let sportBadgeDiameter: CGFloat = 44
+
+    private func sportTint(_ activityTypeCode: UInt) -> LiveTint {
+        switch activityTypeCode {
+        case 50, 20: return .violet // Musculação
+        case 37: return .orange     // Corrida
+        case 13: return .mint       // Ciclismo
+        default: return .sky
+        }
+    }
+
     private static let rowDividerInset: CGFloat = Theme.Spacing.cardHorizontal + sportBadgeDiameter + Theme.Spacing.sm
 
     private func workoutRowButton(_ workout: RawWorkoutSummary) -> some View {
-        let sportColor = theme.activitySportBadgeColor(for: workout.activityTypeCode)
-
-        return Button {
+        Button {
             appState.selectedWorkoutForDetail = workout
         } label: {
             HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-                ZStack {
-                    theme.pillShape
-                        .fill(sportColor.opacity(theme.mode == .light ? 0.14 : 0.20))
-                    theme.pillShape
-                        .strokeBorder(
-                            theme.isEightBit ? theme.pixelInnerHighlight : sportColor.opacity(0.22),
-                            lineWidth: theme.isEightBit ? 1.5 : 0.5
-                        )
-                    ThemedIcon(
-                        sfSymbol: workout.sportSymbolName,
-                        pixelAsset: PixelAsset.forSymbol(workout.sportSymbolName) ?? .iconDumbbell,
-                        size: 24,
-                        sfSize: 19,
-                        weight: .semibold,
-                        hierarchical: true
-                    )
-                    .foregroundStyle(sportColor)
-                }
-                .frame(width: Self.sportBadgeDiameter, height: Self.sportBadgeDiameter)
-                .accessibilityHidden(true)
+                LiveIconBadge(
+                    symbol: workout.sportSymbolName,
+                    tint: sportTint(workout.activityTypeCode),
+                    diameter: Self.sportBadgeDiameter
+                )
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: Theme.Spacing.xs) {
@@ -321,7 +300,7 @@ struct ActivityView: View {
                             .vitalFont(.cardTitle)
                             .foregroundStyle(theme.textPrimary)
                             .lineLimit(1)
-                        environmentPill(isOutdoor: workout.hasGPSRoute, sportColor: sportColor)
+                        environmentPill(isOutdoor: workout.hasGPSRoute)
                     }
 
                     HStack(spacing: Theme.Spacing.xs) {
@@ -376,14 +355,14 @@ struct ActivityView: View {
                     } else {
                         Text("-- kcal")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.activityTertiaryText)
+                            .foregroundStyle(theme.textSecondary)
                     }
                 }
                 .fixedSize()
 
                 Image(systemName: "chevron.right")
                     .font(Theme.Typography.captionBold)
-                    .foregroundStyle(theme.activityTertiaryText.opacity(0.7))
+                    .foregroundStyle(theme.textSecondary)
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, Theme.Spacing.cardHorizontal)
@@ -398,7 +377,7 @@ struct ActivityView: View {
         .accessibilityHint("Toque para ver mapa GPS, zonas cardíacas e baseline do esporte")
     }
 
-    private func environmentPill(isOutdoor: Bool, sportColor: Color) -> some View {
+    private func environmentPill(isOutdoor: Bool) -> some View {
         Text(isOutdoor ? "Outdoor" : "Indoor")
             .vitalFont(.microLabel)
             .foregroundStyle(isOutdoor ? theme.activityLiveDot : theme.textSecondary)
@@ -414,69 +393,81 @@ struct ActivityView: View {
 
 }
 
-// MARK: - Card Hero do Resumo
+// MARK: - Balão do Coach
 
-private struct ActivitySummaryHeroCard: View {
-    let title: String
-    let value: String
-    let unit: String?
-    let caption: String
-    let icon: String
-    let pixelAsset: PixelAsset
-    let tint: Color
-    let action: () -> Void
+private struct ActivityCoachBubble: View {
+    let text: String
+    let isPlaceholder: Bool
+    let isGenerating: Bool
+    let onRefresh: () -> Void
+    let onOpenChat: () -> Void
 
     @Environment(\.vitalTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+
+    /// Cada tema mantém a voz do seu treinador.
+    private var titles: (idle: String, busy: String) {
+        switch theme.mode {
+        case .light, .darkGray, .megaDark, .eightBit: return ("Resumo da semana", "Analisando...")
+        case .pitWall: return ("TEAM RADIO // RACE ENGINEER", "TEAM RADIO // ANALISANDO...")
+        case .solarpunk: return ("BIO-COACH • RESUMO DA SEMANA", "BIO-COACH • ANALISANDO...")
+        case .artDeco: return ("CLUBE ATLÉTICO • RESUMO SEMANAL", "CLUBE ATLÉTICO • ANALISANDO...")
+        case .californiaSurf: return ("SURF COACH • RESUMO SEMANAL", "SURF COACH • LENDO O MAR...")
+        }
+    }
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
-                    ThemedIcon(
-                        sfSymbol: icon,
-                        pixelAsset: pixelAsset,
-                        size: 16,
-                        sfSize: 11,
-                        weight: .bold,
-                        hierarchical: true
-                    )
-                    .foregroundStyle(tint)
-                    Text(title)
-                        .vitalFont(.microBold)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(Theme.Sizes.minScaleFactor)
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            HStack(alignment: .center, spacing: Theme.Spacing.xxs) {
+                Text(isGenerating ? titles.busy : titles.idle)
+                    .liveLabel(12)
+                    .foregroundStyle(theme.liveBubbleSecondary)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .opacity(isGenerating && pulse ? 0.45 : 1)
+                Spacer(minLength: Theme.Spacing.xxs)
+                Button(action: onRefresh) {
+                    VitalSymbol("arrow.clockwise")
+                        .font(Theme.Typography.subheadline)
+                        .foregroundStyle(theme.liveInk)
+                        .rotationEffect(.degrees(isGenerating && pulse ? 180 : 0))
+                        .frame(width: 26, height: 22)
+                        // A área de toque chega a 44 pt sem aumentar a altura do balão.
+                        .contentShape(Rectangle().inset(by: -11))
                 }
-
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(value)
-                        .vitalFont(.metricValue)
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                    if let unit {
-                        Text(unit)
-                            .vitalFont(.microLabel)
-                            .foregroundStyle(theme.textSecondary)
-                    }
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-
-                Text(caption)
-                    .vitalFont(.microLabel)
-                    .foregroundStyle(tint.opacity(0.9))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                .buttonStyle(.plain)
+                .disabled(isGenerating)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .vitalCard(.soft(tint), horizontalPadding: 12, verticalPadding: 13, cornerRadius: 20)
-            .contentShape(Rectangle())
+
+            Text(text)
+                .liveLabel(15)
+                .foregroundStyle(theme.liveInk.opacity(isPlaceholder && pulse ? 0.45 : 1))
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: text)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title) no período")
-        .accessibilityValue(unit.map { "\(value) \($0), \(caption)" } ?? "\(value), \(caption)")
-        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+        .liveSpeechBubble()
+        .onTapGesture(perform: onOpenChat)
+        .onChange(of: isGenerating || isPlaceholder, initial: true) { _, active in
+            guard !reduceMotion else { pulse = false; return }
+            if active {
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { pulse = true }
+            } else {
+                withAnimation(.easeOut(duration: 0.2)) { pulse = false }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Coach IA, resumo da semana")
+        .accessibilityValue(text)
+        .accessibilityHint("Toque para continuar a conversa com a IA")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, onOpenChat)
+        .accessibilityAction(named: "Atualizar resumo") {
+            if !isGenerating { onRefresh() }
+        }
     }
 }

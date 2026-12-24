@@ -105,44 +105,6 @@ struct PitWallCornerCrosshairs: View {
     }
 }
 
-/// Textura de fundo Pit Wall F1 (`#0B0D11`): micro-grade milimetrada (`opacity 0.03`) + trama diagonal de fibra de carbono ultrafina.
-struct PitWallCarbonGridBackground: View {
-    var body: some View {
-        Canvas(rendersAsynchronously: false) { context, size in
-            // 1. Micro-grade milimetrada técnica (passo 20pt, opacidade 0.03)
-            var grid = Path()
-            let step: CGFloat = 20
-            var x: CGFloat = 0
-            while x < size.width {
-                grid.move(to: CGPoint(x: x, y: 0))
-                grid.addLine(to: CGPoint(x: x, y: size.height))
-                x += step
-            }
-            var y: CGFloat = 0
-            while y < size.height {
-                grid.move(to: CGPoint(x: 0, y: y))
-                grid.addLine(to: CGPoint(x: size.width, y: y))
-                y += step
-            }
-            context.stroke(grid, with: .color(Color.white.opacity(0.03)), lineWidth: 0.5)
-
-            // 2. Fibra de carbono diagonal ultrafina (passo 10pt, opacidade 0.022)
-            var carbon = Path()
-            let diagStep: CGFloat = 10
-            var offset: CGFloat = -size.height
-            while offset < size.width + size.height {
-                carbon.move(to: CGPoint(x: offset, y: 0))
-                carbon.addLine(to: CGPoint(x: offset + size.height, y: size.height))
-                offset += diagStep
-            }
-            context.stroke(carbon, with: .color(Color(.sRGB, red: 0.0, green: 0.90, blue: 1.0, opacity: 0.022)), lineWidth: 0.5)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Micro-tag de telemetria F1 (`ERS // CARGA`, `SYS.01 // VFC`, `THM // STRESS`).
 struct PitWallTelemetryTag: View {
     let text: String
@@ -168,127 +130,6 @@ struct PitWallTelemetryTag: View {
                     ChamferedRectangle(cut: 3)
                         .strokeBorder(accent.opacity(0.35), lineWidth: 0.75)
                 )
-        }
-    }
-}
-
-// MARK: - 1. Home: Tacômetro Radial de Volante F1 (ticks a cada 10% + arco luminoso + micro-tag)
-
-struct PitWallTachometerRingView: View {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let progress: Double?
-    let activeColor: Color
-    let secondaryColor: Color
-    let microTag: String
-    let displayValue: String
-
-    private let startDegrees: Double = 135.0
-    private let sweepDegrees: Double = 270.0
-
-    var body: some View {
-        let clamped = progress.map { min(max($0, 0.0), 1.0) } ?? 0.0
-        let hasValue = progress != nil
-
-        ZStack {
-            // 1. Fundo chanfrado escuro + sombra estritamente no fundo
-            PitWallCardBackground(
-                surface: theme.surface,
-                borderColor: theme.border,
-                tintOverlay: activeColor.opacity(0.08),
-                cut: 10,
-                borderLineWidth: 1.0,
-                shadowColor: theme.cardShadow.color,
-                showCrosshairs: true,
-                crosshairColor: activeColor.opacity(0.32)
-            )
-
-            // 2. Escala radial de volante F1 (ticks a cada 10%, sub-ticks e arco luminoso)
-            Canvas(rendersAsynchronously: false) { context, size in
-                let side = min(size.width, size.height)
-                let center = CGPoint(x: size.width / 2, y: size.height / 2 + 2)
-                let outerR = side * 0.405
-                let trackR = side * 0.345
-                let tickCount = 20 // 20 intervalos = marcação principal a cada 10% (índice par)
-
-                // Trilho escuro do arco
-                var trackPath = Path()
-                trackPath.addArc(
-                    center: center,
-                    radius: trackR,
-                    startAngle: .degrees(startDegrees),
-                    endAngle: .degrees(startDegrees + sweepDegrees),
-                    clockwise: false
-                )
-                context.stroke(
-                    trackPath,
-                    with: .color(theme.ringTrack),
-                    style: StrokeStyle(lineWidth: 5.5, lineCap: .butt)
-                )
-
-                // Arco luminoso preenchido
-                if hasValue && clamped > 0 {
-                    var activePath = Path()
-                    activePath.addArc(
-                        center: center,
-                        radius: trackR,
-                        startAngle: .degrees(startDegrees),
-                        endAngle: .degrees(startDegrees + sweepDegrees * clamped),
-                        clockwise: false
-                    )
-                    context.stroke(
-                        activePath,
-                        with: .color(activeColor.opacity(0.26)),
-                        style: StrokeStyle(lineWidth: 9.5, lineCap: .butt)
-                    )
-                    context.stroke(
-                        activePath,
-                        with: .linearGradient(
-                            Gradient(colors: [secondaryColor, activeColor]),
-                            startPoint: CGPoint(x: center.x - trackR, y: center.y + trackR),
-                            endPoint: CGPoint(x: center.x + trackR, y: center.y - trackR)
-                        ),
-                        style: StrokeStyle(lineWidth: 5.5, lineCap: .butt)
-                    )
-                }
-
-                // Ticks radiais (a cada 10% com destaque maior)
-                for idx in 0...tickCount {
-                    let frac = Double(idx) / Double(tickCount)
-                    let angle = (startDegrees + frac * sweepDegrees) * .pi / 180.0
-                    let isMajor = (idx % 2 == 0)
-                    let innerTickR = outerR - (isMajor ? 5.5 : 3.2)
-                    var tick = Path()
-                    tick.move(to: CGPoint(x: center.x + cos(angle) * innerTickR, y: center.y + sin(angle) * innerTickR))
-                    tick.addLine(to: CGPoint(x: center.x + cos(angle) * outerR, y: center.y + sin(angle) * outerR))
-
-                    let isLit = hasValue && frac <= clamped + 0.001
-                    let color: Color = isLit
-                        ? (frac >= 0.85 ? theme.metricCalories : activeColor)
-                        : theme.textSecondary.opacity(isMajor ? 0.45 : 0.22)
-                    context.stroke(tick, with: .color(color), lineWidth: isMajor ? 1.5 : 0.9)
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.84), value: clamped)
-
-            // 3. Valor monoespaçado central + micro-tag inferior (`LOAD`, `ERS`, `SLEEP`)
-            VStack(spacing: 1) {
-                Text(displayValue)
-                    .font(.system(size: 18, weight: .bold, design: .monospaced))
-                    .foregroundStyle(theme.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
-                    .contentTransition(.numericText())
-
-                Text(microTag)
-                    .font(.system(size: 8.5, weight: .bold, design: .monospaced))
-                    .tracking(0.9)
-                    .foregroundStyle(activeColor)
-                    .lineLimit(1)
-            }
-            .offset(y: 4)
         }
     }
 }
@@ -433,8 +274,6 @@ struct PitWallBiologyTelemetryArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
-    let formattedDelta: String
-    let subtitleUppercase: String
     var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
@@ -527,14 +366,6 @@ struct PitWallBiologyTelemetryArcView: View {
                     reduceMotion ? nil : .spring(response: 0.48, dampingFraction: 0.82),
                     value: indicatorAngle
                 )
-
-            // Leitura central monoespaçada
-            BiologicalAgeCenterLabel(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                numberStyle: AnyShapeStyle(accent)
-            )
         }
     }
 }
@@ -599,99 +430,5 @@ struct PitWallAeroBalanceBarView: View {
             .frame(height: 16)
         }
         .frame(height: 16)
-    }
-}
-
-// MARK: - 6. Activity: Balão TEAM RADIO // RACE ENGINEER
-
-struct PitWallTeamRadioBubbleShape: Shape {
-    var cut: CGFloat = 10
-    var tailFraction: Double = 0.30
-    var tailHeight: CGFloat = 12
-    var tailWidth: CGFloat = 18
-
-    func path(in rect: CGRect) -> Path {
-        let bodyMaxY = rect.maxY - tailHeight
-        let c = min(cut, min(rect.width, bodyMaxY) * 0.25)
-        let clampedTailCenter = min(
-            max(rect.minX + rect.width * CGFloat(tailFraction), rect.minX + c + tailWidth),
-            rect.maxX - c - tailWidth
-        )
-        let tailLeft = clampedTailCenter - tailWidth * 0.45
-        let tailRight = clampedTailCenter + tailWidth * 0.55
-        let tailTipX = clampedTailCenter - tailWidth * 0.15
-
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX + c, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - c, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + c))
-        path.addLine(to: CGPoint(x: rect.maxX, y: bodyMaxY - c))
-        path.addLine(to: CGPoint(x: rect.maxX - c, y: bodyMaxY))
-        // Cauda apontando para o Engenheiro de Pista
-        path.addLine(to: CGPoint(x: tailRight, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: tailTipX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: tailLeft, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: rect.minX + c, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: bodyMaxY - c))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + c))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Balão de comunicação `TEAM RADIO // RACE ENGINEER` com moldura chanfrada escura,
-/// faixa lateral vermelha `#FF4D2E` e linhas técnicas ciano `#00E5FF`.
-struct PitWallTeamRadioBubbleView<Content: View>: View {
-    @Environment(\.vitalTheme) private var theme
-
-    var tailFraction: Double = 0.30
-    @ViewBuilder var content: () -> Content
-
-    static func tailTipOffset(width: CGFloat, tailFraction: Double = 0.30) -> CGFloat {
-        let cut: CGFloat = 10
-        let tailWidth: CGFloat = 18
-        let center = min(max(width * CGFloat(tailFraction), cut + tailWidth), width - cut - tailWidth)
-        return center - tailWidth * 0.15
-    }
-
-    var body: some View {
-        let shape = PitWallTeamRadioBubbleShape(cut: 10, tailFraction: tailFraction)
-        let racingRed = Color(.sRGB, red: 1.0, green: 0x4D / 255.0, blue: 0x2E / 255.0, opacity: 1.0)
-        let electricCyan = Color(.sRGB, red: 0.0, green: 0xE5 / 255.0, blue: 1.0, opacity: 1.0)
-
-        HStack(alignment: .top, spacing: 10) {
-            // Barra lateral vermelha de rádio F1 (#FF4D2E)
-            Rectangle()
-                .fill(racingRed)
-                .frame(width: 3.5)
-                .padding(.vertical, 2)
-
-            content()
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 24)
-        .background {
-            ZStack {
-                shape
-                    .fill(Color(.sRGB, red: 0x10 / 255.0, green: 0x15 / 255.0, blue: 0x1F / 255.0, opacity: 0.96))
-                    .shadow(color: Color.black.opacity(0.50), radius: 12, x: 0, y: 5)
-
-                // Brilho ciano sutil no topo do visor de rádio
-                shape
-                    .fill(
-                        LinearGradient(
-                            colors: [electricCyan.opacity(0.10), Color.clear],
-                            startPoint: .topLeading,
-                            endPoint: .center
-                        )
-                    )
-
-                shape
-                    .stroke(electricCyan.opacity(0.55), lineWidth: 1.1)
-            }
-            .allowsHitTesting(false)
-        }
     }
 }

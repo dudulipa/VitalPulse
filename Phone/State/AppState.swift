@@ -394,6 +394,14 @@ final class AppState {
         activityStatusRecord.effectiveStatus(on: selectedDate, calendar: calendar)
     }
 
+    /// Leitura que manda na tela Stress; `-stressMockZone` (só com `-useMockData`) força a zona nas capturas.
+    var heroStressReading: (classification: StressZoneClassification, date: Date?)? {
+        guard let stress = computedSummary?.stress else { return nil }
+        let latest = StressAnalyticsEngine.latestMeasurement(from: stress)
+        let score = stressMockZoneOverride?.mockRepresentativeScore ?? latest?.score ?? stress.current
+        return StressAnalyticsEngine.classify(score: score).map { ($0, latest?.date) }
+    }
+
     var formattedHeaderDayLabel: String {
         if calendar.isDateInToday(selectedDate) {
             return "Hoje"

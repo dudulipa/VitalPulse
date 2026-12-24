@@ -408,11 +408,13 @@ jobs:
 
             xcrun simctl ui "$IPHONE_UDID" appearance dark
             capture_phone "screenshots/iphone_home_dark_gray.png" "home" "darkGray"
+            capture_phone "screenshots/iphone_home_mega_dark.png" "home" "megaDark"
             capture_phone "screenshots/iphone_date_picker_sheet.png" "home" "darkGray" -openDatePickerSheet
             capture_phone "screenshots/iphone_home_monitor_mega_dark.png" "home" "megaDark" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_hero_mega_dark.png" "biology" "megaDark" -biologySection bioAge
             capture_phone "screenshots/iphone_biology_dark.png" "biology" "darkGray" -biologySection bioAge
             capture_phone "screenshots/iphone_biology_drivers.png" "biology" "darkGray" -biologySection drivers
+            capture_phone "screenshots/iphone_biology_overview_dark.png" "biology" "darkGray" -biologySection overview
             capture_phone "screenshots/iphone_stress_hero_dark.png" "stress" "megaDark"
             capture_phone "screenshots/iphone_stress_matrix_levels_dark.png" "stress" "megaDark" -stressScrollToMatrix
             capture_phone "screenshots/iphone_stress_hero_dark_gray.png" "stress" "darkGray"
@@ -428,37 +430,40 @@ jobs:
             capture_phone "screenshots/iphone_history_sleep_dark.png" "home" "darkGray" -openHistoryMetric sleepDuration
             xcrun simctl ui "$IPHONE_UDID" content_size accessibility-large || true
             capture_phone "screenshots/iphone_home_dark_accessibility_text.png" "home" "darkGray"
+            capture_phone "screenshots/iphone_battery_detail_accessibility_text.png" "home" "darkGray" -openBatteryDetail
             xcrun simctl ui "$IPHONE_UDID" content_size large || true
 
             echo "=== Tema 8-Bit (Parte 2: Fix Sombras/Silkscreen-Regular + Blocos HP + Gráficos .stepCenter) ==="
             capture_phone "screenshots/iphone_home_8bit_hp.png" "home" "eightBit"
+            capture_phone "screenshots/iphone_home_monitor_8bit.png" "home" "eightBit" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_8bit.png" "biology" "eightBit" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_8bit_blur04.png" "stress" "eightBit"
-            capture_phone "screenshots/iphone_activity_8bit_blur04.png" "activity" "eightBit"
+            capture_phone "screenshots/iphone_stress_8bit.png" "stress" "eightBit"
+            capture_phone "screenshots/iphone_activity_8bit.png" "activity" "eightBit"
             capture_phone "screenshots/iphone_battery_detail_8bit.png" "home" "eightBit" -openBatteryDetail
 
             echo "=== Tema Pit Wall F1 (Etapa 1: Telemetria F1 + Personagens Stress/Activity + HUD) ==="
             capture_phone "screenshots/iphone_home_pitwall.png" "home" "pitWall"
+            capture_phone "screenshots/iphone_home_monitor_pitwall.png" "home" "pitWall" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_pitwall.png" "biology" "pitWall" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_pitwall_blur04.png" "stress" "pitWall"
-            capture_phone "screenshots/iphone_activity_pitwall_blur04.png" "activity" "pitWall"
+            capture_phone "screenshots/iphone_stress_pitwall.png" "stress" "pitWall"
+            capture_phone "screenshots/iphone_activity_pitwall.png" "activity" "pitWall"
             capture_phone "screenshots/iphone_battery_detail_pitwall.png" "home" "pitWall" -openBatteryDetail
 
             echo "=== Tema Solarpunk Bio-Lab (Etapa 2: Espíritos Botânicos, Provetas 2x3, Estufa & Watch 42mm) ==="
             capture_phone "screenshots/iphone_home_solarpunk.png" "home" "solarpunk"
             capture_phone "screenshots/iphone_home_monitor_solarpunk.png" "home" "solarpunk" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_solarpunk.png" "biology" "solarpunk" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_solarpunk_blur04.png" "stress" "solarpunk"
+            capture_phone "screenshots/iphone_stress_solarpunk.png" "stress" "solarpunk"
             capture_phone "screenshots/iphone_stress_great_solarpunk.png" "stress" "solarpunk" -stressMockZone great
-            capture_phone "screenshots/iphone_activity_solarpunk_blur04.png" "activity" "solarpunk"
+            capture_phone "screenshots/iphone_activity_solarpunk.png" "activity" "solarpunk"
             capture_phone "screenshots/iphone_battery_detail_solarpunk.png" "home" "solarpunk" -openBatteryDetail
 
             echo "=== Tema Art Déco 1920 (Etapa 3: Autômatos Dourados, Leque Solar, Clube Atlético & Watch 42mm) ==="
             capture_phone "screenshots/iphone_home_artdeco.png" "home" "artDeco"
             capture_phone "screenshots/iphone_home_monitor_artdeco.png" "home" "artDeco" -homeScrollToMonitor
             capture_phone "screenshots/iphone_biology_artdeco.png" "biology" "artDeco" -biologySection bioAge
-            capture_phone "screenshots/iphone_stress_artdeco_blur04.png" "stress" "artDeco"
-            capture_phone "screenshots/iphone_activity_artdeco_blur04.png" "activity" "artDeco"
+            capture_phone "screenshots/iphone_stress_artdeco.png" "stress" "artDeco"
+            capture_phone "screenshots/iphone_activity_artdeco.png" "activity" "artDeco"
             capture_phone "screenshots/iphone_battery_detail_artdeco.png" "home" "artDeco" -openBatteryDetail
 
             echo "=== Tema Califórnia Surf 70 (Surfistas, Pôr do Sol 1970, Deck do Surf Shack & Watch 42mm Sunset Surf) ==="

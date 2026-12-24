@@ -21,16 +21,15 @@ final class DefaultModernThemeTests: XCTestCase {
             let px = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
             switch asset {
             case .stressCharGreat, .stressCharNormal, .stressCharPayAttention, .stressCharOverload:
-                XCTAssertEqual(px, CGSize(width: 512, height: 512), asset.rawValue)
+                XCTAssertEqual(px, CGSize(width: 1160, height: 1160), asset.rawValue)
             case .stressFaceLow, .stressFaceNormal, .stressFaceHigh:
                 XCTAssertEqual(px, CGSize(width: 128, height: 128), asset.rawValue)
             case .activityCoach:
-                XCTAssertEqual(px, CGSize(width: 512, height: 640), asset.rawValue)
+                XCTAssertEqual(px, CGSize(width: 1600, height: 2000), asset.rawValue)
             case .stressBgGreat, .stressBgNormal, .stressBgPayAttention, .stressBgOverload:
-                XCTAssertEqual(px.width, 1200, asset.rawValue)
-                XCTAssertGreaterThan(px.width, px.height, "\(asset.rawValue) deve ser paisagem")
+                XCTAssertEqual(px, CGSize(width: 1333, height: 2150), asset.rawValue)
             case .activityBg:
-                XCTAssertEqual(px.width, 1200, asset.rawValue)
+                XCTAssertEqual(px, CGSize(width: 1208, height: 2150), asset.rawValue)
             }
         }
     }
@@ -39,8 +38,6 @@ final class DefaultModernThemeTests: XCTestCase {
         for mode in defaultModes {
             let resolver = ThemeAssetResolver(mode: mode)
             XCTAssertFalse(resolver.usesPixelInterpolation, "\(mode)")
-            XCTAssertTrue(resolver.usesDefaultModernAssets, "\(mode)")
-            XCTAssertEqual(resolver.stressBackgroundBlurRadius, 1.1, accuracy: 0.001, "\(mode)")
             XCTAssertEqual(resolver.stressCharacterAsset(for: .great), "default_stress_char_great")
             XCTAssertEqual(resolver.stressCharacterAsset(for: .payAttention), "default_stress_char_pay_attention")
             XCTAssertEqual(resolver.stressCharacterAsset(for: .overload), "default_stress_char_overload")
@@ -59,8 +56,6 @@ final class DefaultModernThemeTests: XCTestCase {
     func testEightBitKeepsOriginalPixelArt() {
         let eightBit = ThemeAssetResolver(mode: .eightBit)
         XCTAssertTrue(eightBit.usesPixelInterpolation)
-        XCTAssertFalse(eightBit.usesDefaultModernAssets)
-        XCTAssertEqual(eightBit.stressBackgroundBlurRadius, 1.1, accuracy: 0.001)
         XCTAssertEqual(eightBit.stressCharacterAsset(for: .overload), "stress_char_overload")
         XCTAssertEqual(eightBit.stressFaceAsset(for: .normal), "stress_face_normal")
         XCTAssertEqual(eightBit.stressBackgroundAsset(for: .great), "stress_bg_great")

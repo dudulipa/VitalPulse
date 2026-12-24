@@ -113,7 +113,7 @@ final class StressRedesignTests: XCTestCase {
                 ?? UIImage(named: name, in: .main, compatibleWith: nil)
             XCTAssertNotNil(image, "Cenário '\(name)' ausente no catálogo Assets.xcassets")
             if let image {
-                XCTAssertGreaterThan(image.size.width, image.size.height, "Cenário '\(name)' deve ser paisagem")
+                XCTAssertGreaterThan(image.size.height, image.size.width, "Cenário '\(name)' deve ser retrato, para cobrir a tela em pé")
             }
         }
     }

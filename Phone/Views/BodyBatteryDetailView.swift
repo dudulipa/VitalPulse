@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Tela de Detalhe da Bateria Corporal aberta ao tocar no anel de Bateria na `Home`.
+/// Detalhe da Bateria Corporal, aberto ao tocar no número da aba Hoje.
 /// Curva de 24 h com faixas de sono, treino e cochilo; confiança e fatores; e a Timeline do dia.
 struct BodyBatteryDetailView: View {
     @Bindable var appState: AppState
@@ -16,101 +16,104 @@ struct BodyBatteryDetailView: View {
     @State private var presentedWorkout: RawWorkoutSummary?
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    if let summary = appState.computedSummary, let raw = appState.rawMetrics, let series = appState.timelineSeries {
-                        if !appState.currentDayHasBiometricData {
-                            VitalEmptyStateView(
-                                icon: "bolt.slash.fill",
-                                title: "Sem dados de Bateria em \(appState.formattedSelectedDate)",
-                                message: "A curva de 24 horas da Bateria Corporal precisa de registros de sono, frequência cardíaca ou atividade física neste dia."
-                            )
-                        } else {
-                            energyChartCard(battery: summary.bodyBattery, series: series)
-                            BatteryFactorsCard(battery: summary.bodyBattery)
-                            timelineEventsSection(summary: summary, raw: raw)
+        LiveScenePage(backdrop: theme.assetResolver.activityBackgroundAsset) {
+            sheetHeader
+        } hero: {
+            stage
+        } content: {
+            if let summary = appState.computedSummary, let raw = appState.rawMetrics, let series = appState.timelineSeries {
+                if !appState.currentDayHasBiometricData {
+                    VitalEmptyStateView(
+                        icon: "bolt.slash.fill",
+                        title: "Sem dados de Bateria em \(appState.formattedSelectedDate)",
+                        message: "A curva de 24 horas da Bateria Corporal precisa de registros de sono, frequência cardíaca ou atividade física neste dia."
+                    )
+                } else {
+                    energyChartCard(series: series)
+                    BatteryFactorsCard(battery: summary.bodyBattery)
+                    timelineEventsSection(summary: summary, raw: raw)
 
-                            if isFullTimelineExpanded {
-                                calculationSection(summary.bodyBattery)
-                                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                            }
-                        }
-                    } else {
-                        LoadingStateView(
-                            message: "Calculando curva de energia…",
-                            cardCount: 2
-                        )
+                    if isFullTimelineExpanded {
+                        calculationSection(summary.bodyBattery)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                 }
-                .padding(.horizontal, Theme.Spacing.md)
-                .padding(.top, Theme.Spacing.xs)
-                .padding(.bottom, Theme.Spacing.xl)
+            } else {
+                LoadingStateView(
+                    message: "Calculando curva de energia…",
+                    cardCount: 2
+                )
             }
-            .background { VitalScreenBackground() }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 1) {
-                        Text(appState.formattedFullLongDate)
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                        Text("Bateria Corporal")
-                            .font(Theme.Typography.subheadline)
-                            .fontWeight(.bold)
-                            .foregroundStyle(theme.textPrimary)
-                    }
-                }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    SheetCloseButton { dismiss() }
-                }
-            }
-            .sheet(item: $presentedWorkout) { workout in
-                WorkoutDetailView(appState: appState, workout: workout)
-                    .vitalAppearance(appState.selectedTheme)
-            }
+        }
+        .sheet(item: $presentedWorkout) { workout in
+            WorkoutDetailView(appState: appState, workout: workout)
+                .vitalAppearance(appState.selectedTheme, scene: .activity)
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(Theme.Radius.sheet)
     }
 
-    // MARK: - 1. Card Gráfico NÍVEL DE ENERGIA
+    private var sheetHeader: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            Button { dismiss() } label: {
+                VitalSymbol("xmark")
+                    .font(Theme.Typography.headline)
+                    .foregroundStyle(theme.textPrimary)
+                    .frame(width: Theme.Sizes.buttonMinHeight, height: Theme.Sizes.buttonMinHeight)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .vitalGlassCircle(interactive: true)
+            .accessibilityLabel("Fechar")
 
-    private func energyChartCard(battery: BodyBatteryResult, series: TimelineSeriesData) -> some View {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Bateria Corporal").liveLabel(15).foregroundStyle(theme.textPrimary)
+                Text(appState.formattedFullLongDate).liveLabel(12, weight: .semibold).foregroundStyle(theme.textSecondary)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, Theme.Spacing.md)
+            .frame(minHeight: Theme.Sizes.buttonMinHeight)
+            .vitalGlassCapsule(interactive: false)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.top, Theme.Spacing.md)
+    }
+
+    private var stage: some View {
+        let battery = appState.currentDayHasBiometricData ? appState.computedSummary?.bodyBattery : nil
+
+        return LiveStage(height: 218) {
+            LiveCoach(pose: .battery)
+        } top: {
+            LiveHeroNumber(
+                value: battery.map { "\($0.left)" } ?? "--",
+                word: battery.map { BatteryLevelBand(level: $0.left).label } ?? "Sem leitura",
+                size: 116,
+                isStacked: true
+            ) {
+                if let battery {
+                    Text("+\(battery.charged) ganhos, −\(battery.drained) gastos").monospacedDigit()
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } bottom: {
+            EmptyView()
+        }
+    }
+
+    // MARK: - 1. Curva de energia
+
+    private func energyChartCard(series: TimelineSeriesData) -> some View {
         let inspectedPoint = selectedHour.flatMap { series.nearestPoint(toHour: $0) }
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
-                VStack(alignment: .leading, spacing: 5) {
-                    SignatureBadge(topic: .energy, accent: theme.accent)
-                    Text("Nível de energia")
-                        .vitalFont(.sectionHeader)
-                        .foregroundStyle(theme.textPrimary)
-                }
-
-                Spacer(minLength: Theme.Spacing.xs)
-
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(battery.left)%")
-                        .vitalFont(.metricHero)
-                        .foregroundStyle(theme.batteryColor(for: battery.left))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-
-                    HStack(spacing: Theme.Spacing.xs) {
-                        Text("+\(battery.charged)")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.chargeStripActive)
-                            .monospacedDigit()
-                        Text("−\(battery.drained)")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.chartWorkoutBar)
-                            .monospacedDigit()
-                    }
-                }
-            }
+            SignatureBadge(topic: .energy, accent: theme.accent)
+            LiveSectionTitle(text: "Nível de energia")
 
             if let pt = inspectedPoint {
                 inspectionPill(for: pt)
@@ -454,15 +457,9 @@ struct BodyBatteryDetailView: View {
         let countText = "\(allEvents.count) \(allEvents.count == 1 ? "evento" : "eventos")"
 
         return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Timeline")
-                    .vitalFont(.sectionTitle)
-                    .foregroundStyle(theme.textPrimary)
-
-                Spacer(minLength: Theme.Spacing.xs)
-
+            LiveSectionTitle(text: "Seu dia") {
                 Text(countText)
-                    .font(Theme.Typography.captionBold)
+                    .liveLabel(13, weight: .semibold)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
             }
@@ -512,7 +509,6 @@ struct BodyBatteryDetailView: View {
     }
 
     private func timelineEventRow(_ event: DailyTimelineEvent, raw: RawDayMetrics) -> some View {
-        let accent = eventAccentColor(for: event.kind)
         let isExpanded = expandedEventID == event.id
         let matchedWorkout = event.workoutID.flatMap { id in
             raw.workouts.first(where: { $0.id == id })
@@ -529,20 +525,7 @@ struct BodyBatteryDetailView: View {
                 }
             } label: {
                 HStack(alignment: .center, spacing: Theme.Spacing.sm) {
-                    // Círculo pastel à esquerda com ícone colorido
-                    ZStack {
-                        theme.pillShape
-                            .fill(accent.opacity(theme.mode == .light ? 0.14 : 0.22))
-                        ThemedIcon(
-                            sfSymbol: event.symbolName,
-                            pixelAsset: PixelAsset.forSymbol(event.symbolName) ?? .iconBattery,
-                            size: 22,
-                            sfSize: 16,
-                            weight: .semibold
-                        )
-                        .foregroundStyle(accent)
-                    }
-                    .frame(width: 42, height: 42)
+                    LiveIconBadge(symbol: event.symbolName, tint: eventTint(for: event.kind))
 
                     // Centro: horário em cinza, título em negrito, métricas inline
                     VStack(alignment: .leading, spacing: 3) {
@@ -638,11 +621,11 @@ struct BodyBatteryDetailView: View {
             )
     }
 
-    private func eventAccentColor(for kind: DailyTimelineEventKind) -> Color {
+    private func eventTint(for kind: DailyTimelineEventKind) -> LiveTint {
         switch kind {
-        case .primarySleep: return theme.chartSleepBar
-        case .workout: return theme.chartWorkoutBar
-        case .nap: return theme.chartNapBar
+        case .primarySleep: return .sky
+        case .workout: return .orange
+        case .nap: return .violet
         }
     }
 

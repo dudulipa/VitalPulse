@@ -12,16 +12,18 @@ O app (Mobile v4) tem 4 abas na barra nativa do iOS 26, com Liquid Glass, que se
 
 | Aba | O que mostra |
 |-----|--------------|
-| **Home** | Seletor de data, saudação, 3 anéis (Esforço, Bateria e Sono), card de insight da IA, **Metas Diárias** (Sono, Passos, Calorias Ativas e Treino) e o **Monitor de Saúde**: grade 2x3 com VFC, FC de repouso, Frequência Respiratória, SpO2, Temperatura do pulso e Sono, cada um com uma barra vertical da sua faixa pessoal de 60 dias. Quando o Radar Fisiológico dispara, aparece um aviso discreto e recolhível. |
-| **Biology** | **Idade Biológica** estimada no aparelho, com velocímetro do Ritmo de Envelhecimento (*Pace of Aging*), fatores que aumentam ou diminuem a idade e uma visão geral com tendência e 3 pilares (Sono, Cardiorrespiratório e Atividade/Força). A calibração com exames de sangue (PhenoAge) é opcional. |
-| **Stress** | Palco ilustrado no topo (em pixel art só no tema 8-Bit): um personagem e um cenário que mudam conforme a zona do momento (Great 0–25, Normal 26–50, Pay Attention 51–75 e Overload 76–100), com transição suave entre zonas. Abaixo, barra com Mínimo, Atual e Pico, matriz semanal 7×12 em blocos de 2 horas com carinhas, gráfico de rosca da distribuição de níveis, os horários mais estressantes e a curva detalhada de 24h. |
-| **Activity** | Palco do **Coach** numa academia, com um balão que traz o resumo dos últimos 7 dias escrito pela IA ativa (local ou nuvem); tocar no balão abre o chat já com esse contexto. Depois, filtro de período (7, 30, 90 dias, Tudo) com indicador animado, 3 cards de resumo e a lista de treinos. O detalhe de treino tem mapa GPS em destaque (MapKit), zonas cardíacas Z1–Z5, TRIMP, baseline por esporte e recuperação cardíaca de 1 minuto. |
+| **Hoje** | Seletor de data, saudação do treinador do tema (tocar abre o assistente), **Bateria** em número grande, blocos de Esforço, Sono e Stress, **Análise do dia** da IA, **Metas** (Sono, Passos, Calorias Ativas e Treino) e o **Monitor de Saúde**: grade 2x3 com VFC, FC de repouso, Frequência Respiratória, SpO2, Temperatura do pulso e Sono, cada um com uma barra vertical da sua faixa pessoal de 60 dias. Quando o Radar Fisiológico dispara, aparece um aviso discreto e recolhível. |
+| **Biologia** | **Idade Biológica** estimada no aparelho, em número grande dentro do arco do tema, com o Ritmo de Envelhecimento (*Pace of Aging*), os fatores em barras que apontam para "mais jovem" ou "mais velho" e uma visão geral com tendência e 3 pilares (Sono, Cardiorrespiratório e Atividade/Força). A calibração com exames de sangue (PhenoAge) é opcional. |
+| **Stress** | Cenário e personagem que mudam conforme a zona do momento (Ótimo 0–25, Normal 26–50, Atenção 51–75 e Sobrecarga 76–100), em pixel art só no tema 8-Bit. Abaixo, blocos com Mínimo, Atual e Pico, a distribuição dos níveis na semana, a matriz semanal 7×12 em blocos de 2 horas com carinhas, os horários mais estressantes e a curva detalhada de 24h. |
+| **Atividade** | O **Coach** na academia do tema, com um balão que traz o resumo dos últimos 7 dias escrito pela IA ativa (local ou nuvem); tocar no balão abre o chat já com esse contexto. Depois, filtro de período (7, 30, 90 dias, Tudo), 3 blocos de resumo e a lista de treinos. O detalhe de treino tem mapa GPS em destaque (MapKit), zonas cardíacas Z1–Z5, TRIMP, baseline por esporte e recuperação cardíaca de 1 minuto. |
+
+As quatro abas e o detalhe da Bateria seguem o mesmo desenho, a **Cena viva** (`Phone/Theme/LiveScene.swift` e `Phone/Components/LiveSceneViews.swift`): cenário do tema em tela cheia, personagem, número gigante e blocos coloridos por cima. Cada tela tinge o tema com a cor dela.
 
 Também no app:
 
-- **Bateria Corporal:** tocar no anel abre o detalhe com a curva de energia do dia (sono, treinos e cochilos marcados) e a timeline de eventos.
-- **Activity Status:** cápsula no topo da Home para marcar Ativo, Doente, Lesionado ou Em Pausa, por hoje ou até uma data. O assistente de IA leva esse status em conta.
-- **Chat IA:** o card de insight da Home e o balão do Coach na aba Activity abrem o chat sobre seus dados (veja abaixo).
+- **Bateria Corporal:** tocar no número da aba Hoje abre o detalhe com a curva de energia do dia (sono, treinos e cochilos marcados) e a timeline de eventos.
+- **Status do dia:** botão no topo das abas para marcar Ativo, Doente, Lesionado ou Em Pausa, por hoje ou até uma data. O assistente de IA leva esse status em conta.
+- **Chat IA:** a saudação e a Análise do dia, na aba Hoje, e o balão do Coach, na aba Atividade, abrem o chat sobre seus dados (veja abaixo).
 - **Journal:** fica em Perfil, com o **Índice de Hooper** (fadiga, estresse, dor muscular e qualidade do sono, de 1 a 7), check-in por tags, nota do dia e backup/restauração em JSON.
 - **Saída explicável:** as métricas mostram as entradas usadas, a confiança do sinal (alta, média, baixa ou calibrando) e os fatores que mais pesaram no dia (por exemplo, `Sono +62`, `Treino -24`).
 - **Ícones próprios:** 78 ícones originais no estilo *vitalpulse-solid* (fonte em [`Design/Icons/`](Design/Icons/README.md)). A barra de abas nativa usa SF Symbols.
@@ -44,11 +46,11 @@ A galeria em Perfil > Aparência tem 8 temas, e a troca vale na hora para o app 
 | | Art Déco 1920 | Ouro e obsidiana, com leque solar. |
 | | Califórnia Surf 70 | Pôr do sol de 1970. |
 
-Cada Signature Skin traz os próprios personagens das abas Stress e Activity, ícones, cenários e visual do Watch de 42 mm. O `ThemeAssetResolver` escolhe qual imagem usar em cada tema, e o arco da Idade Biológica tem o mesmo tamanho e a mesma leitura nos 8 temas.
+Cada Signature Skin traz os próprios personagens das abas Stress e Atividade, ícones, cenários e visual do Watch de 42 mm. O `ThemeAssetResolver` escolhe qual imagem usar em cada tema, e o arco da Idade Biológica tem o mesmo tamanho e a mesma leitura nos 8 temas.
 
 ### Idade Biológica
 
-O `BiologicalAgeEngine` estima a idade biológica como indicador de bem-estar, sem diagnóstico. Ele converte cada fator (sono, exercício, passos, força, VFC, FC de repouso, VO2 máx. e massa magra) em risco relativo pela transformação de Gompertz, usa a equação NTNU/HUNT para o condicionamento cardiorrespiratório e olha janelas de 90 a 180 dias, com os últimos 30 dias para o Ritmo de Envelhecimento. Quem quiser pode informar 9 exames de rotina (em unidades brasileiras) para calibrar com o PhenoAge de Levine (2018). A metodologia completa aparece numa folha dentro da aba Biology.
+O `BiologicalAgeEngine` estima a idade biológica como indicador de bem-estar, sem diagnóstico. Ele converte cada fator (sono, exercício, passos, força, VFC, FC de repouso, VO2 máx. e massa magra) em risco relativo pela transformação de Gompertz, usa a equação NTNU/HUNT para o condicionamento cardiorrespiratório e olha janelas de 90 a 180 dias, com os últimos 30 dias para o Ritmo de Envelhecimento. Quem quiser pode informar 9 exames de rotina (em unidades brasileiras) para calibrar com o PhenoAge de Levine (2018). A metodologia completa aparece numa folha dentro da aba Biologia.
 
 ### Apple Watch (VitalPulseWatch)
 
@@ -88,7 +90,7 @@ Os números são aproximações próprias baseadas em literatura pública e não
 
 ## Assistente de IA
 
-O assistente responde perguntas sobre os dados **agregados** do app. Antes de cada pergunta, o `HealthContextBuilder` monta um resumo em texto (Activity Status, prontidão, Bateria Corporal com confiança e fatores do dia, sono, VFC, fadiga, estresse, Radar 2x2, treinos e Journal com o Índice de Hooper) no escopo de 7, 30 ou 90 dias. O assistente é instruído a explicar os números já calculados pelo app, sem recalcular a bateria nem dar diagnóstico. **Coordenadas GPS nunca entram no contexto.**
+O assistente responde perguntas sobre os dados **agregados** do app. Antes de cada pergunta, o `HealthContextBuilder` monta um resumo em texto (status do dia, prontidão, Bateria Corporal com confiança e fatores do dia, sono, VFC, fadiga, estresse, Radar 2x2, treinos e Journal com o Índice de Hooper) no escopo de 7, 30 ou 90 dias. O assistente é instruído a explicar os números já calculados pelo app, sem recalcular a bateria nem dar diagnóstico. **Coordenadas GPS nunca entram no contexto.**
 
 Há dois modos, escolhidos em Perfil > Assistente IA:
 

@@ -15,9 +15,7 @@ enum ArtDecoPaletteTokens {
     static let amberGold = Color(.sRGB, red: 0xF5 / 255.0, green: 0x9E / 255.0, blue: 0x0B / 255.0, opacity: 1.0)
     static let crimson = Color(.sRGB, red: 0xD6 / 255.0, green: 0x45 / 255.0, blue: 0x50 / 255.0, opacity: 1.0)
     static let ivory = Color(.sRGB, red: 0xF5 / 255.0, green: 0xEF / 255.0, blue: 0xE0 / 255.0, opacity: 1.0)
-    static let ivoryMuted = Color(.sRGB, red: 0xB8 / 255.0, green: 0xAE / 255.0, blue: 0x9A / 255.0, opacity: 1.0)
     static let obsidianInk = Color(.sRGB, red: 0x0C / 255.0, green: 0x0C / 255.0, blue: 0x12 / 255.0, opacity: 1.0)
-    static let antiqueGoldInk = Color(.sRGB, red: 0x7A / 255.0, green: 0x5B / 255.0, blue: 0x12 / 255.0, opacity: 1.0)
 }
 
 // MARK: - Formas Geométricas Art Déco (`ArtDecoSteppedRectangle` & `ArtDecoDiamondShape`)
@@ -185,61 +183,6 @@ struct ArtDecoTopDiamondOrnament: View {
     }
 }
 
-/// Padrão geométrico Art Déco 1920 em ouro champanhe (`opacity 0.025`) sobre obsidiana `#09090C`
-/// (leques solares concêntricos e chevrons simétricos clássicos).
-struct ArtDecoPatternBackground: View {
-    var body: some View {
-        Canvas(rendersAsynchronously: false) { context, size in
-            let tileW: CGFloat = 76
-            let tileH: CGFloat = 58
-            var fans = Path()
-            var chevrons = Path()
-
-            var row = 0
-            var y: CGFloat = 0
-            while y <= size.height + tileH {
-                let xOffset: CGFloat = (row % 2 == 0) ? 0 : tileW * 0.5
-                var x: CGFloat = -tileW + xOffset
-                while x <= size.width + tileW {
-                    let center = CGPoint(x: x + tileW * 0.5, y: y + tileH)
-                    // 3 arcos concêntricos de leque Art Déco
-                    for r in [tileW * 0.22, tileW * 0.36, tileW * 0.50] {
-                        fans.addArc(
-                            center: center,
-                            radius: r,
-                            startAngle: .degrees(180),
-                            endAngle: .degrees(360),
-                            clockwise: false
-                        )
-                    }
-                    // 3 raios internos sutis no leque
-                    for deg in [225.0, 270.0, 315.0] {
-                        let rad = deg * .pi / 180.0
-                        fans.move(to: center)
-                        fans.addLine(to: CGPoint(
-                            x: center.x + cos(rad) * (tileW * 0.50),
-                            y: center.y + sin(rad) * (tileW * 0.50)
-                        ))
-                    }
-                    // Chevron geométrico sutil
-                    chevrons.move(to: CGPoint(x: x, y: y + tileH * 0.45))
-                    chevrons.addLine(to: CGPoint(x: x + tileW * 0.5, y: y + tileH * 0.10))
-                    chevrons.addLine(to: CGPoint(x: x + tileW, y: y + tileH * 0.45))
-                    x += tileW
-                }
-                y += tileH
-                row += 1
-            }
-
-            context.stroke(fans, with: .color(ArtDecoPaletteTokens.champagneGold.opacity(0.026)), lineWidth: 0.75)
-            context.stroke(chevrons, with: .color(ArtDecoPaletteTokens.champagneGold.opacity(0.020)), lineWidth: 0.65)
-        }
-        .ignoresSafeArea()
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// Micro-badge luxuoso Art Déco 1920 com losango dourado e letras serifadas espaçadas.
 struct ArtDecoGildedBadge: View {
     let text: String
@@ -269,146 +212,6 @@ struct ArtDecoGildedBadge: View {
                     ArtDecoSteppedRectangle(step: 3.5)
                         .strokeBorder(ArtDecoPaletteTokens.champagneGold.opacity(0.60), lineWidth: 0.9)
                 )
-        }
-    }
-}
-
-// MARK: - 1. Home: 3 Anéis Sunburst Dourado (Esforço, Bateria, Sono)
-
-/// Mostrador Art Déco Sunburst: raios radiais finos em ouro champanhe, duplo filete dourado,
-/// arco esmaltado vibrante e pequeno losango dourado marcando o valor atual.
-struct ArtDecoSunburstRingView: View {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let progress: Double?
-    let gradientColors: [Color]
-    let displayValue: String
-
-    var body: some View {
-        let clamped = progress.map { min(max($0, 0.04), 1.0) } ?? 0.0
-        let hasValue = progress != nil
-        let startColor = gradientColors.first ?? ArtDecoPaletteTokens.emeraldBright
-        let endColor = gradientColors.last ?? startColor
-
-        ZStack {
-            // Medalhão circular em obsidiana + aro duplo dourado + sombra estritamente no fundo
-            Circle()
-                .fill(theme.surface)
-                .shadow(color: theme.cardShadow.color, radius: 10, x: 0, y: 4)
-                .overlay(
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [ArtDecoPaletteTokens.champagneGold.opacity(0.08), Color.clear],
-                                center: .center,
-                                startRadius: 6,
-                                endRadius: 52
-                            )
-                        )
-                )
-                .overlay(
-                    Circle()
-                        .strokeBorder(ArtDecoPaletteTokens.champagneGold.opacity(0.68), lineWidth: 1.1)
-                )
-                .overlay(
-                    Circle()
-                        .inset(by: 3.0)
-                        .strokeBorder(ArtDecoPaletteTokens.champagneGold.opacity(0.26), lineWidth: 0.65)
-                )
-
-            // Raios Sunburst dourados + arco esmaltado + losango dourado na ponta
-            Canvas(rendersAsynchronously: false) { context, size in
-                let side = min(size.width, size.height)
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                let trackR = side * 0.375
-                let innerRimR = side * 0.295
-                let rayOuterR = side * 0.44
-
-                // 24 raios radiais sunburst finos sutis em ouro champanhe
-                let rayCount = 24
-                for idx in 0..<rayCount {
-                    let angle = (Double(idx) / Double(rayCount)) * 360.0 - 90.0
-                    let rad = angle * .pi / 180.0
-                    let isCardinal = (idx % 6 == 0)
-                    let isMajor = (idx % 2 == 0)
-                    let r0 = isCardinal ? side * 0.25 : innerRimR
-                    let r1 = isCardinal ? rayOuterR + 1.0 : (isMajor ? rayOuterR - 1.5 : rayOuterR - 4.0)
-
-                    var ray = Path()
-                    ray.move(to: CGPoint(x: center.x + cos(rad) * r0, y: center.y + sin(rad) * r0))
-                    ray.addLine(to: CGPoint(x: center.x + cos(rad) * r1, y: center.y + sin(rad) * r1))
-                    context.stroke(
-                        ray,
-                        with: .color(ArtDecoPaletteTokens.champagneGold.opacity(isCardinal ? 0.34 : (isMajor ? 0.18 : 0.10))),
-                        lineWidth: isCardinal ? 1.0 : 0.65
-                    )
-                }
-
-                // Aro interno fino dourado
-                var innerCircle = Path()
-                innerCircle.addArc(center: center, radius: innerRimR, startAngle: .degrees(0), endAngle: .degrees(360), clockwise: false)
-                context.stroke(innerCircle, with: .color(ArtDecoPaletteTokens.champagneGold.opacity(0.32)), lineWidth: 0.75)
-
-                // Trilha esmaltada escura
-                var track = Path()
-                track.addArc(center: center, radius: trackR, startAngle: .degrees(-90), endAngle: .degrees(270), clockwise: false)
-                context.stroke(track, with: .color(theme.ringTrack), style: StrokeStyle(lineWidth: 7.0, lineCap: .butt))
-
-                // Arco esmaltado vibrante + losango dourado na ponta do valor atual
-                if hasValue && clamped > 0 {
-                    let endDeg = -90.0 + 360.0 * clamped
-                    var active = Path()
-                    active.addArc(
-                        center: center,
-                        radius: trackR,
-                        startAngle: .degrees(-90),
-                        endAngle: .degrees(endDeg),
-                        clockwise: false
-                    )
-
-                    context.stroke(
-                        active,
-                        with: .color(endColor.opacity(0.24)),
-                        style: StrokeStyle(lineWidth: 11.0, lineCap: .round)
-                    )
-
-                    context.stroke(
-                        active,
-                        with: .conicGradient(
-                            Gradient(colors: [startColor, endColor, ArtDecoPaletteTokens.champagneGold, startColor]),
-                            center: center,
-                            angle: .degrees(-90)
-                        ),
-                        style: StrokeStyle(lineWidth: 6.8, lineCap: .round)
-                    )
-
-                    // Pequeno losango dourado marcando o valor atual
-                    let tipRad = endDeg * .pi / 180.0
-                    let tip = CGPoint(x: center.x + cos(tipRad) * trackR, y: center.y + sin(tipRad) * trackR)
-                    let d: CGFloat = 5.2
-                    var diamond = Path()
-                    diamond.move(to: CGPoint(x: tip.x, y: tip.y - d))
-                    diamond.addLine(to: CGPoint(x: tip.x + d, y: tip.y))
-                    diamond.addLine(to: CGPoint(x: tip.x, y: tip.y + d))
-                    diamond.addLine(to: CGPoint(x: tip.x - d, y: tip.y))
-                    diamond.closeSubpath()
-
-                    context.fill(diamond, with: .color(ArtDecoPaletteTokens.goldHighlight))
-                    context.stroke(diamond, with: .color(ArtDecoPaletteTokens.obsidianInk), lineWidth: 1.2)
-                }
-            }
-            .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.84), value: clamped)
-
-            // Valor central limpo com monospacedDigit
-            Text(displayValue)
-                .vitalFont(.ringValue)
-                .foregroundStyle(ArtDecoPaletteTokens.ivory)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-                .contentTransition(.numericText())
-                .padding(.horizontal, 14)
         }
     }
 }
@@ -607,8 +410,6 @@ struct ArtDecoSunburstBiologyArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
-    let formattedDelta: String
-    let subtitleUppercase: String
     var metrics: BiologicalAgeGaugeMetrics = .hero
 
     var body: some View {
@@ -746,14 +547,6 @@ struct ArtDecoSunburstBiologyArcView: View {
                 reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
                 value: indicatorAngle
             )
-
-            // 7. Leitura central com serifa dourada + número limpo
-            BiologicalAgeCenterLabel(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                subtitleColor: ArtDecoPaletteTokens.ivoryMuted
-            )
         }
     }
 }
@@ -828,96 +621,5 @@ struct ArtDecoDiamondPaceBarView: View {
             .frame(height: diamondSize)
         }
         .frame(height: 16)
-    }
-}
-
-// MARK: - 6. Activity: Placa de Fala Clube Atlético 1920 (`ArtDecoSteppedRectangle` em Marfim & Ouro)
-
-struct ArtDecoAthleticClubBubbleShape: Shape {
-    var step: CGFloat = 7
-    var tailFraction: Double = 0.30
-    var tailHeight: CGFloat = 12
-    var tailWidth: CGFloat = 18
-
-    func path(in rect: CGRect) -> Path {
-        let bodyMaxY = rect.maxY - tailHeight
-        let s = min(step, min(rect.width, bodyMaxY) * 0.25)
-        let clampedCenter = min(
-            max(rect.minX + rect.width * CGFloat(tailFraction), rect.minX + s + tailWidth),
-            rect.maxX - s - tailWidth
-        )
-        let tailLeft = clampedCenter - tailWidth * 0.5
-        let tailRight = clampedCenter + tailWidth * 0.5
-
-        var path = Path()
-        // Topo com degraus internos Art Déco
-        path.move(to: CGPoint(x: rect.minX + s, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - s, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX - s, y: rect.minY + s))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + s))
-        path.addLine(to: CGPoint(x: rect.maxX, y: bodyMaxY - s))
-        path.addLine(to: CGPoint(x: rect.maxX - s, y: bodyMaxY - s))
-        path.addLine(to: CGPoint(x: rect.maxX - s, y: bodyMaxY))
-
-        // Ponta geométrica apontando para o Treinador 1920
-        path.addLine(to: CGPoint(x: tailRight, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: clampedCenter, y: rect.maxY))
-        path.addLine(to: CGPoint(x: tailLeft, y: bodyMaxY))
-
-        // Base esquerda com degraus internos Art Déco
-        path.addLine(to: CGPoint(x: rect.minX + s, y: bodyMaxY))
-        path.addLine(to: CGPoint(x: rect.minX + s, y: bodyMaxY - s))
-        path.addLine(to: CGPoint(x: rect.minX, y: bodyMaxY - s))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + s))
-        path.addLine(to: CGPoint(x: rect.minX + s, y: rect.minY + s))
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Placa de fala Clube Atlético 1920:
-/// marfim luxuoso `#F5EFE0`, filete duplo em ouro champanhe `#D4AF37`, contorno fino obsidiana,
-/// ponta geométrica apontando para o Treinador e sombra estritamente na camada de fundo.
-struct ArtDecoAthleticClubBubbleView<Content: View>: View {
-    var tailFraction: Double = 0.30
-    @ViewBuilder var content: () -> Content
-
-    static func tailTipOffset(width: CGFloat, tailFraction: Double = 0.30) -> CGFloat {
-        let s: CGFloat = 7
-        let tailWidth: CGFloat = 18
-        return min(max(width * CGFloat(tailFraction), s + tailWidth), width - s - tailWidth)
-    }
-
-    var body: some View {
-        let shape = ArtDecoAthleticClubBubbleShape(step: 7, tailFraction: tailFraction)
-        let innerShape = ArtDecoSteppedRectangle(step: 5)
-
-        content()
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 25)
-            .background {
-                ZStack {
-                    shape
-                        .fill(ArtDecoPaletteTokens.ivory)
-                        .shadow(color: Color.black.opacity(0.46), radius: 12, x: 0, y: 5)
-
-                    // Contorno externo fino obsidiana para recorte nítido sobre o clube escuro
-                    shape
-                        .stroke(ArtDecoPaletteTokens.obsidianInk, lineWidth: 2.2)
-
-                    // Filete externo em ouro champanhe `#D4AF37`
-                    shape
-                        .stroke(ArtDecoPaletteTokens.champagneGold, lineWidth: 1.4)
-
-                    // Filete interno recuado 3.5pt em ouro champanhe
-                    innerShape
-                        .strokeBorder(ArtDecoPaletteTokens.champagneGold.opacity(0.65), lineWidth: 0.85)
-                        .padding(.horizontal, 4.0)
-                        .padding(.top, 4.0)
-                        .padding(.bottom, 16.0)
-                }
-                .allowsHitTesting(false)
-            }
     }
 }

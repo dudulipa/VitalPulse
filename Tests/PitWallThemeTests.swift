@@ -69,13 +69,6 @@ final class PitWallThemeTests: XCTestCase {
         XCTAssertEqual(eightBit.activityBackgroundAsset, "activity_gym_bg")
         XCTAssertEqual(megaDark.activityBackgroundAsset, "default_activity_bg")
 
-        // Scrim calibrado por cenário
-        for zone in StressZone.allCases {
-            let scrim = pitWall.stressBackgroundScrim(for: zone, isLight: false)
-            XCTAssertGreaterThan(scrim, 0.30)
-            XCTAssertLessThan(scrim, 0.75)
-        }
-
         // Ícones HUD resolvidos para todas as chaves lógicas no Pit Wall F1 e nil nos temas padrão
         for key in VitalIconKey.allCases {
             let pwIcon = pitWall.iconAsset(for: key)

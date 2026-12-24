@@ -75,12 +75,6 @@ final class CaliforniaSurfThemeTests: XCTestCase {
         XCTAssertEqual(resolver.stressMatrixSubtitle(for: .low), "ONDA PERFEITA")
         XCTAssertEqual(resolver.stressMatrixSubtitle(for: .high), "CALDO GIGANTE")
 
-        for zone in StressZone.allCases {
-            let scrim = resolver.stressBackgroundScrim(for: zone, isLight: false)
-            XCTAssertGreaterThan(scrim, 0.35)
-            XCTAssertLessThan(scrim, 0.70)
-        }
-
         for key in VitalIconKey.allCases {
             let prefix = [.steps, .dumbbell].contains(key) ? "vp-" : "cs_icon_"
             XCTAssertTrue(resolver.iconAsset(for: key)?.hasPrefix(prefix) ?? false, key.rawValue)

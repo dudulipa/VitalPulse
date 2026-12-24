@@ -1,19 +1,29 @@
 import SwiftUI
 
-/// Aba Home: saudação, três anéis (Esforço, Bateria, Sono), insight do dia, metas e Monitor de Saúde.
+/// Aba Hoje: treinador com o insight do dia, Bateria Corporal, Esforço/Sono/Stress, metas e Monitor de Saúde.
 struct HomeView: View {
     @Bindable var appState: AppState
     @Environment(\.vitalTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isRadarBannerExpanded: Bool = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            editorialTopHeader
-            greetingSection
+    /// Resumo do dia só quando há leitura: sem ela o palco mostra "--".
+    private var readableDay: (summary: ComputedDaySummary, raw: RawDayMetrics)? {
+        guard let summary = appState.computedSummary, let raw = appState.rawMetrics,
+              appState.currentDayHasBiometricData else { return nil }
+        return (summary, raw)
+    }
 
+    var body: some View {
+        LiveScenePage(
+            backdrop: theme.assetResolver.activityBackgroundAsset,
+            onRefresh: { await appState.refreshCurrentTab() }
+        ) {
+            TopNavigationBarView(appState: appState)
+        } hero: {
+            hero
+        } content: {
             if let error = appState.dayReadErrorMessage {
                 VitalErrorBannerView(
                     message: error,
@@ -26,322 +36,232 @@ struct HomeView: View {
                 )
             }
 
-            if let summary = appState.computedSummary, let raw = appState.rawMetrics {
-                if !appState.currentDayHasBiometricData {
-                    heroRingsRow(strain: nil, battery: nil, sleep: nil)
+            summaryTiles
 
-                    VitalEmptyStateView(
-                        icon: "applewatch.slash",
-                        title: "Sem leituras em \(appState.formattedSelectedDate)",
-                        message: "Nenhum dado de sono, frequência cardíaca ou VFC (SDNN) foi encontrado para este dia. Verifique se o Apple Watch registrou leituras ou ajuste as permissões no app Saúde.",
-                        actionTitle: "Recarregar Dados",
-                        actionIcon: "arrow.clockwise",
-                        action: {
-                            Task { await appState.refreshCurrentTab() }
-                        }
+            if let (summary, raw) = readableDay {
+                insightCard(summary: summary, raw: raw)
+
+                if case .elevatedLoad(let markers, let consecutiveNights) = summary.physiologicalRadar.status {
+                    physiologicalRadarBanner(
+                        markers: markers,
+                        consecutiveNights: consecutiveNights,
+                        message: summary.physiologicalRadar.message
                     )
-                } else {
-                    heroRingsRow(
-                        strain: summary.dailyStrainPercent,
-                        battery: summary.bodyBattery.left,
-                        sleep: summary.sleepScore.score
-                    )
-
-                    aiInsightCard(summary: summary, raw: raw)
-
-                    if case .elevatedLoad(let markers, let consecutiveNights) = summary.physiologicalRadar.status {
-                        physiologicalRadarBanner(
-                            markers: markers,
-                            consecutiveNights: consecutiveNights,
-                            message: summary.physiologicalRadar.message
-                        )
-                    }
-
-                    dailyGoalsSection(raw: raw, summary: summary)
-
-                    HealthMonitorGridView(
-                        appState: appState,
-                        summary: summary,
-                        raw: raw
-                    )
-                    .id("health_monitor_section")
                 }
+
+                dailyGoalsSection(raw: raw, summary: summary)
+
+                HealthMonitorGridView(
+                    appState: appState,
+                    summary: summary,
+                    raw: raw
+                )
+                .id("health_monitor_section")
+            } else if appState.computedSummary != nil, appState.rawMetrics != nil {
+                VitalEmptyStateView(
+                    icon: "applewatch.slash",
+                    title: "Sem leituras em \(appState.formattedSelectedDate)",
+                    message: "Nenhum dado de sono, frequência cardíaca ou VFC (SDNN) foi encontrado para este dia. Verifique se o Apple Watch registrou leituras ou ajuste as permissões no app Saúde.",
+                    actionTitle: "Recarregar Dados",
+                    actionIcon: "arrow.clockwise",
+                    action: {
+                        Task { await appState.refreshCurrentTab() }
+                    }
+                )
             } else {
-                heroRingsRow(strain: nil, battery: nil, sleep: nil)
                 LoadingStateView(
                     message: "Carregando seus dados de \(appState.formattedSelectedDate)…",
                     cardCount: 2
                 )
             }
         }
-        .sheet(isPresented: $appState.isDatePickerSheetPresented) {
-            datePickerSheet
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: appState.selectedDayKey)
     }
 
-    // MARK: - 1. Cabeçalho Superior (Data à esquerda + Cápsula Glass Dupla à direita)
+    // MARK: - 1. Palco: treinador, balão e Bateria
 
-    private var editorialTopHeader: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.sm) {
+    private var hero: some View {
+        LiveStage {
+            LiveCoach(pose: .home)
+        } top: {
+            LiveSpeechColumn {
+                coachBubble
+                statusPill
+            }
+        } bottom: {
+            batteryBlock
+        }
+    }
+
+    private var coachBubble: some View {
+        let insight = readableDay.map { buildEditorialInsight(summary: $0.summary, raw: $0.raw) }
+        let headline = insight?.title
+            ?? (appState.computedSummary == nil ? "Buscando suas leituras…" : "Ainda não tenho leituras deste dia")
+
+        return Button {
+            appState.isAssistantSheetPresented = true
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(appState.dynamicGreeting())
+                    .liveLabel(13, weight: .semibold)
+                    .foregroundStyle(theme.liveBubbleSecondary)
+                Text(headline)
+                    .liveLabel(18, weight: .heavy)
+                    .foregroundStyle(theme.liveInk)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let insight {
+                    Text("\(appState.formattedSelectedDate), \(insight.timestamp)")
+                        .liveLabel(13, weight: .semibold)
+                        .foregroundStyle(theme.liveBubbleSecondary)
+                        .monospacedDigit()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .liveSpeechBubble()
+        }
+        .buttonStyle(LivePressStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Toque para abrir o chat com o VitalPulse IA")
+    }
+
+    @ViewBuilder
+    private var statusPill: some View {
+        let status = appState.effectiveActivityStatus
+        if status != .active {
             Button {
-                appState.isDatePickerSheetPresented = true
+                appState.isActivityStatusSheetPresented = true
             } label: {
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        Text(appState.formattedHeaderDayLabel)
-                            .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.textSecondary)
+                HStack(spacing: Theme.Spacing.tight) {
+                    VitalSymbol(status.symbolName)
+                        .font(Theme.Typography.captionBold)
+                    Text("\(status.title) • \(appState.activityStatusRecord.duration.displayLabel)")
+                        .liveLabel(13)
+                        .multilineTextAlignment(.leading)
+                }
+                .foregroundStyle(theme.liveInk)
+                .padding(.horizontal, Theme.Spacing.sm)
+                .padding(.vertical, Theme.Spacing.tight)
+                .background(theme.liveFill(.orange), in: theme.pillShape)
+            }
+            .buttonStyle(LivePressStyle())
+            .accessibilityHint("Toque para alterar o status de atividade")
+        }
+    }
 
-                        if appState.isMockMode {
-                            Text("MOCK")
-                                .vitalFont(.badge)
-                                .foregroundStyle(theme.mockBadgeForeground)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(
-                                    theme.mockBadgeBackground,
-                                    in: theme.pillShape
-                                )
-                        }
-                    }
+    private var batteryBlock: some View {
+        let level = readableDay?.summary.bodyBattery.left
 
-                    HStack(spacing: 4) {
-                        Text(appState.formattedHeaderDayMonth)
-                            .vitalFont(.dateHeader)
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
-
-                        Image(systemName: "chevron.down")
+        return Button {
+            appState.isBodyBatteryDetailPresented = true
+        } label: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                LiveHeroNumber(
+                    value: level.map(String.init) ?? "--",
+                    word: level.map { BatteryLevelBand(level: $0).label } ?? "Sem leitura"
+                ) {
+                    HStack(spacing: Theme.Spacing.xxs) {
+                        Text("Bateria Corporal")
+                        VitalSymbol("chevron.right")
                             .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.textSecondary)
                     }
                 }
-                .contentShape(Rectangle())
+                ThemedProgressBar(
+                    progress: Double(level ?? 0) / 100,
+                    tint: theme.liveFill(.gold),
+                    height: 16
+                )
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Data selecionada: \(appState.formattedFullLongDate)")
-            .accessibilityHint("Toque para escolher outro dia")
-
-            Spacer(minLength: Theme.Spacing.xs)
-
-            unifiedTopRightGlassCapsule
+            .contentShape(Rectangle())
         }
-        .padding(.top, Theme.Spacing.xxs)
+        .buttonStyle(LivePressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Bateria Corporal")
+        .accessibilityValue(level.map { "\($0) por cento, \(BatteryLevelBand(level: $0).label)" } ?? "Sem leitura")
+        .accessibilityHint("Toque para ver a curva do dia e o que carregou e gastou")
     }
 
-    /// Cápsula Liquid Glass unificada no canto superior direito com 2 botões circulares lado a lado:
-    /// esquerda = Activity Status atual colorido; direita = Perfil (iniciais ou ícone de pessoa).
-    private var unifiedTopRightGlassCapsule: some View {
-        let status = appState.effectiveActivityStatus
-        let statusColor = theme.activityStatusColor(for: status)
+    // MARK: - 2. Esforço, Sono e Stress
 
-        return VitalGlassContainer(spacing: Theme.Spacing.xxs) {
-            HStack(spacing: 6) {
-                Button {
-                    appState.isActivityStatusSheetPresented = true
-                } label: {
-                    ZStack {
-                        theme.pillShape
-                            .fill(statusColor.opacity(theme.mode == .light ? 0.16 : 0.24))
-                        Image(systemName: status.symbolName)
-                            .font(Theme.Typography.subheadline.weight(.semibold))
-                            .foregroundStyle(statusColor)
-                    }
-                    .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Status de atividade: \(status.title)")
-                .accessibilityHint("Toque para alterar entre Ativo, Doente, Lesionado ou Em Pausa")
+    private var summaryTiles: some View {
+        let summary = readableDay?.summary
+        let strain = summary?.dailyStrainPercent
+        let sleep = summary?.sleepScore.score
+        let stress = summary.flatMap { StressAnalyticsEngine.latestMeasurement(from: $0.stress)?.score ?? $0.stress.current }
 
-                Button {
-                    appState.isProfileSheetPresented = true
-                } label: {
-                    ZStack {
-                        theme.pillShape
-                            .fill(theme.surfaceElevated)
-                        if let initials = appState.localProfile.initials {
-                            Text(initials)
-                                .vitalFont(.badge)
-                                .foregroundStyle(theme.textPrimary)
-                        } else {
-                            Image(systemName: "person.fill")
-                                .font(Theme.Typography.subheadline.weight(.semibold))
-                                .foregroundStyle(theme.textPrimary)
-                        }
-                    }
-                    .frame(width: 34, height: 34)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Perfil, Metas e Backup")
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 5)
-            .vitalGlassCapsule(interactive: true)
-        }
-    }
-
-    // MARK: - 2. Saudação Editorial
-
-    private var greetingSection: some View {
-        let greetingText = appState.dynamicGreeting()
-        let status = appState.effectiveActivityStatus
-
-        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text(greetingText)
-                    .vitalFont(.screenGreeting)
-                    .tracking(theme.isEightBit ? 0 : -0.6)
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-
-                if appState.isLoadingRawMetrics {
-                    if theme.isEightBit {
-                        PixelSpriteView(.stateLoading, size: 22)
-                            .accessibilityLabel("Atualizando dados")
-                    } else {
-                        ProgressView()
-                            .tint(theme.accent)
-                            .scaleEffect(0.85)
-                            .accessibilityLabel("Atualizando dados")
-                    }
-                }
-            }
-
-            if status != .active {
-                let statusColor = theme.activityStatusColor(for: status)
-                Button {
-                    appState.isActivityStatusSheetPresented = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: status.symbolName)
-                            .font(Theme.Typography.captionBold)
-                        Text("\(status.title) • \(appState.activityStatusRecord.duration.displayLabel)")
-                            .vitalFont(.badge)
-                    }
-                    .foregroundStyle(statusColor)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        statusColor.opacity(0.14),
-                        in: theme.pillShape
-                    )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-
-    // MARK: - 3. 3 Anéis Circulares Hero Lado a Lado
-
-    private func heroRingsRow(strain: Int?, battery: Int?, sleep: Int?) -> some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            HomeHeroRingTile(
+        return LiveTileRow {
+            LiveTile(
                 title: "Esforço",
-                valuePercent: strain,
-                gradientColors: [theme.strainStart, theme.strainEnd],
-                pitWallMicroTag: "LOAD",
-                action: {
-                    appState.selectedTab = .activity
-                }
-            )
+                value: strain.map { "\($0)%" } ?? "--",
+                symbol: "flame.fill",
+                tint: .orange,
+                progress: strain.map { Double($0) / 100 }
+            ) {
+                appState.selectedTab = .activity
+            }
+            .accessibilityHint("Toque para abrir seus treinos")
 
-            HomeHeroRingTile(
-                title: "Bateria",
-                valuePercent: battery,
-                gradientColors: [theme.batteryRingStart, theme.batteryRingEnd],
-                pitWallMicroTag: "ERS",
-                action: {
-                    appState.isBodyBatteryDetailPresented = true
-                }
-            )
-
-            HomeHeroRingTile(
+            LiveTile(
                 title: "Sono",
-                valuePercent: sleep,
-                gradientColors: [theme.sleepRingStart, theme.sleepRingEnd],
-                pitWallMicroTag: "SLEEP",
-                action: {
-                    appState.openHistory(
-                        for: .sleepDuration,
-                        inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
-                    )
-                }
-            )
+                value: sleep.map { "\($0)%" } ?? "--",
+                symbol: "moon.stars.fill",
+                tint: .sky,
+                progress: sleep.map { Double($0) / 100 }
+            ) {
+                appState.openHistory(
+                    for: .sleepDuration,
+                    inputs: appState.computedSummary?.sleepScore.inputsBreakdown ?? []
+                )
+            }
+            .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+
+            LiveTile(
+                title: "Stress",
+                value: stress.map(String.init) ?? "--",
+                symbol: "waveform.path.ecg",
+                tint: .mint,
+                progress: stress.map { Double($0) / 100 }
+            ) {
+                appState.selectedTab = .stress
+            }
+            .accessibilityHint("Toque para abrir a aba Stress")
         }
     }
 
-    // MARK: - 4. Card de Insight da IA
+    // MARK: - 3. Análise da IA
 
-    private func aiInsightCard(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
+    private func insightCard(summary: ComputedDaySummary, raw: RawDayMetrics) -> some View {
         let insight = buildEditorialInsight(summary: summary, raw: raw)
 
         return Button {
             appState.isAssistantSheetPresented = true
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(alignment: .center, spacing: 8) {
-                    if theme.isEightBit {
-                        PixelSpriteView(.stateMascot, size: 38)
-                    } else if theme.mode.isIllustrated {
-                        ThemedIcon(sfSymbol: "sparkles", pixelAsset: .iconAI, size: 24)
-                    } else {
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(theme.chatAccent)
-                    }
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        SignatureBadge(topic: .insight, accent: theme.accent)
-                        Text(insight.title)
-                            .vitalFont(.cardTitle)
-                            .foregroundStyle(theme.textPrimary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
+                SignatureBadge(topic: .insight, accent: theme.accent)
+                LiveSectionTitle(text: "Análise do dia") {
+                    VitalSymbol("sparkles")
+                        .font(Theme.Typography.headline)
+                        .foregroundStyle(theme.accent)
                 }
-
                 Text(insight.body)
                     .font(Theme.Typography.subheadline)
                     .foregroundStyle(theme.textSecondary)
                     .lineSpacing(3)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 4)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-
-                HStack(alignment: .center) {
-                    Text(insight.timestamp)
-                        .font(Theme.Typography.caption)
-                        .foregroundStyle(theme.textSecondary.opacity(0.85))
-                        .monospacedDigit()
-
-                    Spacer(minLength: Theme.Spacing.xs)
-
-                    ZStack {
-                        theme.pillShape
-                            .fill(theme.surfaceElevated)
-                        Image(systemName: "arrow.right")
-                            .font(Theme.Typography.captionBold)
-                            .foregroundStyle(theme.textPrimary)
-                    }
-                    .frame(width: 30, height: 30)
-                    .overlay(
-                        theme.pillShape
-                            .strokeBorder(
-                                theme.isEightBit ? theme.pixelInnerHighlight : theme.border,
-                                lineWidth: theme.isEightBit ? 1.5 : Theme.Sizes.softBorderWidth
-                            )
-                    )
+                HStack(spacing: Theme.Spacing.xxs) {
+                    Text("Conversar com a IA")
+                        .liveLabel(14)
+                    VitalSymbol("chevron.right")
+                        .font(Theme.Typography.captionBold)
                 }
-                .padding(.top, 2)
+                .foregroundStyle(theme.accent)
             }
             .vitalCard(cornerRadius: Theme.Radius.grouped)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LivePressStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Insight do dia: \(insight.title). \(insight.body)")
         .accessibilityHint("Toque para abrir o chat com o VitalPulse IA")
     }
 
@@ -392,21 +312,7 @@ struct HomeView: View {
         return (title, body, timestamp)
     }
 
-    // MARK: - 5. Metas Diárias (Transferidas do Journal para a Home)
-
-    private struct HomeGoalItem: Identifiable {
-        let id: String
-        let title: String
-        let icon: String
-        let pixelAsset: PixelAsset
-        let targetText: String
-        let currentValue: String
-        let progress: Double
-        let achieved: Bool
-        let tint: Color
-        let historyMetric: HistoryMetricKind
-        let inputs: [MetricInputItem]
-    }
+    // MARK: - 4. Metas Diárias
 
     private func dailyGoalsSection(raw: RawDayMetrics, summary: ComputedDaySummary) -> some View {
         let goals = appState.userGoals
@@ -414,224 +320,85 @@ struct HomeView: View {
         let steps = raw.steps ?? 0
         let activeKcal = Int((raw.activeEnergyKcal ?? 0).rounded())
         let workouts = WorkoutTotals(raw.workouts)
-
-        let items: [HomeGoalItem] = [
-            HomeGoalItem(
-                id: "sleep",
-                title: "Sono",
-                icon: "bed.double.fill",
-                pixelAsset: .iconSleep,
-                targetText: "Meta \(goals.formattedSleepTarget)",
-                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
-                progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
-                achieved: sleepMinutes >= goals.sleepTargetMinutes,
-                tint: theme.metricSleep,
-                historyMetric: .sleepDuration,
-                inputs: summary.sleepScore.inputsBreakdown
-            ),
-            HomeGoalItem(
-                id: "steps",
-                title: "Passos",
-                icon: "figure.walk",
-                pixelAsset: .iconSteps,
-                targetText: "Meta \(DecimalFormat.string(goals.stepsTarget))",
-                currentValue: DecimalFormat.string(steps),
-                progress: Double(steps) / Double(max(1, goals.stepsTarget)),
-                achieved: steps >= goals.stepsTarget,
-                tint: theme.metricDistance,
-                historyMetric: .steps,
-                inputs: []
-            ),
-            HomeGoalItem(
-                id: "kcal",
-                title: "Calorias Ativas",
-                icon: "flame.fill",
-                pixelAsset: .iconFlame,
-                targetText: "Meta \(DecimalFormat.string(goals.activeEnergyTargetKcal)) kcal",
-                currentValue: "\(DecimalFormat.string(activeKcal)) kcal",
-                progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
-                achieved: activeKcal >= goals.activeEnergyTargetKcal,
-                tint: theme.metricCalories,
-                historyMetric: .activeEnergy,
-                inputs: []
-            ),
-            HomeGoalItem(
-                id: "workout",
-                title: "Treino",
-                icon: "figure.run",
-                pixelAsset: .iconDumbbell,
-                targetText: workouts.count == 0
-                    ? "Sem treino hoje"
-                    : "\(workouts.count) \(workouts.count == 1 ? "treino" : "treinos")",
-                currentValue: DurationFormatter.formatHoursMinutes(totalMinutes: workouts.minutes),
-                progress: workouts.count == 0 ? 0.0 : 1.0,
-                achieved: workouts.count > 0,
-                tint: theme.batteryRingStart,
-                historyMetric: .workoutDuration,
-                inputs: []
-            )
-        ]
-
-        let goalColumns = Array(
+        let columns = Array(
             repeating: GridItem(.flexible(), spacing: Theme.Spacing.xs),
             count: dynamicTypeSize.isAccessibilitySize ? 1 : 2
         )
 
-        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                HomeSectionTitle(text: "Metas Diárias")
-
-                Spacer(minLength: Theme.Spacing.xs)
-
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            LiveSectionTitle(text: appState.isToday ? "Metas de hoje" : "Metas do dia") {
                 Button {
                     appState.isProfileSheetPresented = true
                 } label: {
                     Text("Editar")
-                        .vitalFont(.badge)
+                        .liveLabel(15)
                         .foregroundStyle(theme.accent)
-                        .padding(.horizontal, Theme.Spacing.sm)
-                        .padding(.vertical, 4)
-                        .background(
-                            theme.accentSoft,
-                            in: theme.pillShape
-                        )
-                        .overlay(
-                            theme.pillShape
-                                .strokeBorder(theme.isEightBit ? theme.pixelInnerHighlight : .clear, lineWidth: theme.isEightBit ? 1.5 : 0)
-                        )
+                        .padding(.vertical, Theme.Spacing.xs)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar metas diárias")
             }
 
-            LazyVGrid(columns: goalColumns, spacing: Theme.Spacing.xs) {
-                ForEach(items) { item in
-                    compactGoalTile(item)
-                }
+            LazyVGrid(columns: columns, spacing: Theme.Spacing.xs) {
+                goalTile(
+                    "Sono", symbol: "moon.stars.fill", tint: .sky,
+                    value: DurationFormatter.formatHoursMinutes(totalMinutes: sleepMinutes),
+                    target: "de \(goals.formattedSleepTarget)",
+                    progress: Double(sleepMinutes) / Double(max(1, goals.sleepTargetMinutes)),
+                    metric: .sleepDuration,
+                    inputs: summary.sleepScore.inputsBreakdown
+                )
+                goalTile(
+                    "Passos", symbol: "figure.walk", tint: .orange,
+                    value: DecimalFormat.string(steps),
+                    target: "de \(DecimalFormat.string(goals.stepsTarget))",
+                    progress: Double(steps) / Double(max(1, goals.stepsTarget)),
+                    metric: .steps
+                )
+                goalTile(
+                    "Calorias", symbol: "flame.fill", tint: .mint,
+                    value: DecimalFormat.string(activeKcal),
+                    target: "de \(DecimalFormat.string(goals.activeEnergyTargetKcal)) kcal",
+                    progress: Double(activeKcal) / Double(max(1, goals.activeEnergyTargetKcal)),
+                    metric: .activeEnergy
+                )
+                goalTile(
+                    "Treino", symbol: "figure.run", tint: .violet,
+                    value: DurationFormatter.formatHoursMinutes(totalMinutes: workouts.minutes),
+                    target: workouts.count == 0
+                        ? "Sem treino no dia"
+                        : "\(workouts.count) \(workouts.count == 1 ? "treino" : "treinos")",
+                    progress: workouts.count == 0 ? 0 : 1,
+                    metric: .workoutDuration
+                )
             }
         }
     }
 
-
-    private func compactGoalTile(_ item: HomeGoalItem) -> some View {
-        let clamped = min(max(item.progress, 0.0), 1.0)
-
-        return Button {
-            appState.openHistory(for: item.historyMetric, inputs: item.inputs)
-        } label: {
-            VStack(alignment: .leading, spacing: theme.mode.isIllustrated ? 8 : 0) {
-                HStack(alignment: .center, spacing: 10) {
-                    ZStack {
-                        if theme.isEightBit {
-                            PixelSegmentedRingView(
-                                progress: clamped,
-                                activeColor: item.tint,
-                                segmentCount: 12,
-                                thickness: 4,
-                                gapDegrees: 7.5,
-                                outlineWidth: 0.75
-                            )
-                        } else if theme.isPitWall {
-                            ChamferedRectangle(cut: 6)
-                                .fill(theme.surfaceElevated)
-                                .overlay(
-                                    ChamferedRectangle(cut: 6)
-                                        .strokeBorder(item.tint.opacity(0.45), lineWidth: 1)
-                                )
-                        } else if let endTint = theme.signatureSecondary {
-                            Circle()
-                                .fill(theme.surfaceElevated)
-                                .overlay { Circle().strokeBorder(theme.controlBorder, lineWidth: 1.1) }
-                            Circle()
-                                .trim(from: 0, to: clamped)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [item.tint, endTint],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    style: StrokeStyle(lineWidth: 2.6, lineCap: theme.isArtDeco ? .butt : .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .padding(1.5)
-                        } else {
-                            Circle()
-                                .stroke(theme.ringTrack, lineWidth: 3.5)
-
-                            Circle()
-                                .trim(from: 0, to: clamped)
-                                .stroke(
-                                    item.tint,
-                                    style: StrokeStyle(lineWidth: 3.5, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .animation(
-                                    reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.82),
-                                    value: clamped
-                                )
-                        }
-
-                        ThemedIcon(
-                            sfSymbol: item.icon,
-                            pixelAsset: item.pixelAsset,
-                            size: theme.mode.isIllustrated ? 21 : 16,
-                            sfSize: 11,
-                            weight: .bold
-                        )
-                        .foregroundStyle(item.tint)
-                    }
-                    .frame(width: 34, height: 34)
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 4) {
-                            Text(item.title)
-                                .vitalFont(.microBold)
-                                .foregroundStyle(theme.textSecondary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-
-                            if item.achieved {
-                                Group {
-                                    if theme.isEightBit {
-                                        ThemedIcon(sfSymbol: "checkmark.circle.fill", pixelAsset: .iconTrophy, size: 13)
-                                    } else {
-                                        VitalSymbol("checkmark.seal.fill")
-                                            .font(Theme.Typography.captionBold)
-                                    }
-                                }
-                                .foregroundStyle(item.tint)
-                            }
-                        }
-
-                        Text(item.currentValue)
-                            .vitalFont(.compactMetricValue)
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.76)
-
-                        Text(item.targetText)
-                            .vitalFont(.microLabel)
-                            .foregroundStyle(theme.textSecondary.opacity(0.85))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.76)
-                    }
-
-                    Spacer(minLength: 0)
-                }
-
-                if theme.mode.isIllustrated {
-                    ThemedProgressBar(progress: clamped, tint: item.tint, endTint: theme.signatureSecondary, height: 4.5)
-                }
-            }
-            .vitalCard(.plain(lineWidth: Theme.Sizes.softBorderWidth), horizontalPadding: 12, verticalPadding: 10, cornerRadius: 16)
-            .contentShape(Rectangle())
+    private func goalTile(
+        _ title: String,
+        symbol: String,
+        tint: LiveTint,
+        value: String,
+        target: String,
+        progress: Double,
+        metric: HistoryMetricKind,
+        inputs: [MetricInputItem] = []
+    ) -> some View {
+        let isDone = progress >= 1
+        return LiveTile(
+            title: title,
+            value: value,
+            caption: isDone ? "\(target), meta batida" : target,
+            symbol: symbol,
+            tint: tint,
+            progress: progress,
+            gauge: .bar,
+            isDone: isDone
+        ) {
+            appState.openHistory(for: metric, inputs: inputs)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Meta de \(item.title)")
-        .accessibilityValue("\(item.currentValue), \(item.targetText)\(item.achieved ? ", meta atingida" : "")")
         .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
     }
 
@@ -678,275 +445,9 @@ struct HomeView: View {
         .tint(theme.textSecondary)
         .vitalCard(.tinted(theme.warningForeground), padding: Theme.Spacing.sm)
     }
-
-    // MARK: - Date Picker Sheet
-
-    private var datePickerSheet: some View {
-        let todayStart = Calendar.current.startOfDay(for: Date())
-        let dateBinding = Binding<Date>(
-            get: { appState.selectedDate },
-            set: { newDate in
-                appState.selectedDate = min(Calendar.current.startOfDay(for: newDate), todayStart)
-            }
-        )
-
-        return NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: Theme.Spacing.sm) {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        dayShortcut("Dia anterior", leadingSymbol: "chevron.left") { appState.goToPreviousDay() }
-                        dayShortcut("Hoje", isSelected: appState.isToday) { appState.selectedDate = todayStart }
-                        dayShortcut("Próximo", trailingSymbol: "chevron.right") { appState.goToNextDay() }
-                            .disabled(appState.isToday)
-                    }
-                    .padding(.horizontal, Theme.Spacing.md)
-                    .padding(.top, Theme.Spacing.xs)
-
-                    DatePicker(
-                        "Selecionar data",
-                        selection: dateBinding,
-                        in: ...todayStart,
-                        displayedComponents: .date
-                    )
-                    .datePickerStyle(.graphical)
-                    .tint(theme.accent)
-                    .padding(.horizontal, Theme.Spacing.md)
-                }
-                .padding(.bottom, Theme.Spacing.md)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(theme.background.ignoresSafeArea())
-            .navigationTitle("Escolher Data")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("OK") {
-                        appState.isDatePickerSheetPresented = false
-                    }
-                    .fontWeight(.semibold)
-                }
-            }
-        }
-        .vitalAppearance(appState.selectedTheme)
-        .presentationDetents([.height(480), .large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(Theme.Radius.sheet)
-    }
-
-    private func dayShortcut(
-        _ title: String,
-        leadingSymbol: String? = nil,
-        trailingSymbol: String? = nil,
-        isSelected: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if let leadingSymbol { VitalSymbol(leadingSymbol).font(Theme.Typography.captionBold) }
-                Text(title)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                if let trailingSymbol { VitalSymbol(trailingSymbol).font(Theme.Typography.captionBold) }
-            }
-            .font(Theme.Typography.subheadline)
-        }
-        .buttonStyle(DayShortcutStyle(isSelected: isSelected))
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
 }
 
-private struct HomeSectionTitle: View {
-    @Environment(\.vitalTheme) private var theme
-    let text: String
-
-    var body: some View {
-        Text(theme.isPitWall ? text.uppercased() : text)
-            .vitalFont(.sectionHeader)
-            .tracking(theme.isPitWall ? 1.0 : 0)
-            .foregroundStyle(theme.textPrimary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-private struct DayShortcutStyle: ButtonStyle {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.isEnabled) private var isEnabled
-    let isSelected: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(isSelected ? theme.onAccent : theme.textPrimary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .padding(.horizontal, 8)
-            .background(isSelected ? theme.accent : theme.surfaceElevated, in: theme.pillShape)
-            .overlay {
-                theme.pillShape.strokeBorder(
-                    isSelected ? theme.accent.opacity(0.45) : theme.border,
-                    lineWidth: Theme.Sizes.softBorderWidth
-                )
-            }
-            .contentShape(theme.pillShape)
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : Theme.Sizes.disabledOpacity)
-    }
-}
-
-// MARK: - 3 Anéis Circulares Hero
-
-struct HomeHeroRingTile: View {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let title: String
-    let valuePercent: Int?
-    let gradientColors: [Color]
-    var pitWallMicroTag: String = "SYS"
-    let action: () -> Void
-
-    private var progress: Double {
-        guard let valuePercent else { return 0 }
-        return min(max(Double(valuePercent) / 100.0, 0.04), 1.0)
-    }
-
-    private var displayValue: String {
-        valuePercent.map { "\($0)%" } ?? "--"
-    }
-
-    var body: some View {
-        let shadow = theme.cardShadow
-
-        Button(action: action) {
-            VStack(spacing: Theme.Spacing.xs) {
-                ZStack {
-                    // Moldura circular elevada limpa (ou caixa RPG com medidor em 16 blocos HP no tema .eightBit)
-                    if theme.isEightBit {
-                        PixelHardShadowBoxBackground(
-                            surface: theme.surface,
-                            shadowColor: shadow.color
-                        )
-                        .overlay(
-                            Rectangle()
-                                .inset(by: 2)
-                                .strokeBorder(theme.pixelInnerHighlight, lineWidth: 1.5)
-                        )
-                        .overlay(
-                            Rectangle()
-                                .strokeBorder(theme.pixelOuterBorder, lineWidth: 2)
-                        )
-
-                        PixelSegmentedRingView(
-                            progress: valuePercent != nil ? progress : nil,
-                            activeColor: gradientColors.first ?? theme.accent,
-                            emptyColor: theme.surfaceElevated,
-                            outlineColor: theme.pixelOuterBorder,
-                            segmentCount: 16,
-                            thickness: 8.5,
-                            gapDegrees: 5.5,
-                            outlineWidth: 1.0
-                        )
-                        .padding(14)
-
-                        Text(displayValue)
-                            .vitalFont(.ringValue)
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .contentTransition(.numericText())
-                            .padding(.horizontal, 18)
-                    } else if theme.isPitWall {
-                        PitWallTachometerRingView(
-                            progress: valuePercent != nil ? progress : nil,
-                            activeColor: gradientColors.last ?? theme.accent,
-                            secondaryColor: gradientColors.first ?? theme.accent,
-                            microTag: pitWallMicroTag,
-                            displayValue: displayValue
-                        )
-                    } else if theme.isSolarpunk {
-                        SolarpunkBotanicalRingView(
-                            progress: valuePercent != nil ? progress : nil,
-                            gradientColors: gradientColors,
-                            displayValue: displayValue
-                        )
-                    } else if theme.isArtDeco {
-                        ArtDecoSunburstRingView(
-                            progress: valuePercent != nil ? progress : nil,
-                            gradientColors: gradientColors,
-                            displayValue: displayValue
-                        )
-                    } else if theme.isCaliforniaSurf {
-                        CaliforniaSurfTubeRingView(
-                            progress: valuePercent != nil ? progress : nil,
-                            gradientColors: gradientColors,
-                            displayValue: displayValue
-                        )
-                    } else {
-                        Circle()
-                            .fill(theme.surface)
-                            .overlay(
-                                Circle()
-                                    .strokeBorder(theme.border, lineWidth: Theme.Sizes.softBorderWidth)
-                            )
-                            .shadow(color: shadow.color, radius: shadow.radius, x: shadow.x, y: shadow.y)
-
-                        // Trilha sutil do anel
-                        Circle()
-                            .stroke(theme.ringTrack, lineWidth: 9)
-                            .padding(10)
-
-                        // Arco gradiente suave
-                        if valuePercent != nil {
-                            Circle()
-                                .trim(from: 0, to: progress)
-                                .stroke(
-                                    AngularGradient(
-                                        gradient: Gradient(colors: gradientColors + [gradientColors.first ?? theme.accent]),
-                                        center: .center,
-                                        startAngle: .degrees(0),
-                                        endAngle: .degrees(360)
-                                    ),
-                                    style: StrokeStyle(lineWidth: 9, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .padding(10)
-                                .animation(
-                                    reduceMotion ? nil : .spring(response: 0.50, dampingFraction: 0.82),
-                                    value: progress
-                                )
-                        }
-
-                        // Percentual central em negrito .monospacedDigit()
-                        Text(displayValue)
-                            .vitalFont(.ringValue)
-                            .foregroundStyle(theme.textPrimary)
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                            .contentTransition(.numericText())
-                            .padding(.horizontal, 14)
-                    }
-                }
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 108)
-
-                Text(theme.isPitWall ? title.uppercased() : title)
-                    .vitalFont(.badge)
-                    .tracking(theme.isPitWall ? 0.8 : 0)
-                    .foregroundStyle(theme.textSecondary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(title): \(displayValue)")
-    }
-}
-
-// MARK: - Monitor de Saúde (Grade 2×3 com Indicador Vertical de Faixa Pessoal)
+// MARK: - Monitor de Saúde (seis colunas com a faixa pessoal de cada sinal)
 
 struct HealthMonitorGridView: View {
     @Bindable var appState: AppState
@@ -959,8 +460,8 @@ struct HealthMonitorGridView: View {
     private struct MonitorCardItem: Identifiable {
         let id: String
         let title: String
+        let shortTitle: String
         let icon: String
-        let pixelAsset: PixelAsset
         let valueText: String
         let unitText: String
         let statusLabel: String
@@ -971,108 +472,111 @@ struct HealthMonitorGridView: View {
         let inputs: [MetricInputItem]
     }
 
-    private var columns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.flexible(), spacing: Theme.Spacing.sm)]
-        }
-        return [
-            GridItem(.flexible(), spacing: Theme.Spacing.sm),
-            GridItem(.flexible(), spacing: Theme.Spacing.sm)
-        ]
-    }
-
     var body: some View {
         let cards = buildMonitorCards()
+        let inRange = cards.filter { $0.statusLabel == "Normal" }.count
 
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                HomeSectionTitle(text: "Monitor de Saúde")
-
-                Spacer(minLength: Theme.Spacing.xs)
-
-                Text(summary.baselines.calibrationStatus.badgeText)
-                    .font(Theme.Typography.caption)
-                    .foregroundStyle(theme.textSecondary)
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            LiveSectionTitle(text: "Monitor de Saúde") {
+                Text("\(inRange) de \(cards.count) na faixa")
+                    .liveLabel(14)
+                    .foregroundStyle(inRange == cards.count ? theme.statusGood : theme.textSecondary)
                     .monospacedDigit()
             }
 
-            LazyVGrid(columns: columns, spacing: Theme.Spacing.sm) {
-                ForEach(cards) { card in
-                    Button {
-                        appState.openHistory(for: card.historyMetric, inputs: card.inputs)
-                    } label: {
-                        monitorCardView(card)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    ForEach(cards) { card in
+                        monitorButton(card) { monitorRow(card) }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(card.title)
-                    .accessibilityValue("\(card.valueText)\(card.unitText.isEmpty ? "" : " \(card.unitText)"), \(card.statusLabel)")
-                    .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+                }
+            } else {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(cards) { card in
+                        monitorButton(card) { monitorColumn(card) }
+                    }
                 }
             }
+
+            Text("Faixa clara: o seu normal nos últimos 60 dias. \(summary.baselines.calibrationStatus.badgeText).")
+                .font(Theme.Typography.caption)
+                .foregroundStyle(theme.textSecondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .vitalCard(cornerRadius: Theme.Radius.grouped)
+    }
+
+    private func monitorButton<Label: View>(_ card: MonitorCardItem, @ViewBuilder label: () -> Label) -> some View {
+        Button {
+            appState.openHistory(for: card.historyMetric, inputs: card.inputs)
+        } label: {
+            label().contentShape(Rectangle())
+        }
+        .buttonStyle(LivePressStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(card.title)
+        .accessibilityValue("\(card.valueText)\(card.unitText.isEmpty ? "" : " \(card.unitText)"), \(card.statusLabel)")
+        .accessibilityHint("Toque para abrir o histórico de 7, 30 e 90 dias")
+    }
+
+    private func monitorColumn(_ card: MonitorCardItem) -> some View {
+        VStack(spacing: Theme.Spacing.tight) {
+            VitalSymbol(card.icon)
+                .font(Theme.Typography.headline)
+                .foregroundStyle(theme.liveText(tint(for: card)))
+            VerticalRangeIndicatorView(normalizedPosition: card.normalizedPosition, tint: theme.liveText(tint(for: card)))
+            VStack(spacing: 1) {
+                Text(card.valueText)
+                    .liveDisplay(theme.isEightBit ? 15 : 17)
+                    .foregroundStyle(theme.textPrimary)
+                    .monospacedDigit()
+                // O espaço mantém as seis colunas alinhadas quando a métrica não tem unidade.
+                Text(card.unitText.isEmpty ? " " : card.unitText)
+                    .liveLabel(11, weight: .semibold)
+                    .foregroundStyle(theme.textSecondary)
+                Text(card.shortTitle)
+                    .liveLabel(12)
+                    .foregroundStyle(theme.textPrimary)
+                Text(card.statusLabel)
+                    .liveLabel(11)
+                    .foregroundStyle(card.statusColor)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 2)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func monitorRow(_ card: MonitorCardItem) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            LiveIconBadge(symbol: card.icon, tint: tint(for: card))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.title)
+                    .liveLabel(15)
+                    .foregroundStyle(theme.textSecondary)
+                Text("\(card.valueText) \(card.unitText)")
+                    .liveDisplay(20)
+                    .foregroundStyle(theme.textPrimary)
+                HStack(spacing: Theme.Spacing.xxs) {
+                    VitalSymbol(card.statusSymbol).font(Theme.Typography.captionBold)
+                    Text(card.statusLabel).liveLabel(14)
+                }
+                .foregroundStyle(card.statusColor)
+            }
+            Spacer(minLength: 0)
         }
     }
 
-    private func monitorCardView(_ card: MonitorCardItem) -> some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                HStack(spacing: 5) {
-                    ThemedIcon(
-                        sfSymbol: card.icon,
-                        pixelAsset: card.pixelAsset,
-                        size: 18,
-                        sfSize: 12,
-                        weight: .semibold
-                    )
-                    .foregroundStyle(theme.textSecondary)
-
-                    Text(card.title)
-                        .vitalFont(.microBold)
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
-                }
-
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(card.valueText)
-                        .vitalFont(.metricValue)
-                        .foregroundStyle(theme.textPrimary)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.72)
-
-                    if !card.unitText.isEmpty {
-                        Text(card.unitText)
-                            .vitalFont(.microLabel)
-                            .foregroundStyle(theme.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-
-                HStack(spacing: 4) {
-                    Image(systemName: card.statusSymbol)
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(card.statusColor)
-
-                    Text(card.statusLabel)
-                        .vitalFont(.microBold)
-                        .foregroundStyle(card.statusColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.78)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // Direita: Barra vertical de faixa pessoal (60 dias)
-            VerticalRangeIndicatorView(
-                normalizedPosition: card.normalizedPosition,
-                tint: card.statusColor
-            )
+    private func tint(for card: MonitorCardItem) -> LiveTint {
+        switch card.id {
+        case "resp_rate": return .mint
+        case "resting_hr": return .coral
+        case "hrv": return .violet
+        case "wrist_temp": return .gold
+        default: return .sky
         }
-        .frame(minHeight: 80, alignment: .center)
-        .vitalCard(padding: 14, cornerRadius: 20)
-        .contentShape(Rectangle())
     }
 
     // MARK: - Montagem dos 6 Cards Exatos (2×3)
@@ -1086,9 +590,9 @@ struct HealthMonitorGridView: View {
         let respBadge = resolveBadge(baseline: respBaseline, higherIsPositive: false, isCalibrating: isCalibrating)
         let respCard = MonitorCardItem(
             id: "resp_rate",
-            title: "Freq. Resp.",
+            title: "Frequência respiratória",
+            shortTitle: "Resp.",
             icon: "wind",
-            pixelAsset: .iconLungs,
             valueText: respVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: respVal != nil ? "rpm" : "",
             statusLabel: respBadge.label,
@@ -1110,9 +614,9 @@ struct HealthMonitorGridView: View {
         let rhrBadge = resolveBadge(baseline: rhrBaseline, higherIsPositive: false, isCalibrating: isCalibrating)
         let rhrCard = MonitorCardItem(
             id: "resting_hr",
-            title: "FC Repouso",
+            title: "FC de repouso",
+            shortTitle: "FC rep.",
             icon: "heart.fill",
-            pixelAsset: .iconHeart,
             valueText: rhrVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: rhrVal != nil ? "bpm" : "",
             statusLabel: rhrBadge.label,
@@ -1136,8 +640,8 @@ struct HealthMonitorGridView: View {
         let hrvCard = MonitorCardItem(
             id: "hrv",
             title: hrvTitle,
+            shortTitle: hrvTitle,
             icon: "waveform.path.ecg",
-            pixelAsset: .iconHRV,
             valueText: hrvVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: hrvVal != nil ? "ms" : "",
             statusLabel: hrvBadge.label,
@@ -1167,9 +671,9 @@ struct HealthMonitorGridView: View {
         }
         let spo2Card = MonitorCardItem(
             id: "spo2",
-            title: "SpO2",
+            title: "Oxigênio no sangue (SpO2)",
+            shortTitle: "SpO2",
             icon: "lungs.fill",
-            pixelAsset: .iconSpO2,
             valueText: spo2Val.map { "\(Int($0.rounded()))%" } ?? "--",
             unitText: "",
             statusLabel: spo2Badge.label,
@@ -1193,9 +697,9 @@ struct HealthMonitorGridView: View {
         let tempBadge = resolveBadge(baseline: tempBaseline, higherIsPositive: false, isCalibrating: isCalibrating)
         let tempCard = MonitorCardItem(
             id: "wrist_temp",
-            title: "Temp. Pulso",
+            title: "Temperatura do pulso",
+            shortTitle: "Temp.",
             icon: "thermometer.medium",
-            pixelAsset: .iconTemp,
             valueText: tempVal.map { DecimalFormat.string($0, digits: 1) } ?? "--",
             unitText: tempVal != nil ? "°C" : "",
             statusLabel: tempBadge.label,
@@ -1217,8 +721,8 @@ struct HealthMonitorGridView: View {
         let sleepCard = MonitorCardItem(
             id: "sleep",
             title: "Sono",
+            shortTitle: "Sono",
             icon: "bed.double.fill",
-            pixelAsset: .iconSleep,
             valueText: hasSleep ? raw.sleepSummary.formattedTotalAsleep : "--",
             unitText: "",
             statusLabel: sleepBadge.label,
@@ -1285,12 +789,10 @@ struct HealthMonitorGridView: View {
 
 }
 
-// MARK: - Barra Vertical de Faixa Pessoal (Vertical Range Indicator)
+// MARK: - Tubo de faixa pessoal
 
-/// Cápsula vertical editorial mostrando:
-/// - Zona central colorida representando o baseline pessoal de 60 dias (`PersonalRangeBar.zone`)
-/// - Pequenas marcações horizontais discretas acima e abaixo fora da faixa
-/// - Ponto circular branco com borda/miolo colorido posicionado proporcionalmente à leitura atual
+/// Tubo da faixa pessoal de 60 dias: a faixa clara é o normal da pessoa e a esfera, a leitura do dia.
+/// Cada tema ilustrado tem o seu instrumento (HP, sensor, pipeta, elevador, maré).
 struct VerticalRangeIndicatorView: View {
     @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1298,108 +800,50 @@ struct VerticalRangeIndicatorView: View {
     let normalizedPosition: Double?
     let tint: Color
 
+    private static let size = CGSize(width: 26, height: 112)
+
     var body: some View {
-        if theme.isEightBit {
-            PixelVerticalRangeBarView(
-                normalizedPosition: normalizedPosition,
-                tint: tint
-            )
-        } else if theme.isPitWall {
-            PitWallThermalSensorBarView(
-                normalizedPosition: normalizedPosition,
-                tint: tint
-            )
-        } else if theme.isSolarpunk {
-            SolarpunkGraduatedPipetteView(
-                normalizedPosition: normalizedPosition,
-                tint: tint
-            )
-        } else if theme.isArtDeco {
-            ArtDecoBrassElevatorIndicatorView(
-                normalizedPosition: normalizedPosition,
-                tint: tint
-            )
-        } else if theme.isCaliforniaSurf {
-            CaliforniaSurfTideGaugeView(
-                normalizedPosition: normalizedPosition,
-                tint: tint
-            )
-        } else {
-            classicBody
+        Group {
+            switch theme.mode {
+            case .light, .darkGray, .megaDark:
+                tube
+            case .eightBit:
+                PixelVerticalRangeBarView(normalizedPosition: normalizedPosition, tint: tint).scaleEffect(Self.themedScale)
+            case .pitWall:
+                PitWallThermalSensorBarView(normalizedPosition: normalizedPosition, tint: tint).scaleEffect(Self.themedScale)
+            case .solarpunk:
+                SolarpunkGraduatedPipetteView(normalizedPosition: normalizedPosition, tint: tint).scaleEffect(Self.themedScale)
+            case .artDeco:
+                ArtDecoBrassElevatorIndicatorView(normalizedPosition: normalizedPosition, tint: tint).scaleEffect(Self.themedScale)
+            case .californiaSurf:
+                CaliforniaSurfTideGaugeView(normalizedPosition: normalizedPosition, tint: tint).scaleEffect(Self.themedScale)
+            }
         }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .accessibilityHidden(true)
     }
 
-    @ViewBuilder
-    private var classicBody: some View {
-        let width: CGFloat = 18
-        let height: CGFloat = 76
-        let bandWidth: CGFloat = 10
-        let bandHeight: CGFloat = 34
-        let dotDiameter: CGFloat = 11
+    /// Os instrumentos dos temas têm 76–78 pt de altura.
+    private static let themedScale: CGFloat = size.height / 78
 
-        ZStack {
-            // Trilha vertical em cápsula sutil
-            Capsule()
-                .fill(theme.rangeIndicatorTrack)
-                .overlay(
-                    theme.pillShape
-                        .strokeBorder(theme.border.opacity(0.75), lineWidth: 0.75)
-                )
+    private var tube: some View {
+        let dot: CGFloat = 20
+        let position = normalizedPosition.map { min(max($0, 0), 1) }
 
-            // Marcações discretas fora da faixa (topo e base)
-            VStack {
-                Capsule()
-                    .fill(theme.rangeIndicatorTick)
-                    .frame(width: 6, height: 1.5)
-                Spacer(minLength: 0)
-                Capsule()
-                    .fill(theme.rangeIndicatorTick)
-                    .frame(width: 6, height: 1.5)
-            }
-            .padding(.vertical, 9)
-
-            // Zona central de baseline colorida
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            tint.opacity(theme.mode == .light ? 0.34 : 0.44),
-                            tint.opacity(theme.mode == .light ? 0.18 : 0.24)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: bandWidth, height: bandHeight)
-
-            // Ponto circular branco com borda/miolo colorido na posição proporcional
-            if let position = normalizedPosition {
-                let clamped = min(max(position, 0.08), 0.92)
-                let usable = height - 12 - dotDiameter
-                let yPos = 6 + (dotDiameter / 2) + ((1.0 - clamped) * usable)
-
-                ZStack {
-                    Circle()
-                        .fill(theme.rangeIndicatorDotCenter)
-                        .frame(width: dotDiameter, height: dotDiameter)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(tint, lineWidth: 2.5)
-                        )
-                        .shadow(color: tint.opacity(0.35), radius: 3, x: 0, y: 1)
-
-                    Circle()
-                        .fill(tint)
-                        .frame(width: 3.5, height: 3.5)
-                }
-                .position(x: width / 2, y: yPos)
-                .animation(
-                    reduceMotion ? nil : .spring(response: 0.40, dampingFraction: 0.84),
-                    value: clamped
-                )
+        return ZStack(alignment: .bottom) {
+            Capsule().fill(theme.ringTrack.opacity(0.7))
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(theme.textPrimary.opacity(theme.mode == .light ? 0.16 : 0.26))
+                .frame(height: Self.size.height * (PersonalRangeBar.zone.upperBound - PersonalRangeBar.zone.lowerBound))
+                .padding(.bottom, Self.size.height * PersonalRangeBar.zone.lowerBound)
+            if let position {
+                Circle()
+                    .fill(tint)
+                    .overlay { Circle().strokeBorder(theme.surface, lineWidth: 3) }
+                    .frame(width: dot, height: dot)
+                    .padding(.bottom, 3 + position * (Self.size.height - dot - 6))
+                    .animation(reduceMotion ? nil : .spring(response: 0.40, dampingFraction: 0.84), value: position)
             }
         }
-        .frame(width: width, height: height)
-        .accessibilityHidden(true)
     }
 }
