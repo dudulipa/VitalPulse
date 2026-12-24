@@ -20,20 +20,13 @@ jobs:
           mkdir -p build && python3 .github/scripts/create_simulators.py
       - name: UI
         run: |
-          export TEST_RUNNER_WATCH_CARD_SHOTS=/tmp/card-shots
-          xcodebuild test -project VitalPulse.xcodeproj -scheme VitalPulseWatch \
-            -only-testing:VitalPulseWatchTests/WatchSmartStackCardTests \
-            -skipMacroValidation -skipPackagePluginValidation \
-            -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual > build/c.log 2>&1 || true
-          grep -E "error:|TEST |Executed" build/c.log | sort -u | head
           xcodebuild test -project VitalPulse.xcodeproj -scheme TmpStackUI \
             -skipMacroValidation -skipPackagePluginValidation \
             -destination "platform=watchOS Simulator,id=$WATCH_UDID" \
             CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY="-" CODE_SIGN_STYLE=Manual > build/t.log 2>&1 || true
           grep -E "error:|Test Case|TEST" build/t.log | sort -u | head -40
           grep -E "TREE|Button|Cell|StaticText" build/t.log | cut -c1-200 | head -150
-          xcrun simctl spawn "$WATCH_UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS[c] "VitalPulseSmartStackCard" OR eventMessage CONTAINS[c] "too large" OR eventMessage CONTAINS[c] "vitalpulse.watchkitapp.widget"' 2>/dev/null | cut -c1-330 | tail -60
+          xcrun simctl spawn "$WATCH_UDID" log show --last 15m --style compact --predicate '(process == "chronod" OR process CONTAINS "VitalPulse") AND (eventMessage CONTAINS[c] "vitalpulse" OR eventMessage CONTAINS[c] "too large" OR eventMessage CONTAINS[c] "archiv")' 2>&1 | cut -c1-330 | tail -60
       - name: Shots
         if: always()
         run: |

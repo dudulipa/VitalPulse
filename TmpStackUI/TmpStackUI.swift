@@ -34,19 +34,15 @@ final class TmpStackUI: XCTestCase {
         sleep(3); shot("edit")
         at(0.5, 0.43).tap()
         sleep(5); shot("gallery")
-        let ours = face.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'VitalPulse' OR label CONTAINS[c] 'Sua bateria'")).firstMatch
-        for i in 0..<14 {
-            if ours.exists && ours.isHittable { break }
-            at(0.5, 0.75).press(forDuration: 0.05, thenDragTo: at(0.5, 0.25)); sleep(1)
-            shot("scroll\(i)")
-        }
-        if ours.exists { ours.tap(); sleep(4); shot("ours") }
-        if ours.exists && ours.isHittable { ours.tap(); sleep(3) } else { at(0.5, 0.45).tap(); sleep(3) }
-        shot("added")
+        for _ in 0..<5 { at(0.5, 0.75).press(forDuration: 0.05, thenDragTo: at(0.5, 0.25)); sleep(1) }
+        at(0.45, 0.765).tap(); sleep(5); shot("nosso")
+        at(0.5, 0.50).tap(); sleep(5); shot("adicionado")
+        at(0.16, 0.14).tap(); sleep(3); shot("pronto")
         XCUIDevice.shared.press(.home); sleep(2)
         for (theme, stress, battery) in [("darkGray", "18", "82"), ("darkGray", "84", "19"), ("californiaSurf", "18", "82"), ("eightBit", "62", "41")] {
             launch(theme, stress, battery)
             face.swipeUp(); sleep(4); shot("pilha_\(theme)_\(stress)")
         }
+        at(0.5, 0.66).tap(); sleep(5); shot("tocou")
     }
 }
