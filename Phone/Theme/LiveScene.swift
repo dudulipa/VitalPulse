@@ -142,7 +142,8 @@ extension ThemePalette {
         case .light, .darkGray, .megaDark, .californiaSurf: return .system(size: size, weight: .heavy, design: .rounded)
         case .solarpunk, .artDeco: return .system(size: size, weight: .bold, design: .serif)
         case .pitWall: return .system(size: size * 0.92, weight: .bold, design: .monospaced)
-        case .eightBit: return .custom(PixelFont.boldPostScriptName, fixedSize: size * 0.78)
+        // Sem negrito: na Silkscreen-Bold o "4" vira um bloco cheio e 0, 6, 8 e 9 quase fecham.
+        case .eightBit: return .custom(PixelFont.regularPostScriptName, fixedSize: size * 0.9)
         }
     }
 
