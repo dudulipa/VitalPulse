@@ -47,6 +47,7 @@ struct StressHeroStageView: View {
 
     var body: some View {
         let mood = classification?.mood ?? .normal
+        let word = classification?.mood.liveWord ?? "Sem leitura"
 
         Button(action: onOpenGuide) {
             LiveStage(height: 486) {
@@ -62,26 +63,31 @@ struct StressHeroStageView: View {
                 .transition(.opacity)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: mood)
             } top: {
-                Image(systemName: "info")
-                    .font(Theme.Typography.captionBold)
-                    .foregroundStyle(theme.textPrimary)
-                    .frame(width: 36, height: 36)
-                    .vitalGlassCircle(interactive: true)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack {
+                    // No alto, e não junto do número: ali ele empurrava a palavra para cima do personagem.
+                    SignatureBadge(topic: .stress, accent: theme.accent)
+                        .background(theme.background.opacity(0.75), in: theme.pillShape)
+                    Spacer(minLength: 0)
+                    Image(systemName: "info")
+                        .font(Theme.Typography.captionBold)
+                        .foregroundStyle(theme.textPrimary)
+                        .frame(width: 36, height: 36)
+                        .vitalGlassCircle(interactive: true)
+                }
             } bottom: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     LiveHeroNumber(
                         value: classification.map { "\($0.score)" } ?? "--",
-                        word: classification?.mood.liveWord ?? "Sem leitura"
+                        word: word
                     ) {
                         VStack(alignment: .leading, spacing: 1) {
-                            if let name = theme.stressSignatureName(for: mood), classification != nil {
+                            if let name = theme.stressSignatureName(for: mood), classification != nil,
+                               name.caseInsensitiveCompare(word) != .orderedSame {
                                 Text(name)
                             }
                             Text(timeLabel).monospacedDigit()
                         }
                     }
-                    SignatureBadge(topic: .stress, accent: theme.accent)
                     Text(message)
                         .font(Theme.Typography.subheadline)
                         .foregroundStyle(theme.textPrimary)

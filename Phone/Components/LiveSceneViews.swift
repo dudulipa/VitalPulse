@@ -392,9 +392,9 @@ struct LiveHeroNumber<Detail: View>: View {
             : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
 
         layout {
-            Text(value)
+            // O último algarismo fica sem aperto: o aperto encurta a caixa do texto e cortava a borda do "6".
+            Text("\(Text(value.dropLast()).tracking(theme.isEightBit ? -points * 0.05 : -points * 0.03))\(Text(value.suffix(1)))")
                 .font(theme.liveDisplayFont(points))
-                .tracking(theme.isEightBit ? -points * 0.05 : -points * 0.03)
                 .monospacedDigit()
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
