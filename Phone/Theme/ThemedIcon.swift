@@ -78,7 +78,7 @@ enum PixelAsset: String, CaseIterable, Sendable {
 /// - `.pitWall`: ícone HUD `pw_icon_*` com `.interpolation(.high)` + `.antialiased(true)`
 /// - Temas padrão (`light`, `darkGray`, `megaDark`): `SF Symbol` original preservado.
 struct ThemedIcon: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     let sfSymbol: String
     let pixelAsset: String

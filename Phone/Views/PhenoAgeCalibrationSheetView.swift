@@ -8,7 +8,7 @@ struct PhenoAgeCalibrationSheetView: View {
     let chronologicalAgeYears: Double
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     @State private var albuminText: String
     @State private var creatinineText: String

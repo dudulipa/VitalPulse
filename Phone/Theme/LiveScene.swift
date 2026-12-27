@@ -128,11 +128,11 @@ extension ThemePalette {
         mode == .light ? 0x5B544B : LiveScene.mix(ground, 0xFFFFFF, 0.76)
     }
 
-    /// Véu do cenário: quase transparente na altura do rosto e sólido onde começam os cards.
+    /// Véu do cenário: calmo desde o topo, para o texto da leitura, e sólido onde começam os cards.
     var liveVeil: Gradient {
         let stops: [(Double, Double)] = mode == .light
-            ? [(0.62, 0), (0.20, 0.17), (0.16, 0.32), (0.86, 0.56), (1, 0.72)]
-            : [(0.55, 0), (0.06, 0.17), (0.10, 0.34), (0.74, 0.58), (1, 0.76)]
+            ? [(0.66, 0), (0.34, 0.28), (0.44, 0.52), (0.88, 0.80), (1, 0.97)]
+            : [(0.58, 0), (0.24, 0.28), (0.36, 0.52), (0.84, 0.80), (1, 0.97)]
         return Gradient(stops: stops.map { .init(color: background.opacity($0.0), location: $0.1) })
     }
 
@@ -152,33 +152,6 @@ extension ThemePalette {
         guard isEightBit, value.hasSuffix("%") else { return Text(value) }
         let percent = Text(verbatim: "%").font(.system(size: size * 0.75, weight: .heavy, design: .rounded))
         return Text("\(Text(value.dropLast()))\(percent)")
-    }
-}
-
-/// Onde fica a cabeça de cada treinador no desenho e na tela da Home (iPhone de 402 pt de largura).
-/// As outras telas só aproximam ou afastam a partir daqui.
-struct LiveCoachSpot {
-    /// Centro da cabeça em fração da imagem.
-    let head: UnitPoint
-    let aspect: CGFloat
-    let height: CGFloat
-    let position: CGPoint
-
-    static func forMode(_ mode: AppThemeMode) -> LiveCoachSpot {
-        switch mode {
-        case .light, .darkGray, .megaDark:
-            return LiveCoachSpot(head: UnitPoint(x: 0.548, y: 0.16), aspect: 0.8, height: 607, position: CGPoint(x: 294, y: 72))
-        case .eightBit:
-            return LiveCoachSpot(head: UnitPoint(x: 0.45, y: 0.125), aspect: 413.0 / 857.0, height: 530, position: CGPoint(x: 272, y: 76))
-        case .pitWall:
-            return LiveCoachSpot(head: UnitPoint(x: 0.51, y: 0.14), aspect: 0.8, height: 653, position: CGPoint(x: 284, y: 78))
-        case .solarpunk:
-            return LiveCoachSpot(head: UnitPoint(x: 0.524, y: 0.13), aspect: 0.8, height: 625, position: CGPoint(x: 284, y: 80))
-        case .artDeco:
-            return LiveCoachSpot(head: UnitPoint(x: 0.54, y: 0.135), aspect: 0.8, height: 644, position: CGPoint(x: 281, y: 80))
-        case .californiaSurf:
-            return LiveCoachSpot(head: UnitPoint(x: 0.55, y: 0.19), aspect: 0.8, height: 512, position: CGPoint(x: 290, y: 100))
-        }
     }
 }
 

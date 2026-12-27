@@ -85,7 +85,7 @@ private struct CardPaint {
 }
 
 private struct CardSurfaceModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let style: CardStyle
     let horizontalPadding: CGFloat
     let verticalPadding: CGFloat
@@ -211,7 +211,7 @@ extension View {
 }
 
 private struct InsetRowModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let bordered: Bool
 
     func body(content: Content) -> some View {
@@ -256,7 +256,7 @@ struct PixelHardShadowBoxBackground: View {
 
 /// Moldura dupla das janelas RPG: contorno externo de 2 pt e filete interno de 1,5 pt.
 struct PixelFrame: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let highlight: Color
     var inset: CGFloat = 2
 
@@ -344,7 +344,7 @@ extension ThemePalette {
 
 /// "Fechar" das barras de ferramentas. Sem placa própria: a barra do iOS 26 já desenha o vidro em volta.
 struct SheetCloseButton: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let action: () -> Void
 
     var body: some View {
@@ -362,7 +362,7 @@ struct SheetCloseButton: View {
 /// Ponto de leitura dos gráficos: bloco no 8-Bit, mira no Pit Wall, esfera com latão no Solarpunk,
 /// losango no Art Déco, sol no Surf e disco nos clássicos.
 struct ThemedChartMarker: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let color: Color
     var size: CGFloat = 10
     /// Halo em volta, para destacar o ponto atual.
@@ -446,7 +446,7 @@ extension ThemePalette {
 struct SignatureBadge: View {
     enum Topic { case insight, stress, energy }
 
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let topic: Topic
     let accent: Color
 
@@ -481,7 +481,7 @@ struct SignatureBadge: View {
 
 /// Barra horizontal de progresso no desenho de cada tema, com marcador opcional de meta.
 struct ThemedProgressBar: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let progress: Double
     let tint: Color
     var endTint: Color?

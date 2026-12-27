@@ -3,7 +3,7 @@ import SwiftUI
 
 struct DiagnosticView: View {
     let appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     private var actionColumns: [GridItem] {
         [GridItem(.adaptive(minimum: Theme.Sizes.minActionColumnWidth), spacing: Theme.Spacing.sm)]

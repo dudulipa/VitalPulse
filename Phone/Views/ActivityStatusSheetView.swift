@@ -5,7 +5,7 @@ import SwiftUI
 struct ActivityStatusSheetView: View {
     @Bindable var appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selectedStatus: ActivityStatus

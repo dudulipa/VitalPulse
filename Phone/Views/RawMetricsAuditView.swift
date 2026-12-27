@@ -2,7 +2,7 @@ import SwiftUI
 
 struct RawMetricsAuditView: View {
     let appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     @State private var isHRVExpanded: Bool = false
 
