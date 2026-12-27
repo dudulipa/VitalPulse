@@ -21,9 +21,7 @@ jobs:
       - name: Build Release (antes e depois)
         run: |
           set -o pipefail
-          git worktree add ../antes f9ab5d0
-          (cd ../antes && xcodegen generate)
-          for V in depois antes; do
+          for V in depois; do
             D=$PWD; [ $V = antes ] && D=$PWD/../antes
             (cd $D && xcodebuild build -project VitalPulse.xcodeproj -scheme VitalPulse -skipMacroValidation -skipPackagePluginValidation \
               -configuration Release -destination "platform=iOS Simulator,id=$IPHONE_UDID" -derivedDataPath build/sim \
@@ -35,7 +33,7 @@ jobs:
           B=com.r7x3n9b5w2.vitalpulse
           xcrun simctl boot "$IPHONE_UDID" || true
           xcrun simctl bootstatus "$IPHONE_UDID" -b
-          for V in antes depois; do for SIZE in 0 1048576 786432 524288 393216; do
+          for V in depois; do for SIZE in 1048576 655360 524288 458752 393216; do
             rm -rf build/T.app; cp -R build/$V.app build/T.app; rm -rf build/T.app/Watch
             python3 .github/scripts/set_stack_size.py build/T.app/VitalPulse $SIZE
             codesign -f -s - build/T.app

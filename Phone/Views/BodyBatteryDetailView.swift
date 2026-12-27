@@ -118,8 +118,9 @@ struct BodyBatteryDetailView: View {
                 emptyChartPlaceholder
             } else {
                 VStack(spacing: 4) {
-                    energyLevelMainChart(series: series, inspectedPoint: inspectedPoint)
-                    rechargeBottomStrip(series: series)
+                    // `AnyView`: o tipo aninhado dos dois gráficos, somado ao da tela, pesa na pilha do iPhone (1 MB).
+                    AnyView(energyLevelMainChart(series: series, inspectedPoint: inspectedPoint))
+                    AnyView(rechargeBottomStrip(series: series))
                 }
             }
 
