@@ -5,7 +5,7 @@ import SwiftUI
 /// distribuição de níveis e curva de 24 h. Todas as zonas vêm de `StressAnalyticsEngine.classify(score:)`.
 struct StressView: View {
     @Bindable var appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     @State private var selectedHour: Double?
     @State private var showDetailed24hChart: Bool = false
@@ -366,7 +366,7 @@ struct StressView: View {
 // MARK: - B. Matriz de Blocos de 2 Horas com as 3 Carinhas Pixeladas Interativas
 
 struct StressPatternMatrixView: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let pattern: StressPatternSummary
@@ -460,18 +460,14 @@ struct StressPatternMatrixView: View {
             VitalHairlineDivider()
                 .padding(.top, 4)
 
-            HStack(spacing: Theme.Spacing.md) {
+            HStack(spacing: Theme.Spacing.xs) {
                 ForEach(StressMatrixLevel.allCases) { level in
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         StressPixelFaceView(level: level, size: 18)
-                        ZoneLabel(
-                            text: theme.stressLevelName(for: level),
-                            size: 10.5,
-                            color: theme.matrixColor(for: level)
-                        )
+                        ZoneLabel(text: theme.stressLevelName(for: level), size: 9.5, color: theme.textPrimary)
                     }
                     if level != StressMatrixLevel.allCases.last {
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 0)
                     }
                 }
             }
@@ -588,7 +584,7 @@ struct StressPatternMatrixView: View {
 
 struct StressWeekView<Picker: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     let pattern: StressPatternSummary
     @ViewBuilder var picker: () -> Picker
@@ -596,7 +592,7 @@ struct StressWeekView<Picker: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
             LiveSectionTitle(text: pattern.range == .days7 ? "Sua semana" : "Suas 4 semanas") {
-                Text("\(pattern.totalMeasuredPeriods) \(pattern.totalMeasuredPeriods == 1 ? "período" : "períodos")")
+                Text(Self.periodsText(pattern.totalMeasuredPeriods))
                     .liveLabel(14)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
@@ -619,12 +615,14 @@ struct StressWeekView<Picker: View>: View {
             .accessibilityLabel("Distribuição de períodos de estresse por nível")
             .accessibilityValue(
                 pattern.levelCounts
-                    .map { "\(theme.stressLevelName(for: $0.level)): \(Int($0.percentage.rounded()))%, \($0.periodCount) períodos" }
+                    .map { "\(theme.stressLevelName(for: $0.level)): \(Int($0.percentage.rounded()))%, \(Self.periodsText($0.periodCount))" }
                     .joined(separator: "; ")
             )
         }
         .vitalCard(cornerRadius: Theme.Radius.grouped)
     }
+
+    private static func periodsText(_ count: Int) -> String { "\(count) \(count == 1 ? "período" : "períodos")" }
 
     private var levelBar: some View {
         let measured = pattern.levelCounts.filter { $0.periodCount > 0 }
@@ -653,12 +651,15 @@ struct StressWeekView<Picker: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 theme.liveValue("\(Int(item.percentage.rounded()))%", size: 20)
                     .liveDisplay(20)
-                    .foregroundStyle(theme.textPrimary)
-                    .monospacedDigit()
-                Text(theme.stressLevelName(for: item.level))
-                    .liveLabel(13)
                     .foregroundStyle(theme.matrixColor(for: item.level))
-                Text("\(item.periodCount) períodos")
+                    .monospacedDigit()
+                // Duas linhas: "Onda perfeita" e "Caldo gigante" não cabem em uma.
+                Text(theme.stressLevelName(for: item.level))
+                    .liveLabel(12)
+                    .foregroundStyle(theme.textPrimary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(Self.periodsText(item.periodCount))
                     .liveLabel(12, weight: .semibold)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()
@@ -673,7 +674,7 @@ struct StressWeekView<Picker: View>: View {
 // MARK: - D. Insight de Horários Mais Estressantes
 
 struct MostStressfulHoursView: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let pattern: StressPatternSummary
 
     var body: some View {

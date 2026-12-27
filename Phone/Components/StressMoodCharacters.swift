@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Personagem de Stress do tema ativo.
 struct StressPixelCharacterView: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let mood: StressMoodLevel
     var size: CGFloat = 128
 
@@ -19,7 +19,7 @@ struct StressPixelCharacterView: View {
 
 /// Carinha de Stress do tema ativo.
 struct StressPixelFaceView: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let level: StressMatrixLevel
     var size: CGFloat = 18
 
@@ -37,9 +37,7 @@ struct StressPixelFaceView: View {
 // MARK: - Palco: personagem do nível atual, número e palavra
 
 struct StressHeroStageView: View {
-    @Environment(\.vitalTheme) private var theme
-    @Environment(\.liveUnit) private var unit
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ActiveTheme private var theme
 
     let classification: StressZoneClassification?
     let latestDate: Date?
@@ -50,21 +48,8 @@ struct StressHeroStageView: View {
         let word = classification?.mood.liveWord ?? "Sem leitura"
 
         Button(action: onOpenGuide) {
-            LiveStage(height: 486) {
-                LiveCompanion(
-                    asset: theme.assetResolver.stressCharacterAsset(for: mood),
-                    size: CGSize(width: 372, height: 372),
-                    origin: CGPoint(x: 15, y: -2),
-                    fade: 300...440,
-                    floats: true
-                )
-                .opacity(classification == nil ? 0.45 : 1)
-                .id(mood)
-                .transition(.opacity)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.45), value: mood)
-            } top: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 HStack {
-                    // No alto, e não junto do número: ali ele empurrava a palavra para cima do personagem.
                     SignatureBadge(topic: .stress, accent: theme.accent)
                         .background(theme.background.opacity(0.75), in: theme.pillShape)
                     Spacer(minLength: 0)
@@ -74,8 +59,11 @@ struct StressHeroStageView: View {
                         .frame(width: 36, height: 36)
                         .vitalGlassCircle(interactive: true)
                 }
-            } bottom: {
-                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                LiveStage(
+                    character: theme.assetResolver.stressCharacterAsset(for: mood),
+                    size: LiveStageMetrics.mood,
+                    floats: true
+                ) {
                     LiveHeroNumber(
                         value: classification.map { "\($0.score)" } ?? "--",
                         word: word
@@ -88,12 +76,12 @@ struct StressHeroStageView: View {
                             Text(timeLabel).monospacedDigit()
                         }
                     }
-                    Text(message)
-                        .font(Theme.Typography.subheadline)
-                        .foregroundStyle(theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
+                Text(message)
+                    .font(Theme.Typography.subheadline)
+                    .foregroundStyle(theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .contentShape(Rectangle())
         }
@@ -123,7 +111,7 @@ struct StressHeroStageView: View {
 // MARK: - Sheet Guia da Escala de Estresse (4 Bonequinhos + 3 Carinhas)
 
 struct StressScaleGuideSheet: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.dismiss) private var dismiss
 
     let activeMood: StressMoodLevel?

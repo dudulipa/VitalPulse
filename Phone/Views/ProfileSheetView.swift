@@ -5,7 +5,7 @@ struct ProfileSheetView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isExportingJSON: Bool = false

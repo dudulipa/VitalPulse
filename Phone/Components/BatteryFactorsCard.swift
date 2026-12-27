@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Confiança do cálculo com o motivo real, fatores que mais pesaram e o fechamento do dia.
 struct BatteryFactorsCard: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     let battery: BodyBatteryResult
 
     var body: some View {

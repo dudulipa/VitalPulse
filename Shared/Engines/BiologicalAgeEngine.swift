@@ -225,6 +225,16 @@ struct BiologicalAgeResult: Sendable, Codable, Equatable {
         return "0,0"
     }
 
+    var deltaSubtitleUppercase: String {
+        let rounded = (deltaYears * 10.0).rounded() / 10.0
+        if rounded < -0.04 {
+            return abs(abs(rounded) - 1.0) < 0.05 ? "ANO MAIS JOVEM" : "ANOS MAIS JOVEM"
+        } else if rounded > 0.04 {
+            return abs(rounded - 1.0) < 0.05 ? "ANO MAIS VELHO" : "ANOS MAIS VELHO"
+        }
+        return "IDADE ALINHADA"
+    }
+
     var capsuleDeltaText: String {
         let rounded = (deltaYears * 10.0).rounded() / 10.0
         let unit = abs(abs(rounded) - 1.0) < 0.05 ? "Ano" : "Anos"
@@ -911,8 +921,8 @@ enum BiologicalAgeEngine {
             }
             let rawDelta = gompertzDeltaYears(hazardRatio: hr)
             let explanation = rawDelta < -0.04
-                ? "Média de \(Int(steps.rounded())) passos/dia, superando a meta de \(Int(stepsTarget)) passos para sua faixa etária."
-                : "Média de \(Int(steps.rounded())) passos/dia (meta ≥ \(Int(stepsTarget))). Pequenas caminhadas ao longo do dia reduzem o tempo sedentário."
+                ? "Média de \(DecimalFormat.string(Int(steps.rounded()))) passos/dia, superando a meta de \(DecimalFormat.string(Int(stepsTarget))) passos para sua faixa etária."
+                : "Média de \(DecimalFormat.string(Int(steps.rounded()))) passos/dia (meta ≥ \(DecimalFormat.string(Int(stepsTarget)))). Pequenas caminhadas ao longo do dia reduzem o tempo sedentário."
             specs.append(
                 RawDriverSpec(
                     id: "driver_steps",
@@ -921,8 +931,8 @@ enum BiologicalAgeEngine {
                     symbolName: "figure.walk",
                     rawDeltaYears: rawDelta,
                     isCardiorespiratoryCluster: false,
-                    observedAverageText: "\(Int(steps.rounded()))/dia",
-                    targetText: "≥ \(Int(stepsTarget))/dia",
+                    observedAverageText: "\(DecimalFormat.string(Int(steps.rounded())))/dia",
+                    targetText: "≥ \(DecimalFormat.string(Int(stepsTarget)))/dia",
                     explanation: explanation
                 )
             )
@@ -1167,9 +1177,9 @@ enum BiologicalAgeEngine {
                 id: "overview_vo2",
                 title: "VO2max & Aptidão",
                 valueText: String(format: "%.1f", locale: DecimalFormat.locale, eval.fitnessAge.estimatedVO2Peak),
-                subtitle: resolvedAge < 18.0 && eval.fitnessAge.fitnessAgeYears <= 18.0
-                    // A conta de idade de condicionamento (HUNT) só vai de 18 anos para cima.
-                    ? "Idade de condicionamento: 18 anos ou menos"
+                subtitle: resolvedAge < 18.0
+                    // A conta de idade de condicionamento (HUNT) só vale para adultos.
+                    ? "Idade de condicionamento só a partir dos 18 anos"
                     : String(format: "Idade de condicionamento: %.1f anos", locale: DecimalFormat.locale, eval.fitnessAge.fitnessAgeYears),
                 rating: vo2Rating,
                 symbolName: "lungs.fill"

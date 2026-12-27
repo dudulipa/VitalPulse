@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Raios comuns aos 8 temas. As cores vivem em `ThemePalette` (`@Environment(\.vitalTheme)`)
+/// Raios comuns aos 8 temas. As cores vivem em `ThemePalette` (`@ActiveTheme`)
 /// e as formas de cards e controles em `ThemeSurface.swift`.
 enum VitalTheme {
     enum Radii {

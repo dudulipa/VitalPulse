@@ -4,7 +4,7 @@ import SwiftUI
 /// status, assistente de IA e perfil à direita.
 struct TopNavigationBarView: View {
     @Bindable var appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     var body: some View {
         VitalGlassContainer(spacing: Theme.Spacing.sm) {
@@ -187,7 +187,7 @@ struct TopNavigationBarView: View {
 /// Escolha do dia: atalhos e calendário gráfico. Abre pelo cabeçalho de qualquer aba.
 struct DayPickerSheet: View {
     @Bindable var appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     var body: some View {
         let todayStart = Calendar.current.startOfDay(for: Date())
@@ -263,7 +263,7 @@ struct DayPickerSheet: View {
 }
 
 private struct DayShortcutStyle: ButtonStyle {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.isEnabled) private var isEnabled
     let isSelected: Bool
 

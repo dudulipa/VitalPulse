@@ -3,7 +3,7 @@ import SwiftUI
 /// Aba Hoje: treinador com o insight do dia, Bateria Corporal, Esforço/Sono/Stress, metas e Monitor de Saúde.
 struct HomeView: View {
     @Bindable var appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isRadarBannerExpanded: Bool = false
@@ -77,51 +77,13 @@ struct HomeView: View {
         }
     }
 
-    // MARK: - 1. Palco: treinador, balão e Bateria
+    // MARK: - 1. Palco: Bateria e treinador
 
     private var hero: some View {
-        LiveStage {
-            LiveCoach(pose: .home)
-        } top: {
-            LiveSpeechColumn {
-                coachBubble
-                statusPill
-            }
-        } bottom: {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             batteryBlock
+            statusPill
         }
-    }
-
-    private var coachBubble: some View {
-        let insight = readableDay.map { buildEditorialInsight(summary: $0.summary, raw: $0.raw) }
-        let headline = insight?.title
-            ?? (appState.computedSummary == nil ? "Buscando suas leituras…" : "Ainda não tenho leituras deste dia")
-
-        return Button {
-            appState.isAssistantSheetPresented = true
-        } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(appState.dynamicGreeting())
-                    .liveLabel(13, weight: .semibold)
-                    .foregroundStyle(theme.liveBubbleSecondary)
-                Text(headline)
-                    .liveLabel(18, weight: .heavy)
-                    .foregroundStyle(theme.liveInk)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let insight {
-                    Text("\(appState.formattedSelectedDate), \(insight.timestamp)")
-                        .liveLabel(13, weight: .semibold)
-                        .foregroundStyle(theme.liveBubbleSecondary)
-                        .monospacedDigit()
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .liveSpeechBubble()
-        }
-        .buttonStyle(LivePressStyle())
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Toque para abrir o chat com o VitalPulse IA")
     }
 
     @ViewBuilder
@@ -154,15 +116,17 @@ struct HomeView: View {
         return Button {
             appState.isBodyBatteryDetailPresented = true
         } label: {
-            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                LiveHeroNumber(
-                    value: level.map(String.init) ?? "--",
-                    word: level.map { BatteryLevelBand(level: $0).label } ?? "Sem leitura"
-                ) {
-                    HStack(spacing: Theme.Spacing.xxs) {
-                        Text("Bateria Corporal")
-                        VitalSymbol("chevron.right")
-                            .font(Theme.Typography.captionBold)
+            VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                LiveStage(character: theme.assetResolver.activityCoachAsset) {
+                    LiveHeroNumber(
+                        value: level.map(String.init) ?? "--",
+                        word: level.map { BatteryLevelBand(level: $0).label } ?? "Sem leitura"
+                    ) {
+                        HStack(spacing: Theme.Spacing.xxs) {
+                            Text("Bateria Corporal")
+                            VitalSymbol("chevron.right")
+                                .font(Theme.Typography.captionBold)
+                        }
                     }
                 }
                 ThemedProgressBar(
@@ -237,7 +201,11 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 SignatureBadge(topic: .insight, accent: theme.accent)
-                LiveSectionTitle(text: "Análise do dia") {
+                Text("\(appState.dynamicGreeting()) Dados até \(insight.timestamp)")
+                    .liveLabel(13, weight: .semibold)
+                    .foregroundStyle(theme.textSecondary)
+                    .monospacedDigit()
+                LiveSectionTitle(text: insight.title) {
                     VitalSymbol("sparkles")
                         .font(Theme.Typography.headline)
                         .foregroundStyle(theme.accent)
@@ -454,7 +422,7 @@ struct HealthMonitorGridView: View {
     let summary: ComputedDaySummary
     let raw: RawDayMetrics
 
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private struct MonitorCardItem: Identifiable {
@@ -802,7 +770,7 @@ struct HealthMonitorGridView: View {
 /// Tubo da faixa pessoal de 60 dias: a faixa clara é o normal da pessoa e a esfera, a leitura do dia.
 /// Cada tema ilustrado tem o seu instrumento (HP, sensor, pipeta, elevador, maré).
 struct VerticalRangeIndicatorView: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPosition: Double?

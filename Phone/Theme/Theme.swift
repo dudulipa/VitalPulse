@@ -1659,6 +1659,36 @@ struct ThemePalette: Equatable, Sendable {
         )
     }
 
+    /// Gradiente editorial para o número gigante central da Idade Biológica.
+    func biologyHeroNumberGradient(for deltaYears: Double) -> LinearGradient {
+        if mode == .eightBit || mode == .pitWall {
+            let solid = biologyAccentColor(for: deltaYears)
+            return LinearGradient(colors: [solid, solid], startPoint: .top, endPoint: .bottom)
+        }
+        if deltaYears < -0.25 {
+            if mode == .solarpunk {
+                return LinearGradient(colors: [solarpunkChlorophyll, solarpunkDew], startPoint: .top, endPoint: .bottom)
+            }
+            if mode == .artDeco {
+                return LinearGradient(colors: [ArtDecoPaletteTokens.ivory, artDecoGold], startPoint: .top, endPoint: .bottom)
+            }
+            if mode == .californiaSurf {
+                return LinearGradient(colors: [californiaSurfMustard, californiaSurfTurquoise], startPoint: .top, endPoint: .bottom)
+            }
+            let topColor = mode == .light
+                ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
+                : Color(.sRGB, red: 0.44, green: 0.88, blue: 1.0, opacity: 1.0)
+            let bottomColor = mode == .light
+                ? Color(.sRGB, red: 0.22, green: 0.42, blue: 0.88, opacity: 1.0)
+                : Color(.sRGB, red: 0.36, green: 0.64, blue: 0.98, opacity: 1.0)
+            return LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom)
+        } else if deltaYears > 0.25 {
+            return LinearGradient(colors: [biologyOlderStart, biologyOlderEnd], startPoint: .top, endPoint: .bottom)
+        } else {
+            return LinearGradient(colors: [biologyAlignedEnd, biologyAlignedStart], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
     /// Gradiente angular multi-stop rico ao longo do arco escultórico de 270° da tela Biology.
     /// - Mais jovem: lavanda suave → azul-safira → ciano luminoso
     /// - Alinhada: azul-petróleo suave → esmeralda vibrante → ciano luminoso
@@ -1741,15 +1771,36 @@ struct ThemePalette: Equatable, Sendable {
     }
 }
 
-private struct VitalThemeEnvironmentKey: EnvironmentKey {
-    static let defaultValue: ThemePalette = .megaDark
+/// A paleta tem mais de 100 cores (~900 bytes). Guardada direto no ambiente, cada view levava uma cópia dela
+/// e as telas profundas estouravam a pilha de 1 MB do iPhone; aqui todas dividem uma só, por referência.
+private final class ThemePaletteBox: Equatable, Sendable {
+    let palette: ThemePalette
+    init(_ palette: ThemePalette) { self.palette = palette }
+    static func == (lhs: ThemePaletteBox, rhs: ThemePaletteBox) -> Bool { lhs === rhs || lhs.palette == rhs.palette }
+}
+
+private struct ThemePaletteBoxKey: EnvironmentKey {
+    static let defaultValue = ThemePaletteBox(.megaDark)
 }
 
 extension EnvironmentValues {
+    fileprivate var themePaletteBox: ThemePaletteBox { self[ThemePaletteBoxKey.self] }
+
+    /// Só para aplicar o tema. As views leem com `@ActiveTheme`, que não copia a paleta para dentro delas.
     var vitalTheme: ThemePalette {
-        get { self[VitalThemeEnvironmentKey.self] }
-        set { self[VitalThemeEnvironmentKey.self] = newValue }
+        get { themePaletteBox.palette }
+        set { self[ThemePaletteBoxKey.self] = ThemePaletteBox(newValue) }
     }
+}
+
+/// Tema ativo dentro de uma view: `@ActiveTheme private var theme`.
+@propertyWrapper
+struct ActiveTheme: DynamicProperty {
+    @Environment(\.themePaletteBox) private var box
+
+    init() {}
+
+    var wrappedValue: ThemePalette { box.palette }
 }
 
 // MARK: - Design Tokens (Typography, Spacing, Radius, Sizes)
@@ -2024,7 +2075,7 @@ enum Theme {
 // MARK: - Tipografia e divisor
 
 private struct VitalAdaptiveFontModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
     let role: Theme.Typography.AdaptiveRole
 
@@ -2053,7 +2104,7 @@ private struct VitalAdaptiveFontModifier: ViewModifier {
 }
 
 struct VitalHairlineDivider: View {
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
     var leadingInset: CGFloat = 0
 
     var body: some View {

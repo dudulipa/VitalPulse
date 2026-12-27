@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VitalsCalculationsView: View {
     let appState: AppState
-    @Environment(\.vitalTheme) private var theme
+    @ActiveTheme private var theme
 
     @State private var showBatteryInputs: Bool = false
     @State private var showSleepInputs: Bool = false

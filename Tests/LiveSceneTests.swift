@@ -24,6 +24,19 @@ final class LiveSceneTests: XCTestCase {
         }
     }
 
+    /// O tema dentro de cada view é uma referência: a paleta inteira copiada em cada uma estourava a pilha do iPhone.
+    func testThemeStaysSmallInsideViews() {
+        XCTAssertLessThanOrEqual(MemoryLayout<ActiveTheme>.size, 32)
+    }
+
+    /// O personagem é um detalhe do topo: cabe na metade da largura e em um quarto da altura da tela.
+    func testCompanionsStaySmall() {
+        for size in [LiveStageMetrics.coach, LiveStageMetrics.coachCompact, LiveStageMetrics.mood] {
+            XCTAssertLessThan(size.width, 402 * 0.5)
+            XCTAssertLessThan(size.height, 874 * 0.25)
+        }
+    }
+
     func testCompanionsAndSceneryAreSharpAtThreeTimesScale() throws {
         let bundle = Bundle(for: AppState.self)
         func pixels(_ name: String) throws -> CGSize {
