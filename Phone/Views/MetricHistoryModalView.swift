@@ -6,7 +6,7 @@ struct MetricHistoryModalView: View {
     let request: HistoryModalRequest
 
     @Environment(\.dismiss) private var dismiss
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @State private var selectedDate: Date?
     @State private var isTodayDetailsExpanded: Bool = false
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Seletor segmentado de período em cápsula de vidro, igual em Stress, Activity e Histórico.
 struct PeriodPicker<Option: Hashable & Identifiable>: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var namespace
 

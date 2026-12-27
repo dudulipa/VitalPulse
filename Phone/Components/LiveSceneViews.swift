@@ -19,7 +19,7 @@ extension EnvironmentValues {
 
 /// Página rolável: o cenário fica parado e o conteúdo sobe por cima dele, sobre o chão da tela.
 struct LiveScenePage<Header: View, Hero: View, Content: View>: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Imagem do cenário.
@@ -80,10 +80,10 @@ struct LiveScenePage<Header: View, Hero: View, Content: View>: View {
     private var ground: some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [theme.background.opacity(0), theme.background], startPoint: .top, endPoint: .bottom)
-                .frame(height: 90)
+                .frame(height: 150)
             theme.background
         }
-        .padding(.top, -90)
+        .padding(.top, -150)
         .padding(.horizontal, -Theme.Spacing.md)
         .padding(.bottom, -900)
         .allowsHitTesting(false)
@@ -140,15 +140,12 @@ struct LiveScenePage<Header: View, Hero: View, Content: View>: View {
                     .resizable()
                     .interpolation(theme.assetResolver.usesPixelInterpolation ? .none : .high)
                     .scaledToFill()
-                    .frame(width: geo.size.width, height: 470 * unit)
+                    .frame(width: geo.size.width, height: 716 * unit)
                     .clipped()
                     .id(backdrop)
                     .transition(.opacity)
                 LinearGradient(gradient: theme.liveVeil, startPoint: .top, endPoint: .bottom)
-                    .frame(height: 474 * unit)
-                // Lava o lado esquerdo, onde ficam o número e os textos.
-                LinearGradient(colors: [theme.background.opacity(0.6), theme.background.opacity(0)], startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 474 * unit)
+                    .frame(height: 874 * unit)
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
             .clipped()
@@ -178,51 +175,81 @@ private struct ScrolledPastTopModifier: ViewModifier {
 
 // MARK: - Palco
 
-/// Topo da tela: leitura à esquerda e o personagem do tema, pequeno e inteiro, à direita.
-/// Lado a lado de propósito: o personagem nunca passa por trás do texto nem dos cards.
-struct LiveStage<Content: View>: View {
+/// Topo da tela: personagem ao fundo, balão ou controles em cima e o número gigante embaixo.
+struct LiveStage<Companion: View, Top: View, Bottom: View>: View {
     @Environment(\.liveUnit) private var unit
 
-    let character: String
-    /// Medida no iPhone de 402 pt. O teto em `LiveStageMetrics` mantém o personagem como detalhe, não como fundo.
-    var size = LiveStageMetrics.coach
-    /// Flutuação suave, parada com Reduzir Movimento.
-    var floats = false
-    @ViewBuilder var content: () -> Content
+    /// Altura mínima no iPhone de 402 pt; com letras grandes o palco cresce.
+    var height: CGFloat = 494
+    @ViewBuilder var companion: () -> Companion
+    @ViewBuilder var top: () -> Top
+    @ViewBuilder var bottom: () -> Bottom
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: Theme.Spacing.xs) {
-            content()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            LiveCompanion(asset: character, floats: floats)
-                .frame(width: size.width * unit, height: size.height * unit)
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            top()
+            Spacer(minLength: 0)
+            bottom()
         }
         .padding(.top, Theme.Spacing.xs)
+        .frame(maxWidth: .infinity, minHeight: height * unit, alignment: .topLeading)
+        .background(alignment: .topLeading) { companion() }
     }
 }
 
-enum LiveStageMetrics {
-    /// Treinador (arte 4:5) na Home e na Atividade.
-    static let coach = CGSize(width: 152, height: 190)
-    /// Treinador no detalhe da Bateria.
-    static let coachCompact = CGSize(width: 128, height: 160)
-    /// Personagem do Stress (arte quadrada, com margem em volta).
-    static let mood = CGSize(width: 176, height: 176)
+/// Coluna do balão, à esquerda do personagem.
+struct LiveSpeechColumn<Content: View>: View {
+    @Environment(\.liveUnit) private var unit
+    var width: CGFloat = 206
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.sm, content: content)
+            .frame(width: width * unit, alignment: .leading)
+    }
 }
 
-/// Personagem do tema, decorativo.
-private struct LiveCompanion: View {
-    @ActiveTheme private var theme
+// MARK: - Personagem
+
+/// Personagem do cenário, grande e recortado pela tela. Vai como fundo do palco: os pés se dissolvem no chão.
+struct LiveCompanion: View {
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.liveUnit) private var unit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let asset: String
-    let floats: Bool
+    /// Medidas em pontos do iPhone de 402 pt, contadas do canto superior esquerdo do palco.
+    let size: CGSize
+    let origin: CGPoint
+    /// Altura em que o personagem começa a sumir e em que já sumiu.
+    let fade: ClosedRange<CGFloat>
+    /// Flutuação suave, parada com Reduzir Movimento.
+    var floats = false
 
     @State private var isUp = false
 
+    /// Folga acima do palco para o cabelo que passa atrás do cabeçalho.
+    private static let headroom: CGFloat = 80
+    private static let depth: CGFloat = 680
+
     var body: some View {
         ThemedSpriteImage(name: asset, usesPixelInterpolation: theme.assetResolver.usesPixelInterpolation)
-            .offset(y: floats ? (isUp ? -4 : 4) : 0)
+            .frame(width: size.width * unit, height: size.height * unit)
+            .offset(x: origin.x * unit, y: (origin.y + Self.headroom) * unit + (floats ? (isUp ? -4 : 4) : 0))
+            .frame(width: 900 * unit, height: Self.depth * unit, alignment: .topLeading)
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .black, location: Self.location(fade.lowerBound)),
+                        .init(color: .black.opacity(0.35), location: Self.location((fade.lowerBound + 2 * fade.upperBound) / 3)),
+                        .init(color: .clear, location: Self.location(fade.upperBound))
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .offset(x: -Theme.Spacing.md, y: -Self.headroom * unit)
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onAppear(perform: startFloating)
             .onDisappear { isUp = false }
@@ -231,31 +258,64 @@ private struct LiveCompanion: View {
             }
     }
 
+    private static func location(_ y: CGFloat) -> CGFloat {
+        min(max((y + headroom) / depth, 0), 1)
+    }
+
     private func startFloating() {
         guard floats, !reduceMotion else { return }
         withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) { isUp = true }
     }
 }
 
+/// Treinador do tema, posicionado pela cabeça: mais perto na Atividade, mais longe na Bateria.
+struct LiveCoach: View {
+    enum Pose { case home, activity, battery }
+
+    @Environment(\.vitalTheme) private var theme
+    let pose: Pose
+
+    var body: some View {
+        let spot = LiveCoachSpot.forMode(theme.mode)
+        let (scale, shift, fade): (CGFloat, CGSize, ClosedRange<CGFloat>) = switch pose {
+        // O fim do degradê nunca passa do palco: o personagem não pode cair sobre os cards.
+        case .home: (1, .zero, 215...500)
+        case .activity: (1.34, CGSize(width: 28, height: 40), 250...500)
+        case .battery: (0.86, CGSize(width: 60, height: -44), 110...226)
+        }
+        let height = spot.height * scale
+        let width = height * spot.aspect
+        LiveCompanion(
+            asset: theme.assetResolver.activityCoachAsset,
+            size: CGSize(width: width, height: height),
+            origin: CGPoint(
+                x: spot.position.x + shift.width - spot.head.x * width,
+                y: spot.position.y + shift.height - spot.head.y * height
+            ),
+            fade: fade
+        )
+    }
+}
+
 // MARK: - Balão de fala
 
-/// Balão branco com a ponta voltada para o personagem, que fica acima e à direita.
+/// Balão branco com a ponta voltada para o personagem à direita.
 private struct LiveBubbleShape: Shape {
     let base: ThemedPillShape
     let isPixel: Bool
 
     func path(in rect: CGRect) -> Path {
         var path = base.path(in: rect)
-        let x = rect.maxX - 76
-        let y = rect.minY
+        let x = rect.maxX
+        let y = rect.maxY - 22
         if isPixel {
-            path.addRect(CGRect(x: x - 9, y: y - 6, width: 18, height: 6))
-            path.addRect(CGRect(x: x - 3, y: y - 12, width: 12, height: 6))
-            path.addRect(CGRect(x: x + 3, y: y - 18, width: 6, height: 6))
+            path.addRect(CGRect(x: x, y: y - 12, width: 6, height: 18))
+            path.addRect(CGRect(x: x + 6, y: y - 6, width: 6, height: 12))
+            path.addRect(CGRect(x: x + 12, y: y, width: 6, height: 6))
         } else {
-            path.move(to: CGPoint(x: x - 11, y: y + 2))
-            path.addLine(to: CGPoint(x: x + 4, y: y - 14))
-            path.addLine(to: CGPoint(x: x + 11, y: y + 2))
+            path.move(to: CGPoint(x: x - 2, y: y - 14))
+            path.addLine(to: CGPoint(x: x + 17, y: y + 8))
+            path.addLine(to: CGPoint(x: x - 2, y: y + 6))
             path.closeSubpath()
         }
         return path
@@ -275,7 +335,7 @@ extension View {
 }
 
 private struct LiveSpeechBubbleModifier: ViewModifier {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     func body(content: Content) -> some View {
         content
@@ -297,7 +357,7 @@ private struct LiveSpeechBubbleModifier: ViewModifier {
 }
 
 private struct LiveFontModifier: ViewModifier {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
     let size: CGFloat
     let isDisplay: Bool
@@ -313,20 +373,25 @@ private struct LiveFontModifier: ViewModifier {
 
 /// Número que resume a tela, com a palavra de estado na cor da cena e uma linha de apoio.
 struct LiveHeroNumber<Detail: View>: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.liveUnit) private var unit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let value: String
     let word: String
     var wordColor: Color?
-    var size: CGFloat = 104
+    var size: CGFloat = 128
+    /// Palavra embaixo do número, quando o personagem ocupa o lado direito.
+    var isStacked = false
     @ViewBuilder var detail: () -> Detail
 
     var body: some View {
         let points = size * unit
+        let layout = isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.xs))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
 
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+        layout {
             // O último algarismo fica sem aperto: o aperto encurta a caixa do texto e cortava a borda do "6".
             Text("\(Text(value.dropLast()).tracking(theme.isEightBit ? -points * 0.05 : -points * 0.03))\(Text(value.suffix(1)))")
                 .font(theme.liveDisplayFont(points))
@@ -337,9 +402,10 @@ struct LiveHeroNumber<Detail: View>: View {
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 // A caixa da fonte sobra em cima e embaixo dos algarismos.
                 .padding(.vertical, -points * 0.13)
+                .layoutPriority(1)
 
             VStack(alignment: .leading, spacing: 2) {
-                // Em Silkscreen a palavra não cabe ao lado do personagem: no 8-Bit ela fica na fonte arredondada.
+                // Em Silkscreen a palavra não cabe ao lado do número: no 8-Bit ela fica na fonte arredondada.
                 Text(word)
                     .font(theme.isEightBit ? .system(size: 30 * unit, weight: .heavy, design: .rounded) : theme.liveDisplayFont(32 * unit))
                     .foregroundStyle(wordColor ?? theme.accent)
@@ -363,7 +429,7 @@ struct LiveTile: View {
     /// `icon`: bloco sem meta, em que um anel cheio pela metade não diria nada.
     enum Gauge { case ring, bar, icon }
 
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
@@ -488,7 +554,7 @@ struct LiveTileRow<Content: View>: View {
 
 /// Fundo dos blocos: cor cheia, com a moldura RPG no 8-Bit e o filete no Art Déco.
 struct LiveBlock: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let fill: Color
     var cornerRadius: CGFloat = 24
 
@@ -507,7 +573,7 @@ struct LiveBlock: View {
 
 /// Ícone de bloco colorido: vetor do app em tinta escura, ou o sprite no 8-Bit.
 struct LiveIcon: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let symbol: String
 
     var body: some View {
@@ -521,7 +587,7 @@ struct LiveIcon: View {
 
 /// Selo redondo de cor cheia com ícone em tinta escura, para listas.
 struct LiveIconBadge: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let symbol: String
     let tint: LiveTint
     var diameter: CGFloat = 42
@@ -548,7 +614,7 @@ struct LivePressStyle: ButtonStyle {
 
 /// Título de card ou seção, com um apoio opcional à direita.
 struct LiveSectionTitle<Trailing: View>: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let text: String
     @ViewBuilder var trailing: () -> Trailing
 

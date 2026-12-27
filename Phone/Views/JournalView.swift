@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 struct JournalView: View {
     let appState: AppState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     /// Sheet própria: o diário já está dentro da sheet de Perfil, e a da raiz não abre por cima dela.
     @State private var tagHistory: HistoryModalRequest?

@@ -32,7 +32,7 @@ enum PixelFont {
 
 /// Rótulo curto em caixa-alta dos níveis de Stress, na fonte de cada tema (`Silkscreen` só no 8-Bit).
 struct ZoneLabel: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @ScaledMetric(relativeTo: .caption) private var typeScale: CGFloat = 1
     let text: String
     let size: CGFloat

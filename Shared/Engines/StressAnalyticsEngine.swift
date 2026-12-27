@@ -236,9 +236,7 @@ enum StressAnalyticsEngine {
         if totalPeriods == 0 {
             insightMessage = "Ainda não há amostras suficientes de frequência cardíaca e VFC (SDNN) neste período para mapear padrões de horário."
         } else if topHighHours.isEmpty {
-            insightMessage = highPeriods == 0
-                ? "Nenhum bloco de estresse elevado foi detectado neste período. Seu equilíbrio autonômico se manteve estável."
-                : "Houve estresse elevado em \(highPeriods) \(highPeriods == 1 ? "bloco" : "blocos") de 2 h, mas nenhum horário se repetiu neste período."
+            insightMessage = "Nenhum bloco recorrente de estresse elevado foi detectado neste período. Seu equilíbrio autonômico se manteve estável."
         } else {
             insightMessage = "O estresse elevado se repete com mais frequência por volta de \(formattedHours) fora de treinos. Considere pausas breves de respiração ou descanso nessas janelas."
         }
@@ -257,14 +255,14 @@ enum StressAnalyticsEngine {
         )
     }
 
-    /// Retorna até 3 blocos de 2h com maior incidência de estresse `.high`. Uma ocorrência só não é padrão.
+    /// Retorna até 3 blocos de 2h com maior incidência de estresse `.high`.
     static func computeMostStressfulHours(
         highCountByHour: [Int: Int],
         scoreSumByHour: [Int: Double] = [:],
         scoreCountByHour: [Int: Int] = [:],
         maxCount: Int = 3
     ) -> [Int] {
-        let candidates = highCountByHour.filter { $0.value > 1 }
+        let candidates = highCountByHour.filter { $0.value > 0 }
         guard !candidates.isEmpty else { return [] }
 
         func averageScore(_ hour: Int) -> Double {

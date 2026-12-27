@@ -131,7 +131,6 @@ final class StressAnalyticsAndReadinessTests: XCTestCase {
             highCountByHour: [14: 5, 16: 4, 18: 3, 10: 1, 20: 0]
         )
         XCTAssertEqual(top, [14, 16, 18])
-        XCTAssertEqual(StressAnalyticsEngine.computeMostStressfulHours(highCountByHour: [0: 1, 14: 2]), [14], "Uma vez só não é recorrente")
 
         // Sem dados
         let emptyPattern = StressAnalyticsEngine.buildPatternSummary(

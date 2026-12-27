@@ -8,7 +8,7 @@ struct WorkoutDetailView: View {
     let workout: RawWorkoutSummary
 
     @Environment(\.dismiss) private var dismiss
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var isSatelliteMap: Bool = false
@@ -952,7 +952,7 @@ struct WorkoutDetailView: View {
 
 private struct WorkoutHeroMapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     /// Convertida uma vez: mover o mapa reavalia o `body`, e a rota tem centenas de pontos.
     private let route: [CLLocationCoordinate2D]

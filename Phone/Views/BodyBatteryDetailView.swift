@@ -6,7 +6,7 @@ import SwiftUI
 struct BodyBatteryDetailView: View {
     @Bindable var appState: AppState
     @Environment(\.dismiss) private var dismiss
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selectedHour: Double?
@@ -88,16 +88,28 @@ struct BodyBatteryDetailView: View {
     private var stage: some View {
         let battery = appState.currentDayHasBiometricData ? appState.computedSummary?.bodyBattery : nil
 
-        return LiveStage(character: theme.assetResolver.activityCoachAsset, size: LiveStageMetrics.coachCompact) {
+        return LiveStage(height: 218) {
+            LiveCoach(pose: .battery)
+        } top: {
             LiveHeroNumber(
                 value: battery.map { "\($0.left)" } ?? "--",
-                word: battery.map { BatteryLevelBand(level: $0.left).label } ?? "Sem leitura"
+                word: battery.map { BatteryLevelBand(level: $0.left).label } ?? "Sem leitura",
+                size: 116,
+                isStacked: true
             ) {
                 if let battery {
                     Text("+\(battery.charged) ganhos, −\(battery.drained) gastos").monospacedDigit()
                 }
             }
             .accessibilityElement(children: .combine)
+        } bottom: {
+            EmptyView()
+        }
+        // Lava o cenário atrás do número, que aqui fica no alto, onde o véu é fraco.
+        .background {
+            LinearGradient(colors: [theme.background.opacity(0.8), theme.background.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                .padding(.horizontal, -Theme.Spacing.md)
+                .padding(.top, -200)
         }
     }
 
@@ -118,9 +130,8 @@ struct BodyBatteryDetailView: View {
                 emptyChartPlaceholder
             } else {
                 VStack(spacing: 4) {
-                    // `AnyView`: o tipo aninhado dos dois gráficos, somado ao da tela, pesa na pilha do iPhone (1 MB).
-                    AnyView(energyLevelMainChart(series: series, inspectedPoint: inspectedPoint))
-                    AnyView(rechargeBottomStrip(series: series))
+                    energyLevelMainChart(series: series, inspectedPoint: inspectedPoint)
+                    rechargeBottomStrip(series: series)
                 }
             }
 

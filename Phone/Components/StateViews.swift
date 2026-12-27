@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VitalSkeletonCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     let showValueBlock: Bool
     let lineCount: Int
@@ -63,7 +63,7 @@ struct VitalSkeletonCard: View {
 }
 
 struct LoadingStateView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let message: String
     let cardCount: Int
@@ -108,7 +108,7 @@ struct LoadingStateView: View {
 }
 
 struct VitalEmptyStateView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let icon: String
     let title: String
     let message: String
@@ -190,7 +190,7 @@ struct VitalEmptyStateView: View {
 }
 
 struct VitalErrorBannerView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let title: String
     let message: String
     let onRetry: () -> Void

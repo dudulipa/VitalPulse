@@ -4,7 +4,7 @@ import SwiftUI
 struct ActivityView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @State private var coachService = WeeklyActivityCoachSummaryService()
     @State private var isReloadingCoach = false
 
@@ -18,22 +18,25 @@ struct ActivityView: View {
             ) {
                 TopNavigationBarView(appState: appState)
             } hero: {
-                VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                    LiveStage(character: theme.assetResolver.activityCoachAsset) {
-                        periodNumber
+                LiveStage {
+                    LiveCoach(pose: .activity)
+                } top: {
+                    LiveSpeechColumn(width: 214) {
+                        ActivityCoachBubble(
+                            text: hasNoReadableWorkouts
+                                ? "Não consegui ler seus treinos no Saúde agora. Toque em atualizar para tentar de novo."
+                                : coachService.text,
+                            isPlaceholder: coachService.source == .placeholder && !hasNoReadableWorkouts,
+                            isGenerating: coachService.isGenerating || isReloadingCoach,
+                            onRefresh: {
+                                appState.playEightBitSound(.tap)
+                                Task { await reloadCoach() }
+                            },
+                            onOpenChat: openCoachChat
+                        )
                     }
-                    ActivityCoachBubble(
-                        text: hasNoReadableWorkouts
-                            ? "Não consegui ler seus treinos no Saúde agora. Toque em atualizar para tentar de novo."
-                            : coachService.text,
-                        isPlaceholder: coachService.source == .placeholder && !hasNoReadableWorkouts,
-                        isGenerating: coachService.isGenerating || isReloadingCoach,
-                        onRefresh: {
-                            appState.playEightBitSound(.tap)
-                            Task { await reloadCoach() }
-                        },
-                        onOpenChat: openCoachChat
-                    )
+                } bottom: {
+                    periodNumber
                 }
             } content: {
                 PeriodPicker(
@@ -321,11 +324,11 @@ struct ActivityView: View {
                                     .vitalFont(.microLabel)
                                     .monospacedDigit()
                             }
-                            .foregroundStyle(theme.liveText(.coral))
+                            .foregroundStyle(theme.metricHeartRate)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(
-                                theme.liveText(.coral).opacity(0.12),
+                                theme.metricHeartRate.opacity(0.12),
                                 in: theme.pillShape
                             )
                             .lineLimit(1)
@@ -346,7 +349,7 @@ struct ActivityView: View {
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(DecimalFormat.string(Int(kcal.rounded()))) kcal")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.liveText(.coral))
+                            .foregroundStyle(theme.metricCalories.opacity(0.85))
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
@@ -399,7 +402,7 @@ private struct ActivityCoachBubble: View {
     let onRefresh: () -> Void
     let onOpenChat: () -> Void
 
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
 

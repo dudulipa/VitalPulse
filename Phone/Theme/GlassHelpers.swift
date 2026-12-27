@@ -3,7 +3,7 @@ import SwiftUI
 /// Container nativo de Liquid Glass (iOS 26+), que funde controles próximos num só material.
 /// Nos temas Signature e no iOS 17–25 só repassa o conteúdo.
 struct VitalGlassContainer<Content: View>: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let spacing: CGFloat?
     @ViewBuilder let content: () -> Content
 
@@ -26,7 +26,7 @@ struct VitalGlassContainer<Content: View>: View {
 /// Liquid Glass nativo nos temas clássicos (material translúcido no iOS 17–25) e placa sólida
 /// no desenho de cada tema Signature. Só para controles flutuantes: topo, mapa e seletores.
 private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let shape: S
     let interactive: Bool
 
@@ -93,7 +93,7 @@ private struct VitalLiquidGlassModifier<S: InsettableShape>: ViewModifier {
 
 /// Botões de ação: `.glass` / `.glassProminent` nos temas clássicos (iOS 26+) e placa do tema nos Signature.
 private struct VitalGlassActionButtonModifier: ViewModifier {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let prominent: Bool
 
     func body(content: Content) -> some View {
@@ -115,7 +115,7 @@ private struct VitalGlassActionButtonModifier: ViewModifier {
 
 /// O recuo fica dentro do rótulo para que a placa inteira responda ao toque, não só o texto.
 private struct ThemedPlateButtonStyle: ButtonStyle {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     let prominent: Bool
 

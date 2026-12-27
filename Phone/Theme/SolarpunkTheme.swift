@@ -157,7 +157,7 @@ struct SolarpunkBioBadge: View {
 /// com marcações finas de graduação lateral em latão, líquido bio-luminescente até o valor atual
 /// e menisco luminoso brilhante no topo do líquido.
 struct SolarpunkGraduatedPipetteView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPosition: Double?
@@ -304,7 +304,7 @@ struct SolarpunkGraduatedPipetteView: View {
 // MARK: - 3. Barra Orgânica de Progresso (Metas Diárias, Fatores de Biologia & Stress)
 
 struct SolarpunkOrganicProgressBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let progress: Double
     let tint: Color
     var endTint: Color? = nil
@@ -362,7 +362,7 @@ struct SolarpunkOrganicProgressBarView: View {
 // MARK: - 4. Biology: Arco Botânico / Celular Luminoso (Halo Clorofila + Trilho Latão Graduado)
 
 struct SolarpunkBiologyArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
@@ -497,7 +497,7 @@ struct SolarpunkBiologyArcView: View {
 // MARK: - 5. Biology: Barra de Ritmo de Envelhecimento (Gradiente Orgânico de Vitalidade)
 
 struct SolarpunkVitalityPaceBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPace: Double

@@ -137,7 +137,7 @@ struct PitWallTelemetryTag: View {
 // MARK: - 2. Home: Sensor Térmico de Pneu / Freio (Monitor de Saúde 2×3)
 
 struct PitWallThermalSensorBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPosition: Double?
@@ -218,7 +218,7 @@ struct PitWallThermalSensorBarView: View {
 // MARK: - 3. Home / Stress / Biology: Barra de Progresso com Divisões de Setor
 
 struct PitWallSectorProgressBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     let progress: Double
     let tint: Color
@@ -270,7 +270,7 @@ struct PitWallSectorProgressBarView: View {
 // MARK: - 4. Biology: Arco Radial de Telemetria (`0.0` no topo)
 
 struct PitWallBiologyTelemetryArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
@@ -373,7 +373,7 @@ struct PitWallBiologyTelemetryArcView: View {
 // MARK: - 5. Biology: Barra de Ritmo de Envelhecimento (Balanço Aerodinâmico)
 
 struct PitWallAeroBalanceBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPace: Double

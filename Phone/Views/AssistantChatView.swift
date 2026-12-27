@@ -6,7 +6,7 @@ struct AssistantChatView: View {
     @Bindable var appState: AppState
     @Bindable var assistant: HealthAssistant
     @Environment(\.dismiss) private var dismiss
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var draft: String = ""

@@ -87,7 +87,7 @@ struct PixelSegmentedRingView: View {
 /// Arco de `270°` em blocos discretos com marcador reto `0.0` no topo e indicador quadrado pixelado
 /// cravado matematicamente na linha média do trilho.
 struct PixelSegmentedBiologyArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
@@ -192,7 +192,7 @@ struct PixelSegmentedBiologyArcView: View {
 
 /// Barra horizontal de status RPG com 20 blocos discretos coloridos por zona e cursor quadrado pixelado.
 struct PixelPaceOfAgingBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPace: Double
@@ -269,7 +269,7 @@ struct PixelPaceOfAgingBarView: View {
 // MARK: - 4. Mini-Barra Horizontal de Progresso em Blocos HP
 
 struct PixelLinearHPBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
 
     let progress: Double
     let tint: Color
@@ -313,7 +313,7 @@ struct PixelLinearHPBarView: View {
 
 /// Mini-barra vertical em 10 blocos estilo RPG com faixa pessoal central destacada e marcador quadrado.
 struct PixelVerticalRangeBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPosition: Double?

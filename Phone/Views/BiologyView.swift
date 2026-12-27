@@ -4,7 +4,7 @@ import SwiftUI
 /// Aba Biologia: idade biológica, ritmo de envelhecimento, fatores e visão geral dos marcadores.
 struct BiologyView: View {
     @Bindable var appState: AppState
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var isMethodologySheetPresented: Bool = false
@@ -67,38 +67,50 @@ struct BiologyView: View {
         }
     }
 
-    // MARK: - A. Palco: medidor com a diferença de idade no centro e as duas idades
+    // MARK: - A. Palco: personagem no arco, diferença de idade e as duas idades
 
     private func ageStage(result: BiologicalAgeResult) -> some View {
-        VStack(spacing: Theme.Spacing.sm) {
-            BiologicalAgeHeroArcView(
-                deltaYears: result.deltaYears,
-                formattedDelta: result.formattedSignedDelta,
-                subtitleUppercase: result.deltaSubtitleUppercase
-            )
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    isMethodologySheetPresented = true
-                } label: {
-                    Image(systemName: "info")
-                        .font(Theme.Typography.captionBold)
-                        .foregroundStyle(theme.textPrimary)
-                        .frame(width: 36, height: 36)
-                        .vitalGlassCircle(interactive: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Metodologia científica e aviso de bem-estar")
+        LiveStage {
+            ZStack(alignment: .topLeading) {
+                BiologicalAgeHeroArcView(deltaYears: result.deltaYears)
+                LiveCompanion(
+                    asset: theme.assetResolver.stressCharacterAsset(for: .normal),
+                    size: CGSize(width: 288, height: 288),
+                    origin: CGPoint(x: 57, y: 30),
+                    fade: 250...350,
+                    floats: true
+                )
             }
+        } top: {
+            Button {
+                isMethodologySheetPresented = true
+            } label: {
+                Image(systemName: "info")
+                    .font(Theme.Typography.captionBold)
+                    .foregroundStyle(theme.textPrimary)
+                    .frame(width: 36, height: 36)
+                    .vitalGlassCircle(interactive: true)
+                    .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Metodologia científica e aviso de bem-estar")
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        } bottom: {
+            VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                LiveHeroNumber(value: deltaText(result.deltaYears), word: deltaUnit(result.deltaYears), size: 112) {
+                    Text(deltaMeaning(result.deltaYears))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Diferença da Idade Biológica")
+                .accessibilityValue("\(deltaText(result.deltaYears)) \(deltaUnit(result.deltaYears)) \(deltaMeaning(result.deltaYears))")
 
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.sm) {
-                ageLabel("Biológica", result.formattedBiologicalAge, color: theme.accent)
-                Spacer(minLength: 0)
-                ageLabel("Atual", result.formattedChronologicalAge, color: theme.textPrimary)
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.sm) {
+                    ageLabel("Biológica", result.formattedBiologicalAge, color: theme.accent)
+                    Spacer(minLength: 0)
+                    ageLabel("Atual", result.formattedChronologicalAge, color: theme.textPrimary)
+                }
             }
         }
-        .padding(.top, Theme.Spacing.xs)
     }
 
     private func ageLabel(_ title: String, _ value: String, color: Color) -> some View {
@@ -111,6 +123,26 @@ struct BiologyView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Idade \(title.lowercased())")
         .accessibilityValue(value)
+    }
+
+    private func roundedDelta(_ years: Double) -> Double { (years * 10).rounded() / 10 }
+
+    private func deltaText(_ years: Double) -> String {
+        let delta = roundedDelta(years)
+        let magnitude = DecimalFormat.string(abs(delta), digits: 1)
+        if delta == 0 { return magnitude }
+        // A Silkscreen não tem o sinal de menos tipográfico.
+        return (delta > 0 ? "+" : (theme.isEightBit ? "-" : "−")) + magnitude
+    }
+
+    private func deltaUnit(_ years: Double) -> String {
+        abs(roundedDelta(years)) == 1 ? "ano" : "anos"
+    }
+
+    private func deltaMeaning(_ years: Double) -> String {
+        let delta = roundedDelta(years)
+        if delta == 0 { return "igual à idade real" }
+        return delta < 0 ? "mais jovem que a idade real" : "mais velho que a idade real"
     }
 
     // MARK: - B. Seletor (`Visão Geral` | `Idade Biológica`)
@@ -363,8 +395,6 @@ struct BiologyView: View {
                 .transition(.opacity)
             }
         }
-        // Ao abrir e fechar, o texto some dentro da própria linha em vez de passar por cima das vizinhas.
-        .clipped()
     }
 
     /// Barra a partir do eixo central, proporcional ao fator de maior impacto.
@@ -397,7 +427,7 @@ struct BiologyView: View {
         let primaryValue: String
         let detail: String
         let rating: BiologyMetricRating
-        let impactYears: Double?
+        let impactText: String?
     }
 
     private func overviewSection(result: BiologicalAgeResult) -> some View {
@@ -578,18 +608,17 @@ struct BiologyView: View {
             LiveIconBadge(symbol: pillar.symbolName, tint: ratingTint(pillar.rating), diameter: 42)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(pillar.title)
-                    .vitalFont(.cardTitle)
-                    .foregroundStyle(theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                HStack(spacing: 6) {
+                    Text(pillar.title)
+                        .vitalFont(.cardTitle)
+                        .foregroundStyle(theme.textPrimary)
 
-                // A cor segue o efeito na idade (menos anos é bom), não a nota do pilar.
-                if let impact = pillar.impactYears {
-                    Text(formatSignedYears(impact))
-                        .vitalFont(.microBold)
-                        .foregroundStyle(abs(impact) < 0.05 ? theme.textSecondary : theme.liveText(impact < 0 ? .mint : .coral))
-                        .monospacedDigit()
+                    if let impact = pillar.impactText {
+                        Text(impact)
+                            .vitalFont(.microBold)
+                            .foregroundStyle(badgeColor)
+                            .monospacedDigit()
+                    }
                 }
 
                 Text(pillar.detail)
@@ -781,7 +810,7 @@ struct BiologyView: View {
             primaryValue: sleepCard?.valueText ?? sleepDriver?.observedAverageText ?? "--",
             detail: sleepCard?.subtitle ?? "Regularidade e duração média vs. 7h–9h",
             rating: sleepCard?.rating ?? rating(fromImpact: sleepDriver?.impactYears),
-            impactYears: sleepDriver?.impactYears
+            impactText: sleepDriver?.formattedImpact
         )
 
         // 2. Pilar Cardiorrespiratório (VO2max + VFC + FCR)
@@ -790,16 +819,15 @@ struct BiologyView: View {
             $0.category == .vo2Max || $0.category == .hrv || $0.category == .restingHR
         }
         let cardioImpactSum = cardioDrivers.reduce(0.0) { $0 + $1.impactYears }
+        let cardioImpactText: String? = cardioDrivers.isEmpty ? nil : formatSignedYears(cardioImpactSum)
         let cardioPillar = LongevityPillarSummary(
             id: "pillar_cardio",
             title: "Cardiorrespiratório",
             symbolName: "heart.text.square.fill",
             primaryValue: String(format: "%.1f VO2", locale: DecimalFormat.locale, result.fitnessAge.estimatedVO2Peak),
-            detail: result.chronologicalAgeYears < 18
-                ? "VO2max, VFC e FC de repouso"
-                : String(format: "Idade aeróbia %.1f anos • VFC e FC de repouso", locale: DecimalFormat.locale, result.fitnessAge.fitnessAgeYears),
+            detail: String(format: "Idade aeróbia %.1f anos • VFC e FC de repouso", locale: DecimalFormat.locale, result.fitnessAge.fitnessAgeYears),
             rating: vo2Card?.rating ?? rating(fromImpact: cardioImpactSum),
-            impactYears: cardioDrivers.isEmpty ? nil : cardioImpactSum
+            impactText: cardioImpactText
         )
 
         // 3. Pilar Atividade & Força
@@ -808,6 +836,7 @@ struct BiologyView: View {
             $0.category == .exercise || $0.category == .steps || $0.category == .strength || $0.category == .leanMass
         }
         let activityImpactSum = activityDrivers.reduce(0.0) { $0 + $1.impactYears }
+        let activityImpactText: String? = activityDrivers.isEmpty ? nil : formatSignedYears(activityImpactSum)
         let activityPillar = LongevityPillarSummary(
             id: "pillar_activity",
             title: "Atividade & Força",
@@ -815,7 +844,7 @@ struct BiologyView: View {
             primaryValue: exerciseCard?.valueText ?? activityDrivers.first?.observedAverageText ?? "--",
             detail: "Volume semanal aeróbio, passos diários e preservação muscular",
             rating: exerciseCard?.rating ?? rating(fromImpact: activityImpactSum),
-            impactYears: activityDrivers.isEmpty ? nil : activityImpactSum
+            impactText: activityImpactText
         )
 
         return [sleepPillar, cardioPillar, activityPillar]
@@ -854,7 +883,13 @@ struct BiologyView: View {
     }
 
     private func ratingColor(_ rating: BiologyMetricRating) -> Color {
-        rating == .unavailable ? theme.textSecondary : theme.liveText(ratingTint(rating))
+        switch rating {
+        case .excellent: return theme.statusGood
+        case .good: return theme.biologyYoungStart
+        case .fair: return theme.statusHigh
+        case .attention: return theme.statusAlert
+        case .unavailable: return theme.statusNeutral
+        }
     }
 
     private func ratingTint(_ rating: BiologyMetricRating) -> LiveTint {
@@ -882,12 +917,14 @@ struct BiologyView: View {
 // MARK: - Hero Gauge Escultórico (BiologicalAgeGaugeMetrics.hero nos 8 temas)
 
 private struct BiologicalAgeHeroArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
+    @Environment(\.liveUnit) private var unit
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
-    let formattedDelta: String
-    let subtitleUppercase: String
+
+    /// O arco abraça o personagem: linha média com 152 pt de raio no iPhone de 402 pt.
+    private static let sceneScale: CGFloat = 304 / BiologicalAgeGaugeMetrics.hero.arcDiameter
 
     var body: some View {
         let metrics = BiologicalAgeGaugeMetrics.forTheme(theme.mode)
@@ -908,13 +945,9 @@ private struct BiologicalAgeHeroArcView: View {
             }
         }
         .frame(width: metrics.boxSide, height: metrics.boxSide)
-        .overlay {
-            BiologicalAgeCenterLabel(deltaYears: deltaYears, formattedDelta: formattedDelta, subtitleUppercase: subtitleUppercase)
-        }
-        // O vão inferior da ferradura não ocupa layout.
-        .frame(height: metrics.visibleHeight, alignment: .top)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Diferença da Idade Biológica: \(formattedDelta) \(subtitleUppercase)")
+        .scaleEffect(Self.sceneScale * unit)
+        .position(x: 201 * unit - Theme.Spacing.md, y: 176 * unit)
+        .accessibilityHidden(true)
     }
 
     private func classicBody(metrics: BiologicalAgeGaugeMetrics) -> some View {
@@ -982,7 +1015,7 @@ private struct BiologicalAgeHeroArcView: View {
 // MARK: - Barra Visual de Ritmo de Envelhecimento (Pace of Aging)
 
 private struct PaceOfAgingSpeedometerCard: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let paceOfAging: Double

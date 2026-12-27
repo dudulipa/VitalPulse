@@ -269,7 +269,7 @@ struct CaliforniaSurfDiagonalStripesShape: Shape {
 }
 
 struct CaliforniaSurfStripedProgressBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let progress: Double
     let tint: Color
     var endTint: Color? = nil
@@ -322,7 +322,7 @@ struct CaliforniaSurfStripedProgressBarView: View {
 /// Arco de Idade Biológica como um horizonte de pôr do sol 70s: faixas listradas na margem externa,
 /// arco turquesa → ouro → coral, solzinho dourado logo acima de `0.0` e um sol-ponteiro no delta atual.
 struct CaliforniaSurfSolarHorizonArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double

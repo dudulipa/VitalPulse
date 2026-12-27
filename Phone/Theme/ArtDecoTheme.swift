@@ -222,7 +222,7 @@ struct ArtDecoGildedBadge: View {
 /// moldura escalonada fina em ouro champanhe `#D4AF37`, marcações simétricas em degrau dos dois lados,
 /// coluna esmaltada interna e ponteiro em formato de losango dourado.
 struct ArtDecoBrassElevatorIndicatorView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let normalizedPosition: Double?
@@ -342,7 +342,7 @@ struct ArtDecoBrassElevatorIndicatorView: View {
 // MARK: - 3. Barra de Progresso Geométrica Art Déco (Metas, Pilares de Biologia & Stress)
 
 struct ArtDecoSteppedProgressBarView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     let progress: Double
     let tint: Color
     var endTint: Color? = nil
@@ -406,7 +406,7 @@ struct ArtDecoSteppedProgressBarView: View {
 /// raios dourados muito sutis por dentro do traço, arco esmeralda/ouro de alto contraste,
 /// pequeno losango dourado no topo externo de `0.0` e ponteiro em losango no delta atual.
 struct ArtDecoSunburstBiologyArcView: View {
-    @ActiveTheme private var theme
+    @Environment(\.vitalTheme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
