@@ -201,7 +201,7 @@ struct HomeView: View {
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 SignatureBadge(topic: .insight, accent: theme.accent)
-                Text("\(appState.dynamicGreeting()) • \(insight.timestamp)")
+                Text("\(appState.dynamicGreeting()) Dados até \(insight.timestamp)")
                     .liveLabel(13, weight: .semibold)
                     .foregroundStyle(theme.textSecondary)
                     .monospacedDigit()

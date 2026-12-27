@@ -346,7 +346,7 @@ struct ActivityView: View {
                     if let kcal = workout.activeEnergyKcal {
                         Text("\(DecimalFormat.string(Int(kcal.rounded()))) kcal")
                             .font(Theme.Typography.caption)
-                            .foregroundStyle(theme.metricCalories.opacity(0.85))
+                            .foregroundStyle(theme.liveText(.coral))
                             .monospacedDigit()
                             .lineLimit(1)
                     } else {
