@@ -93,14 +93,6 @@ final class ArtDecoThemeTests: XCTestCase {
         // Activity Coach & Clube Atlético 1920
         XCTAssertEqual(artDeco.activityCoachAsset, "ad_activity_coach")
         XCTAssertEqual(artDeco.activityBackgroundAsset, "ad_activity_bg")
-        XCTAssertEqual(artDeco.stressBackgroundBlurRadius, 0.4, accuracy: 0.01)
-
-        // Scrim calibrado por cenário
-        for zone in StressZone.allCases {
-            let scrim = artDeco.stressBackgroundScrim(for: zone, isLight: false)
-            XCTAssertGreaterThan(scrim, 0.35)
-            XCTAssertLessThan(scrim, 0.70)
-        }
 
         // Ícones Art Déco resolvidos para todas as chaves lógicas
         for key in VitalIconKey.allCases {

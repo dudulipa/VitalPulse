@@ -70,17 +70,6 @@ final class SolarpunkThemeTests: XCTestCase {
         // Activity Bio-Coach & Academia Estufa
         XCTAssertEqual(solarpunk.activityCoachAsset, "sp_activity_coach")
         XCTAssertEqual(solarpunk.activityBackgroundAsset, "sp_activity_bg")
-        XCTAssertEqual(solarpunk.stressBackgroundBlurRadius, 0.4, accuracy: 0.01)
-
-        // Scrim calibrado especialmente para o cenário ensolarado GREAT
-        let greatScrim = solarpunk.stressBackgroundScrim(for: .great, isLight: false)
-        let normalScrim = solarpunk.stressBackgroundScrim(for: .normal, isLight: false)
-        XCTAssertGreaterThan(greatScrim, normalScrim)
-        for zone in StressZone.allCases {
-            let scrim = solarpunk.stressBackgroundScrim(for: zone, isLight: false)
-            XCTAssertGreaterThan(scrim, 0.35)
-            XCTAssertLessThan(scrim, 0.75)
-        }
 
         // Ícones Bio-Lab resolvidos para todas as chaves lógicas
         for key in VitalIconKey.allCases {

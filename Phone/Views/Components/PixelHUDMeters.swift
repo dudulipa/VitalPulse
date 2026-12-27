@@ -91,8 +91,6 @@ struct PixelSegmentedBiologyArcView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let deltaYears: Double
-    let formattedDelta: String
-    let subtitleUppercase: String
     var metrics: BiologicalAgeGaugeMetrics = .hero
 
     private let segmentCount: Int = 24
@@ -186,14 +184,6 @@ struct PixelSegmentedBiologyArcView: View {
                     theme.standardAnimation(reduceMotion: reduceMotion),
                     value: indicatorAngleFromTop
                 )
-
-            // 4. Número central em Silkscreen-Regular + subtítulo uppercase
-            BiologicalAgeCenterLabel(
-                deltaYears: deltaYears,
-                formattedDelta: formattedDelta,
-                subtitleUppercase: subtitleUppercase,
-                numberStyle: AnyShapeStyle(accent)
-            )
         }
     }
 }

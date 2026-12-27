@@ -144,16 +144,16 @@ struct ThemePalette: Equatable, Sendable {
     let surfaceHex: UInt32
     let surfaceElevatedHex: UInt32
 
-    // Core Surfaces & Typography
-    let background: Color
-    let surface: Color
-    let surfaceElevated: Color
-    let textPrimary: Color
-    let textSecondary: Color
-    let border: Color
-    let accent: Color
-    let accentSoft: Color
-    let onAccent: Color
+    // Core Surfaces & Typography (`var`: a Cena viva tinge estas cores por tela em `live(_:)`)
+    var background: Color
+    var surface: Color
+    var surfaceElevated: Color
+    var textPrimary: Color
+    var textSecondary: Color
+    var border: Color
+    var accent: Color
+    var accentSoft: Color
+    var onAccent: Color
 
     // Vibrant Semantic Metric Palette (Apple Fitness Inspired)
     let metricTime: Color
@@ -192,7 +192,7 @@ struct ThemePalette: Equatable, Sendable {
     let matrixConnectorLine: Color
 
     // Controls, Badges & Glass Fallbacks
-    let ringTrack: Color
+    var ringTrack: Color
     let mockBadgeBackground: Color
     let mockBadgeForeground: Color
     let liveBadgeBackground: Color
@@ -201,11 +201,11 @@ struct ThemePalette: Equatable, Sendable {
     let errorForeground: Color
     let warningSoft: Color
     let warningForeground: Color
-    let skeletonFill: Color
+    var skeletonFill: Color
     let glassFallbackTint: Color
     let glassSpecularTop: Color
     let glassSpecularBottom: Color
-    let segmentedActivePillFill: Color
+    var segmentedActivePillFill: Color
     let heroFloatingButtonForeground: Color
     let heroOverlaySecondaryText: Color
     let heroTopScrimColor: Color
@@ -318,9 +318,6 @@ struct ThemePalette: Equatable, Sendable {
     /// Carmim clássico do tema `.artDeco` (`#D64550`).
     var artDecoCrimson: Color { Self.hex(0xD64550) }
 
-    /// Marfim luxuoso do tema `.artDeco` (`#F5EFE0`).
-    var artDecoIvory: Color { Self.hex(0xF5EFE0) }
-
     /// Acento ciano elétrico de telemetria do tema `.pitWall` (`#00E5FF`).
     var pitWallCyan: Color { Self.hex(0x00E5FF) }
 
@@ -356,7 +353,7 @@ struct ThemePalette: Equatable, Sendable {
         return .spring(response: 0.35, dampingFraction: 0.84)
     }
 
-    private static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
+    static func hex(_ value: UInt32, alpha: Double = 1.0) -> Color {
         let r = Double((value >> 16) & 0xFF) / 255.0
         let g = Double((value >> 8) & 0xFF) / 255.0
         let b = Double(value & 0xFF) / 255.0
@@ -1531,11 +1528,6 @@ struct ThemePalette: Equatable, Sendable {
         }
     }
 
-    func stressAmbientColor(for mood: StressMoodLevel?) -> Color {
-        guard let mood else { return accent }
-        return moodColor(for: mood)
-    }
-
     func matrixColor(for level: StressMatrixLevel) -> Color {
         switch level {
         case .low: return matrixLow
@@ -1740,58 +1732,6 @@ struct ThemePalette: Equatable, Sendable {
             startAngle: .degrees(0),
             endAngle: .degrees(270)
         )
-    }
-
-    /// Gradiente editorial para o número gigante central da Idade Biológica.
-    func biologyHeroNumberGradient(for deltaYears: Double) -> LinearGradient {
-        if mode == .eightBit {
-            let solid = biologyAccentColor(for: deltaYears)
-            return LinearGradient(colors: [solid, solid], startPoint: .top, endPoint: .bottom)
-        }
-        if deltaYears < -0.25 {
-            if mode == .solarpunk {
-                return LinearGradient(colors: [solarpunkChlorophyll, solarpunkDew], startPoint: .top, endPoint: .bottom)
-            }
-            if mode == .artDeco {
-                return LinearGradient(colors: [artDecoIvory, artDecoGold], startPoint: .top, endPoint: .bottom)
-            }
-            if mode == .californiaSurf {
-                return LinearGradient(colors: [californiaSurfMustard, californiaSurfTurquoise], startPoint: .top, endPoint: .bottom)
-            }
-            let topColor = mode == .light
-                ? Color(.sRGB, red: 0.05, green: 0.58, blue: 0.88, opacity: 1.0)
-                : Color(.sRGB, red: 0.44, green: 0.88, blue: 1.0, opacity: 1.0)
-            let bottomColor = mode == .light
-                ? Color(.sRGB, red: 0.22, green: 0.42, blue: 0.88, opacity: 1.0)
-                : Color(.sRGB, red: 0.36, green: 0.64, blue: 0.98, opacity: 1.0)
-            return LinearGradient(colors: [topColor, bottomColor], startPoint: .top, endPoint: .bottom)
-        } else if deltaYears > 0.25 {
-            return LinearGradient(colors: [biologyOlderStart, biologyOlderEnd], startPoint: .top, endPoint: .bottom)
-        } else {
-            return LinearGradient(colors: [biologyAlignedEnd, biologyAlignedStart], startPoint: .top, endPoint: .bottom)
-        }
-    }
-
-    /// Atmosfera editorial de topo para a aba Biology, dissolvendo suavemente no fundo do tema ativo.
-    func biologyTopAmbientColor(for deltaYears: Double) -> Color {
-        if mode == .eightBit {
-            return biologyAccentColor(for: deltaYears)
-        }
-        if deltaYears < -0.25 {
-            if mode == .solarpunk {
-                return solarpunkChlorophyll
-            }
-            if mode == .artDeco {
-                return artDecoGold
-            }
-            return mode == .light
-                ? Color(.sRGB, red: 0.14, green: 0.58, blue: 0.94, opacity: 1.0)
-                : Color(.sRGB, red: 0.20, green: 0.62, blue: 0.98, opacity: 1.0)
-        } else if deltaYears > 0.25 {
-            return biologyOlderStart
-        } else {
-            return biologyAlignedStart
-        }
     }
 
     func biologyAccentColor(for deltaYears: Double) -> Color {
@@ -1999,7 +1939,6 @@ enum Theme {
         static let borderWidth: CGFloat = 1
         static let softBorderWidth: CGFloat = 0.75
         static let ringSpringResponse: Double = 0.45
-        static let headerSideSlotWidth: CGFloat = 72
         static let dateNavButtonSize: CGFloat = 34
         static let minGridColumnWidth: CGFloat = 152
         static let minCompactColumnWidth: CGFloat = 100
@@ -2082,82 +2021,7 @@ enum Theme {
     }
 }
 
-// MARK: - Fundo de tela, tipografia e divisor
-
-/// Fundo de tela reativo ao tema: cor pura nos 3 temas base, scanline no `.eightBit`
-/// e micro-grade milimetrada + fibra de carbono ultrafina no `.pitWall`.
-struct VitalScreenBackground: View {
-    @Environment(\.vitalTheme) private var theme
-
-    var body: some View {
-        ZStack {
-            theme.background.ignoresSafeArea()
-            if theme.isEightBit {
-                Canvas(rendersAsynchronously: false) { context, size in
-                    var lines = Path()
-                    var y: CGFloat = 0
-                    while y < size.height {
-                        lines.addRect(CGRect(x: 0, y: y, width: size.width, height: 1))
-                        y += 4
-                    }
-                    context.fill(lines, with: .color(Color.white.opacity(0.03)))
-                }
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            } else if theme.isPitWall {
-                PitWallCarbonGridBackground()
-            } else if theme.isSolarpunk {
-                SolarpunkConservatoryBackground()
-            } else if theme.isArtDeco {
-                ArtDecoPatternBackground()
-            } else if theme.isCaliforniaSurf {
-                CaliforniaSurfSunsetBackground()
-            }
-        }
-    }
-}
-
-/// Home e Biology não têm barra no topo: ao rolar, o conteúdo se dissolve antes do relógio em vez de colidir com ele.
-private struct StatusBarFadeModifier: ViewModifier {
-    @Environment(\.vitalTheme) private var theme
-    @State private var isScrolled = false
-
-    func body(content: Content) -> some View {
-        if #available(iOS 18.0, *) {
-            content
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top > 4
-                } action: { _, scrolled in
-                    isScrolled = scrolled
-                }
-                .overlay(alignment: .top) {
-                    LinearGradient(
-                        stops: [
-                            .init(color: theme.background, location: 0),
-                            .init(color: theme.background.opacity(0.94), location: 0.7),
-                            .init(color: theme.background.opacity(0), location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .ignoresSafeArea(edges: .top)
-                    .frame(height: Theme.Spacing.sm)
-                    .opacity(isScrolled ? 1 : 0)
-                    .animation(.easeOut(duration: 0.2), value: isScrolled)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                }
-        } else {
-            content
-        }
-    }
-}
-
-extension View {
-    /// Aplicar direto no `ScrollView`.
-    func statusBarFade() -> some View { modifier(StatusBarFadeModifier()) }
-}
+// MARK: - Tipografia e divisor
 
 private struct VitalAdaptiveFontModifier: ViewModifier {
     @Environment(\.vitalTheme) private var theme

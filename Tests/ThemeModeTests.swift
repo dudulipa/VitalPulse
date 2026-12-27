@@ -159,8 +159,6 @@ final class ThemeModeTests: XCTestCase {
         for palette in [light, darkGray, megaDark, eightBit, pitWall, solarpunk, artDeco] {
             for delta in [-3.5, 0.0, 2.5] {
                 _ = palette.biologySculpturalArcGradient(for: delta)
-                _ = palette.biologyHeroNumberGradient(for: delta)
-                _ = palette.biologyTopAmbientColor(for: delta)
             }
         }
     }
@@ -170,18 +168,5 @@ final class ThemeModeTests: XCTestCase {
         let g = Double((hex >> 8) & 0xFF) / 255.0
         let b = Double(hex & 0xFF) / 255.0
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
-    }
-
-    // MARK: - Desfoque dos cenários de fundo (Stress & Activity)
-
-    func testStageBackgroundBlurIsCalibratedPerTheme() {
-        XCTAssertEqual(AppThemeMode.allCases.count, 8)
-        let soft: Set<AppThemeMode> = [.light, .darkGray, .megaDark, .eightBit]
-        for mode in AppThemeMode.allCases {
-            let resolver = ThemeAssetResolver(mode: mode)
-            let expected: CGFloat = soft.contains(mode) ? 1.1 : 0.4
-            XCTAssertEqual(resolver.stressBackgroundBlurRadius, expected, accuracy: 0.001, "\(mode)")
-            XCTAssertEqual(resolver.activityBackgroundBlurRadius, expected, accuracy: 0.001, "\(mode)")
-        }
     }
 }

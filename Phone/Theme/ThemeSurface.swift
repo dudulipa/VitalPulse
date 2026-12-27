@@ -275,8 +275,10 @@ struct PixelFrame: View {
 // MARK: - Pílulas, botões e seletores
 
 /// Forma dos controles compactos no idioma de cada tema: bloco, chanfro, degrau ou cápsula.
+/// Com `cornerRadius`, vira bloco: canto arredondado no lugar da cápsula e corte maior nos temas de canto vivo.
 struct ThemedPillShape: InsettableShape {
     let mode: AppThemeMode
+    var cornerRadius: CGFloat?
     var insetAmount: CGFloat = 0
 
     func inset(by amount: CGFloat) -> ThemedPillShape {
@@ -290,10 +292,13 @@ struct ThemedPillShape: InsettableShape {
         case .eightBit:
             return Rectangle().inset(by: insetAmount).path(in: rect)
         case .pitWall:
-            return ChamferedRectangle(cut: 6, insetAmount: insetAmount).path(in: rect)
+            return ChamferedRectangle(cut: cornerRadius == nil ? 6 : 12, insetAmount: insetAmount).path(in: rect)
         case .artDeco:
-            return ArtDecoSteppedRectangle(step: 5, insetAmount: insetAmount).path(in: rect)
+            return ArtDecoSteppedRectangle(step: cornerRadius == nil ? 5 : 8, insetAmount: insetAmount).path(in: rect)
         case .light, .darkGray, .megaDark, .solarpunk, .californiaSurf:
+            if let cornerRadius {
+                return RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).inset(by: insetAmount).path(in: rect)
+            }
             return Capsule(style: .continuous).inset(by: insetAmount).path(in: rect)
         }
     }
@@ -301,6 +306,10 @@ struct ThemedPillShape: InsettableShape {
 
 extension ThemePalette {
     var pillShape: ThemedPillShape { ThemedPillShape(mode: mode) }
+
+    func blockShape(_ cornerRadius: CGFloat = 26) -> ThemedPillShape {
+        ThemedPillShape(mode: mode, cornerRadius: cornerRadius)
+    }
 
     /// Borda dos controles dos temas ilustrados: ciano no Pit Wall, latão, ouro e mostarda nos demais.
     var controlBorder: Color {
@@ -524,9 +533,9 @@ struct ThemedProgressBar: View {
 
 extension View {
     /// Paleta, esquema de cores e idioma do app de uma vez. Sheets não herdam o esquema de cores
-    /// de quem as abre, então cada uma aplica este modificador.
-    func vitalAppearance(_ mode: AppThemeMode) -> some View {
-        environment(\.vitalTheme, .forMode(mode))
+    /// de quem as abre, então cada uma aplica este modificador. `scene` tinge a folha com a cor da tela de origem.
+    func vitalAppearance(_ mode: AppThemeMode, scene: LiveScene? = nil) -> some View {
+        environment(\.vitalTheme, scene.map { ThemePalette.forMode(mode).live($0) } ?? .forMode(mode))
             .environment(\.locale, Locale(identifier: "pt_BR"))
             .preferredColorScheme(mode.preferredColorScheme)
     }

@@ -7,13 +7,7 @@ struct BatteryFactorsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            HStack(alignment: .center, spacing: Theme.Spacing.xs) {
-                Text("Fatores do Dia")
-                    .vitalFont(.sectionHeader)
-                    .foregroundStyle(theme.textPrimary)
-                Spacer(minLength: Theme.Spacing.xs)
-                confidenceBadge
-            }
+            LiveSectionTitle(text: "Fatores do dia") { confidenceBadge }
 
             if let reason = battery.confidenceReason {
                 Text(reason)

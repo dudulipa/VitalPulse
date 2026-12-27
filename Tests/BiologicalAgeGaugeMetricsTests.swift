@@ -16,17 +16,12 @@ final class BiologicalAgeGaugeMetricsTests: XCTestCase {
         }
     }
 
-    func testHeroKeepsClearCenterAndLabelClearance() {
+    func testHeroKeepsClearCenterForTheCharacter() {
         let m = BiologicalAgeGaugeMetrics.hero
         XCTAssertEqual(m.outerDiameter, 270)
-        XCTAssertGreaterThanOrEqual(m.innerClearDiameter, 195)
-        XCTAssertGreaterThanOrEqual(m.labelClearance, 18)
-        XCTAssertEqual(m.labelMaxWidth, m.innerClearDiameter - 2 * m.labelClearance)
+        XCTAssertGreaterThanOrEqual(m.arcDiameter - m.lineWidth, 195)
         // Ferradura simétrica: o fim do arco (135° + 270°) espelha o início em torno das 12h.
         XCTAssertEqual((m.startDegrees + m.sweepDegrees / 2).truncatingRemainder(dividingBy: 360), 270)
-        // A caixa útil corta só o vão inferior: cabe o topo inteiro e as pontas da ferradura.
-        XCTAssertEqual(m.visibleHeight, m.boxSide / 2 * (1 + sin(.pi / 4)), accuracy: 0.001)
-        XCTAssertLessThan(m.visibleHeight, m.boxSide)
     }
 
     func testIndicatorAngleIsCenteredAndClamped() {
@@ -35,10 +30,5 @@ final class BiologicalAgeGaugeMetricsTests: XCTestCase {
         XCTAssertEqual(m.indicatorAngle(for: -3), -40.5, accuracy: 0.0001)
         XCTAssertEqual(m.indicatorAngle(for: 10), 135)
         XCTAssertEqual(m.indicatorAngle(for: -25), -135)
-    }
-
-    func testOpticalSignBalanceStaysInRequestedRange() {
-        XCTAssertGreaterThanOrEqual(BiologicalAgeCenterLabel.opticalSignBalance, 0.35)
-        XCTAssertLessThanOrEqual(BiologicalAgeCenterLabel.opticalSignBalance, 0.45)
     }
 }

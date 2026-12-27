@@ -322,15 +322,7 @@ struct ThemeAssetResolver: Equatable, Sendable {
         mode == .eightBit
     }
 
-    /// Temas padrão (`Claro`, `Escuro`, `Mega Escuro`) com os assets modernos de `DefaultModernTheme`.
-    var usesDefaultModernAssets: Bool {
-        switch mode {
-        case .light, .darkGray, .megaDark: return true
-        default: return false
-        }
-    }
-
-    // MARK: - Stress (Personagens, Carinhas, Cenários, Rótulos & Scrim)
+    // MARK: - Stress (Personagens, Carinhas, Cenários e Rótulos)
 
     func stressCharacterAsset(for zone: StressZone) -> String {
         switch mode {
@@ -524,88 +516,6 @@ struct ThemeAssetResolver: Equatable, Sendable {
         }
     }
 
-    /// Calibração individual de contraste (opacidade do scrim) por cenário de Stress.
-    func stressBackgroundScrim(for zone: StressZone, isLight: Bool) -> Double {
-        switch mode {
-        case .pitWall:
-            switch zone {
-            case .great: return 0.50
-            case .normal: return 0.46
-            case .payAttention: return 0.44
-            case .overload: return 0.42
-            }
-        case .solarpunk:
-            // Scrim reforçado especialmente para o cenário ensolarado `GREAT` (golden hour)
-            switch zone {
-            case .great: return 0.58
-            case .normal: return 0.48
-            case .payAttention: return 0.50
-            case .overload: return 0.44
-            }
-        case .artDeco:
-            // Scrim calibrado por cenário Art Déco (terraço crepúsculo, observatório, relógio âmbar, turbina carmim)
-            switch zone {
-            case .great: return 0.52
-            case .normal: return 0.44
-            case .payAttention: return 0.50
-            case .overload: return 0.46
-            }
-        case .californiaSurf:
-            // Cenários de pôr do sol bem claros (céu laranja/mostarda) pedem scrim um pouco mais forte.
-            switch zone {
-            case .great: return 0.56
-            case .normal: return 0.48
-            case .payAttention: return 0.54
-            case .overload: return 0.48
-            }
-        case .light:
-            if isLight {
-                // Cenários modernos: piscina/lounge claros pedem véu leve; crepúsculo/tempestade, véu forte.
-                switch zone {
-                case .great: return 0.42
-                case .normal: return 0.38
-                case .payAttention: return 0.54
-                case .overload: return 0.56
-                }
-            }
-            return 0.44
-        case .darkGray:
-            switch zone {
-            case .great: return 0.56
-            case .normal: return 0.52
-            case .payAttention: return 0.46
-            case .overload: return 0.42
-            }
-        case .megaDark:
-            let base: Double = switch zone {
-            case .great: 0.56
-            case .normal: 0.52
-            case .payAttention: 0.46
-            case .overload: 0.42
-            }
-            return min(base + 0.06, 0.66)
-        case .eightBit:
-            let base: Double = switch zone {
-            case .great: 0.56
-            case .normal: 0.52
-            case .payAttention: 0.46
-            case .overload: 0.42
-            }
-            return min(base + 0.08, 0.68)
-        }
-    }
-
-    /// Raio de blur dos cenários de fundo (Stress e Activity): 1.1 nos temas padrão e no 8-Bit,
-    /// 0.4 nos temas ilustrados (Pit Wall, Solarpunk, Art Déco, Califórnia Surf).
-    var stageBackgroundBlurRadius: CGFloat {
-        switch mode {
-        case .light, .darkGray, .megaDark, .eightBit: return 1.1
-        case .pitWall, .solarpunk, .artDeco, .californiaSurf: return 0.4
-        }
-    }
-
-    var stressBackgroundBlurRadius: CGFloat { stageBackgroundBlurRadius }
-
     // MARK: - Activity Coach (Personagem & Cenário)
 
     var activityCoachAsset: String {
@@ -629,8 +539,6 @@ struct ThemeAssetResolver: Equatable, Sendable {
         case .eightBit: return "activity_gym_bg"
         }
     }
-
-    var activityBackgroundBlurRadius: CGFloat { stageBackgroundBlurRadius }
 
     // MARK: - Ícones UI
 
