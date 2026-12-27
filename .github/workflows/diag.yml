@@ -1,0 +1,62 @@
+name: Diagnóstico (temporário)
+on:
+  push:
+    branches: [claude/amazing-shannon-st7ma8]
+concurrency:
+  group: diag-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  stack:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - run: brew install xcodegen ldid
+      - run: xcodegen generate
+      - run: |
+          mkdir -p build/sim out
+          python3 .github/scripts/create_simulators.py | tee out/log.txt
+      - name: Build Release (simulador)
+        run: |
+          set -o pipefail
+          xcodebuild build -project VitalPulse.xcodeproj -scheme VitalPulse -skipMacroValidation -skipPackagePluginValidation \
+            -configuration Release -destination "platform=iOS Simulator,id=$IPHONE_UDID" -derivedDataPath build/sim \
+            ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > out/build.txt 2>&1 || { grep -E "error:|BUILD" out/build.txt; exit 1; }
+      - name: Pilha
+        run: |
+          B=com.r7x3n9b5w2.vitalpulse
+          xcrun simctl boot "$IPHONE_UDID" || true
+          xcrun simctl bootstatus "$IPHONE_UDID" -b
+          SRC=$(ls -d build/sim/Build/Products/Release-iphonesimulator/VitalPulse.app)
+          file $SRC/VitalPulse
+          for SIZE in 0 2097152 1048576 786432 524288 393216; do
+            rm -rf build/T.app; cp -R $SRC build/T.app; rm -rf build/T.app/Watch
+            python3 .github/scripts/set_stack_size.py build/T.app/VitalPulse $SIZE
+            codesign -f -s - build/T.app
+            xcrun simctl install "$IPHONE_UDID" build/T.app
+            for C in "home californiaSurf" "home californiaSurf -openBatteryDetail" "home darkGray -openBatteryDetail" "biology californiaSurf" "stress californiaSurf" "activity californiaSurf" "activity californiaSurf -openFirstWorkoutDetail" "home californiaSurf -openAIChat" "home californiaSurf -openHistoryMetric sleepDuration"; do
+              set -- $C; T=$1; TH=$2; shift 2
+              xcrun simctl terminate "$IPHONE_UDID" $B 2>/dev/null || true
+              PID=$(xcrun simctl launch "$IPHONE_UDID" $B -useMockData -screenshotFullDay -initialTab $T -appTheme $TH "$@" | awk '{print $2}')
+              sleep 8
+              if kill -0 $PID 2>/dev/null; then R=VIVO; else R=MORREU; fi
+              echo "pilha=$SIZE $C -> $R" | tee -a out/log.txt
+              xcrun simctl io "$IPHONE_UDID" screenshot "out/$(echo "$SIZE $C" | tr ' ' '_').png" >/dev/null 2>&1
+            done
+          done
+          sleep 15
+          mkdir -p out/crash; cp ~/Library/Logs/DiagnosticReports/VitalPulse*.ips out/crash/ || true
+          cat out/log.txt
+          for f in out/crash/*.ips; do python3 - "$f" <<'PY'
+          import json,sys
+          t=open(sys.argv[1]).read().split("\n",1)
+          j=json.loads(t[1]); print("==",sys.argv[1]); print(j.get("exception"),j.get("termination"),j.get("vmRegionInfo"),j.get("asi"))
+          th=j["threads"][j.get("faultingThread",0)]; im=j["usedImages"]
+          for fr in th["frames"][:25]+th["frames"][-15:]: print("  ",im[fr["imageIndex"]].get("name"),(fr.get("symbol") or "?")[:150])
+          print("frames",len(th["frames"]))
+          PY
+          done | tee out/crashes.txt | head -400
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: diag, path: out}
